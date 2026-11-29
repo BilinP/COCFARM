@@ -1,0 +1,331 @@
+"""Donating from the donate window: naming the cards, choosing, filling."""
+
+import cv2
+import numpy as np
+
+from farmbot.config import ClanConfig, Config
+from farmbot.game import Game, T
+from farmbot.tasks import donate as D
+from farmbot.units import BY_NAME, slug
+
+from conftest import REPO_TEMPLATES, FakeDevice, fixture
+
+
+def _pictures():
+    return D._pictures(str(REPO_TEMPLATES / "donate"))
+
+
+def test_cards_are_named_and_greyed_out_ones_told_apart():
+    cards = D.read_cards(fixture("donate_0.webp"), D.TROOP_ROWS, _pictures())
+    assert [c.name for c in cards] == [
+        "Super Barbarian", "Archer", "Super Giant", "Sneaky Goblin", "Wall Breaker", "Balloon", "Wizard",
+        "Barbarian", "Super Archer", "Giant", "Goblin", "Super Wall Breaker", "Rocket Balloon", "Super Wizard"]
+    assert [c.name for c in cards if not c.available] == ["Super Archer"]  # the grey one
+    end = D.read_cards(fixture("donate_3.webp"), D.TROOP_ROWS, _pictures())
+    assert {"Wall Wrecker", "Battle Blimp", "Log Launcher", "Siege Barracks"} <= {c.name for c in end}  # siege at the end
+    assert not any(c.available for c in end if BY_NAME[c.name].kind == "siege")
+
+
+def test_a_greyed_out_card_with_a_light_stripe_isnt_split_and_lost():
+    # A grey card's picture can have a stripe as light as the gap between
+    # cards (issue 29's grey Barbarian): it's still one card.
+    screen = fixture("donate_0.webp").copy()
+    cards = D.read_cards(screen, D.TROOP_ROWS, _pictures())
+    archer = next(c for c in cards if c.name == "Archer")
+    part = screen[archer.y:archer.y + archer.h, archer.x:archer.x + archer.w]
+    part[:] = cv2.cvtColor(cv2.cvtColor(part, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+    stripe = archer.x + archer.w * 3 // 4
+    screen[archer.y:archer.y + archer.h, stripe:stripe + 2] = D.GAP_BGR
+    again = D.read_cards(screen, D.TROOP_ROWS, _pictures())
+    assert len(again) == len(cards)
+    assert [c for c in again if c.name == "Archer" and not c.available]
+
+
+def test_why_a_main_unit_got_nothing_is_said():
+    assert "asks for other units" in D.why_not("Wizard", {"Wizard"}, {"Archer"}, asked=True, fill=True)
+    assert "asks for other units" in D.why_not("Bowler", set(), {"Archer"}, asked=True, fill=True)  # not paged to
+    assert "Fill the rest" in D.why_not("Wizard", {"Wizard"}, set(), asked=True, fill=False)
+    assert "not unlocked" in D.why_not("Wizard", {"Wizard"}, set(), asked=False, fill=True)
+    assert "no card for it" in D.why_not("Wizard", set(), set(), asked=False, fill=True)
+    assert "no room left" in D.why_not("Wizard", {"Wizard"}, {"Wizard"}, asked=False, fill=True)
+
+
+def test_every_unit_picture_is_a_known_unit():
+    from farmbot.units import BY_SLUG
+
+    stems = {p.stem.split("@")[0] for p in (REPO_TEMPLATES / "donate").glob("*.png")}
+    assert stems and stems <= set(BY_SLUG)
+
+
+def _card(name, housing_name=None, available=True, x=0):
+    return D.DonateCard(name, x, 0, 88, 114, available)
+
+
+def test_main_units_go_first_in_their_order_then_the_biggest_that_fits():
+    cards = [_card("Archer"), _card("Super Barbarian", x=100), _card("Giant", x=200), _card("Valkyrie", x=300),
+             _card("Golem", available=False, x=400)]
+    assert D.choose(cards, ["Golem", "Giant", "Archer"], fill=True).name == "Giant"  # Golem is grey
+    assert D.choose(cards, [], fill=True).name == "Valkyrie"  # 8 space: the biggest in colour
+    assert D.choose(cards, ["Bowler"], fill=False) is None  # not on show, and no filling
+    assert D.choose([_card(None), _card("Archer")], [], fill=True).name == "Archer"  # unknown units last
+    siege = [_card("Archer"), _card("Wall Wrecker", x=100)]
+    assert D.choose(siege, [], fill=True).name == "Archer"  # filling never gives a siege machine
+    assert D.choose(siege, ["Wall Wrecker"], fill=False).name == "Wall Wrecker"
+
+
+def test_never_donates_with_gems():
+    screen = fixture("donate_0.webp").copy()
+    cards = D.read_cards(screen, D.TROOP_ROWS, _pictures())
+    assert not D.pays_with_gems(screen, cards)
+    for c in cards:  # paint every price icon gem green
+        cv2.rectangle(screen, (c.x + int(c.w * 0.8), c.y + int(c.h * 0.84)), (c.x + c.w - 4, c.y + int(c.h * 0.95)),
+                      (60, 200, 60), -1)
+    assert D.pays_with_gems(screen, cards)
+
+
+class _Request:
+    """The real donate window, where each tap uses up housing space and the
+    cards that no longer fit grey out, as in the game."""
+
+    def __init__(self, space):
+        self.space = space
+        self.screen = fixture("donate_0.webp").copy()
+        self.cards = D.read_cards(self.screen, D.TROOP_ROWS, _pictures())
+        self.given = []
+        self._grey_out()
+
+    def _grey_out(self):
+        for c in self.cards:
+            if BY_NAME[c.name].housing > self.space:
+                part = self.screen[c.y:c.y + c.h, c.x:c.x + c.w]
+                grey = cv2.cvtColor(cv2.cvtColor(part, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+                self.screen[c.y:c.y + c.h, c.x:c.x + c.w] = grey
+
+    def tap(self, x, y):
+        for c in self.cards:
+            if c.x <= x < c.x + c.w and c.y <= y < c.y + c.h and BY_NAME[c.name].housing <= self.space:
+                self.space -= BY_NAME[c.name].housing
+                self.given.append(c.name)
+                self._grey_out()
+                count(self.screen, len(self.given))
+
+
+def count(screen, n, dy=0):
+    """The window's "Donate Troops: n/N" counter shows ``n``, as the game's does after a donation."""
+    cv2.rectangle(screen, (590, 240 + dy), (700, 262 + dy), (225, 230, 230), -1)
+    cv2.putText(screen, f"{n}/15", (592, 258 + dy), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (40, 40, 40), 2)
+
+
+def _donate(request, cfg, real_vision):
+    from conftest import FakeClock
+
+    device = FakeDevice(lambda d: request.screen.copy(), request.tap)
+    clock = FakeClock()
+    game = Game(device, real_vision, sleep=clock.sleep, clock=clock, reference_height=920)
+    return D.donate_open_window(game, cfg)
+
+
+def test_fills_a_request_main_first_then_biggest_that_fits(real_vision):
+    request = _Request(space=10)
+    cfg = ClanConfig(donate=True, donate_main=["Super Barbarian"], donate_fill=True)
+    given = _donate(request, cfg, real_vision)
+    # 10 space: two Super Barbarians (5 each) fill it; nothing else fits after.
+    assert request.given == ["Super Barbarian", "Super Barbarian"] and given == 2 and request.space == 0
+
+
+def test_fill_uses_the_biggest_troop_that_still_fits(real_vision):
+    request = _Request(space=13)
+    cfg = ClanConfig(donate=True, donate_main=["Wizard"], donate_fill=True)
+    _donate(request, cfg, real_vision)
+    # Wizard (4) x3 = 12, then the 1 space left goes to the biggest that fits: a 1-space troop.
+    assert request.given[:3] == ["Wizard"] * 3 and request.space == 0
+    assert BY_NAME[request.given[3]].housing == 1
+
+
+
+def test_older_settings_files_keep_their_donate_choice(tmp_path):
+    from farmbot.config import load_config
+
+    path = tmp_path / "farmbot.toml"
+    path.write_text('[clan]\ndonate = true\ndonate_troop = "yeti"\ndonate_siege = "battle_blimp"\n'
+                    'donate_spell = "Rage Spell"\n', encoding="utf-8")
+    cfg = load_config(path)
+    assert cfg.clan.donate_main == ["Yeti"] and cfg.clan.donate_siege == ["Battle Blimp"]
+    assert cfg.clan.donate_spells == ["Rage Spell"]
+    path.write_text('[clan]\ndonate_main = ["Giant", "Wall Wrecker"]\n', encoding="utf-8")  # 0.3.0: one list
+    cfg = load_config(path)
+    assert cfg.clan.donate_main == ["Giant"] and cfg.clan.donate_siege == ["Wall Wrecker"]
+    assert slug("P.E.K.K.A") == "pekka" and isinstance(Config().clan.donate_main, list)
+
+
+def test_a_window_lower_down_with_spells_in_colour(real_vision):
+    # Another account's window, opened from a request near the bottom of the
+    # chat: it sits lower, found by its title. Its spells are in colour.
+    from conftest import FakeClock
+
+    screen = fixture("donate_low.webp")
+    game = Game(FakeDevice(lambda d: screen), real_vision, sleep=FakeClock().sleep, reference_height=920)
+    game.refresh()
+    dy = D._title_dy(game)
+    assert dy is not None and dy > 50
+    troops = D.read_cards(screen, D.TROOP_ROWS, _pictures(), dy)
+    assert [c.name for c in troops][:4] == ["Super Barbarian", "Archer", "Giant", "Goblin"]
+    spells = D.read_cards(screen, D.SPELL_ROWS, _pictures(), dy)
+    assert [c.name for c in spells] == ["Lightning Spell", "Healing Spell", "Rage Spell", "Jump Spell", "Freeze Spell",
+                                        "Clone Spell", "Invisibility Spell"] and all(c.available for c in spells)
+    assert not D.pays_with_gems(screen, troops + spells)
+
+
+def test_ice_hound_is_told_from_super_witch():
+    # Both cost 900 dark elixir and take 40 space, side by side in the window.
+    from conftest import FakeClock
+
+    screen = fixture("donate_icehound.webp")
+    game = Game(FakeDevice(lambda d: screen), D_vision(), sleep=FakeClock().sleep, reference_height=920)
+    game.refresh()
+    names = [c.name for c in D.read_cards(screen, D.TROOP_ROWS, _pictures(), D._title_dy(game))]
+    assert names[:5] == ["Super Valkyrie", "Golem", "Super Witch", "Ice Hound", "Super Bowler"]
+
+
+def D_vision():
+    from farmbot.vision import TemplateLibrary, Vision
+
+    return Vision(TemplateLibrary(REPO_TEMPLATES), default_threshold=0.85)
+
+
+def test_a_request_naming_its_units_is_given_from_the_screen_it_opens_on(real_vision):
+    # The units asked for lead the row in colour (the rest is grey): tapped
+    # where they are, without scrolling the row.
+    screen = fixture("donate_asked.png").copy()
+    taps = []
+    swipes = []
+    dy = real_vision.find(screen, T.DONATE_WINDOW).y - D.TITLE_Y
+    device = FakeDevice(lambda d: screen.copy(), lambda x, y: (taps.append((x, y)), count(screen, len(taps), dy)))
+    device.swipe = lambda *args: swipes.append(args)
+    from conftest import FakeClock
+    clock = FakeClock()
+    game = Game(device, real_vision, sleep=clock.sleep, clock=clock, reference_height=920)
+    assert D._give(game, D.TROOP_ROWS, [], True, _pictures(), 1) == 1
+    assert len(taps) == 1 and 464 <= taps[0][0] <= 464 + 92  # the Balloon at the front
+    assert swipes == []
+
+
+def test_the_castle_is_told_from_the_room_in_the_requests_bubble(real_vision):
+    font = real_vision.font(D.ROOM_FONT)
+    for name, button, room in (("donate_asked.png", (391, 779), (55, 3, 2)),
+                               ("donate_asked.png", (391, 445), (50, 3, 1)),
+                               ("donate_low.webp", (391, 783), (45, 3, 1)),
+                               ("donate_icehound.webp", (391, 783), (45, 3, 1))):
+        screen = fixture(name)
+        assert tuple(D.read_room(screen, font, button, kind) for kind in ("troops", "spells", "siege")) == room
+
+
+def test_with_no_main_troops_the_castle_levels_preset_is_given(real_vision):
+    request = _Request(space=10)
+    chat = request.screen.copy()  # its bubble: 35/45 troops, 3/3 spells, 1/1 siege: a level 10 castle
+    cfg = ClanConfig(donate=True, donate_fill=True, donate_presets={"10": ["1 Wizard", "2 Archer"], "9": ["2 Goblin"]})
+    from conftest import FakeClock
+
+    device = FakeDevice(lambda d: request.screen.copy(), request.tap)
+    clock = FakeClock()
+    game = Game(device, real_vision, sleep=clock.sleep, clock=clock, reference_height=920)
+    D.donate_open_window(game, cfg, chat, (391, 519))
+    # As many of each as the preset says, then the room left (4) topped up with the biggest that fits.
+    assert request.given[:3] == ["Wizard", "Archer", "Archer"] and request.space == 0
+    assert request.given[3] == "Wizard"
+
+
+def test_without_filling_a_preset_gives_only_what_it_lists(real_vision):
+    request = _Request(space=10)
+    chat = request.screen.copy()  # a level 10 castle
+    cfg = ClanConfig(donate=True, donate_fill=False, donate_presets={"10": ["1 Wizard", "2 Archer"]})
+    from conftest import FakeClock
+
+    device = FakeDevice(lambda d: request.screen.copy(), request.tap)
+    clock = FakeClock()
+    game = Game(device, real_vision, sleep=clock.sleep, clock=clock, reference_height=920)
+    assert D.donate_open_window(game, cfg, chat, (391, 519)) == 3
+    assert request.given == ["Wizard", "Archer", "Archer"] and request.space == 4
+
+
+def _donate_from_chat(request, cfg, real_vision):
+    from conftest import FakeClock
+
+    chat = request.screen.copy()  # its bubble: a level 10 castle
+    device = FakeDevice(lambda d: request.screen.copy(), request.tap)
+    clock = FakeClock()
+    game = Game(device, real_vision, sleep=clock.sleep, clock=clock, reference_height=920)
+    return D.donate_open_window(game, cfg, chat, (391, 519))
+
+
+def test_the_same_army_goes_to_every_request_with_its_counts(real_vision):
+    # "Same to everyone": the army, counts and all, whatever the castle's level; the level's preset isn't used.
+    request = _Request(space=10)
+    cfg = ClanConfig(donate=True, donate_fill=False, donate_by="same", donate_army=["1 Wizard", "Archer"],
+                     donate_presets={"10": ["2 Goblin"]})
+    assert _donate_from_chat(request, cfg, real_vision) == 7
+    assert request.given == ["Wizard"] + ["Archer"] * 6 and request.space == 0
+
+
+def test_by_level_the_old_lists_are_left_alone(real_vision):
+    # "By Clan Castle level": the level's preset, even with main troops still in the file from before.
+    request = _Request(space=10)
+    cfg = ClanConfig(donate=True, donate_fill=False, donate_by="level", donate_main=["Giant"],
+                     donate_presets={"10": ["1 Wizard", "2 Archer"]})
+    assert _donate_from_chat(request, cfg, real_vision) == 3
+    assert request.given == ["Wizard", "Archer", "Archer"]
+
+
+def test_an_old_settings_file_with_a_unit_limit_still_loads(tmp_path):
+    path = tmp_path / "farmbot.toml"
+    path.write_text("[clan]" + chr(10) + "max_donations_per_request = 15" + chr(10), encoding="utf-8")
+    from farmbot.config import load_config
+
+    assert not hasattr(load_config(path).clan, "max_donations_per_request")
+
+
+def test_a_name_alone_in_the_preset_gives_as_many_as_fit_in_its_order(real_vision):
+    request = _Request(space=13)
+    chat = request.screen.copy()  # a level 10 castle
+    cfg = ClanConfig(donate=True, donate_fill=False, donate_presets={"10": ["Super Wizard", "Wizard", "Archer"]})
+    from conftest import FakeClock
+
+    device = FakeDevice(lambda d: request.screen.copy(), request.tap)
+    clock = FakeClock()
+    game = Game(device, real_vision, sleep=clock.sleep, clock=clock, reference_height=920)
+    D.donate_open_window(game, cfg, chat, (391, 519))
+    # The Super Wizard (10) first; then no Wizard (4) fits the 3 left, so Archers fill it.
+    assert request.given == ["Super Wizard", "Archer", "Archer", "Archer"] and request.space == 0
+
+
+def test_a_bubble_that_cant_be_read_is_kept_to_learn_from(real_vision, tmp_path, monkeypatch):
+    from conftest import FakeClock
+
+    monkeypatch.setattr(D, "ROOM_SCREENS", tmp_path / "room")
+    clock = FakeClock()
+    game = Game(FakeDevice(lambda d: fixture("donate_0.webp")), real_vision, sleep=clock.sleep, clock=clock,
+                reference_height=920)
+    assert D.read_castle(game, np.zeros((920, 1177, 3), np.uint8), (391, 519)) is None
+    assert len(list((tmp_path / "room").glob("*.png"))) == 1
+
+
+def test_ldplayers_brighter_room_text_is_read(real_vision):
+    # At the usual cut its edges join the "0" and "/" of "0/50" (a level 11 castle).
+    font = real_vision.font(D.ROOM_FONT)
+    screen = fixture("ld_request_room.png")
+    assert tuple(D.read_room(screen, font, (391, 779), kind) for kind in ("troops", "spells", "siege")) == (50, 3, 1)
+
+
+def test_a_request_naming_a_spell_gets_it_too(real_vision):
+    # Minion, Rocket Balloon, Super Dragon and 3 Earthquake asked for: only
+    # those are in colour, so the spell is filled as the troops are.
+    screen = fixture("ld_donate_named_spell.png")
+    pictures = _pictures()
+    dy = real_vision.find(screen, T.DONATE_WINDOW).y - D.TITLE_Y
+    troops, spells = D.read_cards(screen, D.TROOP_ROWS, pictures, dy), D.read_cards(screen, D.SPELL_ROWS, pictures, dy)
+    assert D.names_units(troops, spells)
+    assert D.choose(spells, [], True).name == "Earthquake Spell"
+    # A request that names nothing has every card you can give in colour.
+    low = fixture("donate_low.webp")
+    dy = real_vision.find(low, T.DONATE_WINDOW).y - D.TITLE_Y
+    assert not D.names_units(D.read_cards(low, D.TROOP_ROWS, pictures, dy), D.read_cards(low, D.SPELL_ROWS, pictures, dy))

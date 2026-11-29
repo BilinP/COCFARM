@@ -156,6 +156,14 @@ def main() -> int:
     shutil.copy(ROOT / "farmbot.example.toml", APP / "farmbot.example.toml")
     add_licenses(APP)
     (APP / "START HERE.txt").write_text(START_HERE, encoding="utf-8")
+    # The tests are for developers (and their screenshots private): never in the download.
+    # (COCFARM's own files only: the libraries in _internal may carry tests of their own.)
+    ours = [APP / "tests", *APP.glob("*.py"), *(APP / "_internal" / "farmbot").rglob("*"), *(APP / "templates").rglob("*")]
+    tests = [p for p in ours if p.exists() and (p.name in ("tests", "conftest.py") or p.name.startswith("test_"))]
+    if tests:
+        print(f"error: test files in the build: {', '.join(str(p.relative_to(APP)) for p in tests[:5])}",
+              file=sys.stderr)
+        return 1
     archive = make_zip(APP, DIST / f"{NAME}-windows.zip")
     print(f"built {APP} and {archive}")
     return 0
