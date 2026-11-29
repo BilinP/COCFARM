@@ -21,6 +21,7 @@ import io
 import json
 import logging
 import queue
+import sys
 import threading
 import time
 from datetime import datetime
@@ -176,6 +177,34 @@ def retint() -> None:
         except RuntimeError:  # deleted with its window
             pass
     _TINTED[:] = alive
+
+
+_BRUSHES: dict[int, int] = {}  # colour -> its Windows brush (kept: the window class holds it)
+
+
+def fill_behind(window: QWidget) -> None:
+    """Windows fills the strip a window grows by, while its edge is dragged,
+    with the window class's brush (white) until Qt paints there. Make that
+    the window's own background colour, so a resize never flashes white."""
+    if sys.platform != "win32":
+        return
+    import ctypes
+
+    colour = window._normalBackgroundColor() if hasattr(window, "_normalBackgroundColor") else window.palette().window().color()
+    ref = colour.red() | colour.green() << 8 | colour.blue() << 16  # (a COLORREF: 0x00BBGGRR)
+    try:
+        user32, gdi32 = ctypes.windll.user32, ctypes.windll.gdi32
+        if ref not in _BRUSHES:
+            gdi32.CreateSolidBrush.restype = ctypes.c_void_p
+            _BRUSHES[ref] = gdi32.CreateSolidBrush(ref)
+        user32.SetClassLongPtrW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
+        user32.SetClassLongPtrW(int(window.winId()), -10, _BRUSHES[ref])  # GCLP_HBRBACKGROUND
+        # Windows 11 fills what isn't painted yet light, unless told the window is dark (as Discord does).
+        dark = ctypes.c_int(int(isDarkTheme()))
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(int(window.winId())), 20,  # DWMWA_USE_IMMERSIVE_DARK_MODE
+                                                   ctypes.byref(dark), ctypes.sizeof(dark))
+    except (AttributeError, OSError) as exc:
+        log.debug("Couldn't set the window's background brush: %s", exc)
 
 
 _setting_theme = False  # inside _apply_theme's setTheme, which restyles everything once it's done
@@ -2863,6 +2892,7 @@ class FarmbotWindow(FluentWindow):
         # Windows 11's see-through Mica background is drawn again at every step
         # of a resize, which makes dragging the window's edge stutter.
         self.setMicaEffectEnabled(False)
+        fill_behind(self)  # (and no white strip while it grows)
         self.farm, self.hub = farm, hub
         self.children: dict[int, FarmbotWindow] = {}  # the hub's: the other farms' windows
         self._closing = False
@@ -7757,6 +7787,7 @@ class FarmbotWindow(FluentWindow):
     def _theme_changed(self) -> None:
         """Recolour everything coloured by hand for the theme now showing."""
         _sync_accent()
+        fill_behind(self)
         retint()
         if hasattr(self, "big_state"):
             self._show_status(self.status_now)
