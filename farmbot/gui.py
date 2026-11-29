@@ -2674,9 +2674,10 @@ class FarmsPage(Page):
         self.maximum.setPlaceholderText(f"0–{instances.MOST}")
         self.maximum.setText(str(self.hub.farm_queue.limit))
         self.maximum.textChanged.connect(self._limit_changed)
-        self.limit_card = Card(FIF.COMMAND_PROMPT, "Most BlueStacks farms open at once",
+        self.limit_card = Card(FIF.COMMAND_PROMPT, "Most emulators open at once",
                                "Saves memory: the other farms queue, and take turns after rounds and during "
-                               "breaks. Only farms whose emulator COCFARM opens. 0: no limit.",
+                               "breaks. BlueStacks, LDPlayer and MuMu count together. Only farms whose "
+                               "emulator COCFARM opens. 0: no limit.",
                                self.maximum, _muted(BodyLabel("0 = no limit")))
         self.add(self.limit_card)
         self.rows: dict[int, FarmRow] = {}
@@ -7385,9 +7386,9 @@ class FarmbotWindow(FluentWindow):
                      "only farm 1 closes COCFARM" if self.farm != 1 or self.separate
                      else "Open the emulator automatically is off")
 
-        # The limit on open BlueStacks farms: only ones whose emulator COCFARM opens (and so can close).
+        # The limit on open emulators, any mix of them: only ones COCFARM opens (and so can close).
         farms = ((self.hub or self).farm_queue
-                 if device_cfg.mode == "bluestacks" and device_cfg.launch_emulator else None)
+                 if device_cfg.mode in EMULATORS and device_cfg.launch_emulator else None)
         holding = False  # a slot: this farm's emulator is (or may be) open
 
         def say_paused() -> None:  # (what Stop waits to hear before switching the farm off)

@@ -1,4 +1,4 @@
-"""The limit on open BlueStacks farms: the queue, the bot's hand-off hook,
+"""The limit on open emulators (BlueStacks, LDPlayer and MuMu together): the queue, the bot's hand-off hook,
 and the farm worker with stand-in emulators (nothing native is started)."""
 import queue
 import threading
@@ -232,11 +232,24 @@ def test_no_limit_leaves_the_emulator_open_as_before(world):
     assert world.opened == ["instance-1"] and not world.closed
 
 
+def test_mixed_emulators_share_the_limit(world):
+    hub = SimpleNamespace(farm_queue=instances.FarmQueue(2))
+    modes = ["bluestacks", "ldplayer", "mumu", "mumu"]
+    threads = [worker(world, n, hub, mode=mode) for n, mode in enumerate(modes, 1)]
+    eventually(lambda: len(hub.farm_queue.waiting) == 2 and len(world.open) == 2)
+    world.gate.set()
+    for t in threads:
+        t.join(5)
+        assert not t.is_alive()
+    assert world.most == 2 and not world.open
+    assert sorted(set(world.opened)) == [f"instance-{n}" for n in range(1, 5)]
+
+
 def test_farms_the_limit_cant_close_are_not_queued(world):
     hub = SimpleNamespace(farm_queue=instances.FarmQueue(1))
     world.gate.set()
     a = worker(world, 1, hub, launch=False)  # an emulator you open yourself
-    b = worker(world, 2, hub, mode="ldplayer")
+    b = worker(world, 2, hub, mode="manual")  # a phone or emulator by its ADB address
     a.join(3), b.join(3)
     assert not world.closed and not hub.farm_queue.active
 

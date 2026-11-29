@@ -106,7 +106,7 @@ def pick(n: int, on: bool = True, root: Path | None = None) -> None:
 
 
 def active_limit(root: Path | None = None) -> int:
-    """The most BlueStacks farms open at once (0: no limit). This PC's
+    """The most emulators open at once, of any kind (0: no limit). This PC's
     setting, kept beside the farms rather than in an account's settings."""
     try:
         value = json.loads(((root or ROOT) / FOLDER / "limit.json").read_text(encoding="utf-8"))
@@ -122,7 +122,7 @@ def save_active_limit(value: int, root: Path | None = None) -> None:
 
 
 class FarmQueue:
-    """Turns for one COCFARM window's BlueStacks farms. A farm holds a slot
+    """Turns for one COCFARM window's emulator farms (any mix). A farm holds a slot
     from opening its emulator until it closes it again; with ``limit`` slots
     taken, the others wait in line, first come first served (a paused one
     lets the next go first). A limit of 0 lets every farm in at once."""
