@@ -112,10 +112,14 @@ class Bot:
         on_village: Callable[[str | None, townhall.Village], None] | None = None,
         village_path: Callable[[str | None], object] | None = None,
         schedule_wake: Callable[[datetime], bool] | None = None,
+        hand_off: Callable[[float], bool] | None = None,
     ):
         self.game = game
         game.habits = config.human.active()
         self.config = config
+        # A capped farm's turn (gui._run_bot): hand_off(0) after a round, hand_off(seconds) for a long wait.
+        # True: it closed the emulator, waited, and is back with a fresh device.
+        self._hand_off = hand_off
         self.timings = Timings()  # what the human-like habits add to a round: typical numbers
         home = getattr(config, "home", None)
         # The game's village export (what the account has unlocked), kept
@@ -336,6 +340,12 @@ class Bot:
         end = self.game.clock() + seconds
         while not self.pause_event.is_set() and self.game.clock() < end:
             self.game.wait(min(1.0, end - self.game.clock()), exact=True)
+
+    def _wait_offline(self, seconds: float) -> None:
+        """A long wait with the game closed: a capped farm closes its emulator
+        meanwhile, so another farm gets a turn."""
+        if self._hand_off is None or not self._hand_off(seconds):
+            self._rest(seconds)
 
     def _rest_after_round(self, seconds: float) -> None:
         """The rest between rounds: a little longer some times than others
@@ -583,7 +593,7 @@ class Bot:
         self.status(f"Taking a break: {minutes} min")
         self._since_break, self._break_due = 0, None
         self._go_offline("a break")
-        self._rest(minutes * 60)
+        self._wait_offline(minutes * 60)
         self._closed_for = None
         self._fresh_at = self.game.clock()  # rested
 
@@ -1592,7 +1602,7 @@ class Bot:
         except DeviceError as stop:
             log.info("Couldn't close the game: %s", stop)
         self._left_selected = self._left_zoomed_in = False  # (the game opens afresh)
-        self._rest((back - now).total_seconds())
+        self._wait_offline((back - now).total_seconds())
         self.checkpoint()
         self._read_village_again()  # is it done? (and the new Town Hall's level)
         return True
@@ -1797,7 +1807,7 @@ class Bot:
                                f"farm paused. It carries on at {back:%a %H:%M}, once the next upgrade is done.",
                                "on_stopped", "info")
         self.status(f"Every builder busy: paused until the next upgrade at {back:%a %H:%M}")
-        self._rest(max((back - now).total_seconds(), 0))
+        self._wait_offline(max((back - now).total_seconds(), 0))
         self.checkpoint()
         return True
 
@@ -2332,7 +2342,7 @@ class Bot:
                     self.game.habits = self.config.human.active()
                     self._go_offline(reason.split(" (")[0].split(" at ")[0])
                     self._fresh_at = None  # fresh when it plays again
-                    self._rest(IDLE_WAIT)
+                    self._wait_offline(IDLE_WAIT)
                     continue
                 attacked = False
                 builder_extra = self.config.bot.mode == "auto" and self.playing() == "builder"
@@ -2350,6 +2360,8 @@ class Bot:
                         self._extra_fails["builder"] = 0
                     if self.storage_full or self.left_until is not None:
                         break
+                    if self._hand_off is not None and not (limit and self.attacks >= limit):
+                        self._hand_off(0)  # a farm waiting for an emulator slot gets its turn
                 except Stopped:
                     raise
                 except search.GameRefreshed as exc:  # the game reloaded itself for new content: search again

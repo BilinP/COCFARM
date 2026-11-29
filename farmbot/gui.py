@@ -2668,6 +2668,17 @@ class FarmsPage(Page):
         self.all_button.clicked.connect(self._start_or_stop_all)
         head.addWidget(self.all_button)
         self.add(top)
+        self.maximum = LineEdit()  # (a text field, as number() explains)
+        self.maximum.setFixedWidth(110)
+        self.maximum.setAlignment(Qt.AlignRight)
+        self.maximum.setPlaceholderText(f"0–{instances.MOST}")
+        self.maximum.setText(str(self.hub.farm_queue.limit))
+        self.maximum.textChanged.connect(self._limit_changed)
+        self.limit_card = Card(FIF.COMMAND_PROMPT, "Most BlueStacks farms open at once",
+                               "Saves memory: the other farms queue, and take turns after rounds and during "
+                               "breaks. Only farms whose emulator COCFARM opens. 0: no limit.",
+                               self.maximum, _muted(BodyLabel("0 = no limit")))
+        self.add(self.limit_card)
         self.rows: dict[int, FarmRow] = {}
         self.spares: list[SpareRow] = []
         self.accounts = AccountsPanel(self.hub, self)  # the farms, by account
@@ -2709,6 +2720,18 @@ class FarmsPage(Page):
         self._show_all()
         self._fill_choices(numbers)
         self.accounts.refresh()
+
+    def _limit_changed(self, text: str) -> None:
+        value = int(text) if text.isdecimal() and len(text) <= 2 else -1
+        if not 0 <= value <= instances.MOST:
+            self.limit_card.show_error(f"A whole number from 0 to {instances.MOST} (0: no limit)")
+            return
+        self.limit_card.show_error(None)
+        try:
+            instances.save_active_limit(value)
+        except OSError as exc:
+            log.warning("Couldn't save the farm limit: %s", exc)
+        self.hub.farm_queue.set_limit(value)
 
     def _fill_choices(self, numbers: list[int]) -> None:
         """The instances no farm plays yet (a row each, after the farms), and
@@ -2757,6 +2780,12 @@ class FarmsPage(Page):
                                 "needs about 2 CPU cores and 4 GB of memory.")
 
     def refresh(self) -> None:
+        limit = str(self.hub.farm_queue.limit)
+        if not self.maximum.hasFocus() and self.maximum.text() != limit:  # (set in another farm's window)
+            self.maximum.blockSignals(True)
+            self.maximum.setText(limit)
+            self.maximum.blockSignals(False)
+            self.limit_card.show_error(None)
         if list(self.rows) != instances.numbers():
             self.rebuild()
             return
@@ -2786,8 +2815,9 @@ class FarmsPage(Page):
 
     def _show_all(self) -> None:
         on, picked = len(self.farming()), len([n for n in self.picked if n in self.rows])
+        queued = len(self.hub.farm_queue.waiting)
         if on:
-            self.summary.setText(f"{on} farm{'s' * (on != 1)} farming")
+            self.summary.setText(f"{on} farm{'s' * (on != 1)} farming" + (f" · {queued} queued" if queued else ""))
         else:
             self.summary.setText(f"{picked} of {len(self.rows)} farms picked" if len(self.rows) > 1 else "")
         self.all_button.setText("Stop" if on else "Start")
@@ -2854,6 +2884,7 @@ class FarmbotWindow(FluentWindow):
         self.config_path = Path(config_path)
         if farm == 1:  # the other farms' folders are beside its file
             instances.ROOT = self.config_path.resolve().parent
+        self.farm_queue = hub.farm_queue if hub is not None else instances.FarmQueue(instances.active_limit())
         if farm == 1 and not self.config_path.exists():
             self._offer_carry()  # (a new folder: maybe your farms are in the one you used before)
         # A new install (nothing of an earlier COCFARM here) gets the onboarding; an update never does.
@@ -7330,7 +7361,7 @@ class FarmbotWindow(FluentWindow):
 
     def _run_bot(self, stop_event: threading.Event) -> None:
         from farmbot.bot import Bot
-        from farmbot.bluestacks import open_device_retrying, restart_emulator
+        from farmbot.bluestacks import close_emulator, open_device_retrying, restart_emulator
         from farmbot.game import Game
         from farmbot.vision import TemplateLibrary, Vision
 
@@ -7354,7 +7385,58 @@ class FarmbotWindow(FluentWindow):
                      "only farm 1 closes COCFARM" if self.farm != 1 or self.separate
                      else "Open the emulator automatically is off")
 
+        # The limit on open BlueStacks farms: only ones whose emulator COCFARM opens (and so can close).
+        farms = ((self.hub or self).farm_queue
+                 if device_cfg.mode == "bluestacks" and device_cfg.launch_emulator else None)
+        holding = False  # a slot: this farm's emulator is (or may be) open
+
+        def say_paused() -> None:  # (what Stop waits to hear before switching the farm off)
+            self.events.put(("status", "Paused by you: press Resume to carry on"))
+
+        def take_turn() -> None:
+            nonlocal holding
+            if farms is None or holding:
+                return
+            if not farms.acquire(self.farm, stop_event, self.pause_event,
+                                 lambda: self.events.put(("status", "Queued: waiting for a free emulator slot")),
+                                 say_paused):
+                raise Stopped()
+            holding = True
+
+        def end_turn() -> None:
+            """Close the emulator and free the slot (kept if it couldn't be closed)."""
+            nonlocal holding
+            if holding:
+                close_emulator(self.config.device, only_instance=True)
+                holding = False
+                farms.release(self.farm)
+
+        def hand_off(bot, seconds: float) -> bool:
+            if farms is None or not farms.limit or not holding or (not seconds and not farms.should_yield(self.farm)):
+                return False
+            log.info("Closing the emulator to give another farm a turn")
+            if not seconds:
+                self.events.put(("status", "Queued: giving another farm a turn"))
+            end_turn()
+            end, paused = time.monotonic() + seconds, False
+            while time.monotonic() < end or bot.pause_reason():  # (outside playing hours: closed till then)
+                if self.pause_event.is_set() and not paused:
+                    say_paused()
+                paused = self.pause_event.is_set()
+                if stop_event.wait(1.0):
+                    raise Stopped()
+            take_turn()
+            self.events.put(("status", "Connecting to the device…"))
+            bot.game.device = open_device_retrying(self.config.device)
+            bot.game.screen = None
+            bot._left_selected = bot._left_zoomed_in = False  # (the game opens afresh)
+            bot._fresh_at = None
+            bot._check_display()
+            bot.ensure_game_running()
+            return True
+
         def attempt() -> None:
+            take_turn()
             self.events.put(("status", "Connecting to the device…"))
             device = open_device_retrying(self.config.device)
             instances.connected.add(self.farm)
@@ -7375,7 +7457,8 @@ class FarmbotWindow(FluentWindow):
                       pause_event=self.pause_event,
                       reopen_device=(lambda: restart_emulator(self.config.device))
                       if self.config.device.mode in EMULATORS else None,
-                      schedule_wake=wakeup.schedule if wakes else None)
+                      schedule_wake=wakeup.schedule if wakes else None,
+                      hand_off=lambda seconds: hand_off(bot, seconds))
             bot.run()
             if bot.left_until is not None:
                 self.events.put(("left", bot.left_until))
@@ -7400,12 +7483,15 @@ class FarmbotWindow(FluentWindow):
                     if wait is None:
                         self.events.put(("error", str(exc)))
                         break
+                    if holding and farms.limit:  # (a queued farm can play while this one waits)
+                        try:
+                            end_turn()
+                        except Exception as close:  # noqa: BLE001 - kept its slot: it tries again with it
+                            log.info("Couldn't close the emulator: %s", close)
                     if not self._wait_to_restart(stop_event, wait, exc):
                         break
                     restarts.append(time.monotonic())
                     log.warning("Starting the farm again (%d of %d)", len(restarts), RESTARTS_MOST)
-                    from farmbot.bluestacks import close_emulator
-
                     device_cfg = self.config.device
                     if device_cfg.mode in EMULATORS and device_cfg.launch_emulator:  # (else it's yours)
                         try:
@@ -7420,6 +7506,13 @@ class FarmbotWindow(FluentWindow):
             diag.traceback_to_file(log, exc, "bot stopped")
             self.events.put(("error", str(exc)))
         finally:
+            if holding and farms.limit:  # its emulator closes, so a queued farm can open its own
+                try:
+                    end_turn()
+                except Exception as exc:  # noqa: BLE001 - the slot is freed anyway: this farm is done
+                    log.warning("Couldn't close the emulator: %s", exc)
+            if holding:
+                farms.release(self.farm)
             instances.active.pop(self.farm, None)
             instances.connected.discard(self.farm)
             instances.hooks.pop(self.farm, None)

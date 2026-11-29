@@ -105,6 +105,81 @@ def pick(n: int, on: bool = True, root: Path | None = None) -> None:
     path.write_text(json.dumps(sorted(now)), encoding="utf-8")
 
 
+def active_limit(root: Path | None = None) -> int:
+    """The most BlueStacks farms open at once (0: no limit). This PC's
+    setting, kept beside the farms rather than in an account's settings."""
+    try:
+        value = json.loads(((root or ROOT) / FOLDER / "limit.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    return value if type(value) is int and 0 <= value <= MOST else 0
+
+
+def save_active_limit(value: int, root: Path | None = None) -> None:
+    path = (root or ROOT) / FOLDER / "limit.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value), encoding="utf-8")
+
+
+class FarmQueue:
+    """Turns for one COCFARM window's BlueStacks farms. A farm holds a slot
+    from opening its emulator until it closes it again; with ``limit`` slots
+    taken, the others wait in line, first come first served (a paused one
+    lets the next go first). A limit of 0 lets every farm in at once."""
+
+    def __init__(self, limit: int = 0):
+        self.limit = limit
+        self.active: set[int] = set()
+        self.waiting: list[int] = []
+        self._paused: dict[int, threading.Event] = {}
+        self._turns = threading.Condition()
+
+    def set_limit(self, value: int) -> None:
+        with self._turns:
+            self.limit = value  # (lowered: the farms open now finish their round first)
+            self._turns.notify_all()
+
+    def acquire(self, n: int, stopped: threading.Event, paused: threading.Event,
+                on_wait: Callable[[], None] | None = None, on_pause: Callable[[], None] | None = None) -> bool:
+        """Wait for a slot; False if Stop was pressed meanwhile. ``on_wait`` and
+        ``on_pause`` hear when it starts waiting, or is paused, while in line."""
+        said = None
+        with self._turns:
+            if n in self.active:
+                return True
+            self.waiting.append(n)
+            self._paused[n] = paused
+            try:
+                while not stopped.is_set():
+                    ready = [f for f in self.waiting if not self._paused[f].is_set()]
+                    if ready[:1] == [n] and (not self.limit or len(self.active) < self.limit):
+                        self.active.add(n)
+                        return True
+                    now = "paused" if paused.is_set() else "waiting"
+                    if now != said:  # ("Paused by you" lets Stop switch a queued farm off)
+                        said = now
+                        tell = on_pause if now == "paused" else on_wait
+                        if tell is not None:
+                            tell()
+                    self._turns.wait(0.5)  # (also notices Pause and Resume)
+                return False
+            finally:
+                self.waiting.remove(n)
+                del self._paused[n]
+                self._turns.notify_all()
+
+    def should_yield(self, n: int) -> bool:
+        """After a round: another (unpaused) farm waits for a slot, or the limit was lowered."""
+        with self._turns:
+            ready = any(not self._paused[f].is_set() for f in self.waiting)
+            return bool(self.limit and n in self.active and (ready or len(self.active) > self.limit))
+
+    def release(self, n: int) -> None:
+        with self._turns:
+            self.active.discard(n)
+            self._turns.notify_all()
+
+
 def device_of(n: int, root: Path | None = None) -> DeviceConfig:
     return load_config(config_path(n, root)).device
 

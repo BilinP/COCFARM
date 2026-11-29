@@ -496,8 +496,9 @@ def mute(device: Device) -> None:
         log.info("Couldn't mute the emulator: %s", exc)
 
 
-def close_emulator(cfg: DeviceConfig, sleep: Callable[[float], None] = time.sleep) -> None:
-    """Close the configured emulator (it is started again by ``open_device``)."""
+def close_emulator(cfg: DeviceConfig, sleep: Callable[[float], None] = time.sleep, only_instance: bool = False) -> None:
+    """Close the configured emulator (it is started again by ``open_device``).
+    ``only_instance``: never every BlueStacks window, even if its instance isn't found."""
     if cfg.mode == "ldplayer":
         from farmbot import ldplayer
 
@@ -510,6 +511,8 @@ def close_emulator(cfg: DeviceConfig, sleep: Callable[[float], None] = time.slee
         install = find_install()
         instance = install.instance(cfg.bluestacks_instance) if install else None
         log.warning("Closing BlueStacks to start it again")
+        if instance is None and only_instance:
+            raise DeviceError(f"Couldn't find the BlueStacks instance {cfg.bluestacks_instance!r} to close")
         if instance is None:
             stop_player(sleep)
         else:  # just this instance: other COCFARM windows may be playing the others
