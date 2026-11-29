@@ -9,9 +9,9 @@
 Android emulator (BlueStacks, LDPlayer or MuMu Player): it attacks, collects your loot and
 looks after your village, in **both the home village and the builder base**.
 
-[![windows-exe](https://github.com/BilinP/COCFARM/actions/workflows/windows-exe.yml/badge.svg)](https://github.com/BilinP/COCFARM/actions/workflows/windows-exe.yml)
+[![windows-exe](https://github.com/BilinP/COCFARM/actions/workflows/windows-exe.yml/badge.svg)](https://github.com/BilinP/COCFARM/actions/workflows/windows-exe.yml) [![Discord](https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/sfnU8dwEvR)
 
-**[⬇ Download the latest release](https://github.com/BilinP/COCFARM/releases/latest)** · [All releases](https://github.com/BilinP/COCFARM/releases)
+**[⬇ Download the latest release](https://github.com/BilinP/COCFARM/releases/latest)** · [All releases](https://github.com/BilinP/COCFARM/releases) · **[💬 Join the Discord](https://discord.gg/sfnU8dwEvR)**
 
 > [!WARNING]
 > **Using this bot can get your Clash of Clans account banned.** Botting breaks

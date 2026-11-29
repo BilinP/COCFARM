@@ -63,6 +63,7 @@ log = logging.getLogger(__name__)
 
 APP_NAME = "COCFARM"
 ASSETS = Path(__file__).parent / "assets"
+DISCORD_URL = "https://discord.gg/sfnU8dwEvR"  # the COCFARM Discord server
 LOGO = ASSETS / "cocfarm.png"
 ICON_TOOLS = getattr(FIF, "DEVELOPER_TOOLS", FIF.SETTING)
 ICON_SCREEN = getattr(FIF, "FIT_PAGE", FIF.ZOOM)
@@ -3010,6 +3011,10 @@ class FarmbotWindow(FluentWindow):
         self.pages["Farms"] = self.farms_page
         self._page_order.append("Farms")
         self._add_page(self._advanced(), FIF.SETTING, "Advanced", NavigationItemPosition.BOTTOM)
+        # The COCFARM Discord server: help, news and other farmers. Opens in the browser.
+        self.navigationInterface.addItem("discord", Glyph.DISCORD, "Discord", onClick=self._open_discord,
+                                         selectable=False, position=NavigationItemPosition.BOTTOM,
+                                         tooltip="Join the COCFARM Discord")
         # This farm's account; a click opens the Farms page: every farm and every account.
         self.profile_nav = NavigationAvatarWidget("")
         self.navigationInterface.addWidget("profile", self.profile_nav, lambda: self.show_page("Farms"),
@@ -3125,6 +3130,11 @@ class FarmbotWindow(FluentWindow):
         for w in (self.state_chip, self.status_label, self.save_label, self.start_button, self.stop_button):
             layout.addWidget(w)
         self.titleBar.hBoxLayout.insertWidget(3, bar, 0, Qt.AlignVCenter)
+
+    def _open_discord(self) -> None:
+        import webbrowser
+
+        webbrowser.open(DISCORD_URL)
 
     def _add_page(self, page: QWidget, icon, text: str, position=NavigationItemPosition.TOP,
                   key: str | None = None) -> None:
