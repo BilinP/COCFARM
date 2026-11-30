@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from farmbot.human import HABITS
-from farmbot.config import RESOURCES, SIDES, Config, unreachable_minimums, unreachable_note
+from farmbot.config import RANGES, RESOURCES, SIDES, Config, unreachable_minimums, unreachable_note
 
 SIDE_LABELS = {"nw": "Top-left (NW)", "ne": "Top-right (NE)", "sw": "Bottom-left (SW)", "se": "Bottom-right (SE)"}
 
@@ -31,6 +31,9 @@ FIELDS = [
     Field("search.min_dark", "amount"),
     Field("search.match_any", "bool"),
     Field("search.max_searches", "int", 1, 1000),
+    Field("search.lower_after", "int", 0, 1000),
+    Field("search.lower_by", "percent", 1, 50),
+    Field("search.min_loot_reach", "percent", 0, 95),
     Field("search.sound_on_match", "bool"),
     Field("search.min_own_gold_share", "percent", 0, 100),
     Field("search.maintain_only", "bool"),
@@ -42,6 +45,7 @@ FIELDS = [
     Field("attack.wave_speed", "int", 1, 9),
     Field("attack.spell_placement", "text"),
     Field("attack.spells", "text"),
+    Field("attack.unit_roles", "bool"),
     Field("attack.spell_spot", "text"),
     Field("attack.quakes_per_spot", "int", 1, 20),
     Field("attack.quake_aim", "text"),
@@ -68,6 +72,7 @@ FIELDS = [
     Field("war.enabled", "bool"),
     Field("war.target", "text"),
     Field("war.max_stars", "int", 0, 3),
+    Field("war.strategy", "text"),
     Field("redline.enabled", "bool"),
     Field("zone.enabled", "bool"),
     # Army & village
@@ -77,12 +82,19 @@ FIELDS = [
     Field("bot.collect_dark", "bool"),
     Field("bot.collect_ice", "bool"),
     Field("bot.collect_every", "int", 1, 100),
+    Field("bot.collect_minutes_min", "int", 0, 1440),
+    Field("bot.collect_minutes_max", "int", 0, 1440),
+    Field("bot.collect_on_start", "bool"),
+    Field("bot.collect_after_break", "bool"),
     Field("bot.collect_loot_cart", "bool"),
     Field("bot.clear_gravestones", "bool"),
     Field("bot.use_snacks", "bool"),
     Field("bot.collect_treasury", "bool"),
     Field("bot.read_village", "bool"),
     Field("bot.stop_when_full", "resources"),
+    Field("bot.stop_at_gold", "amount"),
+    Field("bot.stop_at_elixir", "amount"),
+    Field("bot.stop_at_dark", "amount"),
     Field("bot.mode", "text"),
     Field("bot.theme", "text"),
     Field("bot.check_updates", "bool"),
@@ -124,6 +136,7 @@ FIELDS = [
     Field("walls.keep_gold", "percent", 0, 100),
     Field("walls.keep_elixir", "percent", 0, 100),
     Field("walls.only_when_full", "bool"),
+    Field("walls.save_minutes", "int", 0, 1440),
     Field("upgrade.enabled", "bool"),
     Field("upgrade.order", "order"),
     Field("upgrade.pets", "bool"),
@@ -133,6 +146,7 @@ FIELDS = [
     Field("upgrade.first", "text"),
     Field("upgrade.only", "buildings"),
     Field("upgrade.research_only", "research"),
+    Field("upgrade.plans", "plans"),
     Field("upgrade.equipment", "bool"),
     Field("upgrade.equipment_only", "equipment"),
     Field("upgrade.start_gold", "amount"),
@@ -156,11 +170,15 @@ FIELDS = [
     Field("storage.builder_read", "bool"),
     # Clan
     Field("clan.donate", "bool"),
-    Field("clan.donate_main", "units"),
-    Field("clan.donate_siege", "units"),
-    Field("clan.donate_spells", "units"),
+    Field("clan.donate_every_min", "int", 0, 240),
+    Field("clan.donate_every_max", "int", 0, 240),
+    Field("clan.idle_actions", "bool"),
+    # (clan.donate_main, _siege and _spells: from before "What to give", read once to carry
+    # over into donate_by and donate_army; see donation_setup.)
     Field("clan.donate_fill", "bool"),
     Field("clan.donate_presets", "presets"),
+    Field("clan.donate_by", "text"),
+    Field("clan.donate_army", "army"),
     Field("clan.request_troops", "bool"),
     Field("clan.empty_castle", "bool"),
     Field("capital.raid", "bool"),
@@ -185,15 +203,28 @@ FIELDS = [
     Field("schedule.daily_attacks_min", "int", 0, 1000),
     Field("schedule.daily_attacks_max", "int", 0, 1000),
     Field("schedule.breaks", "bool"),
+    Field("schedule.break_by", "text"),
     Field("schedule.break_every_min", "int", 1, 500),
     Field("schedule.break_every_max", "int", 1, 500),
+    Field("schedule.break_play_min", "int", 1, 1440),
+    Field("schedule.break_play_max", "int", 1, 1440),
     Field("schedule.break_minutes_min", "int", 1, 600),
     Field("schedule.break_minutes_max", "int", 1, 600),
     Field("schedule.day_off_every", "int", 0, 60),
     # Like a person
     Field("human.enabled", "bool"),
     *(Field(f"human.{h.key}", "bool") for h in HABITS),
+    Field("web.enabled", "bool"),
+    Field("web.port", "int", 1024, 65535),
+    Field("web.lan", "bool"),
+    Field("ai.enabled", "bool"),
+    Field("ai.ollama_url", "text"),
+    Field("ai.model", "text"),
+    Field("ai.suggest_every", "int", 0, 1000),
     Field("notify.discord_webhook", "text"),
+    Field("notify.telegram_token", "text"),
+    Field("notify.telegram_chat_id", "text"),
+    Field("notify.desktop", "bool"),
     Field("notify.on_storage_full", "bool"),
     Field("notify.on_stopped", "bool"),
     Field("notify.on_emulator_restart", "bool"),
@@ -202,6 +233,7 @@ FIELDS = [
     Field("notify.progress_every", "int", 0, 1000),
     Field("notify.on_critical_error", "bool"),
     Field("notify.on_deploy_failed", "bool"),
+    Field("notify.on_upgrade_done", "bool"),
     Field("notify.alert_cooldown_minutes", "int", 0, 1440),
     # Device
     Field("device.mode", "text"),
@@ -248,14 +280,18 @@ def _set(config: Config, path: str, value: Any) -> None:
 
 def _display(field: Field, value: Any) -> Any:
     if field.kind == "amount":
-        if field.path.startswith(("storage.", "upgrade.start_")) and not value:
-            return ""  # not known yet; for upgrades, once full
+        if field.path.startswith(("storage.", "upgrade.start_", "bot.stop_at_")) and not value:
+            return ""  # not known yet; for upgrades, once full; no target
         return f"{value:,}"
     if field.kind in ("sides", "resources", "hours", "units", "order", "buildings", "research",
-                      "equipment"):
+                      "equipment", "army"):
         return list(value)
     if field.kind == "presets":  # {"13": ["1 Ice Golem", ...]} → {"13": "1 Ice Golem, ..."}
         return {level: ", ".join(entries) for level, entries in value.items()}
+    if field.kind == "plans":  # (upgrade plans by Town Hall level: as kept)
+        from farmbot.thplans import clean
+
+        return clean(value)
     if field.kind == "float":
         return f"{value:g}"
     if field.kind == "percent":  # stored as a share, shown as 0-100
@@ -267,13 +303,51 @@ def _display(field: Field, value: Any) -> Any:
 
 def form_values(config: Config) -> dict[str, Any]:
     """Current config as the values the window shows."""
-    return {f.path: _display(f, _get(config, f.path)) for f in FIELDS}
+    values = {f.path: _display(f, _get(config, f.path)) for f in FIELDS}
+    by, army, presets = donation_setup(config.clan)
+    values.update({"clan.donate_by": by, "clan.donate_army": army,
+                   "clan.donate_presets": _display(BY_PATH["clan.donate_presets"], presets)})
+    return values
+
+
+def donation_setup(clan: Any) -> tuple[str, list[str], dict[str, list[str]]]:
+    """What to donate as the window shows it: ``(donate_by, donate_army,
+    donate_presets)``. A file from before donate_by carries over: picked main
+    troops become the army given to everyone (with the picked siege machines
+    and spells after them); without them, each level's preset, with the
+    picked spells and siege machines in place of the preset's own."""
+    if clan.donate_by in ("same", "level"):
+        return clan.donate_by, list(clan.donate_army), clan.donate_presets
+    from farmbot.castle import CASTLES, parse_entry
+    from farmbot.units import BY_NAME
+
+    if clan.donate_main:
+        return "same", list(dict.fromkeys([*clan.donate_main, *clan.donate_siege, *clan.donate_spells])), \
+            clan.donate_presets
+
+    def kind(entry: str) -> str | None:
+        parsed = parse_entry(entry)
+        return BY_NAME[parsed[0]].kind if parsed and parsed[0] in BY_NAME else None
+
+    rooms = {str(c.level): c for c in CASTLES}
+    presets = {}
+    for level, entries in clan.donate_presets.items():
+        entries = list(entries)
+        castle = rooms.get(str(level))
+        for picked, unit_kind, room in ((clan.donate_siege, "siege", castle and castle.siege),
+                                        (clan.donate_spells, "spell", castle and castle.spells)):
+            if picked:
+                entries = [e for e in entries if kind(e) != unit_kind] + (list(picked) if room else [])
+        presets[str(level)] = entries
+    return "level", list(clan.donate_army), presets
 
 
 def _parse(field: Field, raw: Any) -> Any:
     if field.kind == "bool":
         return bool(raw)
     if field.kind == "text":
+        if field.path == "clan.donate_by" and str(raw).strip() not in ("", "same", "level"):
+            raise ValueError("pick Same to everyone or By Clan Castle level")
         return str(raw).strip()
     if field.kind == "amount":
         return parse_amount(raw)
@@ -294,6 +368,21 @@ def _parse(field: Field, raw: Any) -> Any:
         from farmbot.tasks.row_names import PICKS
 
         return [name for name in dict.fromkeys(raw) if name in PICKS[field.kind]]  # first to last
+    if field.kind == "army":  # ["1 Super Wizard", "Dragon"]: first to last
+        from farmbot.castle import parse_entry
+
+        entries = [str(e).strip() for e in raw if str(e).strip()]
+        unknown = [e for e in entries if parse_entry(e) is None]
+        if unknown:
+            raise ValueError(f"no unit called '{unknown[0]}'")
+        return entries
+    if field.kind == "plans":
+        from farmbot.tasks.row_names import PICKS
+        from farmbot.thplans import clean
+
+        return {level: {"only": [n for n in plan["only"] if n in PICKS["buildings"]],
+                        "research_only": [n for n in plan["research_only"] if n in PICKS["research"]]}
+                for level, plan in clean(raw).items()}
     if field.kind == "presets":
         from farmbot.castle import parse_entry
 
@@ -340,12 +429,9 @@ def validate(form: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
     if values.get("schedule.daily_attacks_max") and \
             values.get("schedule.daily_attacks_min", 0) > values["schedule.daily_attacks_max"]:
         errors["schedule.daily_attacks_max"] = "must be at least the 'from' number (0 to 0 = no limit)"
-    for low, high in (("schedule.break_every_min", "schedule.break_every_max"),
-                      ("schedule.break_minutes_min", "schedule.break_minutes_max")):
-        if values.get(low, 0) > values.get(high, 10**9):
-            errors[high] = "must be at least the 'from' number"
-    if values.get("builder.cart_every_min", 0) > values.get("builder.cart_every_max", 10**9):
-        errors["builder.cart_every_max"] = "must be at least the 'from' number"
+    for pair in RANGES:
+        if values.get(f"{pair}_min", 0) > values.get(f"{pair}_max", 10**9):
+            errors[f"{pair}_max"] = "must be at least the 'from' number"
     if values.get("bot.mode") == "auto" and not values.get("bot.stop_when_full", ["gold"]):
         errors["bot.stop_when_full"] = "pick the storages that make Auto switch to the other village"
     if values.get("schedule.enabled") and not values.get("schedule.active_hours", [1]):

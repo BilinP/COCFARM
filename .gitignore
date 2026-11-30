@@ -53,3 +53,19 @@ templates/redact/
 gui-changes.md
 gui-layout.md
 inv.json
+
+# Daily copies of the settings files, made before they change: kept locally
+backups/
+
+# Attack setups saved under a name (Home village → Attacking): kept locally
+attack_setups.json
+
+# Files COCFARM writes while it runs (crash traces, the game version seen,
+# star bonus battles, the first-run tour): this PC's, never shared
+crash.log
+game_version.json
+star_battles.csv
+onboarding.json
+
+# Claude Code's local notes and worktrees (account names, full repo copies)
+.claude/

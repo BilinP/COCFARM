@@ -43,6 +43,7 @@ SUPER_TROOPS = "Activating super troops"
 CAPITAL = "Clan Capital raids"
 CLAN_GAMES = "Clan Games"
 STAR_PLANS = "War and ranked attacks planned by army and base"
+UNIT_ROLES = "Troops and spells by role"
 WAR = "Clan war attacks"
 APPRENTICE = "Putting the Builder's Apprentice to work"
 LAB_ASSISTANT = "Putting the Lab Assistant to work"
@@ -79,6 +80,11 @@ PICTURES: list[Picture] = [
             "card: its lower half, below the \"xN\" count and above the level; one picture per troop. "
             "With a ground army, the heroes and siege go in first in war and ranked attacks, to open the "
             "way.", STAR_PLANS, folder=True),
+    Picture(T.UNIT_CARDS, "Troop and spell cards", "Troop bar during a battle: the picture on a troop's or "
+            "spell's card, below the \"xN\" count and above the level (the whole card's picture), saved under the "
+            "unit's name (giant, wall_breaker, rage_spell, healing_spell...). Tanks go first, Wall Breakers in "
+            "groups, ranged troops last; Rage goes with the troops, a Heal, Freeze or Poison later.",
+            UNIT_ROLES, folder=True),
     Picture(T.LURE_CARDS, "Lure troop card", "Troop bar during a battle: the picture of a cheap troop's card "
             "(a Barbarian, say). In war and ranked attacks one goes in first, by the Clan Castle, to pull out "
             "its troops.", STAR_PLANS, folder=True),

@@ -479,6 +479,7 @@ ABS_MT_POSITION_X, ABS_MT_POSITION_Y = 0x35, 0x36
 BTN_TOUCH = 0x14A
 TAPS_FILE = "/data/local/tmp/farmbot_taps"
 PINCH_FILE = "/data/local/tmp/farmbot_pinch"
+DROPPED = ("not found", "offline", "closed")  # adb's errors when the connection dropped (reconnect, retry)
 DRAG_FILE = "/data/local/tmp/farmbot_drag"
 RELEASE_FILE = "/data/local/tmp/farmbot_release"
 PINCH_STEPS = 12
@@ -516,7 +517,7 @@ class AdbDevice:
         except DeviceError as exc:
             # The connection dropped (the emulator restarting its network, or an
             # adb server started afresh still finding it): reconnect once and retry.
-            if not any(s in str(exc) for s in ("not found", "offline", "closed")):
+            if not any(s in str(exc) for s in DROPPED):
                 raise
             log.info("Lost the connection to %s; reconnecting", self.serial)
             time.sleep(1 if ":" in self.serial else 3)  # an emulator-NNNN serial is found again by itself
@@ -664,8 +665,14 @@ class AdbDevice:
                 self._write_taps(points, touch, pause)
                 return
             except DeviceError as exc:
-                log.info("Writing taps to the touchscreen failed (%s); using input tap", exc)
-                self._fast_taps = False
+                # A dropped connection (30 Nov: once, in a battle's first wave) is passing: this burst
+                # goes by input tap, the next is written again. Until then every later deploy of the
+                # session went by input tap, three times slower.
+                passing = any(s in str(exc) for s in DROPPED)
+                log.info("Writing taps to the touchscreen failed (%s); using input tap%s", exc,
+                         " for these taps" if passing else "")
+                if not passing:
+                    self._fast_taps = False
         gaps = _gaps(pause, len(points))
         for i in range(0, len(points), INPUT_TAPS_PER_SHELL):
             chunk = range(i, min(i + INPUT_TAPS_PER_SHELL, len(points)))
@@ -733,7 +740,7 @@ class AdbDevice:
         try:
             _server_push(self._port, self.serial, data, remote)
         except DeviceError as exc:
-            if not any(s in str(exc) for s in ("not found", "offline", "closed")):
+            if not any(s in str(exc) for s in DROPPED):
                 raise
             log.info("Lost the connection to %s; reconnecting", self.serial)
             time.sleep(1 if ":" in self.serial else 3)

@@ -22,6 +22,36 @@ def test_after_a_chest_the_village_ends_it_at_once(make_game):
     assert device.taps == []
 
 
+def _no_chest_shows(game, monkeypatch):
+    has = game.has
+    monkeypatch.setattr(game, "has", lambda name: name in (T.CONTINUE, T.EVENT_CHEST) or has(name))
+    monkeypatch.setattr(village, "chest_room", lambda g, refresh=False: (g.refresh(), None)[1])
+
+
+def test_no_chest_is_waited_for_once_the_village_is_back(make_game, monkeypatch):
+    # After Return Home the village shows: no chest is coming (one comes before the village).
+    def screens(device):
+        screen = blank_screen()
+        draw_button(screen, "buttons/battle", 100, 600)
+        return screen
+
+    game, device = make_game(screens)
+    _no_chest_shows(game, monkeypatch)
+    start = game.clock()
+    assert village.open_event_chests(game) == 0
+    assert game.clock() - start < 1.0
+    assert device.taps == []
+
+
+def test_a_chest_is_still_waited_for_before_the_village(make_game, monkeypatch):
+    # Still loading (no village yet): looked for a few seconds as before.
+    game, device = make_game(lambda d: blank_screen())
+    _no_chest_shows(game, monkeypatch)
+    start = game.clock()
+    assert village.open_event_chests(game) == 0
+    assert game.clock() - start >= 4
+
+
 def test_after_a_chest_each_reward_continue_is_pressed(make_game, monkeypatch):
     # Two more rewards, each with its own Continue, then the village.
     game, _ = make_game(lambda d: blank_screen())

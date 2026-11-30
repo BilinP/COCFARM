@@ -319,6 +319,7 @@ class T:
     ROCKET_SPEAR = "cards/rocket_spear"  # the Rocket Spear over the Royal Champion's card, once she's down
     AIR_CARDS = "cards/air"  # air troops' card pictures (one per troop): the army is an air army
     GROUND_CARDS = "cards/ground"  # ground troops' card pictures: the army is a ground army
+    UNIT_CARDS = "cards/units"  # each troop's and spell's card picture, by name: troops and spells by role
     LURE_CARDS = "cards/lure"  # a cheap troop's card picture: one goes in first to pull out the Clan Castle
     AIR_DEFENSE = "buildings/air_defense"  # an enemy Air Defense, battle view zoomed out (a few turns per level)
     CLAN_CASTLE = "buildings/clan_castle"  # an enemy Clan Castle, battle view zoomed out (one per level)

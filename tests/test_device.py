@@ -286,6 +286,29 @@ def test_a_tap_burst_that_fails_to_write_keeps_the_pinch():
     assert device.zoom_out() and "> /dev/input/event4" in runner.calls[-1][1]
 
 
+def test_a_dropped_connection_falls_back_for_that_burst_only():
+    # 30 Nov: the connection dropped once in a battle's first wave; every
+    # later deploy of the session went by input tap, three times slower.
+    runner = FakeRunner()
+    device = AdbDevice("127.0.0.1:5555", "adb", runner)
+    device._size = (860, 672)
+    real = runner.__call__
+    drops = {"left": 2}  # (the push, and its retry after reconnecting)
+
+    def dropping(cmd):
+        if cmd[3] == "push" and drops["left"]:
+            drops["left"] -= 1
+            raise DeviceError("adb failed: closed by the adb server")
+        return real(cmd)
+
+    device._run = dropping
+    device.connect = lambda afresh=False: None
+    device.tap_many([(10, 20)])
+    assert runner.calls[-1] == ["shell", "input tap 10 20"]
+    device.tap_many([(30, 40)])
+    assert "while" in runner.calls[-1][1]  # (written to the touchscreen again)
+
+
 def test_no_fast_taps_to_switch_off_without_a_touchscreen():
     device = AdbDevice("127.0.0.1:5555", "adb", FakeRunner(getevent=""))
     device._size = (860, 672)

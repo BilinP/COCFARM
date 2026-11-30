@@ -85,7 +85,8 @@ def open_event_chests(game: Game, limit: int = 3) -> int:
         while found is None:
             found = chest_room(game, refresh=True)
             if found is None:
-                if game.clock() >= deadline:
+                # The village back: a chest comes before it, never after it.
+                if game.clock() >= deadline or game.find(T.BATTLE):
                     break
                 game.wait(0.5)
         if found is None:

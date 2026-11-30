@@ -215,7 +215,7 @@ def read_text(image: np.ndarray, zoom: float) -> list[tuple[Rect, str]] | None:
     return lines
 
 
-def _light_text(image: np.ndarray) -> np.ndarray:
+def light_text(image: np.ndarray) -> np.ndarray:
     """Just the white and pale letters, black on white: how the OCR reads
     the names on a busy map best."""
     hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
@@ -287,7 +287,7 @@ def war_text(screen: np.ndarray) -> list[Rect] | None:
     raised = cv2.cvtColor(cv2.createCLAHE(clipLimit=6, tileGridSize=(16, 16)).apply(gray), cv2.COLOR_GRAY2BGR)
     with ThreadPoolExecutor(3) as pool:  # (each takes most of a second: side by side)
         reads = [pool.submit(read_lines, image, zoom)
-                 for image, zoom in ((screen, 2), (_light_text(screen), 3), (raised, 2))]
+                 for image, zoom in ((screen, 2), (light_text(screen), 3), (raised, 2))]
         reads = [r.result() for r in reads]
     if all(r is None for r in reads):
         return None

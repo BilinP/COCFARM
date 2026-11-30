@@ -362,8 +362,10 @@ def donate(game: Game, cfg: ClanConfig, close: bool = True) -> int:
     if missing:
         log.warning("Cannot donate; missing pictures: %s", ", ".join(missing))
         return 0
-    if (not cfg.donate_main and not cfg.donate_siege and not cfg.donate_spells and not cfg.donate_fill
-            and not any(cfg.donate_presets.values())):
+    lists = {"same": [cfg.donate_army], "level": []}.get(cfg.donate_by, [cfg.donate_main, cfg.donate_siege,
+                                                                       cfg.donate_spells])
+    presets = cfg.donate_by != "same" and any(cfg.donate_presets.values())
+    if not any(lists) and not cfg.donate_fill and not presets:
         return 0
     if not _open_chat(game):
         return 0

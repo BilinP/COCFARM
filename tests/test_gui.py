@@ -469,31 +469,35 @@ MAPPING = {
     "Dashboard": ["bot.mode", "bot.auto_first"],
     "Home village/bases": ["search.min_gold", "search.min_elixir", "search.min_dark", "search.match_any",
                            "search.sound_on_match", "search.min_own_gold_share",
-                           "search.maintain_only", "search.max_searches"],
+                           "search.maintain_only", "search.max_searches",
+                           "search.lower_after", "search.lower_by", "search.min_loot_reach"],
     "Home village/attacking": ["attack.sides", "attack.placement", "attack.waves", "attack.troop_speed", "attack.wave_speed",
                                "attack.speed_up", "attack.league_bonus", "attack.league_bonus_damage", "attack.star_bonus",
                                "attack.end_when_no_loot", "attack.no_loot_seconds",
                                "attack.end_at_loot_share", "redline.enabled", "zone.enabled"],
-    "Home village/army": ["attack.spell_placement", "attack.spells", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel", "attack.spell_spot", "attack.use_siege",
+    "Home village/army": ["attack.spell_placement", "attack.spells", "attack.unit_roles", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel", "attack.spell_spot", "attack.use_siege",
                           "attack.super_troops", "attack.hero_abilities", "attack.hero_ability_delay",
                           "attack.ability_health", "attack.ability_max_wait", "attack.hero_walk",
                           "attack.walk_time", "attack.walk_invisibility_health", "attack.walk_fox",
                           "attack.walk_spear_early"],
     "Home village/village": ["bot.collect_resources", "bot.collect_gold", "bot.collect_elixir", "bot.collect_dark", "bot.collect_ice", "bot.collect_every",
+                             "bot.collect_minutes_min", "bot.collect_minutes_max", "bot.collect_on_start",
+                             "bot.collect_after_break",
                              "bot.collect_loot_cart", "bot.clear_gravestones", "bot.use_snacks", "bot.collect_treasury", "bot.read_village", "storage.gold", "storage.elixir", "storage.dark",
                              "storage.read"],
     "Home village/upgrades": ["walls.enabled", "walls.use", "walls.keep_gold", "walls.keep_elixir",
-                              "walls.only_when_full", "upgrade.enabled", "upgrade.order", "upgrade.pets", "upgrade.heroes",
-                              "upgrade.lab", "upgrade.buildings", "upgrade.first", "upgrade.only", "upgrade.research_only",
+                              "walls.only_when_full", "walls.save_minutes", "upgrade.enabled", "upgrade.order", "upgrade.pets", "upgrade.heroes",
+                              "upgrade.lab", "upgrade.buildings", "upgrade.first", "upgrade.only", "upgrade.research_only", "upgrade.plans",
                               "upgrade.equipment", "upgrade.equipment_only", "upgrade.pause_when_idle",
                               "upgrade.start_gold",
                               "upgrade.start_elixir", "upgrade.start_dark", "upgrade.new_buildings",
                               "upgrade.town_hall", "upgrade.wait_for_town_hall", "upgrade.wake_up", "upgrade.apprentice", "upgrade.lab_assistant", "upgrade.builders"],
-    "Home village/clan": ["clan.donate", "clan.donate_by", "clan.donate_army", "clan.donate_presets", "clan.donate_fill",
+    "Home village/clan": ["clan.donate", "clan.donate_every_min", "clan.donate_every_max", "clan.idle_actions",
+                          "clan.donate_by", "clan.donate_army", "clan.donate_presets", "clan.donate_fill",
                           "clan.request_troops", "clan.request_every_minutes", "clan.empty_castle",
                           "clan_games.enabled", "clan_games.goal", "clan_games.trade_in", "clan_games.clear_out", "clan_games.stuck_after", "clan_games.fight_on",
                           "clan_games.rewards"],
-    "Wars & raids/wars": ["war.enabled", "war.target", "war.max_stars"],
+    "Wars & raids/wars": ["war.enabled", "war.target", "war.max_stars", "war.strategy"],
     "Wars & raids/ranked": ["ranked.enabled"],
     "Wars & raids/raids": ["capital.raid", "capital.miner_heal_at", "capital.fortress_heal_at", "capital.district_order", "capital.late_heal", "capital.heal_lead", "capital.spells_near_drop", "capital.lightning_near_drop"],
     "Builder base/attacking": ["builder.corner", "builder.use_hero", "builder.troop_delay", "builder.troop_speed", "builder.first_hero",
@@ -506,9 +510,11 @@ MAPPING = {
     "Builder base/upgrades": ["builder.walls", "builder.walls_use", "builder.walls_keep_gold", "builder.walls_keep_elixir",
                               "builder.upgrade", "builder.upgrade_order", "builder.upgrade_heroes", "builder.upgrade_lab",
                               "builder.upgrade_buildings", "builder.upgrade_first", "builder.upgrade_builders"],
-    "When to play": ["schedule.enabled", "schedule.active_hours", "schedule.breaks", "schedule.break_every_min",
-                     "schedule.break_every_max", "schedule.break_minutes_min", "schedule.break_minutes_max",
-                     "schedule.day_off_every", "bot.stop_when_full", "schedule.daily_attacks_min",
+    "When to play": ["schedule.enabled", "schedule.active_hours", "schedule.breaks", "schedule.break_by",
+                     "schedule.break_every_min", "schedule.break_every_max", "schedule.break_play_min",
+                     "schedule.break_play_max", "schedule.break_minutes_min", "schedule.break_minutes_max",
+                     "schedule.day_off_every", "bot.stop_when_full", "bot.stop_at_gold", "bot.stop_at_elixir",
+                     "bot.stop_at_dark", "schedule.daily_attacks_min",
                      "schedule.daily_attacks_max"],
     "Like a person/person": ["human.enabled"],
     "Like a person/touch": ["human.tap_spread", "human.tap_hold", "human.waits", "human.swipes",
@@ -517,10 +523,13 @@ MAPPING = {
                                   "human.distracted", "human.browse"],
     "Like a person/battle": ["human.battle_rhythm", "human.look_at_bases", "human.result_pause", "human.end_spread",
                                  "human.scout_look", "human.near_misses", "human.few_sides", "human.hold_deploy"],
-    "Advanced/alerts": ["notify.discord_webhook", "notify.on_storage_full", "notify.on_stopped",
+    "Advanced/alerts": ["notify.discord_webhook", "notify.telegram_token", "notify.telegram_chat_id",
+                        "notify.desktop", "notify.on_storage_full", "notify.on_stopped",
                         "notify.on_emulator_restart", "notify.daily_summary", "notify.on_raids", "notify.progress_every",
-                        "notify.on_critical_error", "notify.on_deploy_failed", "notify.alert_cooldown_minutes"],
-    "Advanced/app": ["bot.theme", "bot.check_updates"],
+                        "notify.on_critical_error", "notify.on_deploy_failed", "notify.on_upgrade_done",
+                        "notify.alert_cooldown_minutes"],
+    "Advanced/app": ["bot.theme", "bot.check_updates", "web.enabled", "web.port", "web.lan"],
+    "Advanced/report": ["ai.enabled", "ai.ollama_url", "ai.model", "ai.suggest_every"],
     "Advanced/settings": ["device.mode", "device.bluestacks_instance", "device.launch_emulator", "device.enable_adb", "device.mute",
                           "device.ldplayer", "device.ldplayer_index", "device.mumu_index", "device.serial",
                           "device.adb_path"],
@@ -2276,5 +2285,82 @@ def test_a_switched_off_kind_greys_out_its_picks_card(app, tmp_path):
             window.bindings["upgrade.enabled"].set(True)
             window._changed()
             assert card.isEnabled(), path
+    finally:
+        window.close()
+
+
+def test_upgrade_plans_by_town_hall_level(app, tmp_path):
+    from farmbot.config import ensure_config, load_config, save_config
+    from farmbot.form import validate
+    from farmbot.gui import FarmbotWindow
+
+    path = tmp_path / "farmbot.toml"
+    ensure_config(path)
+    config = load_config(path)
+    config.upgrade.enabled = True
+    config.upgrade.plans = {"12": {"only": ["Cannon"], "research_only": []}}
+    save_config(config, path)
+    window = FarmbotWindow(str(path))
+    try:
+        window.show()
+        window.show_page("Home village", "upgrades")
+        _pump(app)
+        card = window.cards["upgrade.plans"]
+        assert "TH 12: Cannon" in card.help_text
+        level, keep, remove = card.controls
+        level.setCurrentIndex(13 - 1)
+        window.bindings["upgrade.only"].set(["Eagle Artillery", "Scattershot"])
+        window.bindings["upgrade.research_only"].set(["Electro Dragon"])
+        keep.click()
+        assert "TH 13: Eagle Artillery, Scattershot; research: Electro Dragon" in card.help_text
+        level.setCurrentIndex(12 - 1)
+        assert remove.isEnabled()
+        remove.click()
+        values, errors = validate(window.collect())
+        assert not errors and values["upgrade.plans"] == {
+            "13": {"only": ["Eagle Artillery", "Scattershot"], "research_only": ["Electro Dragon"]}}
+        config.upgrade.plans = values["upgrade.plans"]
+        save_config(config, path)
+        assert load_config(path).upgrade.plans["13"]["only"] == ["Eagle Artillery", "Scattershot"]
+    finally:
+        window.close()
+
+
+def test_settings_changed_in_words_are_previewed_then_applied(app, tmp_path):
+    from farmbot.aicommand import Proposal
+    from farmbot.config import ensure_config
+    from farmbot.gui import FarmbotWindow
+
+    path = tmp_path / "farmbot.toml"
+    ensure_config(path)
+    window = FarmbotWindow(str(path))
+    try:
+        window.show()
+        window.build_all_pages()
+        window.show_page("Advanced", "report")
+        _pump(app)
+        offered = {s.path: s for s in window.ai_settings()}
+        assert "search.min_gold" in offered and "attack.placement" in offered
+        assert offered["attack.placement"].choices["layout"] == "By the base"
+        assert not any(p.startswith(("notify.", "device.", "ai.")) for p in offered)
+        assert offered["schedule.active_hours"].needs == "schedule.enabled"
+        window._show_ai_proposal(Proposal({"search.min_gold": "600,000", "schedule.active_hours": [18, 19]},
+                                          "Raised the gold"), "")
+        shown = window.ai_proposal.text()
+        assert "At least this much gold: 300,000 → 600,000" in shown and "Raised the gold" in shown
+        assert "no effect while" in shown  # (the schedule is off)
+        assert window.ai_proposal_row.isVisibleTo(window)
+        window.ai_apply.click()
+        assert window.bindings["search.min_gold"].get() == "600,000"
+        assert window.bindings["schedule.active_hours"].get() == [18, 19]
+        assert "Applied 2 changes" in window.ai_proposal.text()
+        window._show_ai_proposal(Proposal({"schedule.break_every_min": "400"}), "")  # (above its "to" number)
+        window.ai_apply.click()
+        assert window.ai_proposal.text().startswith("✗ Not applied")
+        assert window.bindings["schedule.break_every_min"].get() != "400"
+        window._show_ai_proposal(Proposal({"schedule.enabled": True, "schedule.active_hours": [20]}), "")
+        assert "no effect" not in window.ai_proposal.text() and "Off → On" in window.ai_proposal.text()
+        window._show_ai_proposal(None, "Ollama isn't answering")
+        assert "Ollama isn't answering" in window.ai_proposal.text()
     finally:
         window.close()

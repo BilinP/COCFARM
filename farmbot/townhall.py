@@ -122,6 +122,11 @@ class Village:
     counts: dict[int, int] = field(default_factory=dict)
     # The home village's troops, siege machines, spells, heroes and hero equipment: the game's id -> level.
     levels: dict[int, int] = field(default_factory=dict)
+    # Each building's and trap's copies by level: the game's id -> ((level, how many), ...), highest first.
+    copies: dict[int, tuple[tuple[int, int], ...]] = field(default_factory=dict)
+    # The building and trap copies under way: the game's id -> ((the level it's going up from, when it
+    # ends), ...).
+    rising: dict[int, tuple[tuple[int, int], ...]] = field(default_factory=dict)
 
     @property
     def upgrading(self) -> frozenset[int]:
@@ -163,6 +168,8 @@ def parse(text: str | None) -> Village | None:
     finishing: dict[int, tuple[int, ...]] = {}
     helping: dict[int, int] = {}
     counts: dict[int, int] = {}
+    by_level: dict[int, dict[int, int]] = {}
+    rising: dict[int, tuple[tuple[int, int], ...]] = {}
     when = stamp if isinstance(stamp, int) else 0
     helpers = {h["data"]: (int(h.get("lvl", 0) or 0), int(h.get("helper_cooldown", 0) or 0))
                for h in (data.get("helpers") if isinstance(data.get("helpers"), list) else ())
@@ -173,6 +180,9 @@ def parse(text: str | None) -> Village | None:
                 continue
             if key in ("buildings", "traps"):
                 counts[item["data"]] = counts.get(item["data"], 0) + int(item.get("cnt", 1) or 1)
+                at = by_level.setdefault(item["data"], {})
+                lvl = int(item.get("lvl", 0) or 0)
+                at[lvl] = at.get(lvl, 0) + int(item.get("cnt", 1) or 1)
             if isinstance(item.get("timer"), int) and item["timer"] > 0:
                 end: float = when + item["timer"]
                 level, cooldown = helpers.get(HELPED_BY.get(key, 0), (0, 0))
@@ -180,6 +190,8 @@ def parse(text: str | None) -> Village | None:
                     end = helped_end(when, item["timer"], level, cooldown)
                     helping[HELPED_BY[key]] = item["data"]
                 finishing[item["data"]] = (*finishing.get(item["data"], ()), int(end))
+                if key in ("buildings", "traps"):
+                    rising[item["data"]] = (*rising.get(item["data"], ()), (int(item.get("lvl", 0) or 0), int(end)))
     levels: dict[int, int] = {}
     for key in LEVEL_LISTS:
         for item in data.get(key) if isinstance(data.get(key), list) else ():
@@ -192,6 +204,7 @@ def parse(text: str | None) -> Village | None:
                 builder_finishing[slot] = (*builder_finishing.get(slot, ()), when + item["timer"])
     return Village(hall, buildings, heroes=count("heroes"), pets=count("pets"),
                    finishing={k: tuple(sorted(v)) for k, v in finishing.items()}, counts=counts, levels=levels,
+                   copies={k: tuple(sorted(v.items(), reverse=True)) for k, v in by_level.items()}, rising=rising,
                    builder_finishing={k: tuple(sorted(v)) for k, v in builder_finishing.items()},
                    helpers={k: v for k, v in helpers.items() if v[0] > 0}, helping=helping,
                    builder_heroes=count("heroes2") if isinstance(data.get("heroes2"), list) else -1,

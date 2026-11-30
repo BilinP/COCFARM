@@ -25,8 +25,10 @@ log = logging.getLogger(__name__)
 
 KINDS = ("buildings", "research")
 # The export's names for what each list holds (their ids -> names).
-_NAMES = {"buildings": {**gamedata.BUILDINGS, **gamedata.TRAPS, **gamedata.HEROES},
-          "research": {**gamedata.TROOPS, **gamedata.SPELLS}}
+# What a builder works on, and what the laboratory does: game ids to names.
+BUILDER_JOBS = {**gamedata.BUILDINGS, **gamedata.TRAPS, **gamedata.HEROES}
+RESEARCH = {**gamedata.TROOPS, **gamedata.SPELLS}
+_NAMES = {"buildings": BUILDER_JOBS, "research": RESEARCH}
 
 
 @dataclass

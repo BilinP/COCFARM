@@ -204,6 +204,30 @@ def test_the_round_upgrades_with_a_storage_at_its_amount(make_game, monkeypatch)
     assert spent == [{"gold"}]
 
 
+def test_upgrades_and_walls_off_spend_nothing_even_with_full_storages(make_game, monkeypatch):
+    # The master switches win over everything under them: equipment, wake-up
+    # and start amounts set, storages full, and still nothing is paid for.
+    from conftest import blank_screen
+    from farmbot.tasks import village
+
+    game, _ = make_game(lambda d: blank_screen())
+    cfg = Config()
+    cfg.upgrade.enabled = cfg.walls.enabled = False
+    cfg.upgrade.equipment = cfg.upgrade.wake_up = True
+    cfg.upgrade.start_gold = 1
+    cfg.storage.set("home", {"gold": 1_000_000, "elixir": 1_000_000, "dark": 10_000})
+    bot = Bot(game, cfg)
+    bot.read_resources = lambda *a, **k: Loot(1_000_000, 1_000_000, 10_000)
+    spent = []
+    monkeypatch.setattr(upgrade, "upgrade", lambda *a, **k: spent.append("upgrade") or 0)
+    monkeypatch.setattr(village, "upgrade_walls", lambda *a, **k: spent.append("walls") or 0)
+    bot._upgrades()
+    assert spent == []
+    cfg.walls.enabled = True  # (the walls' own switch alone: walls only)
+    bot._upgrades()
+    assert spent == ["walls"]
+
+
 def test_a_list_without_a_picked_building_isnt_read_through_again_soon(monkeypatch):
     now = [0.0]
     game, looks, spent = _picking(monkeypatch, {}, now=lambda: now[0])

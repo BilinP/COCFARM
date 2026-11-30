@@ -61,6 +61,8 @@ _RULES: list[tuple[re.Pattern, str]] = [
     # (GitHub's are kept whole: the update check's, nothing personal.)
     (re.compile(r"\b(https?://)([^/\s:@]+@)?(?!(?:[\w-]+\.)*github(?:usercontent)?\.com\b)([^/\s?#'\"<>]+)"
                 r"[^\s'\"<>]*", re.I), r"\1\3/<removed>"),
+    # A Discord webhook pasted without its https:// (the address above misses it).
+    (re.compile(r"\b((?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/)[^\s'\"<>]+", re.I), r"\1<removed>"),
     (re.compile(r"\b[\w.%+-]+@[\w-]+(\.[\w-]+)+\b"), "<email>"),
     (re.compile(r"\b\d{6,12}:[\w-]{30,}\b"), "<token>"),  # a Telegram bot's
     # The Windows user's folders, either slash: C:\Users\name\..., /Users/name/...

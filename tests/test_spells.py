@@ -225,6 +225,19 @@ def test_earthquakes_on_the_way_in_go_from_the_outer_walls_toward_the_core():
     assert all(x >= 600 and y <= 450 for x, y in spots)  # all on the ne side's line to the centre
 
 
+def test_earthquakes_on_the_way_in_never_land_on_the_troops_deploy_points():
+    """A deploy line far out on the grass: the first spot, 30% of the way in, was within an
+    Earthquake's reach of the points the troops went down on. It goes further in instead."""
+    import math
+
+    ne = [(660 + i * 10, 260 + i * 8) for i in range(9)]  # middle (700, 292)
+    edges = {"ne": ne, "sw": [(500, 500)]}
+    centre = (640, 380)
+    spots = list(itertools.islice(attack.path_spots(edges, centre, ["ne"]), 3))
+    assert all(min(math.dist(s, p) for p in ne) >= attack.QUAKE_CLEAR for s in spots)
+    assert math.dist(spots[0], centre) < math.dist((700, 292), centre)  # still on the way in, toward the core
+
+
 def test_the_army_goes_in_behind_the_earthquakes_from_one_stretch():
     edges = _ring(n=80)
     origins = {s: "red line" for s in edges}

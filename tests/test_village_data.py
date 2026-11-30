@@ -68,6 +68,15 @@ def test_upgrades_keep_at_most_the_chosen_builders_busy():
     assert _within(None, 6, 0) == 0
 
 
+def test_without_the_builder_count_one_free_builder_is_kept_for_the_walls():
+    from farmbot.tasks.upgrade import _spare
+
+    assert _spare(2, walls=True) == 1 and _spare(2, walls=False) == 2
+    assert _spare(1, walls=True) == 0  # the last free one: the walls'
+    assert _spare(0, walls=True) == 0  # never fewer than none
+    assert _spare(None, walls=False) == 0  # unread: none
+
+
 def test_what_a_town_hall_2_cannot_do():
     locked = townhall.locked(townhall.parse(_export(th=2)))
     assert set(locked) == {"research", "clan", "heroes", "pets", "dark", "spells", "super_troops", "siege",

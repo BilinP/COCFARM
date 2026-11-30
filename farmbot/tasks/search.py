@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Callable
 
 import cv2
@@ -74,14 +74,44 @@ def is_worth_attacking(loot: Loot, criteria: SearchConfig) -> bool:
     return enough
 
 
+LOWEST_SHARE = 0.5  # a long search lowers the minimums to half of them at most
+
+
+def eased(criteria: SearchConfig, count: int) -> SearchConfig:
+    """The minimums for base ``count`` of a search: lowered by
+    ``lower_by`` after each ``lower_after`` bases (see SearchConfig)."""
+    if criteria.lower_after <= 0 or criteria.lower_by <= 0:
+        return criteria
+    steps = (count - 1) // criteria.lower_after
+    share = max(LOWEST_SHARE, 1 - steps * criteria.lower_by)
+    if share >= 1:
+        return criteria
+    return criteria.scaled(share)
+
+
+# How far out a base's loot sits (0 middle, 1 edge; see farmbot/basescore.py),
+# given its loot; None when it can't be told.
+ReachJudge = Callable[[Loot], "float | None"]
+
+
+def too_deep(judge: ReachJudge | None, loot: Loot, criteria: SearchConfig) -> float | None:
+    """How far out the loot sits, when that's under ``min_loot_reach``
+    (the base is passed over), else None."""
+    if judge is None or not criteria.min_loot_reach:
+        return None
+    try:
+        out = judge(loot)
+    except Exception as exc:  # noqa: BLE001 - a judge's fault never stops the search
+        log.debug("Loot reach not measured: %s", exc)
+        return None
+    return out if out is not None and out < criteria.min_loot_reach else None
+
+
 def near_miss(rng, loot: Loot, criteria: SearchConfig, accepted: bool) -> bool | None:
     """"Imperfect choices": True to attack a base up to NEAR under the
     minimums after all, False to pass over one up to NEAR over them, None
     to leave the choice as it is (nearly always)."""
-    def scaled(by: float) -> SearchConfig:
-        return replace(criteria, min_gold=int(criteria.min_gold * by), min_elixir=int(criteria.min_elixir * by),
-                       min_dark=int(criteria.min_dark * by))
-
+    scaled = criteria.scaled
     if not (criteria.min_gold or criteria.min_elixir or criteria.min_dark):
         return None  # no minimums: every base is taken
     if accepted:
@@ -575,13 +605,14 @@ MAX_UNREADABLE = 3  # bases in a row whose loot can't be read before giving up
 
 
 def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: BaseCallback | None = None,
-           zoom_out: bool = False, look: bool = False, near: bool = False) -> Loot:
+           zoom_out: bool = False, look: bool = False, near: bool = False, judge: ReachJudge | None = None) -> Loot:
     """Press Next until a base meets ``criteria``; returns its loot.
     ``zoom_out``: the village was left zoomed in (on an upgrade), and the
     battle opens at its zoom: zoom out on the first base. ``look``: look at
     each base a while first, as a person would ("Look at each base").
     ``near``: "Imperfect choices": a base just under the minimums is
     sometimes attacked, one just over them sometimes passed over.
+    ``judge``: how far out a base's loot sits, for ``min_loot_reach``.
 
     Must be called after :func:`start_search`. Raises :class:`SearchError`
     if the search gets stuck or exceeds ``criteria.max_searches``.
@@ -591,7 +622,13 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
     repeats = unreadable = 0
     zoomed = zoom_out
     boost: int | None = None  # the loot boost, read on the first base whose loot reads
+    wanted = criteria
     for count in range(1, criteria.max_searches + 1):
+        lowered = eased(criteria, count)
+        if lowered != wanted and (criteria.min_gold or criteria.min_elixir or criteria.min_dark):
+            log.info("%d bases without a match: now taking gold %s, elixir %s, dark %s", count - 1,
+                     f"{lowered.min_gold:,}", f"{lowered.min_elixir:,}", f"{lowered.min_dark:,}")
+        wanted = lowered
         if not _wait_for_base(game):
             raise NextNotFound(f"next button never appeared in {NEXT_TIMEOUT}s; search screen not loaded")
         game.wait(0.5)  # let the loot counters finish animating
@@ -619,17 +656,22 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
             if boost > 1:
                 log.info("Loot boost %dx on: each base is judged on its loot shown divided by %d", boost, boost)
         held = unboosted(loot, boost)
-        accepted = is_worth_attacking(held, criteria)
-        slip = near_miss(game.rng, held, criteria, accepted) if near else None
+        accepted = is_worth_attacking(held, wanted)
+        slip = near_miss(game.rng, held, wanted, accepted) if near else None
         if slip is not None:
             accepted = slip
-        log.info("Base %d: gold %s, elixir %s, dark %s%s%s%s", count, f"{held.gold:,}", f"{held.elixir:,}",
+        deep = too_deep(judge, held, wanted) if accepted else None
+        if deep is not None:
+            accepted = False
+        log.info("Base %d: gold %s, elixir %s, dark %s%s%s%s%s", count, f"{held.gold:,}", f"{held.elixir:,}",
                  f"{held.dark:,}", f" ({boost}x shown)" if boost > 1 else "", "  → attack" if accepted else "",
                  "" if slip is None else " (a little under the minimums: taken anyway)" if slip else
-                 " (meets the minimums, only just: passed over)")
+                 " (meets the minimums, only just: passed over)",
+                 "" if deep is None else f" (its loot sits deep, {deep:.0%} of the way out, under "
+                                         f"{wanted.min_loot_reach:.0%}: passed over)")
         if on_base:
             on_base(held, accepted)
-        look_at_base(game, held, criteria, accepted, look)
+        look_at_base(game, held, wanted, accepted, look)
         if accepted:
             return loot
         view = _view(game.screen)

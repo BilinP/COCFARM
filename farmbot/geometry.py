@@ -70,6 +70,13 @@ def split_evenly(total: int, parts: int) -> list[int]:
 STANDARD_WIDTH = 860  # the display px settings are given for (scaled to the screen's width)
 
 
+def middle(points: list[Point]) -> tuple[float, float]:
+    """The middle of ``points``' extent (not their average: a side of a
+    base found with more points than another would pull that towards it)."""
+    xs, ys = [x for x, _ in points], [y for _, y in points]
+    return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+
+
 def scaled(px: float, width: int) -> float:
     """``px`` on a screen ``STANDARD_WIDTH`` wide, on one ``width`` wide."""
     return px * width / STANDARD_WIDTH

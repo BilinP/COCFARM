@@ -186,6 +186,41 @@ def test_league_battle_kept_while_the_damage_rises(make_game, monkeypatch):
     assert state["ended_at"] > 2 * (66 - 40)  # not before the damage stopped rising
 
 
+def test_a_league_battle_without_the_damage_font_ends_by_the_loot_rules(make_game, monkeypatch):
+    """No font for the Overall Damage (a damaged install, say): the damage
+    is never read, and the battle ends once no loot comes in, as any other."""
+    from conftest import draw_button
+    from test_flow import near, scout_screen
+    from farmbot.tasks import search
+
+    state = {"looks": 0}
+
+    def screen_of(device):
+        state["looks"] += 1
+        screen = scout_screen((20_000, 20_000))  # no loot left to take
+        draw_button(screen, "buttons/end_battle", 100, 700)
+        return screen
+
+    def on_tap(x, y):
+        if near((x, y), 130, 720) and "ended_at" not in state:
+            state["ended_at"] = state["looks"]
+
+    def no_reading(screen, font):
+        raise AssertionError("the damage was read without its font")
+
+    game, _ = make_game(screen_of, on_tap=on_tap)
+    monkeypatch.setattr(attack, "damage_font", lambda g: None)
+    monkeypatch.setattr(attack.result, "overall_damage", no_reading)
+    plain = Config()
+    plain.attack.no_loot_seconds = 5
+    try:
+        attack.finish_battle(game, attack.league_settings(plain), target=search.Loot(500_000, 500_000, 0),
+                             league=True)
+    except attack.ResultNotFound:
+        pass  # (no result screen drawn: only when it was left matters)
+    assert "ended_at" in state
+
+
 @pytest.mark.parametrize("still_slides", [False, True])
 def test_a_slid_pinch_is_mended_by_the_background_first(make_game, monkeypatch, still_slides):
     """Max, 19 Nov: after some battles the game takes only one finger, and
@@ -290,3 +325,67 @@ def test_gravestones_and_the_loot_cart_zoom_out_only_when_they_show(make_game, m
     bot._zoom_due = False  # zoomed out already this round: the cart's job looks for itself
     bot._loot_cart()
     assert done == ["stones", "cart"]
+
+
+def test_a_league_batch_round_every_side_counts_as_landed(make_game):
+    """A batch round every side that went out marks those sides as landed,
+    as a batch along one side does."""
+    from conftest import SimulatedBattle
+    from farmbot.geometry import Rect
+    from test_flow import scout_screen
+
+    battle = SimulatedBattle([("troop", 12)], field=Rect(0, 60, 2000, 40))
+    game, _ = make_game(lambda d: scout_screen((1, 1), battle), on_tap=battle.tap)
+    cfg = Config()
+    cfg.human.enabled = False
+    edges = {s: [(300 + i * 100, 80) for i in range(6)] for s in ("nw", "ne", "sw", "se")}
+    points = attack.cycle_points(edges, ["nw", "ne", "sw", "se"])
+    points.all_round = True
+    card = armybar.find_cards(game.refresh(), cfg.bar)[0]
+    assert attack.deploy_card(game, card, points, cfg)
+    assert points.seen_land == {"nw", "ne", "sw", "se"}
+
+
+def test_a_league_battle_isnt_zoomed_out_again_once_troops_went_round(make_game, monkeypatch, caplog):
+    """Kit's league battle: the first card went round every side; the next
+    card's first batch seemed to go nowhere, and the bot took the view for
+    zoomed in: it pinched mid-battle and found the deploy points again among
+    the troops (lopsided, refused; the heroes then not placed). Troops went
+    out already: the view was zoomed out."""
+    from conftest import SimulatedBattle
+    from farmbot.geometry import Rect
+    from test_flow import scout_screen
+
+    battle = SimulatedBattle([("troop", 12), ("troop", 8)], field=Rect(0, 60, 2000, 40))
+    refused = {"taps": 0}
+
+    def tap(x, y):
+        if battle.selected == 1 and refused["taps"] < 12 and 60 <= y <= 100:
+            refused["taps"] += 1  # the second card's first batch: the game took none of it
+            return
+        battle.tap(x, y)
+
+    pinches = []
+
+    def screen(d):
+        shot = scout_screen((1, 1), battle)
+        # The battle goes on: once troops are out, a pinch shows the field moved (troops walking,
+        # buildings falling), though the view was zoomed out all along.
+        shot[200:600, 300:900] = (30, 60, 30) if len(pinches) % 2 else (200, 220, 200)
+        return shot
+
+    game, device = make_game(screen, on_tap=tap)
+    device.zoom_out = lambda times=2: pinches.append(times) or True
+    game.deselect = lambda always=False: False
+    outside = {s: [(300 + i * 100, 80) for i in range(6)] for s in ("nw", "ne", "sw", "se")}
+    looked = []
+    monkeypatch.setattr(attack, "deploy_edges", lambda g, c, w=False: looked.append(1) or (outside, (700, 400)))
+    cfg = Config()
+    cfg.human.enabled = False
+    cfg.attack.league_bonus = True
+    cfg.attack.battle_timeout = 1
+    with caplog.at_level("INFO"), pytest.raises(RuntimeError, match="return-home"):
+        attack.attack(game, cfg)
+    assert "the view was still zoomed in" not in caplog.text
+    assert looked == [1]  # (the deploy points found once, before the battle)
+    assert [c["count"] for c in battle.cards] == [0, 0]

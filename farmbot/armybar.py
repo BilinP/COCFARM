@@ -357,8 +357,15 @@ def hero_bar(screen: np.ndarray, card: Card) -> tuple[float, int] | None:
     # A bar is a thin strip: as wide a run of that colour many rows deep is
     # something behind the cards (the orange Next button over the bar, say).
     # (Low, the bright red outline rows over and under a sliver of fill aren't its depth.)
-    deep = sum(1 for r, share in enumerate(green[:, start:start + runs[at]].mean(axis=1))
-               if share >= 0.5 and not outline[r])
+    # Only the rows on end with the bar's own: green further down (the card's top edge lit up)
+    # isn't its depth. (30 Nov: a King at 90% read as fallen, 7 bar rows and 7 of the card's.)
+    shares = green[:, start:start + runs[at]].mean(axis=1)
+    thick = [share >= 0.5 and not outline[r] for r, share in enumerate(shares)]
+    deep = 0
+    if thick[at]:
+        up = next((k for k in range(at, -1, -1) if not thick[k]), -1)
+        down = next((k for k in range(at, len(thick)) if not thick[k]), len(thick))
+        deep = down - up - 1
     if deep > BAR_ROWS:
         return None
     # Low, the bar's outline flashes red its whole length above and below the

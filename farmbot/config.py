@@ -8,13 +8,18 @@ so the same settings fit phones and 16:9 emulators alike.
 
 from __future__ import annotations
 
+import logging
+import re
 import tomllib
-from dataclasses import asdict, dataclass, field, fields, is_dataclass
+from dataclasses import asdict, dataclass, field, fields, is_dataclass, replace
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from farmbot.castle import PRESETS
 from farmbot.geometry import Rect
+
+log = logging.getLogger(__name__)
 
 SIDES = ("nw", "ne", "sw", "se")
 EMULATORS = ("bluestacks", "ldplayer", "mumu")  # device.mode values COCFARM finds, sets up and starts by itself
@@ -178,12 +183,27 @@ class SearchConfig:
     minimums_by_hand: bool = False
     match_any: bool = False  # accept a base if any one minimum is met
     max_searches: int = 150
+    # A long search lowers the minimums: after each lower_after bases with
+    # no match, by lower_by (a share of them) more, to half at most; the
+    # next search starts from them again. 0: never.
+    lower_after: int = 0
+    lower_by: float = 0.1
+    # Skip a base meeting the minimums whose loot sits deeper than this:
+    # how far out it sits on average, from the base's middle (0) to its edge
+    # (1), measured while it's scouted (``farmbot/basescore.py``). Lowered
+    # with the minimums on a long search. 0: off.
+    min_loot_reach: float = 0.0
     next_delay: float = 2.5  # seconds to wait for the next base to load
     sound_on_match: bool = False
     # Skip searching while your own gold is below this share of what your
     # gold storages hold (0 = always search).
     min_own_gold_share: float = 0.01
     maintain_only: bool = False  # never search; just look after the village
+
+    def scaled(self, share: float) -> "SearchConfig":
+        """The minimums (loot and loot reach) times ``share``: 0 takes any base."""
+        return replace(self, min_gold=int(self.min_gold * share), min_elixir=int(self.min_elixir * share),
+                       min_dark=int(self.min_dark * share), min_loot_reach=self.min_loot_reach * share)
 
 
 @dataclass
@@ -193,7 +213,9 @@ class AttackConfig:
     # Where troops go when farming: "spread" round the sides above, or
     # "loot": in from the edge nearest where most loot is seen on the base
     # (elixir by its colour, other loot buildings by pictures taught; see
-    # ``farmbot/lootspots.py``).
+    # ``farmbot/lootspots.py``), or "layout" ("By the base"): each base by
+    # how its loot sits: spread when it's all round the base, else toward it
+    # (from two sides when it's in the core; ``lootspots.by_layout``).
     placement: str = "spread"
     troop_speed: int = 7  # 1 (slow) - 9 (fast): pause between single taps
     wave_speed: int = 8  # 1 (slow) - 9 (fast): pause between waves
@@ -257,6 +279,12 @@ class AttackConfig:
     # templates/cards/bat_spell.png), "earthquake" (Bat Spells and Earthquake
     # Spells; needs templates/cards/earthquake_spell.png too) or "all".
     spells: str = "bat"
+    # Tell the troop and spell cards apart by their pictures
+    # (templates/cards/units/) and play each for what it's for: tanks first,
+    # Wall Breakers in groups, ranged troops last; a Jump on the way in,
+    # Rage and Haste with the troops, then a Freeze, a Heal and a Poison
+    # (see farmbot/roles.py). Cards with no picture play as before.
+    unit_roles: bool = False
     # Earthquake Spells go quakes_per_spot at a time on one spot (4 open the
     # walls there for the troops); more than that, the rest on another spot.
     quakes_per_spot: int = 4
@@ -270,6 +298,11 @@ class AttackConfig:
     # in: "troops" (two of the first troop card at each end), "heroes" (all
     # but the Grand Warden, who stays with the army) or "off".
     funnel: str = "off"
+    # A hero or siege machine the game refuses ("You cannot deploy troops on the
+    # red area!": the guessed ring ran inside the red line) is tried again this
+    # many px further out from the base, on the same spot, each time (30 Nov, 12
+    # battles: no hero given up on, against 2). 0: the next point round the sides.
+    hero_step_out: float = 40.0
     # "together": the one spot, "middle" (the base centre) or "random" (a new
     # spot each battle, within the middle half of the base).
     spell_spot: str = "random"
@@ -417,6 +450,14 @@ class ClanConfig:
     # without attacking (for a clan's donated-and-received rules, or donors' XP).
     empty_castle: bool = False
     donate: bool = False
+    # How often the clan chat is looked at for new requests: every N to M
+    # minutes, picked at random each time (0 and 0: every round, as before).
+    donate_every_min: int = 0
+    donate_every_max: int = 0
+    # With attacking off and donating on: between chat checks, look around
+    # now and then as a person would (the chat or the Build list opened and
+    # closed, a small drag of the village). Nothing is ever tapped in them.
+    idle_actions: bool = False
     # Troops to give first, in this order (names from farmbot/units.py, e.g.
     # "Super Barbarian"); then, with donate_fill, the space left goes to the
     # biggest troops that still fit. Siege machines and spells: only the ones
@@ -428,6 +469,13 @@ class ClanConfig:
     # With no main troops picked, a request gets its Clan Castle level's
     # preset (see farmbot/castle.py), then the same filling.
     donate_presets: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in PRESETS.items()})
+    # Where a request's army comes from, as picked in the window: "same" (donate_army,
+    # to every request) or "level" (the requester's Clan Castle level's preset, for
+    # troops, spells and siege alike). "": not picked yet, the lists above as before.
+    donate_by: str = ""
+    # The army given to every request with donate_by "same": entries as in a preset
+    # ("1 Super Wizard": one at most; "Dragon": as many as fit), first to last.
+    donate_army: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -451,6 +499,10 @@ class WarConfig:
     target: str = "mirror"
     # Only bases with at most this many stars so far are attacked (0: ones not starred yet).
     max_stars: int = 0
+    # The attack settings war battles are fought with: "off", the Attack tab's (as
+    # farming); "auto", the built-in war strategy for the village's Town Hall
+    # (``farmbot/strategies.py``) over them. Farming battles never use it.
+    strategy: str = "off"
 
 
 @dataclass
@@ -513,8 +565,13 @@ class ScheduleConfig:
     # Breaks, to play more like a person: after a random number of attacks
     # (between the two "every" numbers), rest a random number of minutes.
     breaks: bool = False
+    # What a break comes after: "attacks" (break_every_min to _max attacks)
+    # or "minutes" (break_play_min to _max minutes of play, attacks or not).
+    break_by: str = "attacks"
     break_every_min: int = 15
     break_every_max: int = 25
+    break_play_min: int = 30
+    break_play_max: int = 60
     break_minutes_min: int = 5
     break_minutes_max: int = 20
     # A day off about one day in this many (0: never): no play that day.
@@ -560,10 +617,39 @@ class HumanConfig:
 
 
 @dataclass
+class WebConfig:
+    """A read-only page in a browser with what the farms are doing (farmbot/web.py)."""
+
+    enabled: bool = False
+    port: int = 8765
+    lan: bool = False  # other devices on the network reach it too (with the token)
+    token: str = ""  # made when first needed; asked of every request from the network
+
+
+@dataclass
+class AIConfig:
+    """Optional: your own AI model, run on this PC by Ollama, explains the
+    log's errors, changes settings from a sentence and suggests what to do
+    next (Advanced → Bug report). The bot works the same without it (see
+    ``farmbot/ai.py``)."""
+
+    enabled: bool = False
+    ollama_url: str = "http://localhost:11434"
+    model: str = ""  # e.g. "gemma3", "qwen3", "llama3.2"; empty: the first Ollama has
+    # Every this many attacks, the model suggests what to do next (in the log
+    # and the window; nothing is done by it): ``farmbot/aiadvice.py``. 0: never.
+    suggest_every: int = 0
+
+
+@dataclass
 class NotifyConfig:
-    """Messages to your phone through a Discord webhook (see ``farmbot/notify.py``)."""
+    """Messages to your phone through a Discord webhook or a Telegram bot,
+    and on this PC as Windows notifications (see ``farmbot/notify.py``)."""
 
     discord_webhook: str = ""
+    telegram_token: str = ""  # from @BotFather: "123456:ABC..."
+    telegram_chat_id: str = ""  # where it writes: your own chat with the bot, or a group
+    desktop: bool = False  # Windows notifications on this PC too
     on_storage_full: bool = True
     on_stopped: bool = True  # the bot stopped: by an error, or after a run
     on_emulator_restart: bool = True
@@ -572,6 +658,7 @@ class NotifyConfig:
     progress_every: int = 0  # a progress update (attacks, loot, ...) every N attacks; 0: none
     on_critical_error: bool = False  # a round failed and the game is restarted, or an error stops the bot
     on_deploy_failed: bool = False  # a battle where no troop or hero would go down, after every retry
+    on_upgrade_done: bool = True  # an upgrade the village data showed under way is done
     alert_cooldown_minutes: int = 30  # the same alert at most once in this long; repeats are counted in the next
 
 
@@ -592,7 +679,13 @@ class BotConfig:
     collect_elixir: bool = True
     collect_dark: bool = True
     collect_ice: bool = True  # the ice cube's bubble (it shows in the same pale bubble)
-    collect_every: int = 7  # ...every N rounds (1 = each round); the first round after Start always collects
+    collect_every: int = 7  # ...every N rounds (1 = each round)
+    # ...and also every N to M minutes, picked at random each time (0 and 0:
+    # not by time). With attacking off, rounds are only waits: this is the timer.
+    collect_minutes_min: int = 0
+    collect_minutes_max: int = 0
+    collect_on_start: bool = True  # the first round after Start collects
+    collect_after_break: bool = True  # ...and the first after a break or a pause of the schedule
     collect_loot_cart: bool = True  # loot left over from defences, shown as a cart
     clear_gravestones: bool = True  # left by attackers' troops; tapping one clears them all
     # Snacks and potions waiting in the box left of Build: each green "Use"
@@ -608,6 +701,10 @@ class BotConfig:
     read_village: bool = True
     # Stop farming once all of these storages are full ("gold", "elixir", "dark").
     stop_when_full: list[str] = field(default_factory=list)
+    # Stop once these amounts are held (0: not a target): every one set must be reached.
+    stop_at_gold: int = 0
+    stop_at_elixir: int = 0
+    stop_at_dark: int = 0
     max_attacks: int = 0  # 0 = unlimited
     loop_delay: float = 3.0
     history: str = "attacks.csv"  # one line per attack; "" turns it off
@@ -628,6 +725,11 @@ class WallsConfig:
     keep_elixir: float = 0.7
     # Only spend a resource on walls once its storages are full.
     only_when_full: bool = False
+    # Save for a builder about to finish: while a building, trap or hero
+    # upgrade ends within this many minutes (by the village data), walls
+    # spend only from full storages, so the next upgrade finds the loot
+    # (0: off; needs building upgrades on).
+    save_minutes: int = 0
 
 
 @dataclass
@@ -659,6 +761,10 @@ class UpgradeConfig:
     only: list[str] = field(default_factory=list)
     # Research only this (troops, spells, siege machines; first to last); empty: any.
     research_only: list[str] = field(default_factory=list)
+    # Plans by Town Hall level ({"13": {"only": [...], "research_only": [...]}}):
+    # at a level with one, its picks in place of the two above
+    # (``farmbot/thplans.py``).
+    plans: dict[str, dict[str, list[str]]] = field(default_factory=dict)
     # Hero equipment, at the Blacksmith with ore (Shiny, Glowy, Starry): no
     # builder, done at once (``farmbot/tasks/equipment.py``). Its place in
     # ``order`` is "equipment". Only these pieces (first to last); empty: any,
@@ -702,10 +808,14 @@ UPGRADE_ORDER = ("pets", "hero", "research", "equipment", "building", "walls")
 BUILDER_UPGRADE_ORDER = ("research", "hero", "building", "walls")
 MODES = ("home", "builder", "auto")  # auto: one village until its storages are full, then the other
 THEMES = ("auto", "light", "dark")
+BREAK_BY = ("attacks", "minutes")  # what schedule.breaks come after
+# Settings set as a range, "<name>_min" to "<name>_max": the first never more than the second.
+RANGES = ("schedule.break_every", "schedule.break_minutes", "schedule.break_play", "clan.donate_every",
+          "bot.collect_minutes", "builder.cart_every")
 BUILDER_CORNERS = ("auto", "left", "top", "right")
 BUILDER_HEROES = ("any", "machine", "copter")
 SPELL_PLACEMENTS = ("together", "spread")
-TROOP_PLACEMENTS = ("spread", "loot")
+TROOP_PLACEMENTS = ("spread", "loot", "layout")
 SPELL_CHOICES = ("bat", "earthquake", "all")
 SPELL_SPOTS = ("middle", "random")
 HERO_WALKS = ("off", "queen", "champion")
@@ -714,6 +824,7 @@ QUAKE_AIMS = ("path", "spots")
 FUNNELS = ("troops", "heroes", "off")
 STAR_FOCUS = ("side", "corner", "spread")
 WAR_TARGETS = ("mirror", "bottom", "gain")
+WAR_STRATEGIES = ("off", "auto")
 DISTRICT_ORDERS = ("destroyed", "stars")
 
 
@@ -860,6 +971,8 @@ class Config:
     schedule: ScheduleConfig = field(default_factory=ScheduleConfig)
     human: HumanConfig = field(default_factory=HumanConfig)
     notify: NotifyConfig = field(default_factory=NotifyConfig)
+    ai: AIConfig = field(default_factory=AIConfig)
+    web: WebConfig = field(default_factory=WebConfig)
     bot: BotConfig = field(default_factory=BotConfig)
     walls: WallsConfig = field(default_factory=WallsConfig)
     upgrade: UpgradeConfig = field(default_factory=UpgradeConfig)
@@ -888,12 +1001,13 @@ class Config:
             raise ValueError(f"bot.theme must be one of {THEMES}")
         if self.schedule.daily_attacks_max and self.schedule.daily_attacks_min > self.schedule.daily_attacks_max:
             raise ValueError("schedule.daily_attacks_min can't be more than schedule.daily_attacks_max")
-        if self.schedule.break_every_min > self.schedule.break_every_max:
-            raise ValueError("schedule.break_every_min can't be more than schedule.break_every_max")
-        if self.schedule.break_minutes_min > self.schedule.break_minutes_max:
-            raise ValueError("schedule.break_minutes_min can't be more than schedule.break_minutes_max")
-        if self.builder.cart_every_min > self.builder.cart_every_max:
-            raise ValueError("builder.cart_every_min can't be more than builder.cart_every_max")
+        if self.schedule.break_by not in BREAK_BY:
+            raise ValueError(f"schedule.break_by must be one of {BREAK_BY}")
+        for pair in RANGES:
+            section, name = pair.split(".")
+            values = getattr(self, section)
+            if getattr(values, f"{name}_min") > getattr(values, f"{name}_max"):
+                raise ValueError(f"{pair}_min can't be more than {pair}_max")
         if self.builder.walls_use not in WALL_RESOURCES:
             raise ValueError(f"builder.walls_use must be one of {WALL_RESOURCES}")
         if self.attack.placement not in TROOP_PLACEMENTS:
@@ -922,6 +1036,8 @@ class Config:
             raise ValueError(f"attack.star_focus must be one of {STAR_FOCUS}")
         if self.war.target not in WAR_TARGETS:
             raise ValueError(f"war.target must be one of {WAR_TARGETS}")
+        if self.war.strategy not in WAR_STRATEGIES:
+            raise ValueError(f"war.strategy must be one of {WAR_STRATEGIES}")
         if self.capital.district_order not in DISTRICT_ORDERS:
             raise ValueError(f"capital.district_order must be one of {DISTRICT_ORDERS}")
         if self.builder.first_hero not in BUILDER_HEROES:
@@ -1139,6 +1255,33 @@ def dump_config(config: Config) -> str:
     return "\n".join(lines)
 
 
+BACKUPS = "backups"  # beside the settings file
+BACKUP_DAYS = 14  # a settings file's copies kept: its newest days
+
+
+def backup_settings(path: Path, today: date | None = None, keep: int = BACKUP_DAYS) -> Path | None:
+    """Before a settings file is first changed on a day, a copy of it as it
+    was: ``backups/<name>.<YYYY-MM-DD><ext>`` beside it, the ``keep`` newest
+    kept. The copy, or None (one is there for today already, or it
+    couldn't be made: saving goes on regardless)."""
+    day = (today or date.today()).isoformat()
+    folder = path.parent / BACKUPS
+    copy = folder / f"{path.stem}.{day}{path.suffix}"
+    if copy.exists():
+        return None
+    try:
+        folder.mkdir(exist_ok=True)
+        copy.write_bytes(path.read_bytes())
+        dated = re.compile(rf"{re.escape(path.stem)}\.\d{{4}}-\d{{2}}-\d{{2}}{re.escape(path.suffix)}$")
+        old = sorted(p for p in folder.iterdir() if dated.match(p.name))
+        for stale in old[:max(0, len(old) - keep)]:
+            stale.unlink()
+    except OSError as exc:
+        log.warning("Settings not backed up to %s: %s", folder, exc)
+        return None
+    return copy
+
+
 def save_config(config: Config, path: str | Path) -> None:
     """Write ``config`` to ``path``. An existing file is edited in place:
     only changed values are rewritten, so its comments and layout stay."""
@@ -1146,6 +1289,7 @@ def save_config(config: Config, path: str | Path) -> None:
     path = Path(path)
     text = None
     if path.is_file():
+        backup_settings(path)
         try:
             text = _updated_toml(path.read_text(encoding="utf-8-sig"), load_config(path), config)
         except (ValueError, TypeError, tomllib.TOMLDecodeError):

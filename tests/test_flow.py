@@ -1,4 +1,5 @@
 import copy
+import math
 import random
 import itertools
 import pytest
@@ -187,6 +188,40 @@ def test_heroes_go_down_in_one_quick_pass(make_game):
     assert shots["n"] <= 2 and game.clock() - start < 1.5  # one check for all three, not one each
 
 
+class RedArea:
+    """The field, less a red area round the base: taps within ``reach`` of its centre are refused."""
+
+    def __init__(self, center, reach):
+        self.center, self.reach = center, reach
+
+    def contains(self, point):
+        return math.hypot(point[0] - self.center[0], point[1] - self.center[1]) > self.reach
+
+
+def test_a_refused_hero_steps_out_from_the_base(make_game):
+    # 30 Nov: hero points on the guessed building ring fell inside the red line
+    # ("You cannot deploy troops on the red area!"); the next point round the
+    # sides was refused too, and a hero went in up to 8 s late.
+    def run(step):
+        battle = SimulatedBattle([("troop", 2), ("single", 1)])
+        battle.field = RedArea((600, 400), 150)
+        game, _ = make_game(lambda device: scout_screen((1, 1), battle), on_tap=battle.tap)
+        cards = attack.armybar.find_cards(game.refresh(), Config().bar)
+        singles = [c for c in cards if c.kind == "single"]
+        cfg = Config()
+        cfg.human.enabled = False
+        cfg.attack.hero_step_out = step
+        points = attack.cycle_points({"nw": [(500, 300)], "se": [(700, 500)]}, ["nw", "se"])
+        return attack.place_singles(game, singles, points, cfg), battle
+
+    placed, battle = run(40)
+    assert len(placed) == 1
+    (x, y), = [p for k, p in battle.deployed if k == "single"]
+    assert x < 500 and y < 300  # out along the nw point's own line, not off round the sides
+    placed, battle = run(0)  # (the old way: round the sides, all inside the red area)
+    assert placed == [] and not battle.deployed
+
+
 def test_heroes_go_down_one_by_one_when_human_like(make_game):
     # Human-like: a beat before the first and a gap between each, still a
     # single check for the lot, and every hero down.
@@ -329,7 +364,7 @@ def test_gains_are_measured_from_the_resource_bar(make_game, tmp_path):
     assert records[0].gained == Loot(35_000, 42_000, 0) and bot._pending is None
     assert seen[-1] == Loot(45_000, 62_000, 500)
     row = (tmp_path / "attacks.csv").read_text().splitlines()[1]
-    assert row == "2026-01-01T12:00:00,40000,50000,0,10000,20000,500,35000,42000,0"
+    assert row == "2026-01-01T12:00:00,40000,50000,0,10000,20000,500,35000,42000,0,,,,"  # (searches, stars, damage, account)
 
 
 # ---------------------------------------------------------------- config & GUI form
@@ -509,6 +544,55 @@ def test_battle_ends_once_most_of_the_reported_loot_is_taken(make_game):
     attack.finish_battle(game, cfg, target=search.Loot(500_000, 500_000, 0))
     assert state["ended"]
     assert game.clock() - start < 30  # well before the loot stalls
+
+
+def test_a_battle_for_stars_is_not_ended_by_the_loot_rules(make_game):
+    # A war, Star Bonus or Clan Games battle: the loot stalls at once and the
+    # storages would be full, yet only the longer star time limit ends it.
+    state = {"ended": False}
+
+    def screens(device):
+        screen = scout_screen((50_000, 40_000))
+        draw_button(screen, "buttons/end_battle", 100, 700)
+        if state["ended"] and not state.get("home"):
+            draw_button(screen, "buttons/return_home", 900, 300)
+        return screen
+
+    def on_tap(x, y):
+        if near((x, y), 130, 720):
+            state["ended"] = True
+        if state["ended"] and near((x, y), 930, 320):
+            state["home"] = True
+
+    game, _ = make_game(screens, on_tap=on_tap)
+    cfg = Config()
+    cfg.attack.no_loot_seconds, cfg.attack.battle_timeout = 10, 30
+    start = game.clock()
+    attack.finish_battle(game, cfg, target=search.Loot(60_000, 60_000, 0), room={"gold": 1, "elixir": 1},
+                         for_stars=True)
+    assert state["ended"]
+    assert game.clock() - start >= attack.STAR_BATTLE
+
+
+def test_a_battle_for_stars_that_ends_by_itself_is_left_to(make_game):
+    # Its result shows on its own (all destroyed, troops gone): End Battle is never tapped.
+    taps = []
+
+    def screens(device):
+        screen = scout_screen((50_000, 40_000))
+        if game.clock() - start >= 100:
+            draw_button(screen, "buttons/return_home", 900, 300)
+        else:
+            draw_button(screen, "buttons/end_battle", 100, 700)
+        return screen
+
+    game, _ = make_game(screens, on_tap=lambda x, y: taps.append((x, y)))
+    cfg = Config()
+    cfg.attack.no_loot_seconds = 10
+    start = game.clock()
+    attack.finish_battle(game, cfg, target=search.Loot(60_000, 60_000, 0), for_stars=True)
+    assert not any(near(t, 130, 720) for t in taps)
+    assert 100 <= game.clock() - start < attack.STAR_BATTLE
 
 
 def test_unreadable_base_is_skipped(make_game):
@@ -1014,11 +1098,23 @@ def test_bot_stops_once_every_chosen_storage_is_full(make_game):
     bot.cycle()
     assert not bot.storage_full
     cfg.bot.stop_when_full = ["gold"]
+    cfg.search.maintain_only = False  # (attacking: with it off, full storages don't stop the bot)
     statuses = []
     bot = Bot(game, cfg, on_status=statuses.append)
     bot.run()  # returns instead of farming forever
     assert bot.storage_full and bot.attacks == 0
     assert "Stopped: storage full (gold)" in statuses
+
+
+@pytest.mark.parametrize("mode", ["home", "auto"])
+def test_with_attacking_off_full_storages_and_targets_dont_stop_it(make_game, mode):
+    game, _ = make_game(lambda d: _bars_screen({"gold"}))
+    cfg = _sized(Config())
+    cfg.search.maintain_only = True  # donating only
+    cfg.bot.mode, cfg.bot.stop_when_full, cfg.bot.stop_at_gold = mode, ["gold"], 1
+    bot = Bot(game, cfg)
+    assert bot.cycle() is False
+    assert not bot.storage_full and bot.playing() == "home"  # no stop, and no switch to the builder base
 
 
 def test_auto_switch_moves_to_the_builder_base_once_storage_is_full(make_game, monkeypatch):
@@ -1235,6 +1331,26 @@ def test_abilities_fire_when_each_hero_is_hurt(make_game):
     centres = [c.center for c in singles]
     assert [t for t in device.taps if t in centres] == [centres[0], centres[1]]  # hurt one first
     assert game.clock() - start >= 30  # the unhurt one waited for the deadline
+
+
+def test_a_bar_is_read_with_green_on_the_card_below_it(make_game):
+    # 30 Nov: the card's top edge lit green a few rows under a King's bar at 90%;
+    # counted into the bar's depth, the bar read as gone and his ability went off.
+    import cv2
+
+    battle = SimulatedBattle([("troop", 1), ("single", 1)])
+    game, _ = make_game(lambda d: scout_screen((1, 1), battle))
+    card = [c for c in attack.armybar.find_cards(game.refresh(), Config().bar) if c.kind == "single"][0]
+    screen = scout_screen((1, 1), battle)
+    left, right = card.left + 8, card.right - 8
+    cv2.rectangle(screen, (left - 8, card.top - 22), (right + 8, card.top - 4), (20, 20, 20), -1)  # (dark round it)
+    cv2.rectangle(screen, (left, card.top - 16), (left + int((right - left) * attack.armybar.BAR_LENGTH * 0.85) - 1, card.top - 10),
+                  (40, 200, 40), -1)  # the bar: 7 rows
+    lit = left + int((right - left) * 0.6) - 1
+    cv2.rectangle(screen, (left, card.top + 6), (lit, card.top + 10), (40, 200, 40), -1)  # the lit edge, under the top
+    for row in (card.top + 23, card.top + 26):  # and flecks of the card's art
+        cv2.line(screen, (left, row), (lit, row), (40, 200, 40), 1)
+    assert abs(attack.armybar.hero_health(screen, card) - 0.85) < 0.06
 
 
 def test_an_ability_with_no_bar_seen_waits_for_the_timer(make_game):
@@ -1515,6 +1631,23 @@ def test_walls_are_not_tried_while_the_spare_cannot_pay_for_one(make_game, monke
     for _ in range(village_tasks.PRICE_RECHECK):
         village_tasks.upgrade_walls(game, cfg, lambda *a: loot, keep, None, known)
     assert len(tried) == 1  # now and then the list is looked at anyway (new walls can be cheaper)
+
+
+def test_walls_only_when_full_pay_from_the_full_storages_alone(make_game, monkeypatch):
+    from farmbot.tasks import village as village_tasks
+    from farmbot.tasks.search import Loot
+    game = _wall_game(make_game, monkeypatch)
+    cfg = Config().walls
+    cfg.enabled, cfg.use, cfg.only_when_full = True, "both", True
+    tried = []
+    monkeypatch.setattr(village_tasks, "_upgrade_walls",
+                        lambda g, c, l, b, k, kn, o: tried.append(b) or (0, None, l, False))
+    keep = {"gold": 0, "elixir": 0}
+    loot = Loot(5_000_000, 5_000_000, 0)  # plenty to spare in both
+    village_tasks.upgrade_walls(game, cfg, lambda *a: loot, keep, set(), {})
+    assert tried == []  # neither full: no wall
+    village_tasks.upgrade_walls(game, cfg, lambda *a: loot, keep, {"elixir"}, {})
+    assert tried == [["elixir"]]  # the full one alone, though gold has as much to spare
 
 
 def test_walls_upgraded_are_counted_from_what_the_storages_lost():
@@ -2347,6 +2480,31 @@ def test_fewer_sides_that_are_refused_bring_the_other_sides_in(make_game, caplog
     assert "bringing in nw, ne, se" in caplog.text and all(y < 100 for _, (x, y) in battle.deployed)
 
 
+def test_a_card_on_refused_points_keeps_the_fast_taps_once_bursts_have_landed(make_game):
+    # 30 Nov: a base whose sides were all refused switched the fast taps off
+    # ("not reaching the game") though the bursts had landed that battle, and
+    # every later deploy of the session went three times slower.
+    battle = SimulatedBattle([("troop", 6), ("troop", 6)], field=Rect(0, 60, 2000, 40))
+    game, device = make_game(lambda d: scout_screen((1, 1), battle), on_tap=battle.tap)
+    stopped = []
+    device.stop_fast_taps = lambda: stopped.append(1) or True
+    cfg = Config()
+    cfg.human.enabled = False
+    cards = attack.armybar.find_cards(game.refresh(), cfg.bar)
+    assert attack.deploy_card(game, cards[0], attack.cycle_points({"nw": [(500, 80), (700, 80)]}, ["nw"]), cfg,
+                              count=6)
+    assert battle.cards[0]["count"] == 0
+    attack.deploy_card(game, cards[1], attack.cycle_points({"sw": [(500, 600), (700, 650)]}, ["sw"]), cfg, count=6)
+    assert battle.cards[1]["count"] == 6 and not stopped  # (refused points, not lost taps)
+    # Where no burst has landed yet, a stall still switches them off (an emulator they don't reach).
+    fresh = SimulatedBattle([("troop", 6)], field=Rect(0, 60, 2000, 40))
+    game, device = make_game(lambda d: scout_screen((1, 1), fresh), on_tap=fresh.tap)
+    device.stop_fast_taps = lambda: stopped.append(1) or False
+    card, = attack.armybar.find_cards(game.refresh(), cfg.bar)
+    attack.deploy_card(game, card, attack.cycle_points({"sw": [(500, 600), (700, 650)]}, ["sw"]), cfg, count=6)
+    assert stopped
+
+
 class NextCardBattle(SimulatedBattle):
     """As the game: once a card is empty, the next one is selected by itself."""
 
@@ -2579,3 +2737,12 @@ def test_the_elixir_cart_is_emptied_on_its_turn_full_or_not(make_game, monkeypat
     bot = _cart_bot(make_game, monkeypatch, 1_000_000, 5, calls)
     bot._elixir_cart()
     assert calls == [False] and bot._since_cart == 0
+
+
+def test_loot_taken_never_counts_more_left_than_scouting_saw():
+    # Scouting read no dark elixir; in battle some was read. The share taken stays in 0-1.
+    from farmbot.tasks.search import Loot
+
+    target, left = Loot(160_000, 350_000, 0), Loot(80_000, 180_000, 2_000)
+    assert 0.45 < attack.taken_share(target, left, Config()) < 0.55
+

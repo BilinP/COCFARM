@@ -224,3 +224,66 @@ def test_one_side_on_still_searches_the_whole_base(make_game):
     assert len(game.deploy_outline) > len(edges["sw"])
     pick = attack.loot_front(game, cfg, edges)
     assert pick.sides == ["sw"] and math.dist(pick.heaps[0], STORE) <= 3
+
+
+# -- "By the base": how the loot sits decides how troops go in ------------------------------
+SQUARE = {"nw": [(x, 0) for x in range(0, 401, 20)], "se": [(x, 400) for x in range(0, 401, 20)],
+          "sw": [(0, y) for y in range(0, 401, 20)], "ne": [(400, y) for y in range(0, 401, 20)]}
+MIDDLE = (200, 200)
+
+
+def test_loot_all_round_spreads():
+    how = lootspots.by_layout([(200, 40), (360, 200), (200, 360)], SQUARE, list(SQUARE))
+    assert how.spread and "all round" in how.why
+
+
+def test_loot_in_the_core_goes_in_from_two_sides():
+    how = lootspots.by_layout([(200, 160)], SQUARE, list(SQUARE))
+    assert not how.spread and how.second in ("sw", "ne") and "core" in how.why  # (the nw side is nearest)
+
+
+def test_loot_by_the_edge_goes_in_from_its_side():
+    how = lootspots.by_layout([(200, 30), (360, 60)], SQUARE, list(SQUARE))
+    assert not how.spread and how.second is None and "edge" in how.why
+    assert lootspots.by_layout([(200, 160)], SQUARE, ["nw"]).second is None  # (one side only)
+
+
+def test_depth_is_a_share_of_the_way_out():
+    assert lootspots.depth(MIDDLE, MIDDLE, SQUARE["nw"]) == 0
+    assert lootspots.depth((200, 0), MIDDLE, SQUARE["nw"]) == 1
+    assert lootspots.depth((200, 100), MIDDLE, SQUARE["nw"]) == pytest.approx(0.5)
+
+
+NW_STORE = (600, 260)  # by its top-left (nw) side
+CORE_STORE = (780, 320)  # in the middle, above the building there
+
+
+def sides_hit(drops, line):
+    return {s for s, pts in line.sides.items() if any(near(p, pts) for p in drops)}
+
+
+def test_by_the_base_spreads_when_the_loot_is_all_round(make_game):
+    drops, line = fight(make_game, "layout", stores=(STORE, FAR_STORE, NW_STORE))
+    assert sides_hit(drops, line) == set(line.sides)  # (every side, the se too)
+    toward, _ = fight(make_game, "loot", stores=(STORE, FAR_STORE, NW_STORE))
+    assert "se" not in sides_hit(toward, line)  # (Toward the loot: only the sides by a heap)
+
+
+def test_by_the_base_closes_in_on_loot_in_the_core(make_game):
+    drops, line = fight(make_game, "layout", stores=(CORE_STORE,))
+    hit = sides_hit(drops, line)
+    assert len(hit) == 2 and hit <= {"nw", "ne"}  # (the two sides nearest it)
+    reach = 80 * 2000 / 860 + 10
+    for side in hit:
+        nearest = min(line.sides[side], key=lambda p: math.dist(p, CORE_STORE))
+        assert sum(math.dist(p, nearest) <= reach for p in drops) >= 6
+
+
+def test_by_the_base_goes_toward_loot_by_the_edge(make_game):
+    drops, line = fight(make_game, "layout")
+    assert sides_hit(drops, line) == {"ne"}
+
+
+def test_by_the_base_is_for_farming_only(make_game):
+    drops, line = fight(make_game, "layout", for_stars=True)
+    assert len(drops) == 20  # (fought for stars: its own side choice; the loot isn't looked for)

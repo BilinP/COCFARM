@@ -557,14 +557,22 @@ def donate_open_window(game: Game, cfg: ClanConfig, request: np.ndarray | None =
     # No main troops picked: the preset army of the requester's castle
     # level. A request that names its units shows only those in colour, so
     # the preset's others are passed over and the filling gives those.
-    castle = None if cfg.donate_main or request is None or button is None else read_castle(game, request, button)
-    plan = preset(cfg.donate_presets.get(str(castle.level), [])) if castle else {}
+    # With donate_by picked in the window, the lists aren't used: "same" gives
+    # donate_army to every request, "level" the castle level's preset (troops,
+    # spells and siege alike).
+    main_picked, siege_picked, spells_picked = ([], [], []) if cfg.donate_by else \
+        (cfg.donate_main, cfg.donate_siege, cfg.donate_spells)
+    if cfg.donate_by == "same":
+        castle, plan = None, preset(cfg.donate_army)
+    else:
+        castle = None if main_picked or request is None or button is None else read_castle(game, request, button)
+        plan = preset(cfg.donate_presets.get(str(castle.level), [])) if castle else {}
 
     def of(kind: str, picked: list[str]) -> list[str]:
         return [n for n in picked or list(plan) if BY_NAME.get(n) and BY_NAME[n].kind == kind]
 
-    siege = of("siege", cfg.donate_siege)
-    spells = of("spell", cfg.donate_spells)
+    siege = of("siege", siege_picked)
+    spells = of("spell", spells_picked)
     # A request that names its units has them first in colour, the rest
     # grey: the rows aren't paged through then (nothing further can be given).
     asked = names_units(troops, spell_cards)
@@ -574,12 +582,12 @@ def donate_open_window(game: Game, cfg: ClanConfig, request: np.ndarray | None =
     # Spells: the ones picked; filling them too only when the request names
     # its units (then what's in colour is what it asked for).
     fill_spells = cfg.donate_fill and asked
-    steps = [(TROOP_ROWS, of("troop", cfg.donate_main), cfg.donate_fill, plan, False)]
+    steps = [(TROOP_ROWS, of("troop", main_picked), cfg.donate_fill, plan, False)]
     if siege:
         # Siege machines sit at the end of the troop rows: only the ones picked.
-        steps.append((TROOP_ROWS, siege, False, None if cfg.donate_siege else plan, True))
+        steps.append((TROOP_ROWS, siege, False, None if siege_picked else plan, True))
     if spells or fill_spells:
-        steps.append((SPELL_ROWS, spells, fill_spells, None if cfg.donate_spells else plan, False))
+        steps.append((SPELL_ROWS, spells, fill_spells, None if spells_picked else plan, False))
     given = 0
     try:
         for rows, main, fill, counts, to_end in steps:

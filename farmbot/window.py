@@ -223,8 +223,10 @@ class WindowDevice:
             user32.SetCursorPos(sx, sy)
             time.sleep(0.02)
             user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, None)
-            time.sleep(0.04)
-            user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, None)
+            try:
+                time.sleep(0.04)
+            finally:  # (never left with the button held down, even on Ctrl+C)
+                user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, None)
 
         self._with_mouse(click)
 
@@ -235,10 +237,12 @@ class WindowDevice:
         def drag(user32) -> None:
             user32.SetCursorPos(sx1, sy1)
             user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, None)
-            for i in range(1, steps + 1):
-                time.sleep(duration_ms / 1000 / steps)
-                user32.SetCursorPos(sx1 + (sx2 - sx1) * i // steps, sy1 + (sy2 - sy1) * i // steps)
-            user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, None)
+            try:
+                for i in range(1, steps + 1):
+                    time.sleep(duration_ms / 1000 / steps)
+                    user32.SetCursorPos(sx1 + (sx2 - sx1) * i // steps, sy1 + (sy2 - sy1) * i // steps)
+            finally:  # (never left with the button held down, even on Ctrl+C)
+                user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, None)
 
         self._with_mouse(drag)
 
