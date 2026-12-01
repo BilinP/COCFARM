@@ -911,92 +911,106 @@ def play(game: Game, cfg, builder: bool, memory: Memory | None = None, full=(),
                 return visit
             done = read_progress(game) if going(game) else None
         if going(game):
-            kept = memory.going if memory is not None and memory.sure else None
-            what = kept or read_going(game)
-            if memory is not None:
-                if what and what != memory.going:
-                    memory.new_going(what)  # (another than was kept: its points aren't known)
-                memory.going, memory.sure = what, True
-            name, kind = what or ("", None)
-            if memory is not None and done is not None:
-                if memory.progress is not None and done[0] > memory.progress:
-                    memory.idle = 0  # (it went on: its note was missed)
-                memory.progress = done[0]
-            stuck = stuck_after(cfg)
-            if stuck and memory is not None and memory.idle >= stuck and cfg.trade_in:
-                if trash_going(game):
-                    log.info("Clan Games: traded in %r: no progress in %d of its battles", name or "the challenge",
-                             memory.idle)
-                    memory.new_going(None)
-                    return Visit(traded=True, wait=TRASH_WAIT)
-                log.info("Clan Games: couldn't trade in %r (no progress in %d battles)", name or "?", memory.idle)
-            if kind == "loot" and name and _filled(name, "", full):
-                if not cfg.trade_in:
-                    log.info("Clan Games: %r is going, but its storage is (nearly) full", name)
-                    return Visit(going=True, wait=LOOK_EVERY, kind=kind, name=name)
-                if trash_going(game):
-                    log.info("Clan Games: traded in %r: its storage is (nearly) full", name)
-                    if memory is not None:
-                        memory.new_going(None)
-                    return Visit(traded=True, wait=TRASH_WAIT)
-                log.info("Clan Games: couldn't trade in %r (its storage is nearly full)", name)
-            log.info("Clan Games: %s is going%s%s", repr(name) if name else "a challenge",
-                     f", {done[0]}/{done[1]} done" if done else "", f" (score {score[0]}/{score[1]})" if score else "")
-            return Visit(going=True, wait=LOOK_EVERY, kind=kind, name=name)
+            return _while_going(game, cfg, memory, done, score, full)
         if memory is not None and memory.going is not None:
             memory.new_going(None)  # it's over: its points may still be flying to the score
             finished = True
             game.wait(MEDALS_WAIT)
             game.screen = None
             game.refresh()
-        tiles = read_board(game)
-        if not tiles:
-            log.info("Clan Games: no challenge can be started now (one was trashed lately?)")
-            return Visit(wait=TRASH_WAIT)
-        pictures = _unit_pictures(game)
-        for tile in tiles:
-            tile.unit = unit_on(tile.art, pictures)
-        chosen = _choose(game, tiles, builder, memory, pictures, full, per_battle)
-        cant = [t for t in tiles if t.name and cant_do(t, builder, memory)]
-        others = [t for t in tiles if t is not chosen and t.name and not cant_do(t, builder, memory)]
-        if (chosen is not None and finished and cant and cfg.trade_in and getattr(cfg, "clear_out", False)
-                and len(others) < CLEAR_OUT_BELOW):
-            # One the farm can't do takes a place on the board for good: traded in, a new one comes in
-            # (none can start for 10 minutes then; the best one is started after).
-            swap = max(cant, key=lambda t: t.points or 0)
-            if open_board(game) and start(game, swap) and trash(game):
-                log.info("Clan Games: traded in %r (one the farm can't do) for a new challenge; %r next",
-                         swap.name, chosen.name)
-                return Visit(traded=True, wait=TRASH_WAIT)
-            log.info("Clan Games: couldn't trade in %r", swap.name)
-        if chosen is not None:
-            if not open_board(game):  # (closed for the army window)
-                return visit
-            if start(game, chosen):
-                log.info("Clan Games: started %r for %s points", chosen.name or chosen.unit, chosen.points)
-                if memory is not None:
-                    memory.new_going((chosen.name, chosen.kind), chosen.points)
-                    memory.sure = True
-                return Visit(started=chosen.name or chosen.unit or "?", wait=LOOK_EVERY, kind=chosen.kind,
-                             name=chosen.name)
-            log.info("Clan Games: %r didn't start", chosen.name)
-            return visit
-        if not cfg.trade_in:
-            log.info("Clan Games: none of the challenges is one the farm can do; looking again later")
-            return visit
-        if not all(t.name for t in tiles):  # one wasn't read: it may be doable, so nothing is thrown away
-            log.info("Clan Games: not every challenge could be read; looking again later")
-            return visit
-        if not open_board(game):
-            return visit
-        swap = min(tiles, key=lambda t: t.points or 0)
-        if start(game, swap) and trash(game):
-            log.info("Clan Games: traded in %r (none could be done) for a new challenge", swap.name or "?")
-            return Visit(traded=True, wait=TRASH_WAIT)
-        log.info("Clan Games: couldn't trade a challenge in")
-        return visit
+        return _from_board(game, cfg, builder, memory, full, per_battle, finished, visit)
     finally:
         close_board(game)
+
+
+def _while_going(game: Game, cfg, memory: Memory | None, done: tuple[int, int] | None,
+                 score: tuple[int, int] | None, full) -> Visit:
+    """A challenge is going: kept on, or traded in when it's stuck or its storage is full."""
+    kept = memory.going if memory is not None and memory.sure else None
+    what = kept or read_going(game)
+    if memory is not None:
+        if what and what != memory.going:
+            memory.new_going(what)  # (another than was kept: its points aren't known)
+        memory.going, memory.sure = what, True
+    name, kind = what or ("", None)
+    if memory is not None and done is not None:
+        if memory.progress is not None and done[0] > memory.progress:
+            memory.idle = 0  # (it went on: its note was missed)
+        memory.progress = done[0]
+    stuck = stuck_after(cfg)
+    if stuck and memory is not None and memory.idle >= stuck and cfg.trade_in:
+        if trash_going(game):
+            log.info("Clan Games: traded in %r: no progress in %d of its battles", name or "the challenge",
+                     memory.idle)
+            memory.new_going(None)
+            return Visit(traded=True, wait=TRASH_WAIT)
+        log.info("Clan Games: couldn't trade in %r (no progress in %d battles)", name or "?", memory.idle)
+    if kind == "loot" and name and _filled(name, "", full):
+        if not cfg.trade_in:
+            log.info("Clan Games: %r is going, but its storage is (nearly) full", name)
+            return Visit(going=True, wait=LOOK_EVERY, kind=kind, name=name)
+        if trash_going(game):
+            log.info("Clan Games: traded in %r: its storage is (nearly) full", name)
+            if memory is not None:
+                memory.new_going(None)
+            return Visit(traded=True, wait=TRASH_WAIT)
+        log.info("Clan Games: couldn't trade in %r (its storage is nearly full)", name)
+    log.info("Clan Games: %s is going%s%s", repr(name) if name else "a challenge",
+             f", {done[0]}/{done[1]} done" if done else "", f" (score {score[0]}/{score[1]})" if score else "")
+    return Visit(going=True, wait=LOOK_EVERY, kind=kind, name=name)
+
+
+def _from_board(game: Game, cfg, builder: bool, memory: Memory | None, full, per_battle: dict | None,
+                finished: bool, visit: Visit) -> Visit:
+    """None going: start the best challenge on the board, or trade one in. ``finished``: one
+    was just done (one the farm can't do may be cleared out first); ``visit``: returned when
+    nothing happens."""
+    tiles = read_board(game)
+    if not tiles:
+        log.info("Clan Games: no challenge can be started now (one was trashed lately?)")
+        return Visit(wait=TRASH_WAIT)
+    pictures = _unit_pictures(game)
+    for tile in tiles:
+        tile.unit = unit_on(tile.art, pictures)
+    chosen = _choose(game, tiles, builder, memory, pictures, full, per_battle)
+    cant = [t for t in tiles if t.name and cant_do(t, builder, memory)]
+    others = [t for t in tiles if t is not chosen and t.name and not cant_do(t, builder, memory)]
+    if (chosen is not None and finished and cant and cfg.trade_in and getattr(cfg, "clear_out", False)
+            and len(others) < CLEAR_OUT_BELOW):
+        # One the farm can't do takes a place on the board for good: traded in, a new one comes in
+        # (none can start for 10 minutes then; the best one is started after).
+        swap = max(cant, key=lambda t: t.points or 0)
+        if open_board(game) and start(game, swap) and trash(game):
+            log.info("Clan Games: traded in %r (one the farm can't do) for a new challenge; %r next",
+                     swap.name, chosen.name)
+            return Visit(traded=True, wait=TRASH_WAIT)
+        log.info("Clan Games: couldn't trade in %r", swap.name)
+    if chosen is not None:
+        if not open_board(game):  # (closed for the army window)
+            return visit
+        if start(game, chosen):
+            log.info("Clan Games: started %r for %s points", chosen.name or chosen.unit, chosen.points)
+            if memory is not None:
+                memory.new_going((chosen.name, chosen.kind), chosen.points)
+                memory.sure = True
+            return Visit(started=chosen.name or chosen.unit or "?", wait=LOOK_EVERY, kind=chosen.kind,
+                         name=chosen.name)
+        log.info("Clan Games: %r didn't start", chosen.name)
+        return visit
+    if not cfg.trade_in:
+        log.info("Clan Games: none of the challenges is one the farm can do; looking again later")
+        return visit
+    if not all(t.name for t in tiles):  # one wasn't read: it may be doable, so nothing is thrown away
+        log.info("Clan Games: not every challenge could be read; looking again later")
+        return visit
+    if not open_board(game):
+        return visit
+    swap = min(tiles, key=lambda t: t.points or 0)
+    if start(game, swap) and trash(game):
+        log.info("Clan Games: traded in %r (none could be done) for a new challenge", swap.name or "?")
+        return Visit(traded=True, wait=TRASH_WAIT)
+    log.info("Clan Games: couldn't trade a challenge in")
+    return visit
 
 
 def cant_do(tile: Tile, builder: bool, memory: Memory | None) -> bool:
