@@ -465,6 +465,7 @@ None of the files changed in this step is touched by the battle work as it stand
 ### How it was checked
 - pyflakes, and the tests for each changed module; the full suite at the end of step 5 included this commit.
 - No handled exception changed what the code does next: each site still returns or carries on as before.
+- Launch: checked at the end of step 7 (see there), since `splash.application`, `window` and `display` run when the app starts.
 
 ### What was deleted
 Nothing.
@@ -475,3 +476,37 @@ Nothing.
 ### Left as they are, and why
 - `logshare` and `screens`: their silent catches are expected absences, each already commented (no user name to take out, no registry key or log folder; in `screens`, a stand-in game that takes no new attributes), and nothing went wrong to log.
 - `gui.py` adds its log-panel handler and calls `setLevel(INFO)` itself: that is a second logging setup, but `gui.py` is battle-touched, so it waits for the rebase.
+
+## Phase 3, step 7: type hints and docstrings (first part, files the battle work doesn't touch)
+
+### What "core" and "platform" mean here
+- **Core**: the 87 modules the Android app ships (the ones its `bot-excludes.txt` doesn't leave out), less the files the battle work touches. That's the code an Android port reuses, so the two lists agree.
+- **Platform**: `platform/base.py` (the `Device` and `Clipboard` protocols), `platform/win_clipboard.py`, `AdbDevice` in `device.py`, and `WindowDevice` in `window.py` (a `Device` back-end, even though Android leaves the module out).
+- Every public function and method in those now has a docstring and full hints. `hints.py` lists none missing.
+
+### What changed
+- `15088aa`: docstrings on the platform layer.
+- `611ec64`: hints on 22 core functions, among them `loot` as `Loot`, `library` as `TemplateLibrary`, `vision` as `Vision`, and `run` as `Runner` (an alias, `Callable[[list[str]], str]`, now named in `instances`).
+- `8ad89b1`, `3b4b748`, `9412e48`: docstrings on 136 functions (detection with `WindowDevice`, the tasks and `Bot`, the rest).
+- `351fd4b`: hints on 54 more functions in 21 files, among them `game` as `Game`, `device` as `Device`, `cfg` as its section's config class, `Match` returns, and `font` as `Font`.
+- Type-only imports sit behind `if TYPE_CHECKING:`. Every module already had `from __future__ import annotations`, so no hint is evaluated at runtime. Nothing in `farmbot` or `tests` reads `__annotations__` or calls `get_type_hints`.
+- Where a name was imported for real, its module was already loaded: `TemplateLibrary` (redact), `Point` (roles), `BotConfig` (bot), `Vision` (builder), `Font` (donate) and `UpgradeConfig` (upgrade). `thplans` takes `plans: object`, because it reads whatever a hand-edited file holds and checks its shape itself.
+
+### How it was checked
+- **Code unchanged.** A script parses each changed file at `95253d8` (the step's base) and now. It strips docstrings, argument and return annotations, and `if TYPE_CHECKING:` blocks, then compares the ASTs. Every file in the step is the same apart from the added imports. The one exception is `instances`, which gains the `Runner` alias line.
+- **Docstring readers.** `cli` passes its module's `__doc__` to argparse (module docstrings weren't touched). `test_ai` reads `bot.py`'s source for `aicommand` and `ai.chat`, and no new docstring says either.
+- pyflakes on every changed file: nothing new.
+- Android: the copy of `check_imports.py` imports all 87 shipped modules.
+- Line endings: CRLF on disk for every file in `farmbot`, LF in git. The three `platform/` files made in step 2 had been written LF on disk and are now CRLF like the rest, with no content change.
+- **Full suite with the detection baseline**, at the end of the step: 2140 passed and 1 skipped (the golden-recording switch). The splash test that failed once under load at the end of step 5 passed this time.
+- **Launch**: the window opens in an isolated folder ("COCFARM 1.10.0") with no errors. This run also covers step 6, whose changes to `splash.application`, `window` and `display` run at launch.
+
+### What was deleted
+Nothing.
+
+### What's risky
+- Very little: no statement changed. A hint can be wrong without anything failing, since nothing checks them. Each type was taken from the function's call sites. The `device` parameters that only use `shell` through `getattr` are typed `Device`, whose protocol doesn't list `shell` (it's an optional capability, `Shell`).
+
+### Left for after the rebase, and why
+- Battle-touched files still lacking docstrings or hints: `game` (13), `tasks/attack` (14), `tasks/village` (8), `human` (8), `config` (8), `catalog` (4), `plan` (3) and `gui` (102). Editing them now would conflict with the battle work.
+- Windows-only and UI modules the Android app leaves out are not core: `cli` (12), `tour` (9), `ldplayer` (7), `bluestacks` (6), `mumu` (5), `glyphs` (4), `splash` (3), `installed` (2) and `icons` (1). `ldplayer`, `mumu` and `bluestacks` are emulator management (finding, starting and copying instances), not the `Device` interface; the device their `open_device` functions hand back is an `AdbDevice` or a `WindowDevice`, both documented.
