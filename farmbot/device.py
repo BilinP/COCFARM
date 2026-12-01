@@ -179,6 +179,7 @@ class AdbDevice:
         return _server_call(self._port, self.serial, "shell:" + line)
 
     def shell(self, *args: str) -> str:
+        """``adb shell`` with ``args``: its output, as text."""
         return self._adb("shell", *args).decode(errors="replace")
 
     def connect(self, afresh: bool = False) -> None:
@@ -197,6 +198,7 @@ class AdbDevice:
             log.info("Using device %s", self.serial)
 
     def screenshot(self) -> np.ndarray:
+        """The screen as a BGR image: raw ``screencap`` where it's understood, else PNG."""
         image = self._screencap()
         self._size = (image.shape[1], image.shape[0])
         return image
@@ -215,6 +217,7 @@ class AdbDevice:
         return image
 
     def tap(self, x: int, y: int) -> None:
+        """One tap, with ``input tap``."""
         self.shell("input", "tap", str(int(x)), str(int(y)))
 
     def press(self, x: int, y: int, hold_ms: int) -> None:
@@ -388,6 +391,7 @@ class AdbDevice:
         return f"tail -c +$((i*{block}+1)) {source} | head -c {block} > {device}"
 
     def swipe(self, x1: int, y1: int, x2: int, y2: int, duration_ms: int = 300) -> None:
+        """A straight swipe, with ``input swipe``."""
         self.shell("input", "swipe", *(str(int(v)) for v in (x1, y1, x2, y2, duration_ms)))
 
     def type_text(self, text: str) -> None:
@@ -396,6 +400,8 @@ class AdbDevice:
         self.shell("input", "text", safe.replace(" ", "%s"))
 
     def start_app(self, package: str) -> None:
+        """Opens ``package`` by its launcher activity. Raises :class:`GameNotInstalled` if
+        it isn't installed."""
         # `am start` on the launcher activity: LDPlayer's Android has no
         # `monkey`. Android 6 and older can't resolve it, so fall back there.
         try:
@@ -418,6 +424,7 @@ class AdbDevice:
         self.shell("monkey", "-p", package, "-c", "android.intent.category.LAUNCHER", "1")
 
     def stop_app(self, package: str) -> None:
+        """``am force-stop`` on ``package``."""
         self.shell("am", "force-stop", package)
 
     def refocus_app(self, package: str) -> bool:
@@ -436,6 +443,7 @@ class AdbDevice:
         self.shell("input", "keyevent", "4")
 
     def foreground_package(self) -> str:
+        """The focused app's package, from ``dumpsys window`` ("" if none shows)."""
         out = self.shell("dumpsys", "window")
         for line in out.splitlines():
             if "mCurrentFocus" in line or "mFocusedApp" in line:
@@ -445,6 +453,7 @@ class AdbDevice:
         return ""
 
     def screen_size(self) -> tuple[int, int]:
+        """(width, height) in pixels, from ``wm size`` (the override, when one is set)."""
         out = self.shell("wm", "size")
         size = out.strip().rsplit(" ", 1)[-1]
         w, h = size.split("x")

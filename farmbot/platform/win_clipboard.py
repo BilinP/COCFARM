@@ -22,6 +22,7 @@ class WindowsClipboard:
     GMEM_MOVEABLE = 0x0002
 
     def available(self) -> bool:
+        """On Windows only."""
         return sys.platform == "win32"
 
     def _api(self):
@@ -54,6 +55,7 @@ class WindowsClipboard:
         yield False
 
     def text(self) -> str | None:
+        """The clipboard's text (None: no text on it, or it stayed busy for about a second)."""
         if not self.available():
             return None
         ctypes, user32, kernel32 = self._api()
@@ -72,6 +74,7 @@ class WindowsClipboard:
                 kernel32.GlobalUnlock(handle)
 
     def set_text(self, text: str) -> bool:
+        """Replaces what's on the clipboard with ``text``. False if it stayed busy or memory ran out."""
         if not self.available():
             return False
         ctypes, user32, kernel32 = self._api()
