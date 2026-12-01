@@ -1,0 +1,255 @@
+# COCFARM refactor notes
+
+Phase 1: a map of the code as it is at `d06db0b` (COCFARM 1.10.0), before any refactor.
+Nothing has been changed yet. This work is on the `refactor` branch, in its own worktree.
+
+## 0. Things that change the plan
+
+Read these first. Some of them change what Phase 3 should do, and section 7 asks questions about them.
+
+1. **The platform layer already exists.**
+   - `farmbot/device.py` defines a `Device` Protocol: `screenshot`, `tap`, `swipe`, `type_text`, `start_app`, `stop_app` and `foreground_package`.
+   - Three classes implement it:
+     - `AdbDevice` (`device.py`, ADB, used by every emulator);
+     - `WindowDevice` (`window.py`, BlueStacks through Win32 window capture and clicks);
+     - `AndroidDevice`, which lives in the Android repo (`cocfarm_android.py`).
+   - The bot does not click Windows windows. It drives emulators over ADB.
+   - What step 2 still has to do is formalise the **unofficial** part of the surface (see 4.3), not build a new layer.
+2. **The Android app ships this `farmbot/` folder by path.**
+   - The Android repo copies all of `farmbot/` except `android/app/bot-excludes.txt`. It imports `farmbot.bot.Bot`, `farmbot.game` (`Game`, `Stopped`, `REFERENCE_HEIGHT`), `farmbot.vision`, `farmbot.geometry.Rect`, `farmbot.config.load_config`, `farmbot.friendly`, `farmbot.notify`, `farmbot.accounts`, `farmbot.catalog`, `farmbot.history`, `farmbot.redact`, `farmbot.instances` and `farmbot.townhall`.
+   - It also patches module globals at start-up: `redact.reader`, `accounts.hud_height`, `accounts.name_ui_scale`, and a `device.clipboard` attribute.
+   - Moving or renaming any of these breaks the phone app.
+   - `android/check_imports.py` is the guard that catches that.
+3. **Steps 1 and 6 are smaller than the plan assumes.**
+   - There are no bare `except:` anywhere.
+   - There are 13 `except …: pass` sites, most of them deliberate (`queue.Empty`, `OSError` on cleanup).
+   - Logging is already set up in one place (`cli.py`, with a daily rotating file). Modules use `logging.getLogger(__name__)`.
+   - Most timings, thresholds and screen regions are already named module constants: `game.py` has 37, `tasks/attack.py` 66, `tasks/build_list.py` 80 and `tasks/capital.py` 64.
+   - Coordinates are in a fixed 860×672 → normalised 920-high reference frame (`standard.py`, `game.REFERENCE_HEIGHT`).
+4. **The user's uncommitted work overlaps the files Phase 3 would restructure most.**
+   - The main checkout has uncommitted changes to `gui.py`, `tasks/attack.py`, `tasks/village.py`, `game.py`, `config.py`, `plan.py`, `human.py`, `form.py`, `catalog.py` and `whatsnew.py`: the battle-loop experiments.
+   - A refactor of those files on this branch would conflict with that work line by line.
+   - A planned history rewrite (to remove an email from commit metadata) would also change every commit ID under this branch.
+5. **Some "duplicates" behave differently.** For example, `village._confirm_walls` and `builder._confirm_walls` look alike, but:
+   - one returns `None` on a gems prompt and the other returns `False`;
+   - they find the button differently (template vs a green-colour search under a title).
+   Merging them is not behaviour-neutral unless the differences are kept as parameters. Section 3 marks each pair as identical or as differing.
+6. **Detection screenshots are local only.**
+   - `tests/fixtures/` is gitignored. The main checkout has 231 screenshots there, and this worktree has none, so those tests skip here.
+   - Tests that need a missing screenshot call `pytest.skip` (`tests/conftest.py`).
+
+## 1. Module map
+
+Sizes are line counts. "Uses" lists `farmbot` modules only.
+
+### Entry points and app shell
+| File | Lines | What it does | Uses |
+|---|---|---|---|
+| `__main__.py`, `cli.py` | 3 / 340 | Command line: run the bot, open the GUI, calibrate from screenshots. Sets up logging (`basicConfig` + daily rotating file). | accounts, bot, config, device, game, gui, inspect, vision |
+| `gui.py` | 9376 | The whole PySide6 / Fluent window. Settings pages, farms page, history, pictures, the AI panel and the web dashboard toggle. Also **builds and supervises the bot** (`_run_bot`: device, Game, Bot, restarts, the emulator slot queue). | almost everything |
+| `form.py` | 497 | The GUI's settings model, kept testable without Qt. | config, castle, human, units, thplans |
+| `splash.py`, `tour.py`, `onboarding.py`, `whatsnew.py`, `glyphs.py`, `icons.py`, `gui_wake.py` | 400 / 761 / 116 / 505 / 114 / 74 / 34 | Loading screen, first-run tour, version notes, drawn icons, single-instance wake. | Qt |
+| `web.py` | 166 | Optional read-only browser dashboard. | — |
+| `update.py`, `installed.py`, `carry.py` | 381 / 198 / 94 | In-app updater (PowerShell installer), Start-menu entry, bringing settings over from another install (registry). | — |
+| `logshare.py`, `diag.py`, `redact.py` | 441 / 183 / 376 | Log made shareable; failure diagnostics; screenshots with names blacked out (Windows OCR through `ocr_lines.ps1`, swappable through `redact.reader`). | cli, vision |
+
+### Engine: the farming loop
+| File | Lines | What it does | Uses |
+|---|---|---|---|
+| `bot.py` | 2829 | `Bot`: the main loop (`run` → `cycle` / `builder_cycle`), breaks, schedule, account switching, upgrades, clan, raids, war, ranked and AI suggestions. Talks to the UI only through `on_*` callbacks. | game, config, device, history, notify, timings, all tasks |
+| `game.py` | 1214 | `Game` facade: screenshot → normalise → find templates → tap. Zoom and pan, view-shift tracking, the `T` template-name registry and the find thread pool. | device, vision, geometry, text, timings |
+| `screens.py` | 187 | Which screen is showing; getting back to a village. | game, tasks |
+| `human.py`, `timings.py` | 552 / 138 | Human-like irregularity (pauses, jitter, habits); round timing. | — |
+| `friendly.py` | 267 | Status and error text in plain words. | — |
+
+### Engine: tasks (one per game feature)
+| File | Lines | What it does |
+|---|---|---|
+| `tasks/attack.py` | 2287 | Home-village battle: read the bar, place troops, spells, heroes, funnels and quakes; see the battle through; read the result. |
+| `tasks/walk.py` | 826 | Hero walks (Queen with Healers, Champion). |
+| `tasks/search.py` | 688 | Find a base: read loot, judge it, Next. |
+| `tasks/village.py` | 1038 | Home chores: popups, collection, walls, chests, loot cart, treasury. |
+| `tasks/builder.py` | 1590 | Builder Base: sail over, collect, walls, clock tower, both battle stages. |
+| `tasks/capital.py` | 1105 | Raid Weekend: district pick, deploy, heal miners, results. |
+| `tasks/build_list.py`, `upgrade.py`, `equipment.py`, `helpers.py`, `row_names.py` | 1259 / 890 / 300 / 110 / 197 | Build list reading and upgrading (buildings, heroes, research, pets, equipment, apprentice). |
+| `tasks/clan.py`, `donate.py`, `war.py`, `ranked.py`, `clan_games.py` | 402 / 602 / 364 / 93 / 1137 | Clan Castle requests and donations, war, ranked, Clan Games. |
+| `tasks/browse.py`, `snacks.py`, `super_troops.py`, `export.py` | 122 / 216 / 85 / 222 | Idle browsing, snacks, super-troop boosts, the village export. `export.py` reads the Windows clipboard through a `Clipboard` Protocol. |
+
+### Detection and planning (no device, no Qt)
+| File | Lines | What it does |
+|---|---|---|
+| `vision.py` | 417 | Template library and matching, multi-scale search. |
+| `text.py`, `wordbuttons.py`, `language.py` | 269 / 80 / 70 | Number reading by glyphs; buttons found by their words; is the game in English. |
+| `redline.py`, `deployzone.py`, `lootspots.py`, `basescore.py`, `buildings.py`, `plan.py` | 307 / 279 / 242 / 63 / 43 / 109 | Red line, deploy zone without a red line, where the loot is, base scoring, taught buildings, star-battle placement. |
+| `armybar.py`, `roles.py`, `result.py`, `starbonus.py`, `bubbles.py` | 428 / 140 / 177 / 108 / 71 | Troop bar, card roles, result screen, Star Bonus strip, building bubbles. |
+| `geometry.py`, `imagefile.py` | 82 / 36 | `Rect` and point helpers; unicode-path image IO. |
+| `catalog.py`, `inspect.py`, `gamecheck.py`, `compat.py`, `gameupdate.py` | 442 / 54 / 46 / 72 / 177 | Picture catalogue, "what the bot sees", installed-game check, post-update check, the game's update window. |
+
+### Data and settings
+| File | Lines | What it does |
+|---|---|---|
+| `config.py` | 1367 | Dataclass settings (TOML), validation, migrations (`REMOVED_SETTINGS`, `DONATE_MOVED`). **Save format: don't touch.** |
+| `accounts.py`, `setups.py` | 358 / 79 | Per-account profiles, picked by the player name (Windows OCR through `ocr.ps1`); saved attack setups. |
+| `history.py`, `starlog.py` | 269 / 106 | CSV attack log and star-battle log. **File formats: don't touch.** |
+| `gamedata.py`, `townhall.py`, `upgradable.py`, `thplans.py`, `units.py`, `castle.py`, `strategies.py`, `advice.py` | 338 / 354 / 199 / 80 / 126 / 94 / 125 / 191 | Game data: ids, Town Hall unlocks, upgrade plans, units, built-in strategies, upgrade advice. |
+| `ai.py`, `aiadvice.py`, `aicommand.py` | 145 / 131 / 194 | Optional local Ollama model. |
+| `notify.py` | 422 | Discord and Telegram alerts, plus Windows toasts. |
+
+### Platform: Windows and emulators
+| File | Lines | What it does |
+|---|---|---|
+| `device.py` | 818 | `Device` Protocol and `AdbDevice`: adb subprocess, minitouch-style `TouchScreen`, fast taps, pinch zoom. Port discovery uses netstat and tasklist. |
+| `window.py` | 287 | `WindowDevice`: Win32 `PrintWindow` and `SendMessage` capture and clicks (ctypes). |
+| `bluestacks.py`, `ldplayer.py`, `mumu.py` | 551 / 708 / 407 | Find, configure, start and stop each emulator; `open_device`. |
+| `instances.py`, `claims.py`, `portmap.py`, `ports.py`, `open_now.py`, `display.py`, `standard.py`, `wakeup.py` | 815 / 153 / 116 / 66 / 65 / 94 / 32 / 191 | Multi-farm instances; the cross-process claim of each instance (ctypes `OpenProcess`); ADB port map; open instances; the Android display check; the one standard set-up; the Windows Task Scheduler wake-up. |
+
+### Outside `farmbot/`
+- `templates/` holds the button and number pictures (about 450). `farmbot/profiles/` holds the emulator profile.
+- `packaging/build.py` is the PyInstaller build.
+  - It adds `assets`, `profiles`, `ocr.ps1` and `ocr_lines.ps1` by path, and runs `--collect-submodules farmbot`.
+  - Moving those files means changing it, and it isn't covered by tests.
+- `.github/workflows/windows-exe.yml` builds the exe on `v*` tags.
+- `tests/` has 120 files and about 1,800 tests. They are public: no screenshots and no personal names.
+
+## 2. The 10 worst hotspots, ranked
+
+1. **`gui.py`: 9,376 lines, with one 6,000-line class (`FarmbotWindow`, from line 3196 to the end).**
+   - It has 17 functions over 60 lines: `_picker` 242, `__init__` 179, `_run_bot` 163, `_clan_tab` 135, `_advanced` 127, `_poll` 122 and `_show_history` 107.
+   - It mixes engine work into the UI:
+     - `_run_bot` opens the device, builds `Vision`, `Game` and `Bot`, runs the restart and back-off policy and the emulator-slot queue;
+     - it reaches into the Bot's private fields (`bot._left_selected`, `bot._fresh_at`, `bot._check_display()`);
+     - the picture tools call `open_device`, `normalize_screen` and `Vision` directly (around lines 6899, 7665 and 8563).
+2. **`bot.py`: a 2,829-line `Bot` class with about 150 methods.** It owns the loop, schedule, breaks, accounts, upgrades, clan, raids, war, ranked and AI. Its long functions are `builder_cycle` 181, `__init__` 163, `cycle` 137, `run` 125 and `_leave_for_upgrades` 84. `cycle` and `builder_cycle` call each other recursively to switch village or account.
+3. **`tasks/attack.py`: 2,287 lines.** `attack()` alone is 353 lines. `finish_battle` is 129, `deploy_card` 111 and `deploy_edges` 68. These are also the functions the uncommitted battle experiments are changing now.
+4. **Copied logic between home village, Builder Base and Raid Weekend.** None of these pairs share code. For each pair, merging is safe only if what differs is kept.
+   - **Wall upgrades** (`village.upgrade_walls` / `_upgrade_walls` / `_confirm_walls` and `builder.upgrade_walls` / `_upgrade_walls` / `_confirm_walls`): they differ in the gems return value, how the button is found, and the budget logic.
+   - **Resource collection** (`village.collect_resources`, `builder.collect_resources`): they differ in the collector templates and the map regions they scan.
+   - **Troop-bar slot positions** (`builder.slot_x`, `capital.slot_x`, `armybar`): the same idea with different constants.
+   - **Battle pacing** (`attack._rhythm` / `_wait` / `_beat`, `builder._rhythm_wait`): similar, with different timings.
+   - **Hero abilities** (`attack.fire_abilities_*`, `builder._fire_abilities`): similar, with different triggers.
+5. **The `bot.py` → task → `game.py` call graph has no mode boundary.** Mode switching is ad hoc (`playing()`, `_games_building()`, auto mode) and spread across `cycle`, `builder_cycle`, `_leave_for_upgrades` and `_bb_go_home`.
+6. **Other giant files over 1,000 lines:**
+   - `tasks/builder.py` (1,590), `config.py` (1,367; `validate` is 82 lines), `tasks/build_list.py` (1,259), `game.py` (1,214), `tasks/clan_games.py` (1,137; `play` is 130) and `tasks/capital.py` (1,105).
+   - In total, 21 files are over 500 lines and about 50 functions are over 60 lines.
+   - `tasks/walk.py`'s `_watch` is 184 lines.
+7. **Global module state:**
+   - `instances.active`, `instances.connected` and `instances.hooks` are mutable dicts that the GUI writes and the bot reads;
+   - module caches: `game._find_pool`, `game._view_features`, `vision._halves`, `vision._scale_executor`, `device._ports`, `device._announced`, `capital._counts`, `clan_games._scroll`, `ldplayer._ad_watch` and `diag._said`;
+   - Android's patch points: `redact.reader`, `accounts.hud_height` and `accounts.name_ui_scale`.
+   - They make tests order-dependent and are the hidden coupling to the phone app.
+8. **An informal device surface.** On top of the Protocol, the engine probes the device with `getattr(device, name, None)` for `press`, `drag`, `tap_many`, `zoom_out`, `back`, `shell`, `refocus_app`, `stop_fast_taps` and `serial`, and stashes `_android_language` and `_language_warned` on it. The Protocol does not say which of these each implementation has.
+9. **Windows-only code imported by engine modules:**
+   - `bot.py` imports `accounts`, which runs `ocr.ps1` through PowerShell, and `tasks.export`, which reads the Win32 clipboard through ctypes (lazily, behind a Protocol);
+   - it imports `instances` (emulator lookups, imported lazily) and `display`, which can restart an emulator.
+   - All of these are guarded at runtime, so the Android app runs today. But nothing *enforces* "no Windows imports in the engine" except the Android repo's `check_imports.py`.
+10. **Broad exception catches that hide failures:**
+    - `except Exception` appears 23 times in `gui.py`, 14 in `bot.py` and 8 in `gameupdate.py`; two `gameupdate.py` sites `pass` silently.
+    - Most do log, but several log at `info` with no context of what was being tried.
+    - The 13 `except …: pass` sites are listed in section 6.
+
+Not hotspots after all:
+- **Bare excepts:** there are none.
+- **Raw tap coordinates:** there are no `tap(123, 456)` literals. Coordinates live in named constants or tables, such as `capital.DISTRICTS` (pixel positions per district) and `game.VIEW_AREA`.
+- **Literal sleeps:** about 200 `wait(0.5)`-style calls remain (`builder.py` 32, `village.py` 25, `capital.py` 20). These are step 1's real target.
+
+## 3. Duplicates, labelled
+
+| Pair | Verdict |
+|---|---|
+| `village._confirm_walls` / `builder._confirm_walls` | **Differs.** Return value on gems (`None` / `False`), how the button is found, and whether it saves the screen. |
+| `village.upgrade_walls` / `builder.upgrade_walls` (+ `_upgrade_walls`) | **Differs.** Budget, selection (Upgrade More vs cheapest wall), templates. A shared "select → confirm → verify" skeleton is possible. |
+| `village.collect_resources` / `builder.collect_resources` | **Differs.** Templates, regions, the cart. |
+| `builder.slot_x` / `capital.slot_x` | **Differs.** Different config sources and spacing. The same formula shape is worth one helper. |
+| `attack._rhythm` / `builder._rhythm_wait` | Needs a line-by-line check in Phase 3. |
+| Bot callbacks set up in `gui._run_bot` and in Android's `cocfarm_android.run` | **The same wiring written twice.** A single `engine.start(...)` would serve both. |
+
+## 4. Platform-specific vs platform-neutral
+
+### 4.1 Windows or emulator only
+- **Device back-ends:** `window.py` (Win32), and the ADB server, port and process discovery in `device.py` (netstat, tasklist, `CREATE_NO_WINDOW`).
+- **Emulators:** `bluestacks.py`, `ldplayer.py`, `mumu.py`, `instances.py` (discovery part), `portmap.py`, `ports.py`, `open_now.py`, `claims.py` (ctypes).
+- **Windows OS:** `wakeup.py` (Task Scheduler), `installed.py`, `carry.py` (registry), `update.py` (PowerShell installer), `notify.py` (toast part only), `accounts.py` and `redact.py` (PowerShell OCR, behind swappable hooks), and `tasks/export.py`'s `WindowsClipboard`.
+- **UI:** `gui.py`, `splash.py`, `tour.py`, `glyphs.py`, `icons.py`, `gui_wake.py`, `whatsnew.py` (Qt).
+
+### 4.2 Platform-neutral (numpy and OpenCV only)
+- **Vision:** `vision.py`, `text.py`, `redline.py`, `deployzone.py`, `lootspots.py`, `armybar.py`, `roles.py`, `result.py`, `starbonus.py`, `bubbles.py`, `basescore.py`, `buildings.py`, `geometry.py`, `plan.py`.
+- **Engine:** `game.py`, `screens.py`, `bot.py`, and everything in `tasks/` except the clipboard class.
+- **Settings and data:** `config.py`, `form.py`, `history.py`, `gamedata.py`, `townhall.py`, `human.py`, `timings.py`, `friendly.py`.
+
+### 4.3 The real platform interface today
+- **The formal Protocol:** `screenshot`, `tap`, `swipe`, `type_text`, `start_app`, `stop_app` and `foreground_package`.
+- **Optional capabilities found by `getattr`:** `press`, `drag`, `tap_many`, `zoom_out`, `back`, `shell`, `refocus_app`, `stop_fast_taps`, `serial` and `clipboard`.
+- **Hooks set from outside:** `redact.reader` (OCR), `accounts.hud_height` and `accounts.name_ui_scale`.
+
+## 5. Proposed target structure
+
+It keeps every import path the Android app and `packaging/build.py` use: old modules stay as thin re-export shims where something moves.
+
+```
+farmbot/
+  platform/            # NEW: the one interface + its implementations
+    base.py            #   Device Protocol (formal), optional-capability Protocols
+                       #   (Pinch, Press, Drag, FastTaps, Shell, Clipboard, TextReader)
+    adb.py             #   AdbDevice   (moved from device.py; device.py re-exports)
+    win32_window.py    #   WindowDevice (moved from window.py; window.py re-exports)
+    win_clipboard.py   #   WindowsClipboard (from tasks/export.py)
+    win_ocr.py         #   PowerShell OCR used by accounts/redact (hooks stay)
+    emulators/         #   bluestacks, ldplayer, mumu, instances discovery, ports
+  engine/              # NEW: what the UI and Android call
+    runner.py          #   build Device→Game→Bot, restarts/back-off, slot queue
+                       #   (lifted out of gui._run_bot; cocfarm_android can use it)
+    events.py          #   the status/base/attack/... event types the UI listens to
+  core/                # shared mode logic: battle pacing, walls skeleton,
+                       #   collection skeleton, troop-bar slot maths
+  modes/               # (later) home.py, builder.py, capital.py: thin wrappers
+  tasks/               # stays (paths kept); mode-specific code moves to modes/ only via shims
+  vision/ ...          # NOT moved: vision.py, redline.py, etc. stay where they are
+  gui/                 # gui.py split into pages: farms, settings, history, pictures,
+                       #   clan, advanced, dialogs, widgets. gui.py keeps the public
+                       #   names (FarmbotWindow, create_app, run_gui)
+  bot.py, game.py, config.py, ...   # same paths; bot.py split into mixins/helpers
+```
+
+Rules for the structure:
+- No module under `engine/`, `core/`, `tasks/`, `bot.py` or `game.py` may import `platform/win*`, `platform/emulators`, `ctypes`, `winreg` or Qt at module level.
+- A new test enforces this: import the engine with those modules blocked, the same way `check_imports.py` does.
+
+## 6. Silent and broad catches, for step 6
+
+The `except …: pass` sites:
+- `claims.py:130`
+- `cli.py:302`
+- `device.py:730`
+- `gameupdate.py:69`, `:140`
+- `gui.py:8877` (`queue.Empty`, correct as it is)
+- `gui.py:9315`
+- `language.py:69`
+- `splash.py:49`
+- `tasks/export.py:136`
+- `tasks/village.py:192`
+- `wakeup.py:166`
+- `window.py:58`
+
+The `except Exception` counts are in hotspot 10. Each one gets a log line saying what the bot was trying to do. None will be turned into a raise, so behaviour stays the same.
+
+## 7. Open questions (answers needed before Phase 2 and 3)
+
+1. **Android import paths.** Should every current import path stay, with shims where code moves? Or should the refactor change paths and list the edits the `android` branch needs (`cocfarm_android.py`, `bot-excludes.txt`)? *My recommendation: keep the paths and use shims.*
+2. **Order with your uncommitted work.** Your battle experiments change `gui.py`, `attack.py`, `village.py`, `game.py` and `config.py`. Should they be committed to `main` first, so this branch rebases onto them? Or should the refactor go ahead on `d06db0b` and leave you to merge? *I recommend you land them first. Otherwise steps 3–5 on these files will conflict badly.* The history rewrite plan also changes commit IDs, so this branch would need rebasing after it.
+3. **Fixtures.** May I copy the 231 screenshots from the main checkout's `tests/fixtures/` into this worktree's (gitignored) `tests/fixtures/`? They would never be committed. Without them, the detection baseline covers nothing.
+4. **"App launches" check.** I plan to start the GUI from this worktree with no farm started, check that the window loads, then close it. Your live loop must not be disturbed. Is it OK if a second COCFARM window opens briefly? Its single-instance wake (`gui_wake.py`) may hand off to your running COCFARM instead of opening. If so, I'll launch with an isolated working folder.
+5. **Scope of dedupe (step 3).** Given section 3, I'd extract only shared *skeletons and helpers* (battle pacing, slot maths, the confirm loop with the differences as parameters), not merge the mode functions. Is that acceptable?
+
+### Decisions (user, 2026-12-01)
+1. Keep every current import path; moved code leaves a re-export shim.
+2. The user lands the battle-loop work on `main` first; this branch rebases onto it. Until then, Phase 2 pins only files that work doesn't touch (not `gui`, `attack`, `village`, `game`, `config`, `plan`, `human`, `form`, `catalog`, `whatsnew`), and the rest is pinned after the rebase.
+3. Screenshots are copied into this worktree's gitignored `tests/fixtures/`; never committed.
+4. Launch check: the worktree's GUI started with a temporary working folder, no farm started, no emulator contact.
+5. Dedupe: shared helpers and skeletons only, differences as parameters; each mode keeps its own functions.
+
+## Baseline
+
+- **Branch:** `refactor`, from `d06db0b`.
+- **Test suite in this worktree (no screenshots present):** 1325 passed, 465 skipped and 1 failed, with `-n 6`.
+  - The failure is the known timing-flaky `test_splash_ask.py` test. It passes when run alone.
+  - Most of the 465 skips are detection tests whose screenshots are missing in this worktree (see question 3).
