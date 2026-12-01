@@ -2541,19 +2541,7 @@ class Bot:
         if "dark" in wanted and self._not_yet("dark", "waiting for a full dark elixir storage"):
             wanted = [k for k in wanted if k != "dark"]  # (there's none to fill yet)
         if wanted and set(wanted) <= self.full_storages(loot=before):
-            self._no_battle()
-            if cfg.bot.mode == "auto" and "builder_base" not in self.locked() and not self._no_boat:  # on to the builder base
-                self._village_full("home")
-                return False
-            self.storage_full = True
-            log.info("Storage full (%s): stopping", ", ".join(wanted))
-            full = {"gold": "gold", "elixir": "elixir", "dark": "dark elixir"}
-            self.notifier.send("Storage full", f"Your {' and '.join(full.get(w, w) for w in wanted)} storage"
-                               f"{'s are' if len(wanted) > 1 else ' is'} full, so the bot stopped.",
-                               "on_storage_full", "good", attacks=self.attacks, loot=self.gained,
-                               fields=self.session_fields())
-            self.status(f"Stopped: storage full ({', '.join(wanted)})")
-            return False
+            return self._stop_storage_full(wanted)
         reached = [] if waiting else targets_reached(cfg.bot, before)
         if reached:
             self._no_battle()
@@ -2632,6 +2620,24 @@ class Bot:
         self._ai_suggest()
         self.status(f"Attack {self.attacks} done")
         return True
+
+    def _stop_storage_full(self, wanted: list[str]) -> bool:
+        """The ``wanted`` storages are full: on to the builder base (mode "auto"), or the run
+        stops. False: no attack this round."""
+        cfg = self.config
+        self._no_battle()
+        if cfg.bot.mode == "auto" and "builder_base" not in self.locked() and not self._no_boat:  # on to the builder base
+            self._village_full("home")
+            return False
+        self.storage_full = True
+        log.info("Storage full (%s): stopping", ", ".join(wanted))
+        full = {"gold": "gold", "elixir": "elixir", "dark": "dark elixir"}
+        self.notifier.send("Storage full", f"Your {' and '.join(full.get(w, w) for w in wanted)} storage"
+                           f"{'s are' if len(wanted) > 1 else ' is'} full, so the bot stopped.",
+                           "on_storage_full", "good", attacks=self.attacks, loot=self.gained,
+                           fields=self.session_fields())
+        self.status(f"Stopped: storage full ({', '.join(wanted)})")
+        return False
 
     def _ai_suggest(self) -> None:
         """Every ai.suggest_every attacks: the AI asked what to do next
@@ -2799,26 +2805,7 @@ class Bot:
                             log.error("Recovery failed: %s", diag.failure(again))
                         self._rest_after_round(max(self.config.bot.loop_delay, IDLE_WAIT))
                         continue
-                    self.errors += 1
-                    log.error("Cycle failed (%d in a row): %s [%s]", self.errors, diag.failure(exc),
-                              self._diagnostics())
-                    diag.traceback_to_file(log, exc, "the round")
-                    self._save_error_screen()
-                    self._deploy_alert()  # a battle that failed after its army was refused
-                    if self.errors >= MAX_CONSECUTIVE_ERRORS:
-                        raise RoundsFailed(f"{self.errors} rounds in a row failed, though the game was restarted "
-                                           f"after each: {exc}") from exc
-                    self.notifier.alert("round_failed", "A round failed: restarting the game",
-                                        f"**{type(exc).__name__}**\n```{str(exc)[:900]}```\nFailure {self.errors} "
-                                        f"of {MAX_CONSECUTIVE_ERRORS} in a row before the bot stops.",
-                                        "on_critical_error", "error", attacks=self.attacks)
-                    self.status("Restarting the game")
-                    try:
-                        self.recover()
-                    except (Stopped, GaveUp, GameNotInstalled):  # GaveUp: the emulator was started 3 times, never answering
-                        raise
-                    except Exception as exc:  # the next round tries again
-                        log.error("Recovery failed: %s", diag.failure(exc))
+                    self._round_failed(exc)
                 self.take_break()
                 self.status("Waiting")
                 rest = self.config.bot.loop_delay if attacked else max(self.config.bot.loop_delay, IDLE_WAIT)
@@ -2851,3 +2838,27 @@ class Bot:
             self.notifier.send("Bot stopped", f"Finished after {self.attacks:,} "
                                f"attack{'' if self.attacks == 1 else 's'}.", "on_stopped", "summary",
                                attacks=self.attacks, loot=g, fields=self.session_fields())
+
+    def _round_failed(self, exc: Exception) -> None:
+        """A round failed (not one to stop on): counted, its screen kept, and the game restarted.
+        Raises :class:`RoundsFailed` after MAX_CONSECUTIVE_ERRORS in a row."""
+        self.errors += 1
+        log.error("Cycle failed (%d in a row): %s [%s]", self.errors, diag.failure(exc),
+                  self._diagnostics())
+        diag.traceback_to_file(log, exc, "the round")
+        self._save_error_screen()
+        self._deploy_alert()  # a battle that failed after its army was refused
+        if self.errors >= MAX_CONSECUTIVE_ERRORS:
+            raise RoundsFailed(f"{self.errors} rounds in a row failed, though the game was restarted "
+                               f"after each: {exc}") from exc
+        self.notifier.alert("round_failed", "A round failed: restarting the game",
+                            f"**{type(exc).__name__}**\n```{str(exc)[:900]}```\nFailure {self.errors} "
+                            f"of {MAX_CONSECUTIVE_ERRORS} in a row before the bot stops.",
+                            "on_critical_error", "error", attacks=self.attacks)
+        self.status("Restarting the game")
+        try:
+            self.recover()
+        except (Stopped, GaveUp, GameNotInstalled):  # GaveUp: the emulator was started 3 times, never answering
+            raise
+        except Exception as exc:  # the next round tries again
+            log.error("Recovery failed: %s", diag.failure(exc))
