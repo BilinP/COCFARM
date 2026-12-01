@@ -359,3 +359,20 @@ Very little: values and control flow are unchanged. One thing to watch: a name a
 - `export.copy_village`, which reads `device.clipboard` before falling back to `WindowsClipboard`.
 
 Adding them here would add behaviour, so I didn't. They would fit the platform layer as a `TextReader` hook and as `default_clipboard(device)`, and adding them would bring the two copies back together. That's for you to decide.
+
+## Phase 3, steps 3 and 4: nothing to do before the rebase
+
+### Step 3 (dedupe)
+- **Why it waits:** every real duplicate pair in section 3 has one half in a battle file:
+  - walls, resource collection and battle pacing: `tasks/village.py` or `tasks/attack.py` against `tasks/builder.py`;
+  - hero abilities: `tasks/attack.py` against `tasks/builder.py`.
+- **What else I checked:** whether Builder Base and Raid Weekend share anything on their own.
+  - Only two function names appear in both files, `slot_x` and `_drop`.
+  - The two `_drop` functions do unrelated things.
+  - The two `slot_x` functions are two-line formulas with different inputs. One takes the hero card and float spacing from config; the other uses fixed integer spacing. A shared helper would tie the two modes together for nothing.
+- **What it needs:** step 3 waits for the battle work to land.
+
+### Step 4 (UI from engine)
+- **Why it waits:** the mixing is all in `gui.py` (`_run_bot`, the picture tools, and reaching into `Bot`'s private fields).
+- **Already true:** no engine module imports the UI. The engine import test checks this.
+- **Not done on purpose:** an `engine/runner.py` used only by `cli.py` would be designed without its main user. It would likely need reshaping once `gui.py` moves onto it. It waits for the rebase.
