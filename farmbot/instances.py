@@ -686,72 +686,85 @@ def create_instance(cfg: DeviceConfig, run=None, close: bool = False, sleep=time
     running one can't be copied: with ``close`` it's closed first, else
     :class:`StillOpen` is raised. LDPlayer: the copy never gets a number in
     ``avoid`` (whose ports another LDPlayer's instances use)."""
-    from farmbot import ldplayer, mumu
-
     copying = _copying if run is None else None  # tests pass their own run for everything
     if cfg.mode == "ldplayer":
-        run = run or ldplayer._run
-        install = ldplayer.pick_install(cfg, installs if installs is not None else ldplayer.find_installs())
-        if install is None:
-            raise DeviceError("LDPlayer was not found")
-        before = ldplayer.instances(install, run)
-        source = next((i for i in before if i.index == cfg.ldplayer_index), None)
-        if source is None:
-            raise DeviceError(f"{install.name} has no instance {cfg.ldplayer_index + 1}")
-        _room_for(install.path / "vms" / f"leidian{source.index}", install.path)
-        if source.running:
-            if not close:
-                raise StillOpen(source.title)
-            log.info("Closing %s to copy it", source.title)
-            run([str(install.console), "quit", "--index", str(source.index)])
-            _wait_closed(lambda: any(i.running for i in ldplayer.instances(install, run) if i.index == source.index),
-                         sleep)
-        before = _spares(install, before, avoid, run)
-        try:
-            titles = {i.title for i in before}
-            k = 1
-            while f"LDPlayer-{k}" in titles:
-                k += 1
-            name = f"LDPlayer-{k}"
-            log.info("Copying %s to a new instance, %s", source.title, name)
-            (copying if copying else run)([str(install.console), "copy", "--name", name, "--from", str(source.index)])
-            made = [i for i in ldplayer.instances(install, run) if i.index not in {b.index for b in before}]
-            if not made:
-                raise DeviceError(f"{install.name} didn't make the copy")
-            if made[0].index in avoid:
-                raise DeviceError(f"{install.name} made the copy as instance {made[0].index + 1}, whose port another "
-                                  "LDPlayer's instance uses")
-            return str(made[0].index)
-        finally:  # (a failed copy leaves no spare behind either)
-            _remove_spares(install, before, run)
+        return _copy_ldplayer(cfg, run, close, sleep, avoid, installs, copying)
     if cfg.mode == "mumu":
-        run = run or mumu._run
-        install = mumu.find_install()
-        if install is None:
-            raise DeviceError("MuMu Player was not found")
-        before = mumu.instances(install, run)
-        source = next((i for i in before if i.index == cfg.mumu_index), None)
-        if source is None:
-            raise DeviceError(f"MuMu Player has no instance {cfg.mumu_index + 1}")
-        vms = install.tools.parent / "vms"
-        folder = next(iter(sorted(vms.glob(f"*-{source.index}"))), None) if vms.is_dir() else None
-        if folder is not None:
-            _room_for(folder, vms)
-        if source.started:
-            if not close:
-                raise StillOpen(source.name or f"MuMu instance {source.index + 1}")
-            log.info("Closing MuMu instance %d to copy it", source.index + 1)
-            run([str(install.manager), "control", "-v", str(source.index), "shutdown"])
-            _wait_closed(lambda: any(i.started for i in mumu.instances(install, run) if i.index == source.index),
-                         sleep)
-        log.info("Copying MuMu instance %d to a new one", source.index + 1)
-        (copying if copying else run)([str(install.manager), "clone", "-v", str(source.index)])
-        made = [i for i in mumu.instances(install, run) if i.index not in {b.index for b in before}]
-        if not made:
-            raise DeviceError("MuMu Player didn't make the copy")
-        return str(made[0].index)
+        return _copy_mumu(cfg, run, close, sleep, copying)
     raise DeviceError("COCFARM can make new instances of LDPlayer and MuMu. For BlueStacks, use its "
                       "Multi-Instance Manager, then add the farm here.")
+
+
+def _copy_ldplayer(cfg: DeviceConfig, run, close: bool, sleep, avoid: set[int] | frozenset[int], installs,
+                   copying) -> str:
+    """:func:`create_instance` for LDPlayer."""
+    from farmbot import ldplayer
+
+    run = run or ldplayer._run
+    install = ldplayer.pick_install(cfg, installs if installs is not None else ldplayer.find_installs())
+    if install is None:
+        raise DeviceError("LDPlayer was not found")
+    before = ldplayer.instances(install, run)
+    source = next((i for i in before if i.index == cfg.ldplayer_index), None)
+    if source is None:
+        raise DeviceError(f"{install.name} has no instance {cfg.ldplayer_index + 1}")
+    _room_for(install.path / "vms" / f"leidian{source.index}", install.path)
+    if source.running:
+        if not close:
+            raise StillOpen(source.title)
+        log.info("Closing %s to copy it", source.title)
+        run([str(install.console), "quit", "--index", str(source.index)])
+        _wait_closed(lambda: any(i.running for i in ldplayer.instances(install, run) if i.index == source.index),
+                     sleep)
+    before = _spares(install, before, avoid, run)
+    try:
+        titles = {i.title for i in before}
+        k = 1
+        while f"LDPlayer-{k}" in titles:
+            k += 1
+        name = f"LDPlayer-{k}"
+        log.info("Copying %s to a new instance, %s", source.title, name)
+        (copying if copying else run)([str(install.console), "copy", "--name", name, "--from", str(source.index)])
+        made = [i for i in ldplayer.instances(install, run) if i.index not in {b.index for b in before}]
+        if not made:
+            raise DeviceError(f"{install.name} didn't make the copy")
+        if made[0].index in avoid:
+            raise DeviceError(f"{install.name} made the copy as instance {made[0].index + 1}, whose port another "
+                              "LDPlayer's instance uses")
+        return str(made[0].index)
+    finally:  # (a failed copy leaves no spare behind either)
+        _remove_spares(install, before, run)
+
+
+def _copy_mumu(cfg: DeviceConfig, run, close: bool, sleep, copying) -> str:
+    """:func:`create_instance` for MuMu Player."""
+    from farmbot import mumu
+
+    run = run or mumu._run
+    install = mumu.find_install()
+    if install is None:
+        raise DeviceError("MuMu Player was not found")
+    before = mumu.instances(install, run)
+    source = next((i for i in before if i.index == cfg.mumu_index), None)
+    if source is None:
+        raise DeviceError(f"MuMu Player has no instance {cfg.mumu_index + 1}")
+    vms = install.tools.parent / "vms"
+    folder = next(iter(sorted(vms.glob(f"*-{source.index}"))), None) if vms.is_dir() else None
+    if folder is not None:
+        _room_for(folder, vms)
+    if source.started:
+        if not close:
+            raise StillOpen(source.name or f"MuMu instance {source.index + 1}")
+        log.info("Closing MuMu instance %d to copy it", source.index + 1)
+        run([str(install.manager), "control", "-v", str(source.index), "shutdown"])
+        _wait_closed(lambda: any(i.started for i in mumu.instances(install, run) if i.index == source.index),
+                     sleep)
+    log.info("Copying MuMu instance %d to a new one", source.index + 1)
+    (copying if copying else run)([str(install.manager), "clone", "-v", str(source.index)])
+    made = [i for i in mumu.instances(install, run) if i.index not in {b.index for b in before}]
+    if not made:
+        raise DeviceError("MuMu Player didn't make the copy")
+    return str(made[0].index)
 
 
 def can_delete(choice: Choice) -> bool:
