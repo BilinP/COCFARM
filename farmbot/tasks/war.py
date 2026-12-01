@@ -189,6 +189,7 @@ def leave(game: Game) -> None:
 
 
 def battle_day(game: Game) -> bool:
+    """Whether the war is on its battle day."""
     return game.find(T.WAR_BATTLE_DAY) is not None
 
 
@@ -203,6 +204,7 @@ def show_enemy_map(game: Game) -> None:
 
 # -- a base's panel ----------------------------------------------------------
 def panel_open(game: Game) -> bool:
+    """Whether a tapped base's panel (with its Scout button) is open."""
     return game.find(T.WAR_SCOUT, region=game.region(PANEL)) is not None
 
 

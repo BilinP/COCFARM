@@ -369,6 +369,8 @@ class Bot:
         return where in (screens.Screen.HOME, screens.Screen.BUILDER) and self.check_account()
 
     def status(self, text: str) -> None:
+        """Shows ``text`` as what the bot is doing (and keeps it for a failure's
+        log line)."""
         log.debug("Status: %s", text)
         self._doing = text  # (for a failure's log line: what the bot was at)
         if self._on_status:
@@ -599,6 +601,9 @@ class Bot:
 
     # -- game -----------------------------------------------------------
     def ensure_game_running(self) -> None:
+        """Starts the game if it isn't in front, and waits until it shows
+        something known (or gives up waiting and carries on). Starts it
+        again if it closes while loading."""
         device, package = self.game.device, self.config.device.package
         if device.foreground_package() == package:
             return
@@ -872,6 +877,7 @@ class Bot:
             log.info("The village has come back centred %d rounds in a row: no longer checked", RECENTRE_RETIRE)
 
     def restart_game(self) -> None:
+        """Closes the game and starts it again (after a failed round)."""
         log.warning("Restarting the game after a failed round")
         self.game.device.stop_app(self.config.device.package)
         self.game.wait(STOP_APP_WAIT)
@@ -1174,6 +1180,8 @@ class Bot:
             self._on_attack(record)
 
     def maintain_village(self) -> None:
+        """A visit home: popups closed, the last attack's gain settled, then
+        the village's jobs, each failing on its own without stopping the rest."""
         cfg = self.config
         self.game.ledger.begin("home", "village")
         self.status("Looking after the village")
@@ -2733,6 +2741,9 @@ class Bot:
             log.warning("Could not save %s: %s", path, exc)
 
     def run(self) -> None:
+        """Plays until Stop, or ``max_attacks``: rounds of village jobs and
+        attacks, with the schedule's pauses and breaks in between. A failed
+        round is counted and the game restarted."""
         limit = self.config.bot.max_attacks
         self._session_start = self._now()
         language.warn_once(self.game.device)

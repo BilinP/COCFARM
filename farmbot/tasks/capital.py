@@ -197,6 +197,7 @@ class Army:
         return next((n for n in MAIN_TROOPS if n in names), names[0] if names else "")
 
     def slot(self, name: str) -> int | None:
+        """Where ``name`` sits in the army bar (troops, then spells), or None."""
         names = [n for n, _ in self.troops + self.spells]
         return names.index(name) if name in names else None
 
@@ -208,6 +209,7 @@ class Army:
         return self.xs[slot] if slot < len(self.xs) else slot_x(slot)
 
     def count(self, name: str) -> int:
+        """How many of ``name`` the army has."""
         return dict(self.troops + self.spells).get(name, 0)
 
 
@@ -228,6 +230,7 @@ def weekend_end(now: datetime) -> datetime | None:
 
 
 def ready(game: Game) -> bool:
+    """Whether every picture Raid Weekend needs is taught."""
     names = (T.CAPITAL_BADGE, T.CAPITAL_LEAVE_RAID, T.CAPITAL_DISTRICT_ATTACK, T.CAPITAL_ATTACK_NOW,
              T.CAPITAL_ATTACK_GO, T.CAPITAL_RESULT_MAP)
     return all(game.has(n) for n in names)

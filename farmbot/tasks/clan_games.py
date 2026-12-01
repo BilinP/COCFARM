@@ -217,6 +217,8 @@ class Memory:
         self.going, self.going_points, self.progress, self.idle = what, points, None, 0
 
     def recall(self, tile: Tile) -> bool:
+        """Fills in ``tile``'s challenge from one seen before with the same
+        picture and points. False if none was."""
         sig = _signature(tile.art)
         for known, points, name, text, kind in self.known:
             if points == tile.points and float(np.abs(known - sig).mean()) < 6:
@@ -226,6 +228,7 @@ class Memory:
         return False
 
     def keep(self, tile: Tile) -> None:
+        """Remembers ``tile``'s challenge (the last 40 are kept)."""
         self.known.append((_signature(tile.art), tile.points, tile.name, tile.text, tile.kind))
         del self.known[:-40]
 
@@ -469,6 +472,7 @@ def _unit_pictures(game: Game) -> dict[str, np.ndarray]:
 
 # -- the board -------------------------------------------------------------
 def ready(game: Game) -> bool:
+    """Whether every picture the Clan Games need is taught."""
     return all(game.has(n) for n in (T.CG_TITLE, T.CG_MEDAL, T.CG_START, T.CG_TRASH, T.CG_CLOSE))
 
 
@@ -499,6 +503,7 @@ def open_board(game: Game) -> bool:
 
 
 def close_board(game: Game) -> None:
+    """Closes the Clan Games board (a few tries)."""
     from farmbot import screens
 
     for _ in range(3):

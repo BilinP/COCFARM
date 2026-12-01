@@ -86,10 +86,12 @@ class DonateCard:
 
     @property
     def center(self) -> tuple[int, int]:
+        """The card's middle, where a tap donates it."""
         return (self.x + self.w // 2, self.y + self.h // 2)
 
     @property
     def housing(self) -> int:
+        """The unit's housing space (0 if unknown)."""
         unit = BY_NAME.get(self.name or "")
         return unit.housing if unit else 0
 
@@ -114,6 +116,8 @@ def _pictures(folder: str) -> tuple[tuple[str, np.ndarray], ...]:
 
 
 def name_card(card: np.ndarray, pictures) -> str | None:
+    """The unit whose picture ``card`` looks most like among ``pictures``,
+    or None if none looks enough alike."""
     art = cv2.cvtColor(_art(card), cv2.COLOR_BGR2GRAY)
     best, best_score = None, SAME_UNIT
     for name, picture in pictures:
@@ -154,6 +158,8 @@ def _columns(screen: np.ndarray, y0: int, y1: int) -> list[tuple[int, int]]:
 
 
 def read_cards(screen: np.ndarray, rows, pictures, dy: int = 0) -> list[DonateCard]:
+    """The donate window's cards in ``rows`` (moved down ``dy``), each named
+    and marked whether it can be given (in colour)."""
     cards = []
     for y0, y1 in rows:
         y0, y1 = y0 + dy, y1 + dy

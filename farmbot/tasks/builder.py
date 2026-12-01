@@ -96,6 +96,7 @@ class DeploymentCountError(BuilderError):
 
 # ------------------------------------------------------------------ getting there
 def in_builder_base(game: Game, refresh: bool = True) -> bool:
+    """Whether the screen shows the builder base (``refresh``: looks again first)."""
     if not game.has(T.BB_BATTLE):
         return False
     if refresh:
@@ -456,6 +457,7 @@ class Memory:
     on_second: bool = False  # the view was left on the second base (a battle, or the boat, brings it back)
 
     def remember_cart(self, screen: np.ndarray, point: tuple[int, int]) -> None:
+        """Keeps where the cart was seen, and the screen it was seen on."""
         self.cart_view, self.cart = screen.copy(), point
 
     def cart_on(self, screen: np.ndarray) -> tuple[int, int] | None:
@@ -468,6 +470,7 @@ class Memory:
 
 
 def memory(game: Game) -> Memory:
+    """The game's builder base memory (made on first use)."""
     return game.__dict__.setdefault("_bb_memory", Memory())
 
 
@@ -996,6 +999,7 @@ class Slot:
 
 
 def slot_x(index: int, cfg: BuilderConfig) -> int:
+    """The x of army card ``index`` (0: the hero)."""
     return cfg.hero_x if index == 0 else round(cfg.first_troop_x + (index - 1) * cfg.card_step)
 
 
@@ -1235,6 +1239,7 @@ def choose_hero(game: Game, cfg: BuilderConfig, want: str) -> bool:
 
 
 def ready_troops(screen: np.ndarray, cfg: BuilderConfig) -> list[Slot]:
+    """The troop cards that can still be dropped."""
     slots = [Slot(i, slot_x(i, cfg)) for i in range(1, cfg.max_troop_cards + 1)]
     return [s for s in slots if card_state(screen, s.x, cfg) == "ready"]
 

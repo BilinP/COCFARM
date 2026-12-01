@@ -104,6 +104,7 @@ ROW_TAP_WAIT = 1.0  # after tapping a FREE row
 
 
 def started(outcome: str) -> bool:
+    """Whether ``outcome`` means the upgrade or building got going."""
     return outcome in (UPGRADED, PLACED)
 
 # The first row of a tab, on its own: a dark grey bar (an upgrade or research
@@ -164,6 +165,7 @@ class BuildList:
 
     @property
     def resources(self) -> tuple[str, ...]:
+        """The resources the list's prices are in."""
         return tuple(self.cost_icons)
 
 
@@ -236,6 +238,7 @@ def passed_over(row: Row, skip) -> bool:
 
 
 def skip_key(row: Row) -> tuple:
+    """What tells a row apart, for remembering the ones to pass over."""
     return row.kind, row.price, row.look
 
 

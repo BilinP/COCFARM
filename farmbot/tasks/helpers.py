@@ -48,6 +48,7 @@ WINDOW_CLOSE = Rect(880, 90, 297, 130)  # the helper and confirm windows' Xs (no
 
 
 def needed(helper: Helper = APPRENTICE) -> tuple[str, ...]:
+    """The pictures ``helper`` needs taught."""
     return (helper.face, helper.title) + SHARED
 
 
@@ -109,8 +110,11 @@ def assign_helper(game: Game, helper: Helper = APPRENTICE) -> bool:
 
 
 def idle_apprentice(game: Game):
+    """The apprentice builder's "Available" bubble, if he's idle."""
     return idle_bubble(game, APPRENTICE)
 
 
 def assign_apprentice(game: Game) -> bool:
+    """Puts an idle apprentice builder to work (see
+    ``assign_helper``). True if he was."""
     return assign_helper(game, APPRENTICE)

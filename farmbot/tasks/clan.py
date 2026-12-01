@@ -347,12 +347,14 @@ SAME_PLACE = 12  # px: a Donate button this close to where it was is the same on
 
 
 def bubble(screen: np.ndarray, point: tuple[int, int]) -> np.ndarray:
+    """The chat bubble beside the button at ``point``, in grey."""
     x, y, w, h = BUBBLE
     x0, y0 = max(0, point[0] + x), max(0, point[1] + y)
     return cv2.cvtColor(screen[y0:point[1] + y + h, x0:point[0] + x + w], cv2.COLOR_BGR2GRAY)
 
 
 def same_bubble(a: np.ndarray, b: np.ndarray) -> bool:
+    """Whether two bubbles are the same request (next to no pixel changed)."""
     if a.shape != b.shape or not a.size:
         return False
     return float((np.abs(a.astype(np.int16) - b.astype(np.int16)) >= SAME_GREY).mean()) < SAME_BUBBLE

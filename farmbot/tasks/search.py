@@ -73,6 +73,8 @@ def loot_value(loot: Loot, criteria: SearchConfig | None = None) -> int:
 
 
 def is_worth_attacking(loot: Loot, criteria: SearchConfig) -> bool:
+    """Whether ``loot`` meets the minimums: every one, or any one with
+    ``match_any``."""
     checks = [
         loot.gold >= criteria.min_gold,
         loot.elixir >= criteria.min_elixir,
@@ -179,6 +181,8 @@ def _loot_number(game: Game, regions: RegionsConfig, name: str) -> int | None:
 
 
 def read_loot(game: Game, regions: RegionsConfig) -> Loot | None:
+    """The base's Available Loot, or None if gold or elixir can't be read
+    (dark elixir unread counts as 0: low Town Halls have none)."""
     gold = _loot_number(game, regions, "loot_gold")
     elixir = _loot_number(game, regions, "loot_elixir")
     if gold is None or elixir is None:
