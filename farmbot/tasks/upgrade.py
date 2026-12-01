@@ -176,23 +176,12 @@ def upgrade(game: Game, cfg: Config, read_resources: Reader, full: set[str], las
         return 0
     # No dark elixir before Town Hall 7: nothing is looked for in it (the research filter's dark button).
     budget = {k: getattr(loot, k) for k in full if not (k == "dark" and "dark" in (locked or {}))}
-    for kind, feature in (("pets", "pets"), ("hero", "heroes"), ("research", "research"),
-                          ("equipment", "equipment")):
-        if kind in kinds and feature in (locked or {}):
-            log.info("Upgrades: no %s: %s", "heroes" if kind == "hero" else kind, locked[feature])
-            kinds.remove(kind)
+    _drop_locked(kinds, locked)
     lab_busy = "research" in kinds and "lab" in goblins(game)
     if lab_busy:
         log.info("Upgrades: the laboratory is busy (only the Goblin Researcher, for gems)")
         kinds = [k for k in kinds if k != "research"]
-    uses_builders = bool({"hero", "building"} & set(kinds))
-    free = free_builders(game) if uses_builders or hand_over is not None else None
-    if not uses_builders:
-        builders = 0
-    elif total:
-        builders = _within(free, total, ucfg.builders)
-    else:
-        builders = _spare(free, cfg.walls.enabled if walls_after is None else walls_after)
+    uses_builders, free, builders = _home_builders(game, cfg, kinds, hand_over is not None, total, walls_after)
     done, handed = 0, False
     lst = HOME if ucfg.town_hall else leaving_town_hall(HOME)
     try:
@@ -237,6 +226,31 @@ def upgrade(game: Game, cfg: Config, read_resources: Reader, full: set[str], las
             if not last:
                 deselect(game)  # a pinch on what's still selected would move it
     return done
+
+
+def _drop_locked(kinds: list[str], locked: dict[str, str] | None) -> None:
+    """Takes the kinds this account hasn't unlocked yet out of ``kinds`` (in place), saying why."""
+    for kind, feature in (("pets", "pets"), ("hero", "heroes"), ("research", "research"),
+                          ("equipment", "equipment")):
+        if kind in kinds and feature in (locked or {}):
+            log.info("Upgrades: no %s: %s", "heroes" if kind == "hero" else kind, locked[feature])
+            kinds.remove(kind)
+
+
+def _home_builders(game: Game, cfg: Config, kinds: list[str], handing_over: bool, total: int,
+                   walls_after: bool | None) -> tuple[bool, int | None, int]:
+    """(whether ``kinds`` use builders, the free builders read (None: not read), how many of
+    them the upgrades may use). The free ones are read for the walls too when ``handing_over``."""
+    ucfg = cfg.upgrade
+    uses_builders = bool({"hero", "building"} & set(kinds))
+    free = free_builders(game) if uses_builders or handing_over else None
+    if not uses_builders:
+        builders = 0
+    elif total:
+        builders = _within(free, total, ucfg.builders)
+    else:
+        builders = _spare(free, cfg.walls.enabled if walls_after is None else walls_after)
+    return uses_builders, free, builders
 
 
 def _put_helpers_to_work(game: Game, ucfg, lst: BuildList, buildings: bool, research: bool,
