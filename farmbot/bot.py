@@ -2070,6 +2070,12 @@ class Bot:
         if what == "stop":
             self._wake_note("nothing is being upgraded and nothing is left to start: farming on")
             return self.playing() != "home"
+        return self._close_or_pause_until(at)
+
+    def _close_or_pause_until(self, at: float) -> bool:
+        """Every slot the upgrades may use is busy until ``at`` (seconds since 1970): close the
+        game, and COCFARM until Windows opens it again, or (sooner than wakeup.SOON, or that not
+        set) wait it out here. True: the round ends here."""
         self._wake_said = None
         now = self._now()
         back = datetime.fromtimestamp(at) + wakeup.AFTER
@@ -2342,20 +2348,7 @@ class Bot:
         cart = bool(carted and carted[0])
         self.checkpoint()
         if bcfg.collect_resources:
-            # The first battle of a session always collects.
-            # (by time, not battles: the collectors fill by the hour)
-            waited = None if self._bb_collected_at is None else self.game.clock() - self._bb_collected_at
-            if waited is None or waited >= bcfg.collect_minutes * 60:
-                # A full storage's collectors can't be emptied (tapping them selects them instead).
-                full = self.full_storages("builder")
-                kinds = tuple(k for k in ("gold", "elixir", "gems") if k not in full)
-                if {"gold", "elixir"} & set(kinds):
-                    builder.collect_resources(self.game, kinds=kinds, restore=False)
-                else:
-                    log.info("Builder storages full: not collecting")
-                self._bb_collected_at = self.game.clock()
-            else:
-                log.info("Builder collectors: next in %d min", -(-(bcfg.collect_minutes * 60 - waited) // 60))
+            self._bb_collect(bcfg)
         self.checkpoint()
         self.game.ledger.begin("builder", "upgrades")
         # Upgrades last, just before the battle: they leave the camera zoomed
@@ -2436,6 +2429,27 @@ class Bot:
         self.checkpoint()
         if not self._left_selected:  # (a pinch finger on what's selected would move it)
             self.game.zoom_out()
+        return self._builder_battle(bcfg, walls, cart)
+
+    def _bb_collect(self, bcfg) -> None:
+        """Empties the builder base's collectors, if it's been long enough (by time, not
+        battles: the collectors fill by the hour). The first battle of a session always collects."""
+        waited = None if self._bb_collected_at is None else self.game.clock() - self._bb_collected_at
+        if waited is None or waited >= bcfg.collect_minutes * 60:
+            # A full storage's collectors can't be emptied (tapping them selects them instead).
+            full = self.full_storages("builder")
+            kinds = tuple(k for k in ("gold", "elixir", "gems") if k not in full)
+            if {"gold", "elixir"} & set(kinds):
+                builder.collect_resources(self.game, kinds=kinds, restore=False)
+            else:
+                log.info("Builder storages full: not collecting")
+            self._bb_collected_at = self.game.clock()
+        else:
+            log.info("Builder collectors: next in %d min", -(-(bcfg.collect_minutes * 60 - waited) // 60))
+
+    def _builder_battle(self, bcfg, walls: int, cart: bool) -> bool:
+        """The builder base battle itself, and what it gained. ``walls``, ``cart``: this round's
+        walls upgraded and whether the elixir cart was emptied, for the window. True."""
         self.game.ledger.begin("builder", "battle")
         before = self.read_resources()
         started = self.game.clock()
