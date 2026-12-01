@@ -315,24 +315,7 @@ def hero_bar(screen: np.ndarray, card: Card) -> tuple[float, int] | None:
     glows = [reddish[r, :length].mean() >= 0.8 for r in range(len(green))]
     outline = [value[r].mean() < BAR_DARK or green[r, :length].mean() >= 0.9 or glows[r]
                for r in range(len(green))]
-    # (Sunny lime grass behind a card not yet out is a solid block many rows deep; her bar isn't:
-    # 18 Nov, an 18-row block read as a full bar, she was taken for out already and didn't walk.)
-    solid = [green[r].mean() >= 0.6 for r in range(len(green))]
-
-    def _deep(i: int) -> bool:
-        up = next((k for k in range(i, -1, -1) if not solid[k]), -1)
-        down = next((k for k in range(i, len(solid)) if not solid[k]), len(solid))
-        return down - up - 1 > BAR_ROWS
-
-    found = []
-    for i in sorted(range(len(runs)), key=lambda i: -runs[i]):
-        if runs[i] < BAR_SLIVER * green.shape[1]:
-            break
-        edge = glows if runs[i] < BAR_SHORTEST * green.shape[1] else outline
-        up, down = _block(runs, i)
-        if (down - up - 1 >= BAR_THICK and not _deep(i) and any(edge[up - k] for k in range(3) if up - k >= 0)
-                and any(edge[down + k] for k in range(3) if down + k < len(runs))):
-            found.append(i)
+    found = _bar_rows(green, runs, glows, outline)
     # A strip that carries on past the card's side is the village behind (18 Nov: lime grass
     # over a Champion's card read 100% while her bar, just under it, showed 28%); her bar stops at
     # the card's border (18 Nov: a full bar runs to the far side of the looked-at width, and
@@ -352,6 +335,37 @@ def hero_bar(screen: np.ndarray, card: Card) -> tuple[float, int] | None:
     at = near[0] if near else kept[0] if kept else found[0] if found else None
     if at is None:
         return None
+    return _read_bar(green, hue, runs, outline, at)
+
+
+def _bar_rows(green: np.ndarray, runs: list[int], glows: list[bool], outline: list[bool]) -> list[int]:
+    """The rows of the looked-at strip that may be the bar, longest run
+    first: a few rows deep, as long as each other, outlined above and below."""
+    # (Sunny lime grass behind a card not yet out is a solid block many rows deep; her bar isn't:
+    # 18 Nov, an 18-row block read as a full bar, she was taken for out already and didn't walk.)
+    solid = [green[r].mean() >= 0.6 for r in range(len(green))]
+
+    def _deep(i: int) -> bool:
+        up = next((k for k in range(i, -1, -1) if not solid[k]), -1)
+        down = next((k for k in range(i, len(solid)) if not solid[k]), len(solid))
+        return down - up - 1 > BAR_ROWS
+
+    found = []
+    for i in sorted(range(len(runs)), key=lambda i: -runs[i]):
+        if runs[i] < BAR_SLIVER * green.shape[1]:
+            break
+        edge = glows if runs[i] < BAR_SHORTEST * green.shape[1] else outline
+        up, down = _block(runs, i)
+        if (down - up - 1 >= BAR_THICK and not _deep(i) and any(edge[up - k] for k in range(3) if up - k >= 0)
+                and any(edge[down + k] for k in range(3) if down + k < len(runs))):
+            found.append(i)
+    return found
+
+
+def _read_bar(green: np.ndarray, hue: np.ndarray, runs: list[int], outline: list[bool],
+              at: int) -> tuple[float, int] | None:
+    """The health and hue of the bar on row ``at`` of the looked-at strip,
+    or ``None`` if that row is something deeper behind the cards."""
     row = green[at]
     start = int(np.flatnonzero(row)[0])
     # A bar is a thin strip: as wide a run of that colour many rows deep is
