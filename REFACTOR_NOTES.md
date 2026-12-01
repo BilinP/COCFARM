@@ -247,6 +247,45 @@ The `except Exception` counts are in hotspot 10. Each one gets a log line saying
 4. Launch check: the worktree's GUI started with a temporary working folder, no farm started, no emulator contact.
 5. Dedupe: shared helpers and skeletons only, differences as parameters; each mode keeps its own functions.
 
+## Phase 2: safety net
+
+Three new pinning tests, plus a local-only recording.
+
+### Detection baseline
+- **Files:** `tests/detection_baseline.py` and `tests/test_detection_baseline.py`.
+- **Coverage:** every screenshot in `tests/fixtures/`, subfolders included, 280 images. For each one it records the answer of:
+  - every `T.*` template (fonts and donate cards are left out: they aren't screen pictures);
+  - `screens.identify`;
+  - the loot and own-resource reads, and the Star Bonus;
+  - red line, deploy zone and busy deploy zone;
+  - bubbles, troop-bar cards (spent and hero health), and the result screen;
+  - the Builder Base detectors: full tags, bubbles, Clock Tower, card states, hero health, charges and kind, base centre, corner;
+  - the Raid Weekend detectors: card positions, enemy and own health bars, drop points, deploy area, lightning spots.
+- **Exceptions:** a detector that raises is recorded by its exception type.
+- **Where the recording lives:** `tests/fixtures/_baseline.json`. It is gitignored and never committed, because it is keyed by screenshot names.
+- **Running it:** it is opt-in because it takes minutes. Record with `python tests/detection_baseline.py --record`, then compare with `COCFARM_BASELINE=1 pytest tests/test_detection_baseline.py -n 6`.
+
+### Pure-logic snapshot
+- **Files:** `tests/test_pure_logic_golden.py` and `tests/golden/pure_logic.json`, which is committed. Its inputs are synthetic and seeded.
+- **Pinned to exact outputs:**
+  - geometry: `Rect` and points;
+  - `redline.spread` and `text.digit_groups`;
+  - card roles and order;
+  - castle and unit parsing, timing text;
+  - loot heaps and layout, and the search judges (`loot_value`, `is_worth_attacking`, `eased`, `closeness`, `full_by_amount`, `unboosted`);
+  - Builder Base slot maths and tap order;
+  - Raid Weekend slot maths, weekend window and miner heading.
+
+### Engine import guard
+- **File:** `tests/test_engine_imports.py`.
+- It imports each engine module (48 of them) in a fresh Python with Qt, `winreg`, pywin32 and COCFARM's window and emulator modules blocked. All 48 pass today, so this is the "no Windows imports in bot logic" check.
+
+### Still to pin after the battle work lands
+The files the battle-loop work changes: zoom and pan maths in `game.py` (`view_shift`, `view_scale`, `pinch_slid`), deploy-point planning in `tasks/attack.py`, `plan.py`, the `human.py` draws, and the `config.py` minimums.
+
+### Results
+Full suite with screenshots present: 1795 passed and 0 skipped (11m50s, `-n 6`).
+
 ## Baseline
 
 - **Branch:** `refactor`, from `d06db0b`.
