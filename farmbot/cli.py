@@ -13,7 +13,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from farmbot import bluestacks, catalog, imagefile, text
+from farmbot import bluestacks, catalog, imagefile, platform, text
 from farmbot.accounts import load_active
 from farmbot.bot import Bot
 from farmbot.config import EMULATORS, Config, ensure_config
@@ -36,7 +36,7 @@ def _device(args: argparse.Namespace, cfg: Config, retry: bool = False) -> AdbDe
     """The device; with ``retry``, an emulator that doesn't answer is restarted (see open_device_retrying)."""
     if args.serial:  # an explicit address always wins
         cfg.device.mode, cfg.device.serial = "manual", args.serial
-    return (bluestacks.open_device_retrying if retry else bluestacks.open_device)(cfg.device)
+    return platform.open_device(cfg.device, retry=retry)
 
 
 def _screen(args: argparse.Namespace, cfg: Config) -> np.ndarray:

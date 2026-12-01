@@ -13,14 +13,16 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
-import sys
 import tempfile
 import time
-from typing import Callable, Iterator, Protocol
+from typing import Callable, Iterator
 
 from farmbot import townhall
 from farmbot.game import Game, T
 from farmbot.geometry import Rect
+from farmbot.platform import default_clipboard
+from farmbot.platform.base import Clipboard  # noqa: F401 (moved; this name kept for old imports)
+from farmbot.platform.win_clipboard import WindowsClipboard  # noqa: F401 (moved; this name kept)
 from farmbot.tasks.village import close_all_windows
 
 log = logging.getLogger(__name__)
@@ -36,7 +38,6 @@ LOCK_WAIT = 60.0  # another farm reading its export: wait for it
 NEEDED = (T.SETTINGS_TAB, T.MORE_SETTINGS, T.DATA_EXPORT, T.EXPORT_COPY, T.CLOSE)
 
 # Timings, in seconds (more above).
-CLIPBOARD_RETRY = 0.05  # another program may have the clipboard open for a moment
 LOCK_POLL = 0.5  # between looks at another farm's lock
 SETTINGS_TIMEOUT = 4  # for the settings' tab, then More Settings, to show
 MORE_SETTINGS_WAIT = 2  # after More Settings, for its list
@@ -44,86 +45,6 @@ LIST_SWIPE_WAIT = 0.8  # after swiping the list
 LIST_REST = 0.6  # the list coming to rest
 COPY_POLL = 0.5  # between looks at the clipboard
 
-
-class Clipboard(Protocol):
-    def available(self) -> bool: ...
-    def text(self) -> str | None: ...
-    def set_text(self, text: str) -> bool: ...
-
-
-class WindowsClipboard:
-    """The PC's clipboard (text only)."""
-
-    CF_UNICODETEXT = 13
-    GMEM_MOVEABLE = 0x0002
-
-    def available(self) -> bool:
-        return sys.platform == "win32"
-
-    def _api(self):
-        import ctypes
-        from ctypes import wintypes
-        user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
-        user32.OpenClipboard.argtypes = [wintypes.HWND]
-        user32.GetClipboardData.restype = wintypes.HANDLE
-        user32.GetClipboardData.argtypes = [wintypes.UINT]
-        user32.SetClipboardData.restype = wintypes.HANDLE
-        user32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
-        user32.IsClipboardFormatAvailable.argtypes = [wintypes.UINT]
-        kernel32.GlobalLock.restype = ctypes.c_void_p
-        kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
-        kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
-        kernel32.GlobalAlloc.restype = wintypes.HGLOBAL
-        kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
-        return ctypes, user32, kernel32
-
-    @contextlib.contextmanager
-    def _open(self, user32) -> Iterator[bool]:
-        for _ in range(20):  # another program may have it open for a moment
-            if user32.OpenClipboard(None):
-                try:
-                    yield True
-                finally:
-                    user32.CloseClipboard()
-                return
-            time.sleep(CLIPBOARD_RETRY)
-        yield False
-
-    def text(self) -> str | None:
-        if not self.available():
-            return None
-        ctypes, user32, kernel32 = self._api()
-        with self._open(user32) as opened:
-            if not opened or not user32.IsClipboardFormatAvailable(self.CF_UNICODETEXT):
-                return None
-            handle = user32.GetClipboardData(self.CF_UNICODETEXT)
-            if not handle:
-                return None
-            pointer = kernel32.GlobalLock(handle)
-            if not pointer:
-                return None
-            try:
-                return ctypes.wstring_at(pointer)
-            finally:
-                kernel32.GlobalUnlock(handle)
-
-    def set_text(self, text: str) -> bool:
-        if not self.available():
-            return False
-        ctypes, user32, kernel32 = self._api()
-        data = ctypes.create_unicode_buffer(text)
-        size = ctypes.sizeof(data)
-        with self._open(user32) as opened:
-            if not opened:
-                return False
-            user32.EmptyClipboard()
-            handle = kernel32.GlobalAlloc(self.GMEM_MOVEABLE, size)
-            pointer = kernel32.GlobalLock(handle) if handle else None
-            if not pointer:
-                return False
-            ctypes.memmove(pointer, data, size)
-            kernel32.GlobalUnlock(handle)
-            return bool(user32.SetClipboardData(self.CF_UNICODETEXT, handle))
 
 
 @contextlib.contextmanager
@@ -162,7 +83,7 @@ def copy_village(game: Game, clipboard: Clipboard | None = None, now: Callable[[
     Leaves the village as it found it, with the windows closed."""
     if not all(game.has(n) for n in NEEDED):
         return None
-    clipboard = clipboard or WindowsClipboard()
+    clipboard = clipboard or default_clipboard()
     if not clipboard.available():
         return None
     with _one_at_a_time(lock) as mine:

@@ -18,51 +18,20 @@ import tempfile
 import threading
 import time
 from dataclasses import dataclass, replace
-from typing import Callable, Protocol
+from typing import Callable
 
 import cv2
 import numpy as np
+
+# The Device interface and the device errors live in farmbot/platform/base.py;
+# imported here too, so `from farmbot.device import DeviceError` keeps working.
+from farmbot.platform.base import Device, DeviceError, GameNotInstalled, GaveUp, NoAnswer  # noqa: F401
 
 log = logging.getLogger(__name__)
 
 Runner = Callable[[list[str]], bytes]
 
-
-class DeviceError(RuntimeError):
-    pass
-
-
-class NoAnswer(DeviceError):
-    """The emulator was found but its ADB never answered: closing it and
-    starting it again may help."""
-
-
-class GaveUp(DeviceError):
-    """The emulator was restarted and still didn't answer: the bot stops."""
-
-
-class GameNotInstalled(RuntimeError):
-    """The emulator instance has no Clash of Clans: restarting won't help,
-    so the farm stops and says so (not a DeviceError: the emulator is fine)."""
-
-    def __init__(self, package: str, serial: str = ""):
-        where = f" ({serial})" if serial else ""
-        super().__init__(f"Clash of Clans ({package}) isn't installed on this emulator instance{where}. "
-                         "Install it there and sign in, or switch this farm off")
-
-
 REFOCUS_AWAY = 1.5  # s the game is left in the background by refocus_app
-
-
-class Device(Protocol):
-    def screenshot(self) -> np.ndarray: ...
-    def tap(self, x: int, y: int) -> None: ...
-    # Optional: def tap_many(self, points, pause=0.0) -> None, for quick bursts.
-    def swipe(self, x1: int, y1: int, x2: int, y2: int, duration_ms: int = 300) -> None: ...
-    def type_text(self, text: str) -> None: ...
-    def start_app(self, package: str) -> None: ...
-    def stop_app(self, package: str) -> None: ...
-    def foreground_package(self) -> str: ...
 
 
 # On Windows, stop each adb call from flashing a console window when farmbot

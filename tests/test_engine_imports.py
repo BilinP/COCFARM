@@ -24,6 +24,8 @@ BLOCKED_OWN = ("gui", "gui_wake", "splash", "tour", "icons", "glyphs", "window",
 ENGINE = ["bot", "game", "screens", "vision", "text", "geometry", "redline", "deployzone", "lootspots", "armybar",
           "roles", "result", "starbonus", "bubbles", "basescore", "buildings", "plan", "config", "human", "timings",
           "friendly", "history", "accounts", "redact", "notify", "instances", "catalog", "townhall",
+          # the platform layer's interface, the clipboard and ADB: importable without Windows' modules
+          "platform", "platform.base", "platform.win_clipboard", "device",
           *[f"tasks.{p.stem}" for p in sorted((ROOT / "farmbot" / "tasks").glob("*.py")) if p.stem != "__init__"]]
 
 PROBE = r"""
