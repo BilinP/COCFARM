@@ -1089,16 +1089,7 @@ def _heal_miners(game: Game, card: int | None, heal_at: float, dropped: float) -
         where = (recent[-1][1], recent[-1][2]) if recent else None
 
         if where is not None:
-            since = now - (last_heal if last_heal is not None else dropped)
-            due = FIRST_HEAL_BY if last_heal is None else HEAL_EVERY
-            low = bool(bars) and readings[-1][1] < heal_at
-            lately = [h for t, h in readings if now - t < FINE_FOR]
-            fine = bool(lately) and min(lately) >= STILL_FINE
-            why = None
-            if low and (last_heal is None or since >= HEAL_EVERY):
-                why = "hurt"
-            elif since >= due and not (fine and since < due + FINE_WAIT):
-                why = "on time"
+            why = _heal_reason(now, dropped, last_heal, bool(bars), readings, heal_at)
             if why:
                 spot = heal_ahead(screen, where, _heading(recent))
                 log.info("Clan Capital: heal %d (%s) at %s, miners at %.0f, %.0f, health %s", used + 1, why, spot,
@@ -1118,13 +1109,35 @@ def _heal_miners(game: Game, card: int | None, heal_at: float, dropped: float) -
 
         if track and pans < MAX_PANS and now - last_pan >= PAN_GAP:
             t, x, y = track[-1]
-            top, bottom = BAR_AREA
-            w = screen.shape[1]
-            edge = x < PAN_EDGE or x > w - PAN_EDGE or y < top + PAN_EDGE or y > bottom - PAN_EDGE
-            off = abs(x - w / 2) > w / 4 or abs(y - (top + bottom) / 2) > (bottom - top) / 4
-            if (edge and now - t < SEEN_LATELY) or (off and now - t > PAN_LOST):
+            if _pan_due(screen, now, t, x, y):
                 _pan(game, (x, y), screen, [card])
                 pans, last_pan = pans + 1, game.clock()
                 track.clear()  # the view moved (how far, the map's edges decide): old sightings are off
                 continue
         game.wait(HEAL_POLL)
+
+
+def _heal_reason(now: float, dropped: float, last_heal: float | None, seen: bool,
+                 readings: list[tuple[float, float]], heal_at: float) -> str | None:
+    """Why to heal now ("hurt", "on time"), or None. ``seen``: health bars on this screen."""
+    since = now - (last_heal if last_heal is not None else dropped)
+    due = FIRST_HEAL_BY if last_heal is None else HEAL_EVERY
+    low = seen and readings[-1][1] < heal_at
+    lately = [h for t, h in readings if now - t < FINE_FOR]
+    fine = bool(lately) and min(lately) >= STILL_FINE
+    why = None
+    if low and (last_heal is None or since >= HEAL_EVERY):
+        why = "hurt"
+    elif since >= due and not (fine and since < due + FINE_WAIT):
+        why = "on time"
+    return why
+
+
+def _pan_due(screen: np.ndarray, now: float, t: float, x: float, y: float) -> bool:
+    """Whether to drag the view after the miners last placed at (x, y) at ``t``: near
+    the edge and seen lately, or off the middle and lost a while."""
+    top, bottom = BAR_AREA
+    w = screen.shape[1]
+    edge = x < PAN_EDGE or x > w - PAN_EDGE or y < top + PAN_EDGE or y > bottom - PAN_EDGE
+    off = abs(x - w / 2) > w / 4 or abs(y - (top + bottom) / 2) > (bottom - top) / 4
+    return (edge and now - t < SEEN_LATELY) or (off and now - t > PAN_LOST)
