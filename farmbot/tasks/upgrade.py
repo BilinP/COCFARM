@@ -83,6 +83,10 @@ BUILDER_SPEND = {"hero": ("elixir",), "research": ("elixir",), "building": ("gol
 
 Reader = Callable[..., Loot | None]
 
+# Timings, in seconds.
+LIST_OPEN_TIMEOUT = 4  # for the Build list to open
+LIST_OPEN_WAIT = 1.2  # after it opens
+
 
 def building_kinds(first: str, heroes: bool) -> list[str | None]:
     """The kinds of building in the order they get builders; ``None``: any
@@ -424,10 +428,10 @@ def _spare(builders: int | None, walls: bool) -> int:
 
 def _open_list(game: Game) -> bool:
     game.refresh()
-    if not game.click(T.BUILD) or not game.wait_for(T.CLOSE, timeout=4):
+    if not game.click(T.BUILD) or not game.wait_for(T.CLOSE, timeout=LIST_OPEN_TIMEOUT):
         log.info("Upgrades: the Build list didn't open")
         return False
-    game.wait(1.2)
+    game.wait(LIST_OPEN_WAIT)
     return True
 
 

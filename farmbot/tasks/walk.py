@@ -115,6 +115,7 @@ SPEAR_EARLY_LEVEL = 9  # ...from this level of the spear on (by the village expo
 # judgement, not the game's (a third of an Epic piece's 27): an unknown level goes early, as before
 LOOK_EVERY = 0.1  # s between looks at her health (a screenshot is most of a look: 18 Nov, looks
 # 0.8-2 s apart sent spells 2-3 s after she'd been hit)
+SPELL_TAP_WAIT = 0.1  # s after tapping the spell's card
 
 
 @dataclass
@@ -803,7 +804,7 @@ def _watch(game: Game, cfg: Config, done: Walk, left: dict[int, int | None], nam
                              else f"by her heading, {now - done.seen_at:.1f} s since she was seen at", done.seen,
                              ": to land as the fox's turn ends" if early else "")
                     game.tap(*spell.center)
-                    game.wait(0.1)
+                    game.wait(SPELL_TAP_WAIT)
                     game.tap(*there, jitter=3)
                     done.cast += 1
                     done.casts.append(now)

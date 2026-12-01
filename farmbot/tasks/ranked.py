@@ -30,6 +30,10 @@ MOST = 20  # ranked attacks in one go at most (a day has fewer: a guard against 
 MENU_WAIT = 6  # s for the battle menu to open
 BATTLE_WAIT = 40  # s from Find a Match to the base on screen (the search, the clouds)
 
+# Timings, in seconds (more above).
+MENU_POLL = 0.5  # between looks while the battle menu opens
+CARDS_SLIDE_WAIT = 0.5  # the menu's cards slide in one after the other
+
 
 class RankedError(RuntimeError):
     pass
@@ -49,10 +53,10 @@ def open_menu(game: Game) -> bool:
         return False
     deadline = game.clock() + MENU_WAIT
     while game.clock() < deadline:
-        game.wait(0.5, exact=True)
+        game.wait(MENU_POLL, exact=True)
         game.refresh()
         if game.find(T.FIND_MATCH) or (game.has(T.ATTACK_COOLDOWN) and game.find(T.ATTACK_COOLDOWN)):
-            game.wait(0.5, exact=True)  # (the cards slide in one after the other)
+            game.wait(CARDS_SLIDE_WAIT, exact=True)
             game.refresh()
             return True
     return False

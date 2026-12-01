@@ -20,6 +20,10 @@ WANDER_DRAG = (90, 220)  # px a drag around the village moves the view, each way
 WANDER_DRAGS = (1, 3)
 WANDER_Y = 0.45  # the drags go through the middle of the village
 
+# Timings, in seconds.
+BUILD_LIST_TIMEOUT = 4  # for the Build list to open
+BUILD_LIST_WAIT = 1.0  # after it opens
+
 
 def _read(game: Game) -> None:
     game.wait(game.rng.uniform(*human.BROWSE_READ), exact=True)
@@ -40,9 +44,9 @@ def build_list(game: Game) -> bool:
     if not (game.has(T.BUILD) and game.has(T.CLOSE)):
         return False
     game.refresh()
-    if not game.click(T.BUILD) or not game.wait_for(T.CLOSE, timeout=4):
+    if not game.click(T.BUILD) or not game.wait_for(T.CLOSE, timeout=BUILD_LIST_TIMEOUT):
         return False
-    game.wait(1.0)
+    game.wait(BUILD_LIST_WAIT)
     w, h = game.size
     x, y = w - LIST_SWIPE_X, h - LIST_SWIPE_FROM_BOTTOM
     game.swipe(x, y, x, y - LIST_STEP, duration_ms=SLOW_SWIPE_MS)

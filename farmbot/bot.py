@@ -73,6 +73,16 @@ PINCH_REOPEN_WINDOW = 3600.0  # ...in this many seconds: the emulator itself the
 BLOCKED_WAIT = 180  # seconds the game stays closed after "Unable to attack Village!", at least...
 BLOCKED_WAIT_MAX = 300  # ...and at most (a different wait each time)
 
+# Waits in seconds, for the steps below.
+NAME_REREAD_WAIT = 1  # before reading the account's name again
+PAUSE_POLL = 0.5  # between looks while paused
+APP_START_WAIT = 5  # after starting the game, before the first look
+LOAD_POLL = 1  # between looks while the game loads
+BOOT_POLL = 2  # between looks while Android boots
+STOP_APP_WAIT = 3  # after closing the game, before opening it again
+STAR_BONUS_POLL = 1  # between looks for the Star Bonus window
+HOME_POLL = 1  # between looks for the village after a battle
+
 
 def raid_report(results: list[tuple[str, int | None, int | None]]) -> str:
     """One line a raid: "Wizard Valley: 27% → 81% (+54)", "?" where unread."""
@@ -296,7 +306,7 @@ class Bot:
             return False
         if self._account_mask is not None and accounts.likeness(mask, self._account_mask) >= accounts.SAME:
             return False  # the same account as before
-        self.game.wait(1)  # a name half drawn, or a window opening over it, reads differently a second later
+        self.game.wait(NAME_REREAD_WAIT)  # a name half drawn, or a window opening over it, reads differently a second later
         again = accounts.name_mask(self.game.refresh())
         if again is None or accounts.likeness(mask, again) < accounts.SAME:
             return False
@@ -393,7 +403,7 @@ class Bot:
         log.info("Paused")
         self.status("Paused by you: press Resume to carry on")
         while self.pause_event.is_set():
-            self.game.wait(0.5)
+            self.game.wait(PAUSE_POLL)
         log.info("Resumed")
         self.status("Resuming")
 
@@ -596,7 +606,7 @@ class Bot:
         for _ in range(START_TRIES):
             log.info("Starting %s", package)
             device.start_app(package)
-            self.game.wait(5)
+            self.game.wait(APP_START_WAIT)
             # Loading takes 10-60 s depending on the PC: wait until the game
             # shows something known (a village, wherever it was left, or a
             # chest room or popup, which the round deals with next).
@@ -613,7 +623,7 @@ class Bot:
                     return
                 if device.foreground_package() != package and not self._game_alive(package):
                     break  # it closed while loading
-                self.game.wait(1)  # a look takes ~0.3 s: the village is seen soon after it shows
+                self.game.wait(LOAD_POLL)  # a look takes ~0.3 s: the village is seen soon after it shows
             else:
                 log.info("Game loaded: %s", screen.value)
                 self._home_view, self._home_fresh = None, True
@@ -657,7 +667,7 @@ class Bot:
         deadline = self.game.clock() + STARTUP_TIMEOUT
         try:
             while shell("getprop", "sys.boot_completed").strip() != "1" and self.game.clock() < deadline:
-                self.game.wait(2)
+                self.game.wait(BOOT_POLL)
             up = float(shell("cat", "/proc/uptime").split()[0])
         except (DeviceError, ValueError, IndexError):
             return
@@ -793,7 +803,7 @@ class Bot:
         log.warning("Zooming out stopped working (the view moved instead): reopening the game")
         self.status("Reopening the game (zooming out stopped working)")
         self.game.device.stop_app(self.config.device.package)
-        self.game.wait(3)
+        self.game.wait(STOP_APP_WAIT)
         self.ensure_game_running()
         self._left_selected = self._left_zoomed_in = False  # (the game opens afresh)
         screens.settle(self.game)
@@ -864,7 +874,7 @@ class Bot:
     def restart_game(self) -> None:
         log.warning("Restarting the game after a failed round")
         self.game.device.stop_app(self.config.device.package)
-        self.game.wait(3)
+        self.game.wait(STOP_APP_WAIT)
         self.ensure_game_running()
 
     def _wait_out_blocked(self, exc: Exception) -> None:
@@ -2665,7 +2675,7 @@ class Bot:
         closes = [name for name in (T.STAR_BONUS_CLAIM, T.OKAY) if self.game.has(name)]
         deadline = self.game.clock() + STAR_BONUS_WAIT
         while closes and not any(self.game.find(name) for name in closes) and self.game.clock() < deadline:
-            self.game.wait(1, exact=True)
+            self.game.wait(STAR_BONUS_POLL, exact=True)
             self.game.refresh()
         return bool(closes) and any(self.game.find(name) for name in closes)
 
@@ -2682,7 +2692,7 @@ class Bot:
                 continue
             if self.game.clock() >= deadline:
                 return False
-            self.game.wait(1, exact=True)
+            self.game.wait(HOME_POLL, exact=True)
 
     def _save_error_screen(self) -> None:
         """Keep what the bot was looking at when a round failed, for debugging."""

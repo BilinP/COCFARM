@@ -70,6 +70,10 @@ ROOM_SCORE = 0.72  # a digit not learned yet scores about 0.65 against the neare
 ROOM_FONT = "fonts/request"  # its "/" is slash.png
 ROOM_SCREENS = Path("screens/donate_room")  # bubbles that couldn't be read, to learn their digits from
 
+# Timings, in seconds (more above).
+STILL_POLL = 0.1  # between looks while a row comes to rest
+OPEN_POLL = 0.15  # between looks for the window's cards
+
 
 @dataclass(frozen=True)
 class DonateCard:
@@ -355,7 +359,7 @@ def _at_rest(game: Game, rows, dy: int) -> np.ndarray:
     game.wait(SCROLL_SETTLE, exact=True)
     last = game.refresh()
     for _ in range(STILL_LOOKS):
-        game.wait(0.1, exact=True)
+        game.wait(STILL_POLL, exact=True)
         now = game.refresh()
         if _title_on(game, now) != dy:
             return now
@@ -534,7 +538,7 @@ def wait_for_cards(game: Game) -> int | None:
             return None
         if _columns(screen, TROOP_ROWS[0][0] + dy, TROOP_ROWS[0][1] + dy):
             return dy
-        game.wait(0.15, exact=True)
+        game.wait(OPEN_POLL, exact=True)
     return _title_on(game, game.screen)
 
 
