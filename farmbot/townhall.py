@@ -146,13 +146,7 @@ def parse(text: str | None) -> Village | None:
         return None
     if not isinstance(data, dict) or not isinstance(data.get("buildings"), list):
         return None
-    buildings: dict[int, tuple[int, int]] = {}
-    for b in data["buildings"]:
-        if not isinstance(b, dict) or not isinstance(b.get("data"), int):
-            continue
-        level, count = int(b.get("lvl", 0) or 0), int(b.get("cnt", 1) or 1)
-        old_level, old_count = buildings.get(b["data"], (0, 0))
-        buildings[b["data"]] = (max(level, old_level), old_count + count)
+    buildings = _buildings(data)
     hall = buildings.get(TOWN_HALL, (0, 0))[0]
     if hall < 1:
         return None
@@ -165,15 +159,49 @@ def parse(text: str | None) -> Village | None:
              if isinstance(b, dict)]
     bob = BOB_CONTROL in base2
     huts = buildings.get(BUILDERS_HUT, (0, 0))[1]
+    when = stamp if isinstance(stamp, int) else 0
+    helpers = {h["data"]: (int(h.get("lvl", 0) or 0), int(h.get("helper_cooldown", 0) or 0))
+               for h in (data.get("helpers") if isinstance(data.get("helpers"), list) else ())
+               if isinstance(h, dict) and isinstance(h.get("data"), int)}
+    finishing, helping, counts, by_level, rising = _under_way(data, when, helpers)
+    levels = _levels(data)
+    builder_finishing = _builder_finishing(data, when)
+    return Village(hall, buildings, heroes=count("heroes"), pets=count("pets"),
+                   finishing={k: tuple(sorted(v)) for k, v in finishing.items()}, counts=counts, levels=levels,
+                   copies={k: tuple(sorted(v.items(), reverse=True)) for k, v in by_level.items()}, rising=rising,
+                   builder_finishing={k: tuple(sorted(v)) for k, v in builder_finishing.items()},
+                   helpers={k: v for k, v in helpers.items() if v[0] > 0}, helping=helping,
+                   builder_heroes=count("heroes2") if isinstance(data.get("heroes2"), list) else -1,
+                   builders=huts + bob if huts else 0,
+                   builder_base_builders=(1 + (OTTO_OUTPOST in base2)) if base2 else 0,
+                   timestamp=stamp if isinstance(stamp, int) else 0,
+                   town_hall_until=stamp + left if isinstance(stamp, int) and left > 0 else 0,
+                   builder_base=bool(count("units2") or count("heroes2")))
+
+
+def _buildings(data: dict) -> dict[int, tuple[int, int]]:
+    """The home village's buildings in the export: the game's id -> (highest level, how many)."""
+    buildings: dict[int, tuple[int, int]] = {}
+    for b in data["buildings"]:
+        if not isinstance(b, dict) or not isinstance(b.get("data"), int):
+            continue
+        level, count = int(b.get("lvl", 0) or 0), int(b.get("cnt", 1) or 1)
+        old_level, old_count = buildings.get(b["data"], (0, 0))
+        buildings[b["data"]] = (max(level, old_level), old_count + count)
+    return buildings
+
+
+def _under_way(data: dict, when: int, helpers: dict[int, tuple[int, int]]
+               ) -> tuple[dict[int, tuple[int, ...]], dict[int, int], dict[int, int], dict[int, dict[int, int]],
+                          dict[int, tuple[tuple[int, int], ...]]]:
+    """The home village's upgrades under way and its building and trap copies, from
+    ``UPGRADING_LISTS``: (finishing, helping, counts, by level, rising), as ``Village``
+    keeps them (finishing and by level not yet sorted)."""
     finishing: dict[int, tuple[int, ...]] = {}
     helping: dict[int, int] = {}
     counts: dict[int, int] = {}
     by_level: dict[int, dict[int, int]] = {}
     rising: dict[int, tuple[tuple[int, int], ...]] = {}
-    when = stamp if isinstance(stamp, int) else 0
-    helpers = {h["data"]: (int(h.get("lvl", 0) or 0), int(h.get("helper_cooldown", 0) or 0))
-               for h in (data.get("helpers") if isinstance(data.get("helpers"), list) else ())
-               if isinstance(h, dict) and isinstance(h.get("data"), int)}
     for key in UPGRADING_LISTS:
         for item in data.get(key) if isinstance(data.get(key), list) else ():
             if not isinstance(item, dict) or not isinstance(item.get("data"), int):
@@ -192,27 +220,27 @@ def parse(text: str | None) -> Village | None:
                 finishing[item["data"]] = (*finishing.get(item["data"], ()), int(end))
                 if key in ("buildings", "traps"):
                     rising[item["data"]] = (*rising.get(item["data"], ()), (int(item.get("lvl", 0) or 0), int(end)))
+    return finishing, helping, counts, by_level, rising
+
+
+def _levels(data: dict) -> dict[int, int]:
+    """The troops', siege machines', spells', heroes' and equipment's levels (``LEVEL_LISTS``): id -> level."""
     levels: dict[int, int] = {}
     for key in LEVEL_LISTS:
         for item in data.get(key) if isinstance(data.get(key), list) else ():
             if isinstance(item, dict) and isinstance(item.get("data"), int) and isinstance(item.get("lvl"), int):
                 levels[item["data"]] = max(item["lvl"], levels.get(item["data"], 0))
+    return levels
+
+
+def _builder_finishing(data: dict, when: int) -> dict[str, tuple[int, ...]]:
+    """The builder base's upgrades under way, by who works on them: when each ends (not yet sorted)."""
     builder_finishing: dict[str, tuple[int, ...]] = {}
     for key, slot in BUILDER_BASE_LISTS.items():
         for item in data.get(key) if isinstance(data.get(key), list) else ():
             if isinstance(item, dict) and isinstance(item.get("timer"), int) and item["timer"] > 0:
                 builder_finishing[slot] = (*builder_finishing.get(slot, ()), when + item["timer"])
-    return Village(hall, buildings, heroes=count("heroes"), pets=count("pets"),
-                   finishing={k: tuple(sorted(v)) for k, v in finishing.items()}, counts=counts, levels=levels,
-                   copies={k: tuple(sorted(v.items(), reverse=True)) for k, v in by_level.items()}, rising=rising,
-                   builder_finishing={k: tuple(sorted(v)) for k, v in builder_finishing.items()},
-                   helpers={k: v for k, v in helpers.items() if v[0] > 0}, helping=helping,
-                   builder_heroes=count("heroes2") if isinstance(data.get("heroes2"), list) else -1,
-                   builders=huts + bob if huts else 0,
-                   builder_base_builders=(1 + (OTTO_OUTPOST in base2)) if base2 else 0,
-                   timestamp=stamp if isinstance(stamp, int) else 0,
-                   town_hall_until=stamp + left if isinstance(stamp, int) and left > 0 else 0,
-                   builder_base=bool(count("units2") or count("heroes2")))
+    return builder_finishing
 
 
 def apprentice_job(village: Village | None, now: float, ids: set[int] | frozenset[int] = frozenset(),
