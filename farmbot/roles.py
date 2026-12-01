@@ -24,11 +24,17 @@ it was before: in its place in the bar, its spells with the others.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Iterable, Iterator
+
 import cv2
 import numpy as np
 
 from farmbot import armybar
 from farmbot.armybar import Card
+from farmbot.geometry import Point
+
+if TYPE_CHECKING:
+    from farmbot.vision import TemplateLibrary
 
 UNIT_DIR = "cards/units"  # T.UNIT_CARDS: templates/cards/units/<slug>.png (and <slug>/*.png: more looks)
 # Pictures taught before this one folder: they count too.
@@ -63,7 +69,7 @@ DEEPER = 0.15  # a later spell, in a battle fought from one side: this much furt
 LATER_ROLES = tuple(LATER)
 
 
-def names(library) -> list[str]:
+def names(library: TemplateLibrary) -> list[str]:
     """Every unit there's a picture of."""
     folder = library.root / UNIT_DIR
     found = {p.stem if p.suffix == ".png" else p.name for p in folder.iterdir()
@@ -72,7 +78,7 @@ def names(library) -> list[str]:
     return sorted(found)
 
 
-def pictures(library) -> dict[str, list[np.ndarray]]:
+def pictures(library: TemplateLibrary) -> dict[str, list[np.ndarray]]:
     """Each unit's pictures, by name."""
     out = {}
     for name in names(library):
@@ -127,7 +133,7 @@ def spell_role(card: Card, found: dict[Card, str]) -> str | None:
     return SPELL_ROLES.get(found.get(card, ""))
 
 
-def grouped(points, size: int = BREAKER_GROUP):
+def grouped(points: Iterable[Point], size: int = BREAKER_GROUP) -> Iterator[Point]:
     """Each of ``points`` ``size`` times over: a group to a spot."""
     for point in points:
         for _ in range(size):

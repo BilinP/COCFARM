@@ -26,11 +26,15 @@ from __future__ import annotations
 import logging
 import math
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
 
 from farmbot.geometry import STANDARD_WIDTH, Point, Rect, middle, scaled
+
+if TYPE_CHECKING:
+    from farmbot.tasks.search import Loot
 
 log = logging.getLogger(__name__)
 
@@ -107,7 +111,7 @@ def find(screen: np.ndarray, outline: list[Point], exclude: list[list[int]] = ()
     return spots
 
 
-def shares(loot) -> dict[str, float]:
+def shares(loot: Loot | None) -> dict[str, float]:
     """How much each kind of spot counts: elixir patches by the base's
     elixir against its gold, buildings taught by picture as they are
     (``loot``: its Available Loot, or None: even)."""
@@ -116,7 +120,7 @@ def shares(loot) -> dict[str, float]:
     return {"elixir": 2 * elixir / total if total > 0 else 1.0, "taught": 1.0}
 
 
-def heart(spots: list[Spot], width: int, loot=None) -> tuple[Point, float] | None:
+def heart(spots: list[Spot], width: int, loot: Loot | None = None) -> tuple[Point, float] | None:
     """Where most loot sits together: the spot with the most weight within
     HEART_REACH of it (each kind weighed by ``shares``), and that weight.
     None when there is no spot."""
@@ -140,7 +144,7 @@ MOST_HEAPS = 4  # troops split between at most this many heaps
 MIN_HEAP = 100.0
 
 
-def heaps(spots: list[Spot], width: int, loot=None) -> list[tuple[Point, float]]:
+def heaps(spots: list[Spot], width: int, loot: Loot | None = None) -> list[tuple[Point, float]]:
     """Where the loot sits, heap by heap, biggest first: the heart, then
     the heart of the spots more than HEART_REACH from it, and so on. Kept:
     those with at least HEAP_SHARE of the biggest one's weight, at most

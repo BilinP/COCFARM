@@ -20,13 +20,16 @@ the loot minimums alone decide.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 import numpy as np
 
 from farmbot import deployzone, lootspots
 from farmbot.config import ZoneConfig
 from farmbot.geometry import Point, middle
+
+if TYPE_CHECKING:
+    from farmbot.tasks.search import Loot
 
 
 @dataclass(frozen=True)
@@ -43,7 +46,7 @@ def edge(screen: np.ndarray, zone: ZoneConfig) -> list[Point]:
 
 
 def reach(screen: np.ndarray, zone: ZoneConfig, taught: Callable[[], list[Point]] | None = None,
-          loot=None) -> Reach | None:
+          loot: Loot | None = None) -> Reach | None:
     """How far out the loot on ``screen`` sits (see the module's notes), or
     None when it can't be judged. ``taught``: finds the loot buildings by
     picture (only looked for once the base's edge is found); ``loot``: the

@@ -11,6 +11,7 @@ import csv
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
+from typing import Iterable
 
 from farmbot.tasks.search import Loot
 
@@ -83,7 +84,7 @@ def add(a: Loot, b: Loot) -> Loot:
     return Loot(a.gold + b.gold, a.elixir + b.elixir, a.dark + b.dark)
 
 
-def sum_loot(amounts) -> Loot:
+def sum_loot(amounts: Iterable[Loot | None]) -> Loot:
     """``amounts`` added up (None ones left out)."""
     total = Loot(0, 0, 0)
     for a in amounts:

@@ -23,10 +23,15 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 from farmbot.config import Config, DeviceConfig, ensure_config, load_config, save_config
 from farmbot.device import DeviceError
+
+if TYPE_CHECKING:
+    from farmbot.ldplayer import Install
+
+Runner = Callable[[list[str]], str]  # runs an emulator tool's command line, returns its output
 
 log = logging.getLogger(__name__)
 
@@ -423,7 +428,7 @@ def claim_account(name: str) -> int | None:
 hooks: dict[int, dict[str, Callable]] = {}
 
 
-def hook(name: str, *args):
+def hook(name: str, *args: object) -> object:
     """Call this thread's farm's ``name`` hook, if it has one (None if not)."""
     call = hooks.get(current() or 1, {}).get(name)
     return call(*args) if call is not None else None
@@ -679,8 +684,9 @@ def _remove_spares(install, listed: list, run) -> None:
                 log.info("Couldn't remove %s: %s", spare.title, exc)
 
 
-def create_instance(cfg: DeviceConfig, run=None, close: bool = False, sleep=time.sleep,
-                    avoid: set[int] | frozenset[int] = frozenset(), installs=None) -> str:
+def create_instance(cfg: DeviceConfig, run: Runner | None = None, close: bool = False,
+                    sleep: Callable[[float], None] = time.sleep,
+                    avoid: set[int] | frozenset[int] = frozenset(), installs: list[Install] | None = None) -> str:
     """Make a new instance of ``cfg``'s emulator, a copy of the one ``cfg``
     plays (with the game installed). Returns the new instance's key. A
     running one can't be copied: with ``close`` it's closed first, else
@@ -773,7 +779,8 @@ def can_delete(choice: Choice) -> bool:
     return choice.mode in ("ldplayer", "mumu") and choice.key != "0"
 
 
-def delete_instance(cfg: DeviceConfig, run=None, close: bool = False, sleep=time.sleep) -> None:
+def delete_instance(cfg: DeviceConfig, run: Runner | None = None, close: bool = False,
+                    sleep: Callable[[float], None] = time.sleep) -> None:
     """Delete the emulator instance ``cfg`` plays, and everything in it. A
     running one is closed first with ``close``, else :class:`StillOpen` is raised."""
     from farmbot import ldplayer, mumu

@@ -14,7 +14,7 @@ from farmbot import (accounts, diag, display, gamedata, history, human, imagefil
                      starbonus, strategies, townhall, upgradable, wakeup)
 from farmbot.timings import Timings
 from farmbot.notify import Notifier
-from farmbot.config import Config, search_minimums_for, unreachable_minimums, unreachable_note
+from farmbot.config import BotConfig, Config, search_minimums_for, unreachable_minimums, unreachable_note
 from farmbot.device import DeviceError, GameNotInstalled, GaveUp
 from farmbot.game import Game, Stopped, T
 from farmbot.history import AttackRecord
@@ -107,7 +107,7 @@ YOUNG_LOCKS = {"research", "heroes", "pets", "clan"}  # what a new building or T
 
 
 
-def targets_reached(cfg, held: Loot | None) -> list[str]:
+def targets_reached(cfg: BotConfig, held: Loot | None) -> list[str]:
     """bot.stop_at_*: the resources with a target, once every one of them
     is reached (else, or with none set or nothing read, empty)."""
     targets = {k: getattr(cfg, f"stop_at_{k}") for k in ("gold", "elixir", "dark")}
@@ -117,7 +117,7 @@ def targets_reached(cfg, held: Loot | None) -> list[str]:
     return list(targets)
 
 
-def upgrade_name(where: str, what) -> str:
+def upgrade_name(where: str, what: int | str) -> str:
     """What an upgrade under way is, for its message: the game's id's name
     in the home village; the builder base's are known by who works on them."""
     if where == "builder":

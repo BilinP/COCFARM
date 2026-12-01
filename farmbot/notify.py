@@ -26,10 +26,13 @@ import uuid
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 from farmbot import __version__, imagefile
 from farmbot.config import NotifyConfig
+
+if TYPE_CHECKING:
+    from farmbot.tasks.search import Loot
 
 log = logging.getLogger(__name__)
 
@@ -87,7 +90,7 @@ def _logo() -> bytes | None:
         return None
 
 
-def loot_image(loot) -> bytes | None:
+def loot_image(loot: Loot) -> bytes | None:
     """The loot as a small dark card: gold, elixir and dark elixir side by
     side, each icon over its amount. Needs the window's Qt (for its
     fonts); None without it."""
@@ -301,7 +304,7 @@ def message(title: str, text: str, kind: str = "info", fields: list[tuple[str, s
     return {"username": "COCFARM", "embeds": [embed], "allowed_mentions": {"parse": []}}
 
 
-def loot_parts(attacks: int | None, loot) -> tuple[list[tuple[str, str]], dict]:
+def loot_parts(attacks: int | None, loot: Loot | None) -> tuple[list[tuple[str, str]], dict]:
     """The attacks as a field, and the loot as a card image (or, without
     one, as emoji lines in a field)."""
     fields = [] if attacks is None else [("⚔️ Attacks", f"{attacks:,}")]
@@ -336,7 +339,7 @@ class Notifier:
                          "desktop" if self.cfg.desktop else ""))
 
     def alert(self, key: str, title: str, text: str = "", event: str = "", kind: str = "error",
-              attacks: int | None = None, loot=None, fields: list[tuple[str, str]] = ()) -> bool:
+              attacks: int | None = None, loot: Loot | None = None, fields: list[tuple[str, str]] = ()) -> bool:
         """An alert (a problem): like :meth:`send`, but the same ``key`` is
         sent at most once every ``alert_cooldown_minutes``; repeats in
         between are counted, and the next one sent says how many there
@@ -363,7 +366,7 @@ class Notifier:
         return bool(self.cfg.discord_webhook or self._uses_telegram or self.cfg.desktop)
 
     def send(self, title: str, text: str = "", event: str = "", kind: str = "info",
-             attacks: int | None = None, loot=None, fields: list[tuple[str, str]] = ()) -> None:
+             attacks: int | None = None, loot: Loot | None = None, fields: list[tuple[str, str]] = ()) -> None:
         """Post a card to the webhook, if ``event`` (a NotifyConfig switch
         name, e.g. "on_storage_full") is turned on. ``fields``: more lines
         after the attacks (a run's summary)."""

@@ -35,7 +35,7 @@ import numpy as np
 
 from farmbot import imagefile
 from farmbot.geometry import Rect
-from farmbot.vision import match_template
+from farmbot.vision import TemplateLibrary, match_template
 
 BASE_HEIGHT = 920  # the corner below is measured on a 1177 x 920 screen; the HUD scales with the height
 # The player's or the defender's name, clan and badge: the village's sits lower
@@ -144,13 +144,13 @@ def _pictures(library, name: str) -> list[np.ndarray]:
         return []
 
 
-def matches(screen: np.ndarray, library, name: str, threshold: float = CASTLE_LIKENESS) -> list[tuple[float, Rect]]:
+def matches(screen: np.ndarray, library: TemplateLibrary | None, name: str, threshold: float = CASTLE_LIKENESS) -> list[tuple[float, Rect]]:
     """Where the user's pictures ``name`` show on ``screen`` (at any of
     :data:`SIZES`), best first: (score, box)."""
     return _best(screen, _pictures(library, name), threshold)
 
 
-def castles(screen: np.ndarray, library) -> list[Rect]:
+def castles(screen: np.ndarray, library: TemplateLibrary | None) -> list[Rect]:
     """The Clan Castles on ``screen`` found by the user's pictures of them,
     each box taking in the clan's badge and name over it."""
     boxes: list[Rect] = []
@@ -166,7 +166,7 @@ def castles(screen: np.ndarray, library) -> list[Rect]:
     return boxes
 
 
-def chat_edge(screen: np.ndarray, library) -> int | None:
+def chat_edge(screen: np.ndarray, library: TemplateLibrary | None) -> int | None:
     """The open clan chat's right edge (x), or None when it isn't open."""
     found = _best(screen, _pictures(library, CHAT_CLOSE), CHAT_LIKENESS)
     if not found:
@@ -306,7 +306,7 @@ def war_text(screen: np.ndarray) -> list[Rect] | None:
     return _merged(boxes)
 
 
-def block(screen: np.ndarray, library=None, extra: list[Rect] = ()) -> Blocked:
+def block(screen: np.ndarray, library: TemplateLibrary | None = None, extra: list[Rect] = ()) -> Blocked:
     """``screen`` with what's personal blacked out (see the module's notes).
     ``library``: the bot's pictures (a TemplateLibrary), to find the chat's
     edge and the Clan Castle by; ``extra``: areas the user marked."""
