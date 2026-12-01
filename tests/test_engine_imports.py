@@ -25,7 +25,7 @@ ENGINE = ["bot", "game", "screens", "vision", "text", "geometry", "redline", "de
           "roles", "result", "starbonus", "bubbles", "basescore", "buildings", "plan", "config", "human", "timings",
           "friendly", "history", "accounts", "redact", "notify", "instances", "catalog", "townhall",
           # the platform layer's interface, the clipboard and ADB: importable without Windows' modules
-          "platform", "platform.base", "platform.win_clipboard", "device",
+          "platform", "platform.base", "platform.win_clipboard", "device", "touch", "adb_server",
           *[f"tasks.{p.stem}" for p in sorted((ROOT / "farmbot" / "tasks").glob("*.py")) if p.stem != "__init__"]]
 
 PROBE = r"""
