@@ -341,7 +341,7 @@ Very little: values and control flow are unchanged. One thing to watch: a name a
 
 ### Where this departs from section 5
 - **The Windows back-ends did not move into `platform/`.** The Android build leaves files out by name, through `bot-excludes.txt`. A Windows-only file at a new path such as `platform/win32_window.py` would ship to Android and fail its import check. So `window.py`, `bluestacks.py`, `ldplayer.py`, `mumu.py` and `ports.py` stay where they are, and `platform/__init__.py` reaches them lazily.
-- **`AdbDevice` stays in `device.py` for now.** Tests patch `device` module globals (`_ports`, `SERVER_PORT`). A re-export shim wouldn't pass those patches on to code that has moved. `device.py` is 787 lines, so step 5 has to split it anyway; the move belongs there, with the tests updated or the module aliased.
+- **`AdbDevice` stays in `device.py` for now.** Tests patch `device` module globals (`_ports`, `SERVER_PORT`). A re-export shim wouldn't pass those patches on to code that has moved. `device.py` was 787 lines. Step 5 cut it to 452 by moving the pure parts out, and for that reason it kept `AdbDevice` in place.
 
 ### What's risky
 - `DeviceError`, `Device` and the other moved classes now report `farmbot.platform.base` as their module. Nothing in COCFARM uses class module names; the detection baseline records exception names only.
@@ -376,3 +376,102 @@ Adding them here would add behaviour, so I didn't. They would fit the platform l
 - **Why it waits:** the mixing is all in `gui.py` (`_run_bot`, the picture tools, and reaching into `Bot`'s private fields).
 - **Already true:** no engine module imports the UI. The engine import test checks this.
 - **Not done on purpose:** an `engine/runner.py` used only by `cli.py` would be designed without its main user. It would likely need reshaping once `gui.py` moves onto it. It waits for the rebase.
+
+## Phase 3, step 5: long functions and files (first part, files the battle work doesn't touch)
+
+### The rules I split by
+- Only files the battle work doesn't touch. I rechecked the main checkout before starting on `bot.py`; the list hadn't changed.
+- Only code a test runs. I measured line coverage per function with a small `sys.settrace` tracer, since `coverage` isn't installed. Functions with little coverage were left as they are and are listed below.
+- Code moves as written: the same statements, only dedented, and comments kept. New helpers live in the same module, or as private methods on `Bot`. Every name a test patches (`setattr(module, …)`, `setattr(Bot, …)`) is still looked up where it was, so those patches still apply.
+- A block moves only if it has a single kind of exit (it always falls through, or always returns), no `break` or `continue`, and about four inputs or fewer. A block that would need many locals threaded through, or a sentinel return, stays.
+
+### What changed
+- **`device.py` (787 → 452 lines), commit `5a3efcb`:**
+  - screencap decoding and the touch-event encoders moved to `farmbot/touch.py`;
+  - the adb server's socket protocol moved to `farmbot/adb_server.py`;
+  - `device.py` imports both back, so `from farmbot.device import …` still works;
+  - `AdbDevice` and the module globals tests patch (`_ports`, `SERVER_PORT`) stay in `device.py`;
+  - both new modules are in the engine import test, and they ship to Android (neither is Windows-only).
+- **Functions split into helpers:**
+  - `armybar.hero_bar`: row picking and bar reading (`0f5c1c0`).
+  - `townhall.parse`: buildings, upgrades under way, levels and builder base timers (`3dd7824`).
+  - `advice.recommend`: idle builders, idle lab, copies behind, and the rest of the Build list (`97a8f3e`).
+  - `search.search`: the loot read with its zoom-out retry, and the verdict with its log line (`0223926`).
+  - `capital._heal_miners`: when to heal and when to drag the view, as pure helpers (`4665bb9`).
+  - `upgrade.upgrade`: dropping locked kinds and counting the home builders (`4b5ba70`).
+  - `clan_games.play`: the challenge-going branch and the pick-from-the-board branch (`90d4fda`).
+  - `war.attacks`: the no-attacks-left probe and the no-base-left message (`8da79b2`).
+  - `build_list.dearest_affordable`: the look back up the list (`02ce136`).
+  - `instances.create_instance`: an LDPlayer copy and a MuMu copy (`7e82449`).
+  - `Bot._leave_for_upgrades`: closing or pausing until the next upgrade (`be95a9f`).
+  - `Bot.builder_cycle`: builder base collecting, and the battle (`be95a9f`).
+  - `Bot.cycle`: the storage-full stop (`343963b`).
+  - `Bot.run`: a failed round's count, alert and restart (`343963b`).
+
+### How it was checked
+- Each commit: pyflakes, and the tests for that module (for `bot.py`, also the flow and window tests, since `gui.py` reaches into `Bot`).
+- At `7e82449`: the full suite with the detection baseline, 2140 passed and 1 skipped (the golden-recording switch).
+- At the end of the step (`940568c`, which includes step 6's `d26d9a9`): the full suite with the detection baseline, 2139 passed, 1 skipped and 1 failed. The failure is `test_splash_ask.py::test_the_card_asks_takes_the_click_and_goes_back_to_loading`. Its 20 ms timer looks at the card before `ask` has shown it when six workers load the machine. Run alone, it passed three times out of three. Neither step changed `splash.ask`; step 6 only logs the taskbar app-id failure in `splash.application`.
+- Android: a copy of its `check_imports.py` pointed at this worktree imports all 87 shipped modules.
+- Launch: the window opens in an isolated folder with no errors.
+- Line endings: every changed file is still LF in git and CRLF on disk, with none mixed.
+
+### What was deleted
+Nothing. `device.py` lost the `socket`, `struct` and `dataclass` imports, which only the moved code used.
+
+### What's risky
+- **`create_instance` imports differently.** It used to import both `ldplayer` and `mumu` before looking at the mode. Now each branch imports only its own module, and BlueStacks or manual mode imports neither. Neither module does anything on import, so nothing changes in practice, but it is a difference.
+- **Patches on a moved block now go through a helper.** A test that patched a module name the moved code reads still reaches it, because the helpers live in the same module. A test that stubs `self` with a plain object and calls an unbound `Bot` method (as `test_restart.py` does with `Bot.recover`) would lack the new `_…` methods. No test does that for the methods split here.
+
+### Left as they are, and why
+- **Too little coverage to move safely:**
+  - `builder._upgrade_walls`: 0% covered.
+  - `builder.deploy_stage`: the second pass of its troop send never runs in a test.
+  - `builder.attack`: 68% covered, and its inner loop shares six pieces of state.
+- **Timing-sensitive tap loops** (moving them buys little and risks the rhythm): `walk._watch` and `donate._give`.
+- **One piece, splitting would only hide its order:**
+  - `friendly.describe_status`: a flat, ordered chain of matches.
+  - `Bot.__init__`: a flat list of fields that `gui.py` reads.
+- **Would need many locals threaded through, or a sentinel return:**
+  - `upgrade._buildings` (its inner loop needs about 14 locals);
+  - `upgrade.upgrade_builder_base`;
+  - the upgrades-and-walls part of `Bot.builder_cycle` (closures sharing `nonlocal` state);
+  - the search part of `Bot.cycle`;
+  - the pause and builder-extra branches of `Bot.run`.
+- **Borderline length:** `donate.donate_open_window` (62 lines).
+- **Windows-only modules the Android build leaves out by name:**
+  - `bluestacks.open_device`, `ldplayer.open_device`, `mumu.open_device` and `ldplayer.clear_port`: each is one connect sequence, and the only blocks that would move cleanly are small.
+  - `splash.ask`, `tour.__init__` and `tour._emulator`: flat widget setup.
+  - These could only be split in place in any case, never into new files.
+
+### Files over 500 lines: not split yet
+These are `bot.py` (about 2860 lines), `tasks/builder.py`, `tasks/build_list.py`, `tasks/clan_games.py`, `tasks/capital.py`, `tasks/upgrade.py`, `tasks/walk.py`, `instances.py`, `tour.py`, `ldplayer.py`, `tasks/search.py`, `tasks/donate.py` and `bluestacks.py`.
+
+They wait for a reason. Tests patch these modules' globals heavily: `setattr(builder, "_find_now")`, `setattr(upgrade, "_list_open")`, `setattr(walk, "find")`, `setattr(capital, "_drop")` and dozens more. Code moved to a new module would read the new module's globals, so those patches would stop applying without any test failing. A split has to move only clusters that read no patched name, or update the tests to patch the new home.
+
+`bot.py` splits best together with step 4, after the rebase, when `gui.py` stops reaching into `Bot`'s private fields. `instances.py` belongs with the step 2 question of splitting its neutral helpers from emulator discovery.
+
+### Expect conflicts on rebase
+None of the files changed in this step is touched by the battle work as it stands in the main checkout. If that work changes `townhall`, `advice`, `search`, `capital`, `upgrade`, `clan_games`, `war`, `build_list`, `instances`, `bot`, `armybar` or `device` before it lands, expect conflicts there.
+
+## Phase 3, step 6: logged errors instead of silent failures (first part)
+
+### What changed (commit `d26d9a9`)
+- Logging was already set up in one place: `cli.main` calls `basicConfig` (INFO, or DEBUG with `--verbose`) and `log_to_file`. Every module takes `logging.getLogger(__name__)`. This step didn't change that.
+- Fallbacks that swallowed an exception without a word now log it at debug level, with the exception: 22 lines in `claims`, `tasks/export`, `wakeup`, `gameupdate`, `language`, `onboarding`, `device`, `tasks/clan_games`, `window`, `splash`, `diag`, `display`, `ldplayer` and `notify`. `onboarding` and `splash` gained a module logger for it.
+- Debug level on purpose: the user's log panel and daily log show INFO and up, so what users see is unchanged. The lines show with `--verbose`.
+- `cli._DailyLog.rotate` stays silent, with a comment saying why: it runs inside the log's own handler, so a line logged there would come back to it.
+
+### How it was checked
+- pyflakes, and the tests for each changed module; the full suite at the end of step 5 included this commit.
+- No handled exception changed what the code does next: each site still returns or carries on as before.
+
+### What was deleted
+Nothing.
+
+### What's risky
+- A debug line that formats an odd exception could in principle raise. `%s` formatting is lazy and the logging module catches formatting errors, so this can't break a run.
+
+### Left as they are, and why
+- `logshare` and `screens`: their silent catches are expected absences, each already commented (no user name to take out, no registry key or log folder; in `screens`, a stand-in game that takes no new attributes), and nothing went wrong to log.
+- `gui.py` adds its log-panel handler and calls `setLevel(INFO)` itself: that is a second logging setup, but `gui.py` is battle-touched, so it waits for the rebase.
