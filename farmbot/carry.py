@@ -42,6 +42,7 @@ def registered_folder() -> Path | None:
 
 
 def has_data(folder: Path) -> bool:
+    """Whether ``folder`` holds COCFARM's settings and profiles."""
     return (folder / SETTINGS).is_file() and (folder / "profiles").is_dir()
 
 

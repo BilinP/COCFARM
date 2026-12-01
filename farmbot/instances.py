@@ -71,11 +71,14 @@ logging.setLogRecordFactory(_record)
 
 # ------------------------------------------------------------ farms and their folders
 def folder(n: int, root: Path | None = None) -> Path:
+    """Farm ``n``'s folder: the main folder for farm 1, its own beside it
+    for the others."""
     root = root or ROOT
     return root if n == 1 else root / FOLDER / str(n)
 
 
 def config_path(n: int, root: Path | None = None) -> Path:
+    """Farm ``n``'s settings file."""
     return folder(n, root) / CONFIG
 
 
@@ -103,6 +106,7 @@ def picked(root: Path | None = None) -> list[int]:
 
 
 def pick(n: int, on: bool = True, root: Path | None = None) -> None:
+    """Ticks (``on``) or unticks farm ``n`` among the ones to play."""
     now = set(picked(root))
     now = now | {n} if on else now - {n}
     path = (root or ROOT) / FOLDER / PICKED
@@ -121,6 +125,7 @@ def active_limit(root: Path | None = None) -> int:
 
 
 def save_active_limit(value: int, root: Path | None = None) -> None:
+    """Saves how many farms may play at once."""
     path = (root or ROOT) / FOLDER / "limit.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value), encoding="utf-8")
@@ -140,6 +145,8 @@ class FarmQueue:
         self._turns = threading.Condition()
 
     def set_limit(self, value: int) -> None:
+        """How many farms may play at once (lowered: the ones open finish
+        their round first)."""
         with self._turns:
             self.limit = value  # (lowered: the farms open now finish their round first)
             self._turns.notify_all()
@@ -180,12 +187,14 @@ class FarmQueue:
             return bool(self.limit and n in self.active and (ready or len(self.active) > self.limit))
 
     def release(self, n: int) -> None:
+        """Farm ``n`` is done with its turn: the next may go."""
         with self._turns:
             self.active.discard(n)
             self._turns.notify_all()
 
 
 def device_of(n: int, root: Path | None = None) -> DeviceConfig:
+    """Farm ``n``'s emulator settings."""
     return load_config(config_path(n, root)).device
 
 
@@ -210,6 +219,7 @@ class Choice:
 
     @property
     def emulator(self) -> str:
+        """The emulator's name, for the list."""
         return self.install or EMULATOR_NAMES.get(self.mode, self.mode)
 
     def device(self, base: DeviceConfig | None = None) -> DeviceConfig:
@@ -465,6 +475,8 @@ def same_instance(a: DeviceConfig, b: DeviceConfig) -> bool:
 
 
 def set_key(cfg: DeviceConfig, key: str) -> None:
+    """Points ``cfg`` at the instance ``key`` of its emulator (an index,
+    a BlueStacks instance name, or an ADB serial)."""
     if cfg.mode == "ldplayer":
         cfg.ldplayer_index = int(key)
     elif cfg.mode == "mumu":

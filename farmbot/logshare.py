@@ -386,6 +386,7 @@ def crash_section(path: Path | None = None, most: int = 60) -> list[str]:
 
 
 def count_errors(lines: Iterable[str]) -> int:
+    """How many of ``lines`` are logged at an error level."""
     return sum(1 for line in lines if (m := _LEVEL.match(line)) and m.group(1) in ERROR_LEVELS)
 
 

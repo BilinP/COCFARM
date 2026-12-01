@@ -49,6 +49,7 @@ class Suggestion:
     why: str
 
     def text(self) -> str:
+        """The suggestion as a line for the log: the step, then why."""
         return f"{ACTIONS[self.action]}. {self.why}".strip()
 
 
@@ -84,6 +85,8 @@ def describe(now: datetime, resources, storage: dict[str, int], builders: tuple[
 
 
 def read_answer(text: str) -> Suggestion:
+    """The model's ``text`` as a Suggestion. Raises AIError if its action
+    isn't one of the steps it could pick."""
     data = ai.json_object(text)
     if data is None or data.get("action") not in ACTIONS:
         raise ai.AIError("The model's suggestion wasn't one of the steps it could pick")
@@ -92,6 +95,7 @@ def read_answer(text: str) -> Suggestion:
 
 
 def ask(base: str, model: str, state: str) -> Suggestion:
+    """Asks the model at ``base`` what to do next, given ``state``."""
     model = ai.pick_model(base, model)
     answer = ai.chat(base, model, [{"role": "system", "content": SYSTEM}, {"role": "user", "content": state}],
                      ANSWER_TIMEOUT, json_answer=True)
@@ -111,9 +115,13 @@ class Adviser:
         self.asked_at = 0  # attacks then
 
     def due(self, every: int, attacks: int) -> bool:
+        """Whether to ask again: every ``every`` attacks, never while a question
+        is still out (``every`` 0: never)."""
         return bool(every) and not self.busy and attacks - self.asked_at >= every
 
     def ask_now(self, base: str, model: str, state: str, attacks: int) -> None:
+        """Asks off the bot's thread; the answer is logged and handed to
+        ``on_suggestion``. A failure is only logged."""
         self.busy, self.asked_at = True, attacks
 
         def work() -> None:

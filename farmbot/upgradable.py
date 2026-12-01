@@ -49,10 +49,12 @@ def path_for(village_path: str | Path | None) -> Path | None:
 
 
 def levels(village: townhall.Village) -> tuple[int, int]:
+    """The village's Town Hall and Laboratory levels."""
     return village.town_hall, village.buildings.get(townhall.LABORATORY, (0, 0))[0]
 
 
 def load(path: str | Path | None) -> dict[str, Seen]:
+    """Every kept reading of the Build list at ``path`` ({} if none or unreadable)."""
     if path is None:
         return {}
     try:
@@ -64,6 +66,8 @@ def load(path: str | Path | None) -> dict[str, Seen]:
 
 
 def save(path: str | Path, which: str, village: townhall.Village, names: set[str], on: str) -> None:
+    """Keeps ``names`` as what's left to upgrade for ``which``, read on ``on``
+    at the village's current levels."""
     kept = {k: {"town_hall": v.town_hall, "lab": v.lab, "on": v.on, "names": sorted(v.names)}
             for k, v in load(path).items()}
     th, lab = levels(village)
@@ -185,9 +189,11 @@ class Survey:
         self.path, self.village, self.today, self.on_saved = path, village, today, on_saved
 
     def due(self, which: str) -> bool:
+        """Whether to read the Build list for ``which`` through again."""
         return self.path is not None and due(self.path, self.village, which, self.today)
 
     def record(self, which: str, names: set[str]) -> None:
+        """Keeps what was read for ``which`` (a failure to save is only logged)."""
         if self.path is None or self.village is None:
             return
         try:

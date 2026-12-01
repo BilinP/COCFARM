@@ -79,6 +79,8 @@ def first_sentence(text: str) -> str:
 
 
 def allowed(path: str) -> bool:
+    """Whether the AI may change the setting at ``path``: a known one of a
+    plain kind, outside the blocked sections."""
     return not path.startswith(BLOCKED) and path in BY_PATH and BY_PATH[path].kind in KINDS
 
 

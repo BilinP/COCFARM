@@ -42,6 +42,8 @@ def changed(folder: Path, version: str | None) -> str | None:
 
 
 def keep(folder: Path, version: str) -> None:
+    """Remembers ``version`` as the game's version in ``folder``. A file that
+    can't be written is only logged."""
     path = Path(folder) / FILE
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -67,6 +69,8 @@ def check_home(game, regions) -> list[str]:
 
 
 def advice(old: str, new: str, problems: list[str]) -> str:
+    """What to tell the user when the game updated from ``old`` to ``new``
+    and ``problems`` were seen."""
     return (f"The game updated from {old} to {new}, and COCFARM may not see it as before: "
             + "; ".join(problems) + ". If attacks or upgrades go wrong, update COCFARM (Advanced → App → "
             "Check now), or teach the changed buttons again (Advanced → Pictures).")

@@ -180,5 +180,6 @@ def device_facts(device, package: str) -> dict[str, str]:
 
 
 def describe_facts(found: dict[str, str]) -> str:
+    """The device's facts in a line ("game 19.32.4, Android 9, ...")."""
     names = {"game": "game", "android": "Android", "display": "display", "density": "density"}
     return ", ".join(f"{names[k]} {v}" for k, v in found.items() if k in names)

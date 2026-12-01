@@ -41,11 +41,13 @@ def android_language(device) -> str | None:
 
 
 def name(tag: str) -> str:
+    """The language's name in English ("French" for "fr-FR"), or the tag itself."""
     code = tag.replace("_", "-").split("-")[0].lower()
     return NAMES.get(code, tag)
 
 
 def is_english(tag: str | None) -> bool:
+    """Whether ``tag`` is English (or unknown: taken as English)."""
     return not tag or tag.replace("_", "-").split("-")[0].lower() == "en"
 
 

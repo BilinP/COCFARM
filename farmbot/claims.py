@@ -87,6 +87,7 @@ def instance_name(cfg: DeviceConfig) -> str:
 
 
 def account_name(account: str) -> str:
+    """The claim's name for ``account`` (so two farms never play it at once)."""
     return f"account {account}".lower()
 
 

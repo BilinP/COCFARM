@@ -35,11 +35,14 @@ CORE = 0.4  # of the base's half-width: Air Defenses nearer the centre than this
 
 
 def path(cfg: Config) -> Path | None:
+    """The star battles' CSV, beside the attack history (None without one)."""
     history = cfg.bot.history
     return Path(history).with_name(NAME) if history else None
 
 
 def footprint(outline: list, width: int) -> str:
+    """"wide" or "compact": how much of the screen's ``width`` the base's
+    ``outline`` spans ("" if unknown)."""
     if not outline or not width:
         return ""
     xs = [p[0] for p in outline]
@@ -47,6 +50,8 @@ def footprint(outline: list, width: int) -> str:
 
 
 def ad_layout(air_defenses: list, center, outline: list) -> str:
+    """"core" or "spread": how near the base's ``center`` its Air Defenses
+    sit on average ("" if unknown)."""
     if not air_defenses or center is None or not outline:
         return ""
     xs = [p[0] for p in outline]

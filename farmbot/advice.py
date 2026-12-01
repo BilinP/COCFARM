@@ -64,14 +64,17 @@ class Advice:
 
     @property
     def picks(self) -> list[str]:
+        """Every tip's buildings, in order, once each."""
         return list(dict.fromkeys(n for t in self.tips for n in t.picks))
 
     @property
     def research(self) -> list[str]:
+        """Every tip's research, in order, once each."""
         return list(dict.fromkeys(n for t in self.tips for n in t.research))
 
 
 def rank(name: str) -> int:
+    """Where ``name`` stands in PRIORITY (lower comes first; one not in it last)."""
     return _RANK.get(name, len(PRIORITY))
 
 
@@ -94,6 +97,7 @@ def builder_free_in(village: townhall.Village | None, now: float) -> float | Non
 
 
 def researching(village: townhall.Village, now: float) -> bool:
+    """Whether the Laboratory (or another research) is busy at ``now``."""
     return any(t > now for i, ends in village.finishing.items() if i in _RESEARCH for t in ends)
 
 

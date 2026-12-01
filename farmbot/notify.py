@@ -363,6 +363,7 @@ class Notifier:
 
     @property
     def configured(self) -> bool:
+        """Whether any way to send is set up (Discord, Telegram, the desktop)."""
         return bool(self.cfg.discord_webhook or self._uses_telegram or self.cfg.desktop)
 
     def send(self, title: str, text: str = "", event: str = "", kind: str = "info",

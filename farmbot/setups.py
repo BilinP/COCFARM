@@ -22,6 +22,7 @@ MAX_NAME = 40
 
 
 def path_for(settings: str | Path) -> Path:
+    """The saved attack setups' file, beside the settings file ``settings``."""
     return Path(settings).with_name(FILE)
 
 
@@ -39,6 +40,8 @@ def load_all(path: Path) -> dict[str, dict]:
 
 
 def clean_name(name: str) -> str:
+    """``name`` with its spaces tidied and cut to length. Raises ValueError
+    if nothing is left."""
     name = " ".join(str(name).split())[:MAX_NAME]
     if not name:
         raise ValueError("give the setup a name")
@@ -59,6 +62,8 @@ def save(path: Path, name: str, attack: AttackConfig) -> str:
 
 
 def delete(path: Path, name: str) -> None:
+    """Deletes the setup ``name`` from the file at ``path`` (nothing if it
+    isn't there)."""
     setups = load_all(path)
     if setups.pop(name, None) is not None:
         _write(path, setups)

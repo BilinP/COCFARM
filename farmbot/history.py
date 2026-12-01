@@ -35,12 +35,14 @@ class AttackRecord:
 
     @property
     def gained(self) -> Loot | None:
+        """The loot gained (after less before), or None if either is unknown."""
         if self.before is None or self.after is None:
             return None
         return Loot(self.after.gold - self.before.gold, self.after.elixir - self.before.elixir,
                     self.after.dark - self.before.dark)
 
     def row(self) -> list[str]:
+        """The record as a row of the history CSV."""
         def triple(loot: Loot | None) -> list[str]:
             return [str(v) for v in (loot.gold, loot.elixir, loot.dark)] if loot else ["", "", ""]
 
@@ -52,6 +54,8 @@ class AttackRecord:
 
 
 def append(path: str | Path, record: AttackRecord) -> None:
+    """Appends ``record`` to the history CSV at ``path``, with a header if
+    it's new (an older header is brought up to date first)."""
     path = Path(path)
     new = not path.exists() or path.stat().st_size == 0
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -81,6 +85,7 @@ def _upgrade_header(path: Path) -> None:
 
 
 def add(a: Loot, b: Loot) -> Loot:
+    """``a`` and ``b`` added up."""
     return Loot(a.gold + b.gold, a.elixir + b.elixir, a.dark + b.dark)
 
 

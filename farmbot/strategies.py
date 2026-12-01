@@ -39,6 +39,7 @@ class Strategy:
 
     @property
     def tip(self) -> str:
+        """The army to train and how to attack with it, for a tooltip."""
         return f"Train: {self.army}\n{self.how}"
 
 
@@ -102,6 +103,7 @@ BY_NAME = {s.name: s for s in STRATEGIES}
 
 
 def named(name: str) -> Strategy | None:
+    """The strategy called ``name``, or None."""
     return BY_NAME.get(name.strip())
 
 

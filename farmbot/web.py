@@ -29,6 +29,7 @@ REFRESH = 30  # seconds between the page's own reloads
 
 
 def new_token() -> str:
+    """A new random access token (for ``web.token``)."""
     return secrets.token_urlsafe(16)
 
 
@@ -162,5 +163,6 @@ class Dashboard:
         log.info("Dashboard in a browser: %s", address(self.port, lan, "…"))  # (the token kept out of the log)
 
     def close(self) -> None:
+        """Stops the dashboard's server."""
         self.server.shutdown()
         self.server.server_close()

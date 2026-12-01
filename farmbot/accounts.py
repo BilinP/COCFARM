@@ -164,20 +164,25 @@ class Profiles:
 
     @classmethod
     def beside(cls, config_path: str | Path) -> Profiles:
+        """The profiles folder for the settings file ``config_path`` (shared by
+        every farm's window)."""
         folder = Path(config_path).resolve().parent
         if folder.parent.name == "instances":  # another window's (farmbot/instances.py): they're shared
             folder = folder.parent.parent
         return cls(folder / "profiles")
 
     def names(self) -> list[str]:
+        """Every profile's name, sorted without regard to case."""
         if not self.folder.is_dir():
             return []
         return sorted((p.stem for p in self.folder.glob("*.toml")), key=str.lower)
 
     def path(self, name: str) -> Path:
+        """The profile's settings file."""
         return self.folder / f"{name}.toml"
 
     def picture_path(self, name: str) -> Path:
+        """The profile's picture (what tells its account apart on screen)."""
         return self.folder / f"{name}.png"
 
     def village_path(self, name: str) -> Path:
@@ -185,6 +190,7 @@ class Profiles:
         return self.folder / f"{name}.village.json"
 
     def mask(self, name: str) -> np.ndarray | None:
+        """The profile's picture as a grey image, or None if it has none."""
         path = self.picture_path(name)
         if not path.is_file():
             return None
@@ -216,6 +222,8 @@ class Profiles:
         return f"{base} {n}"
 
     def create(self, name: str, config: Config, mask: np.ndarray | None = None) -> str:
+        """Makes a profile from ``config`` (and ``mask``, its picture). Returns its
+        name: ``name`` made safe, or a new one."""
         name = _safe(name) or self.new_name()
         self.folder.mkdir(parents=True, exist_ok=True)
         save_config(config, self.path(name))
@@ -225,6 +233,7 @@ class Profiles:
         return name
 
     def set_picture(self, name: str, mask: np.ndarray) -> None:
+        """Saves ``mask`` as the profile's picture."""
         ok, data = cv2.imencode(".png", mask)
         if ok:
             self.picture_path(name).write_bytes(data.tobytes())
@@ -236,6 +245,7 @@ class Profiles:
         return config
 
     def save(self, name: str, config: Config) -> None:
+        """Saves ``config`` as the profile's settings."""
         self.folder.mkdir(parents=True, exist_ok=True)
         save_config(config, self.path(name))
 
@@ -251,6 +261,8 @@ class Profiles:
         log.info("Copied profile %s's settings to %s", source, target)
 
     def rename(self, old: str, new: str) -> str:
+        """Renames the profile, with its picture and village export. Returns the
+        new name; raises ValueError if it's empty or taken."""
         new = _safe(new)
         if not new or new.lower() in {n.lower() for n in self.names() if n != old}:
             raise ValueError(f"there's already a profile called {new}" if new else "give it a name")
@@ -261,6 +273,7 @@ class Profiles:
         return new
 
     def delete(self, name: str) -> None:
+        """Deletes the profile, its picture and its village export."""
         for path in (self.path(name), self.picture_path(name), self.village_path(name)):
             path.unlink(missing_ok=True)
 

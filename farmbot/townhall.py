@@ -130,9 +130,11 @@ class Village:
 
     @property
     def upgrading(self) -> frozenset[int]:
+        """The buildings being upgraded now."""
         return frozenset(self.finishing)
 
     def has(self, building: int) -> bool:
+        """Whether the village has at least one ``building``."""
         return self.buildings.get(building, (0, 0))[1] > 0
 
 

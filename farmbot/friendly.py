@@ -33,10 +33,12 @@ class Status:
 
     @property
     def word(self) -> str:
+        """The state's word, for the status line."""
         return STATES[self.state][0]
 
     @property
     def symbol(self) -> str:
+        """The state's symbol, shown beside its word."""
         return STATES[self.state][1]
 
 

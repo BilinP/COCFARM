@@ -50,6 +50,7 @@ class Stars:
 
     @property
     def done(self) -> bool:
+        """Whether every star of the bonus is earned."""
         return self.earned >= self.total
 
     @property
