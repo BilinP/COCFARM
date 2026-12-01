@@ -37,10 +37,12 @@ class Card:
 
     @property
     def center(self) -> Point:
+        """The card's middle, where a tap picks it."""
         return ((self.left + self.right) // 2, (self.top + self.bottom) // 2)
 
     @property
     def rect(self) -> Rect:
+        """The card's box on screen."""
         return Rect(self.left, self.top, self.right - self.left, self.bottom - self.top)
 
 
@@ -147,6 +149,9 @@ def _no_level_badge(screen: np.ndarray, rect: Rect) -> bool:
 
 
 def find_cards(screen: np.ndarray, cfg: BarConfig) -> list[Card]:
+    """The army bar's cards on ``screen``, left to right, each with its kind
+    (troop, spell, hero, castle...) read from its frame's colour. [] if the
+    bar's band is off the screen."""
     h, w = screen.shape[:2]
     band = Rect.from_list(cfg.band).resolve(w, h)
     area = screen[band.y:band.y + band.h, band.x:band.x + band.w]
@@ -198,6 +203,7 @@ ART_SLACK = 6  # px around the picture, for cards found a little off
 
 
 def card_art(screen: np.ndarray, card: Card, pad: int = 0) -> np.ndarray:
+    """The card's picture (no count, no level), with ``pad`` px of slack around it."""
     h, w = card.bottom - card.top, card.right - card.left
     return screen[max(card.top + int(h * ART[0]) - pad, 0):card.top + int(h * ART[1]) + pad,
                   max(card.left + int(w * ART[2]) - pad, 0):card.left + int(w * ART[3]) + pad]
@@ -436,6 +442,8 @@ def unit_on_field(before: np.ndarray, after: np.ndarray, card: Card, min_gain: f
 
 
 def card_changed(before: np.ndarray, after: np.ndarray, card: Card, min_diff: float = 4.0) -> bool:
+    """Whether ``card`` looks different between ``before`` and ``after`` (a mean
+    pixel change of at least ``min_diff``): a tap on it was taken."""
     r = card.rect
     a = before[r.y:r.y + r.h, r.x:r.x + r.w].astype(np.int16)
     b = after[r.y:r.y + r.h, r.x:r.x + r.w].astype(np.int16)

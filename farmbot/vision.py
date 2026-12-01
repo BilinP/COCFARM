@@ -34,6 +34,7 @@ class Match:
 
     @property
     def point(self) -> tuple[int, int]:
+        """Where the match is, as a point."""
         return (self.x, self.y)
 
 
@@ -55,6 +56,8 @@ class TemplateLibrary:
         return cached[1]
 
     def paths(self, name: str) -> list[Path]:
+        """The picture files for ``name``: ``name.png`` and any in a ``name/``
+        folder (other looks of the same thing)."""
         target = self.root / name
         # ``name.png``, and any other looks of it in a ``name/`` directory
         # (a button drawn a little differently on another emulator or theme).
@@ -65,6 +68,7 @@ class TemplateLibrary:
         return found
 
     def has(self, name: str) -> bool:
+        """Whether there's any picture for ``name``."""
         return bool(self.paths(name))
 
     def get(self, name: str) -> list[tuple[str, np.ndarray]]:
@@ -314,6 +318,8 @@ class Vision:
         self.two_sizes: set[str] = set()
 
     def font(self, name: str) -> Font:
+        """The digit font in the folder ``name`` (loaded once). Raises
+        FileNotFoundError if there's no such folder."""
         if name not in self._fonts:
             directory = self.library.root / name
             if not directory.is_dir():
@@ -328,6 +334,9 @@ class Vision:
         threshold: float | None = None,
         region: Rect | None = None,
     ) -> list[Match]:
+        """Every place ``name``'s pictures match ``screen`` (within ``region``),
+        best first. Each picture is looked for at the size it was last seen
+        at, then its own, then the window's."""
         threshold = self.default_threshold if threshold is None else threshold
         matches: list[Match] = []
         for tname, image in self.library.get(name):
@@ -401,6 +410,7 @@ class Vision:
         threshold: float | None = None,
         region: Rect | None = None,
     ) -> Match | None:
+        """The best place ``name`` matches ``screen``, or None."""
         matches = self.find_all(screen, name, threshold, region)
         return matches[0] if matches else None
 

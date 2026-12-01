@@ -49,6 +49,7 @@ YELLOW = TextStyle(hue=(24, 36), min_saturation=40, max_saturation=230, min_valu
 
 
 def crop(screen: np.ndarray, region: Rect) -> np.ndarray:
+    """The part of ``screen`` inside ``region``, cut to the screen's edges."""
     h, w = screen.shape[:2]
     x0, y0 = max(region.x, 0), max(region.y, 0)
     return screen[y0:min(region.y + region.h, h), x0:min(region.x + region.w, w)]
@@ -188,6 +189,7 @@ class Glyph:
 
     @classmethod
     def from_mask(cls, char: str, mask: np.ndarray) -> Glyph:
+        """A glyph learned from ``mask``, a black and white picture of ``char``."""
         return cls(char, _normalize(mask), mask.shape[1] / mask.shape[0], holes(mask))
 
 
@@ -199,6 +201,8 @@ class Font:
 
     @classmethod
     def load(cls, directory: str | Path) -> Font:
+        """A font from ``directory``'s pictures, one per character (``7.png``,
+        ``7_2.png``...)."""
         glyphs = []
         for path in sorted(Path(directory).glob("*.png")):
             char = path.stem.split("_")[0]
@@ -209,6 +213,7 @@ class Font:
         return cls(glyphs)
 
     def classify(self, mask: np.ndarray) -> tuple[str, float]:
+        """The character ``mask`` looks most like, and how well (0 to 1)."""
         probe = Glyph.from_mask("", mask)
         best, best_score = "?", -1.0
         for g in self.glyphs:
@@ -223,6 +228,8 @@ class Font:
         return best, best_score
 
     def read(self, screen: np.ndarray, region: Rect, style: TextStyle = TextStyle(), min_score: float = 0.45) -> str:
+        """The text in ``region``: each character found, kept when it scores
+        ``min_score`` or better."""
         out = []
         for mask in segment(screen, region, style):
             char, score = self.classify(mask)

@@ -16,14 +16,17 @@ class Rect:
 
     @classmethod
     def from_list(cls, values: list[int] | tuple[int, ...]) -> Rect:
+        """A Rect from ``[x, y, w, h]`` (as config files keep them)."""
         x, y, w, h = values
         return cls(int(x), int(y), int(w), int(h))
 
     @property
     def center(self) -> Point:
+        """The middle point."""
         return (self.x + self.w // 2, self.y + self.h // 2)
 
     def contains(self, point: Point) -> bool:
+        """Whether ``point`` is inside (the right and bottom edges are outside)."""
         px, py = point
         return self.x <= px < self.x + self.w and self.y <= py < self.y + self.h
 

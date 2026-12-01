@@ -160,6 +160,8 @@ def base_outline(screen: np.ndarray, cfg: ZoneConfig) -> tuple[np.ndarray, float
 
 
 def detect(screen: np.ndarray, cfg: ZoneConfig) -> RedLine | None:
+    """The red line around the base on ``screen``: the ring troops can be
+    dropped outside of. None when the base's buildings can't be found."""
     blocked = open_ground(screen, cfg)
     outline = base_outline(screen, cfg)
     if unknown_ground(blocked):

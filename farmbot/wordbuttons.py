@@ -51,6 +51,7 @@ def find(lines: list[tuple[Rect, str]]) -> tuple[str, Rect] | None:
 
 
 def read(image) -> list[tuple[Rect, str]]:
+    """The text lines in ``image`` and where each is ([] if nothing can be read)."""
     from farmbot import redact
 
     return redact.read_text(image, OCR_ZOOM) or []

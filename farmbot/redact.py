@@ -72,6 +72,7 @@ class Blocked:
     war: bool = False  # a clan war's map (its names blocked)
 
     def summary(self) -> str:
+        """What was covered, in a few words."""
         return describe(self.areas)[0]
 
 
@@ -373,4 +374,5 @@ def recent(folder: Path, now: datetime | None = None, days: int = KEEP_DAYS) -> 
 
 
 def load(path: Path) -> np.ndarray | None:
+    """The picture at ``path`` (None if it can't be read)."""
     return imagefile.read(str(path))

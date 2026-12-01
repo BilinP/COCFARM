@@ -90,6 +90,7 @@ def pictures(library: TemplateLibrary) -> dict[str, list[np.ndarray]]:
 
 
 def likeness(screen: np.ndarray, card: Card, picture: np.ndarray) -> float:
+    """How much ``card``'s picture looks like ``picture`` (0 to 1)."""
     area = armybar.card_art(screen, card, armybar.ART_SLACK)
     if area.shape[0] < picture.shape[0] or area.shape[1] < picture.shape[1]:
         return 0.0
@@ -116,6 +117,8 @@ def identify(screen: np.ndarray, cards: list[Card], known: dict[str, list[np.nda
 
 
 def troop_rank(name: str | None) -> int:
+    """Where the troop goes in the drop order (tanks first, then the ones
+    up close...); one not told apart goes with the ones up close."""
     return TROOP_ROLES.get(name, UNKNOWN_RANK) if name else UNKNOWN_RANK
 
 
@@ -126,10 +129,12 @@ def troop_order(troops: list[Card], found: dict[Card, str]) -> list[Card]:
 
 
 def is_breaker(card: Card, found: dict[Card, str]) -> bool:
+    """Whether ``card`` is a wall breaker (``found``: the cards' units)."""
     return troop_rank(found.get(card)) == BREAKER and card in found
 
 
 def spell_role(card: Card, found: dict[Card, str]) -> str | None:
+    """The spell's role (jump, push, freeze, heal, poison), or None."""
     return SPELL_ROLES.get(found.get(card, ""))
 
 
