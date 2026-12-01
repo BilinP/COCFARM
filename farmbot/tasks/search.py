@@ -658,13 +658,7 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
         if count == 1 and zoom_out:
             game.zoom_out()
         game.refresh()
-        loot = read_settled_loot(game, regions)
-        if loot is None and not zoomed:
-            # The battle opens at the village's zoom: left zoomed in on an
-            # upgrade, the base's health bars can sit over the numbers.
-            zoomed = True
-            game.zoom_out()
-            loot = read_settled_loot(game, regions)
+        loot, zoomed = _read_loot(game, regions, zoomed)
         if loot is None:
             unreadable += 1
             if unreadable >= MAX_UNREADABLE:
@@ -679,19 +673,7 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
             if boost > 1:
                 log.info("Loot boost %dx on: each base is judged on its loot shown divided by %d", boost, boost)
         held = unboosted(loot, boost)
-        accepted = is_worth_attacking(held, wanted)
-        slip = near_miss(game.rng, held, wanted, accepted) if near else None
-        if slip is not None:
-            accepted = slip
-        deep = too_deep(judge, held, wanted) if accepted else None
-        if deep is not None:
-            accepted = False
-        log.info("Base %d: gold %s, elixir %s, dark %s%s%s%s%s", count, f"{held.gold:,}", f"{held.elixir:,}",
-                 f"{held.dark:,}", f" ({boost}x shown)" if boost > 1 else "", "  → attack" if accepted else "",
-                 "" if slip is None else " (a little under the minimums: taken anyway)" if slip else
-                 " (meets the minimums, only just: passed over)",
-                 "" if deep is None else f" (its loot sits deep, {deep:.0%} of the way out, under "
-                                         f"{wanted.min_loot_reach:.0%}: passed over)")
+        accepted = _judge(game, count, held, boost, wanted, near, judge)
         if on_base:
             on_base(held, accepted)
         look_at_base(game, held, wanted, accepted, look)
@@ -709,3 +691,34 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
         last, last_view = loot, view
         _press_next(game, criteria.next_delay)
     raise SearchError(f"no base matched after {criteria.max_searches} searches")
+
+
+def _read_loot(game: Game, regions: RegionsConfig, zoomed: bool) -> tuple[Loot | None, bool]:
+    """The base's loot (None: unreadable), and whether the battle is zoomed out now."""
+    loot = read_settled_loot(game, regions)
+    if loot is None and not zoomed:
+        # The battle opens at the village's zoom: left zoomed in on an
+        # upgrade, the base's health bars can sit over the numbers.
+        zoomed = True
+        game.zoom_out()
+        loot = read_settled_loot(game, regions)
+    return loot, zoomed
+
+
+def _judge(game: Game, count: int, held: Loot, boost: int, wanted: SearchConfig, near: bool,
+           judge: ReachJudge | None) -> bool:
+    """Whether to attack base ``count``, whose loot (boost taken off) is ``held``; logs the verdict."""
+    accepted = is_worth_attacking(held, wanted)
+    slip = near_miss(game.rng, held, wanted, accepted) if near else None
+    if slip is not None:
+        accepted = slip
+    deep = too_deep(judge, held, wanted) if accepted else None
+    if deep is not None:
+        accepted = False
+    log.info("Base %d: gold %s, elixir %s, dark %s%s%s%s%s", count, f"{held.gold:,}", f"{held.elixir:,}",
+             f"{held.dark:,}", f" ({boost}x shown)" if boost > 1 else "", "  → attack" if accepted else "",
+             "" if slip is None else " (a little under the minimums: taken anyway)" if slip else
+             " (meets the minimums, only just: passed over)",
+             "" if deep is None else f" (its loot sits deep, {deep:.0%} of the way out, under "
+                                     f"{wanted.min_loot_reach:.0%}: passed over)")
+    return accepted
