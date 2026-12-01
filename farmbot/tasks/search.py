@@ -17,6 +17,14 @@ from farmbot.text import SNOW, YELLOW, TextStyle
 
 log = logging.getLogger(__name__)
 
+# Timings, in seconds.
+ARMY_ATTACK_TIMEOUT = 4  # for the army window's Attack to show
+OBSTRUCTED_WAIT = 1.0  # before answering the obstructed-layout question
+SEARCH_POLL = 0.5  # between looks while a match is looked for, or a base waited for
+RETURN_HOME_WAIT = 1.0  # after Return Home
+NEXT_RETRY_WAIT = 1.0  # Next not found: looked for once more after this
+LOOT_SETTLE = 0.5  # let the loot counters finish animating
+
 
 class SearchError(RuntimeError):
     pass
@@ -438,16 +446,16 @@ def start_search(game: Game, super_troops: bool = False, dark: int | None = None
             raise SearchError("find-a-match button did not appear")
     # Newer versions confirm the army first; older ones go straight to scouting.
     boosted = 0
-    if super_troops and game.has(T.ARMY_ATTACK) and game.wait_for(T.ARMY_ATTACK, timeout=4):
+    if super_troops and game.has(T.ARMY_ATTACK) and game.wait_for(T.ARMY_ATTACK, timeout=ARMY_ATTACK_TIMEOUT):
         from farmbot.tasks.super_troops import activate_super_troops
 
         boosted = activate_super_troops(game, dark)
-    if game.has(T.ARMY_ATTACK) and game.click_when_visible(T.ARMY_ATTACK, timeout=4):
+    if game.has(T.ARMY_ATTACK) and game.click_when_visible(T.ARMY_ATTACK, timeout=ARMY_ATTACK_TIMEOUT):
         log.debug("Confirmed army")
     if game.has(T.LAYOUT_OBSTRUCTED):
         from farmbot.tasks.village import attack_despite_obstructed_layout
 
-        game.wait(1.0)
+        game.wait(OBSTRUCTED_WAIT)
         game.refresh()
         attack_despite_obstructed_layout(game)
     return boosted
@@ -477,7 +485,7 @@ def _find_a_match(game: Game, timeout: float) -> bool:
             return True
         if game.clock() >= deadline:
             return False
-        game.wait(0.5, exact=True)
+        game.wait(SEARCH_POLL, exact=True)
 
 
 NEXT_TIMEOUT = 40  # s for a base to show (slow emulators and networks take a while on the clouds)
@@ -519,7 +527,7 @@ def _blocked(game: Game, why: str) -> SearchBlocked:
     for button in (T.LOCKOUT_RETURN_HOME, T.RETURN_HOME):
         if game.has(button) and game.click(button):
             log.info("Pressed Return Home on the lockout screen")
-            game.wait(1.0)
+            game.wait(RETURN_HOME_WAIT)
             break
     return SearchBlocked(f"lockout screen detected ({why}): Clash of Clans says \"Unable to attack Village! "
                          "Try again later.\" (a battle left without surrendering still runs)")
@@ -554,7 +562,7 @@ def _wait_for_base(game: Game, timeout: float = NEXT_TIMEOUT) -> bool:
                 raise _blocked(game, "a white screen with Return Home")
             log.warning("A battle result showed instead of a base: going home (%s)", _screen_state(game))
             game.click(T.RETURN_HOME)
-            game.wait(1.0)
+            game.wait(RETURN_HOME_WAIT)
             raise NextNotFound("next button never appeared: a battle result showed instead of a base")
         if not recalibrated and game.clock() - start >= RECALIBRATE_AFTER:
             recalibrated = True
@@ -565,7 +573,7 @@ def _wait_for_base(game: Game, timeout: float = NEXT_TIMEOUT) -> bool:
                 raise _blocked(game, "a white screen where a base should be")
             log.warning("Next not detected after %ds: %s", timeout, _screen_state(game))
             return False
-        game.wait(0.5, exact=True)
+        game.wait(SEARCH_POLL, exact=True)
 
 
 NEW_CONTENT_RELOAD = 120  # s the game takes at most to reload to the village after Refresh
@@ -589,7 +597,7 @@ def refresh_for_new_content(game: Game) -> bool:
 def _press_next(game: Game, delay: float) -> None:
     """Tap Next (looked for once more if it's gone a moment), then wait."""
     if not game.click(T.NEXT):
-        game.wait(1.0, exact=True)
+        game.wait(NEXT_RETRY_WAIT, exact=True)
         game.refresh()
         if not game.click(T.NEXT):
             log.warning("Next not detected to tap: %s", _screen_state(game))
@@ -646,7 +654,7 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
         wanted = lowered
         if not _wait_for_base(game):
             raise NextNotFound(f"next button never appeared in {NEXT_TIMEOUT}s; search screen not loaded")
-        game.wait(0.5)  # let the loot counters finish animating
+        game.wait(LOOT_SETTLE)
         if count == 1 and zoom_out:
             game.zoom_out()
         game.refresh()

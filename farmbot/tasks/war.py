@@ -57,6 +57,14 @@ LABEL_TO_BASE = 70  # px from "Recommended target" up to the base it's under
 BASE_TAPS = tuple(sorted(((x, y) for y in range(270, 600, 75) for x in range(300, 920, 85)),
                          key=lambda p: abs(p[0] - 590) + abs(p[1] - 420)))
 
+# Timings, in seconds (more above).
+BUTTON_POLL = 0.4  # between looks for the war button
+OPEN_POLL = 1.0  # between looks while the war opens
+MAP_SETTLE = 1.0  # the war map scrolls to its place
+LEAVE_WAIT = 3  # after the war's Return Home
+MAP_SWITCH_WAIT = 2.0  # after switching to the enemy's map
+PANEL_WAIT = 1.2  # after tapping a base, for its panel
+
 
 @dataclass(frozen=True)
 class Base:
@@ -130,7 +138,7 @@ def war_button(game: Game):
         if match is not None:
             return match
         if look < BUTTON_LOOKS - 1:
-            game.wait(0.4, exact=True)
+            game.wait(BUTTON_POLL, exact=True)
             game.refresh()
     return None
 
@@ -162,10 +170,10 @@ def open_war(game: Game) -> bool | None:
     game.screen = None
     deadline = game.clock() + OPEN_WAIT
     while game.clock() < deadline:
-        game.wait(1.0, exact=True)
+        game.wait(OPEN_POLL, exact=True)
         game.refresh()
         if on_war_screen(game):
-            game.wait(1.0, exact=True)  # (the map scrolls to its place)
+            game.wait(MAP_SETTLE, exact=True)
             game.refresh()
             return True
     return False
@@ -176,7 +184,7 @@ def leave(game: Game) -> None:
     game.refresh()
     if on_war_screen(game):
         game.click(T.WAR_RETURN_HOME)
-        game.wait(3)
+        game.wait(LEAVE_WAIT)
     screens.settle(game)
 
 
@@ -189,7 +197,7 @@ def show_enemy_map(game: Game) -> None:
     leads to: "Enemy" on the home map, "Home" on the enemy's (told apart by
     which of the two it looks more like)."""
     if game.best_score(T.WAR_TO_ENEMY) > game.best_score(T.WAR_TO_HOME) and game.click(T.WAR_TO_ENEMY):
-        game.wait(2.0, exact=True)
+        game.wait(MAP_SWITCH_WAIT, exact=True)
         game.refresh()
 
 
@@ -209,7 +217,7 @@ def open_panel(game: Game) -> str:
     spots = ([(label.x, label.y - LABEL_TO_BASE)] if label else []) + list(BASE_TAPS)
     for i, (x, y) in enumerate(spots):
         game.tap(x, y)
-        game.wait(1.2, exact=True)
+        game.wait(PANEL_WAIT, exact=True)
         game.refresh()
         if panel_open(game):
             return "recommended" if label and i == 0 else "any"

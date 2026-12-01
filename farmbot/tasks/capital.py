@@ -77,6 +77,31 @@ AIRSHIP_LIKENESS = 0.8  # the village's zoom varies a little: ~0.93 seen, other 
 
 COLOURFUL = 70  # mean saturation of a card in colour; greyed ones are near 0
 
+# Timings, in seconds.
+SETTLE = 1  # after a tap or a drag, for the screen to settle (and between looks while waiting)
+BADGE_DRAG_SETTLE = 1.5  # after dragging the village up to find the airship
+START_RAID_TIMEOUT = 10  # for the capital to open after the airship's tapped
+START_RAID_WAIT = 2  # after starting the clan's raid
+RAID_MAP_TIMEOUT = 15  # for the raid map to open
+RAID_MAP_WAIT = 2  # after tapping a raid map button
+RETURN_HOME_WAIT = 4  # after Return Home, for the village to load
+LEAVE_WAIT = 2.5  # after leaving a raid map or a result
+CLOSE_WAIT = 1.5  # after closing a window
+DISTRICT_ATTACK_TIMEOUT = 4  # for a district's Attack to show
+ATTACK_NOW_TIMEOUT = 5  # for Attack Now to show
+ATTACK_NOW_WAIT = 0.5  # before tapping Attack Now
+RESULT_GRACE = 30  # seconds past the battle's own time for its result to show
+RESULT_POLL = 1  # between looks for the result
+SURRENDER_TIMEOUT = 4  # for Surrender's Okay
+SURRENDER_RESULT_TIMEOUT = 15  # for the result after surrendering
+LEAVE_RAID_TIMEOUT = 10  # for the raid map's Leave after a battle
+BATTLE_START_TIMEOUT = 15  # for the battle to begin
+CARD_TAP_WAIT = 0.3  # after selecting a card, before its count corner is read
+BURST_WAIT = 0.4  # after a burst of quick taps
+DROP_WAIT = 0.3  # the card greys a moment after its last unit; sooner, a tap more drops the next card
+PAN_WAIT = 0.5  # after dragging the view after the miners
+HEAL_POLL = 0.3  # between looks while the miners are watched for heals
+
 # The raid's troop bar: card slots from the left, troops then spells, in the
 # order they were added to the army. The cards' pictures (from the army
 # editor's list) show smaller there.
@@ -240,7 +265,7 @@ def _find_badge(game: Game):
     fold = game.find(T.CAPITAL_COLLAPSE) if game.has(T.CAPITAL_COLLAPSE) else None
     if fold is not None:  # the event buttons cover the airship
         game.tap_match(fold)
-        game.wait(1)
+        game.wait(SETTLE)
     for _ in range(2):
         game.refresh()
         badge = game.find(T.CAPITAL_BADGE)
@@ -248,7 +273,7 @@ def _find_badge(game: Game):
             return badge
         # Low on the screen the airship sits behind the buttons: drag the village up.
         game.swipe(700, 500, 700, 300, 600)
-        game.wait(1.5)
+        game.wait(BADGE_DRAG_SETTLE)
     return None
 
 
@@ -269,14 +294,14 @@ def _start_raid(game: Game) -> bool:
     if ship.y > 800:
         return False
     game.tap_match(ship)
-    deadline = game.clock() + 10
+    deadline = game.clock() + START_RAID_TIMEOUT
     while game.clock() < deadline:
-        game.wait(1)
+        game.wait(SETTLE)
         game.refresh()
         if game.find(T.CAPITAL_START_RAID) is not None:
             log.info("Clan Capital: the clan's raid hasn't begun; starting it")
             game.click(T.CAPITAL_START_RAID)
-            game.wait(2)
+            game.wait(START_RAID_WAIT)
             return True
         if any(game.has(n) and game.find(n) is not None for n in (T.CAPITAL_RAID_MAP, T.CAPITAL_NEXT_RAID)):
             log.info("Clan Capital: no badge, but the clan's raid is going; looking on its map")
@@ -286,17 +311,17 @@ def _start_raid(game: Game) -> bool:
 
 
 def _open_raid_map(game: Game) -> bool:
-    deadline = game.clock() + 15
+    deadline = game.clock() + RAID_MAP_TIMEOUT
     while game.clock() < deadline:
         game.refresh()
         if game.find(T.CAPITAL_LEAVE_RAID) is not None:
             return True
         for button in (T.CAPITAL_NEXT_RAID, T.CAPITAL_RAID_MAP):
             if game.has(button) and game.click(button):
-                game.wait(2)
+                game.wait(RAID_MAP_WAIT)
                 break
         else:
-            game.wait(1)
+            game.wait(SETTLE)
     return False
 
 
@@ -305,15 +330,15 @@ def _go_home(game: Game) -> None:
     for _ in range(6):
         game.refresh()
         if game.has(T.CAPITAL_RETURN_HOME) and game.click(T.CAPITAL_RETURN_HOME):
-            game.wait(4)
+            game.wait(RETURN_HOME_WAIT)
             return
         for button in (T.CAPITAL_RESULT_MAP, T.CAPITAL_LEAVE_RAID):
             if game.click(button):
-                game.wait(2.5)
+                game.wait(LEAVE_WAIT)
                 break
         else:
             if game.click(T.CLOSE):
-                game.wait(1.5)
+                game.wait(CLOSE_WAIT)
             else:
                 return
 
@@ -420,13 +445,13 @@ def _raid_once(game: Game, cfg) -> bool:
     before = percent(game.screen, middle, font) if font is not None else None
     log.info("Clan Capital: attacking %s (%s destroyed)", name, "?" if before is None else f"{before}%")
     game.tap(*building)
-    if not game.click_when_visible(T.CAPITAL_DISTRICT_ATTACK, timeout=4):
+    if not game.click_when_visible(T.CAPITAL_DISTRICT_ATTACK, timeout=DISTRICT_ATTACK_TIMEOUT):
         log.info("Clan Capital: %s has no Attack button", name)
         return False
-    if not game.wait_for(T.CAPITAL_ATTACK_NOW, timeout=5):
+    if not game.wait_for(T.CAPITAL_ATTACK_NOW, timeout=ATTACK_NOW_TIMEOUT):
         log.info("Clan Capital: the Attack Now window didn't open (no raid attacks left?)")
         return False
-    game.wait(0.5)
+    game.wait(ATTACK_NOW_WAIT)
     game.refresh()
     go = game.find(T.CAPITAL_ATTACK_GO)
     if go is None or not _coloured(game.screen, go, hue=(35, 85)):
@@ -440,12 +465,12 @@ def _raid_once(game: Game, cfg) -> bool:
     dropped = battle(game, cfg)
     # Out of heals the units may still fight on: the battle runs out its timer.
     left = BATTLE_LENGTH - (game.clock() - dropped)
-    if not game.wait_for(T.CAPITAL_RESULT_MAP, timeout=max(left, 0) + 30, interval=1):
+    if not game.wait_for(T.CAPITAL_RESULT_MAP, timeout=max(left, 0) + RESULT_GRACE, interval=RESULT_POLL):
         log.warning("Clan Capital: no result after the raid; ending it")
         game.click(T.END_BATTLE)
         if game.has(T.SURRENDER_OK):
-            game.click_when_visible(T.SURRENDER_OK, timeout=4)
-        if not game.wait_for(T.CAPITAL_RESULT_MAP, timeout=15, interval=1):
+            game.click_when_visible(T.SURRENDER_OK, timeout=SURRENDER_TIMEOUT)
+        if not game.wait_for(T.CAPITAL_RESULT_MAP, timeout=SURRENDER_RESULT_TIMEOUT, interval=RESULT_POLL):
             log.warning("Clan Capital: %s: no result screen even after ending the raid; its gain is unknown", name)
             results.append((name, before, None))
             return False
@@ -457,13 +482,13 @@ def _raid_once(game: Game, cfg) -> bool:
 def _log_result(game: Game, name: str, middle: tuple[int, int], font, before: int | None) -> int | None:
     """Logs the district's % after a raid, back on the raid map (or why it
     can't), so every raid leaves a result line. Returns the % read."""
-    if game.wait_for(T.CAPITAL_LEAVE_RAID, timeout=10) is None:
+    if game.wait_for(T.CAPITAL_LEAVE_RAID, timeout=LEAVE_RAID_TIMEOUT) is None:
         log.warning("Clan Capital: %s: the raid map didn't come back after the raid; its gain is unknown", name)
         return None
     if font is None:
         log.info("Clan Capital: %s raided (no %% font to read its gain)", name)
         return None
-    game.wait(1)  # (the map's numbers settle)
+    game.wait(SETTLE)  # (the map's numbers settle)
     after = percent(game.refresh(), middle, font)
     gained = "" if before is None or after is None else f" (+{after - before})"
     log.info("Clan Capital: %s now %s destroyed%s", name, "?" if after is None else f"{after}%", gained)
@@ -471,7 +496,7 @@ def _log_result(game: Game, name: str, middle: tuple[int, int], font, before: in
 
 
 def _battle_starts(game: Game) -> bool:
-    deadline = game.clock() + 15
+    deadline = game.clock() + BATTLE_START_TIMEOUT
     while game.clock() < deadline:
         game.refresh()
         if game.find(T.END_BATTLE) is not None:
@@ -481,7 +506,7 @@ def _battle_starts(game: Game) -> bool:
         sure = game.find(T.CAPITAL_SURE_ATTACK) if game.has(T.CAPITAL_SURE_ATTACK) else None
         if sure is not None:  # Capital Gold storage full: the raid still earns medals
             game.tap_match(sure)
-        game.wait(1)
+        game.wait(SETTLE)
     log.warning("Clan Capital: the raid didn't start")
     return False
 
@@ -768,7 +793,7 @@ def health_bars(screen: np.ndarray) -> list[tuple[int, int, float]]:
 
 def battle(game: Game, cfg) -> float:
     """Drops the player's army and heals it. Returns when the troops were dropped."""
-    game.wait(1)
+    game.wait(SETTLE)
     screen = game.refresh()
     army = read_army(screen, _cards(game))
     log.info("Clan Capital: army %s", ", ".join(name.replace("_", " ") for name, _ in army.troops + army.spells)
@@ -849,7 +874,7 @@ def _drop(game: Game, card: int | None, point: tuple[int, int], n: int) -> int:
     if card is None or n <= 0 or not slot_ready(game.refresh(), card):
         return 0
     game.tap(card, BAR_Y)
-    game.wait(0.3)
+    game.wait(CARD_TAP_WAIT)
     before = _corner(game.refresh(), card)  # selected (raised), as it stays
     seen = [(before, 0)]  # the corner, and how many had been dropped by then
     dropped = 0
@@ -859,7 +884,7 @@ def _drop(game: Game, card: int | None, point: tuple[int, int], n: int) -> int:
         quick = known - 1
         game.tap_many([(point[0] + random.randint(-6, 6), point[1] + random.randint(-6, 6)) for _ in range(quick)],
                       pause=BURST_GAP)
-        game.wait(0.4)
+        game.wait(BURST_WAIT)
         screen = game.refresh()
         now = _corner(screen, card)
         change = float(np.abs(now - before).mean())
@@ -878,7 +903,7 @@ def _drop(game: Game, card: int | None, point: tuple[int, int], n: int) -> int:
         dropped, before = quick, now
     for _ in range(n - dropped):
         game.tap(point[0] + random.randint(-6, 6), point[1] + random.randint(-6, 6))
-        game.wait(0.3)  # the card greys a moment after its last unit; sooner, a tap more drops the next card
+        game.wait(DROP_WAIT)
         screen = game.refresh()
         if not slot_ready(screen, card):
             if learn:
@@ -968,7 +993,7 @@ def _heal(game: Game, army: Army, heal_at: float, dropped: float, late: bool = T
                 return  # no heals left after all
             left -= 1
             last_heal = game.clock()
-        game.wait(0.3)
+        game.wait(HEAL_POLL)
 
 
 # --- Super Miners ------------------------------------------------------------
@@ -1030,7 +1055,7 @@ def _pan(game: Game, towards: tuple[float, float], screen: np.ndarray, cards: li
     before = {x: _corner(screen, x) for x in cards if slot_ready(screen, x)}
     log.info("Clan Capital: dragging the view after the miners (last seen at %d, %d)", *towards)
     game.swipe(int(cx - vx / 2), int(cy - vy / 2), int(cx + vx / 2), int(cy + vy / 2), PAN_MS)
-    game.wait(0.5)
+    game.wait(PAN_WAIT)
     after = game.refresh()
     for x, was in before.items():
         if not slot_ready(after, x) or float(np.abs(_corner(after, x) - was).mean()) >= DEPLOYED:
@@ -1088,7 +1113,7 @@ def _heal_miners(game: Game, card: int | None, heal_at: float, dropped: float) -
                     if failed >= HEAL_TRIES:
                         card = None
                     else:
-                        game.wait(1)
+                        game.wait(SETTLE)
                 continue
 
         if track and pans < MAX_PANS and now - last_pan >= PAN_GAP:
@@ -1102,4 +1127,4 @@ def _heal_miners(game: Game, card: int | None, heal_at: float, dropped: float) -
                 pans, last_pan = pans + 1, game.clock()
                 track.clear()  # the view moved (how far, the map's edges decide): old sightings are off
                 continue
-        game.wait(0.3)
+        game.wait(HEAL_POLL)

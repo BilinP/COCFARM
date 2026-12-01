@@ -157,6 +157,16 @@ BUILDINGS = ("factory", "defense", "defenses", "tower", "towers", "mortar", "mor
              "sweeper", "trap", "traps", "buildings", "walls", "hall")
 NEVER = ("donate", "donations", "war", "capital", "raid", "obstacles", "gems", "ability", "train", "boost")
 
+# Timings, in seconds (more beside what they're for, above).
+UNFOLD_WAIT = 0.8  # after unfolding the event buttons
+BOARD_POLL = 0.4  # between looks while the board opens
+TILES_POP_IN = 0.6  # the board's tiles pop in
+BOARD_CLOSE_WAIT = 0.8  # after closing the board
+LOOK_POLL = 0.3  # between quick looks (a note, a window, a tile's popup)
+TRASH_OKAY_TIMEOUT = 2  # for Trash's Okay
+TRASHED_WAIT = 0.8  # after trashing a challenge
+REWARD_TAP_WAIT = 1.0  # after tapping the rewards tab or a reward
+
 
 @dataclass
 class Tile:
@@ -471,7 +481,7 @@ def open_board(game: Game) -> bool:
         return True
     button = game.find(T.CG_ICON) if game.has(T.CG_ICON) else None
     if button is None and game.has(T.CG_UNFOLD) and game.click(T.CG_UNFOLD):
-        game.wait(0.8)
+        game.wait(UNFOLD_WAIT)
         game.refresh()
         button = game.find(T.CG_ICON)
     if button is None and game.has(T.CG_CHOOSE):
@@ -480,10 +490,10 @@ def open_board(game: Game) -> bool:
         return False
     game.tap_match(button)
     game.screen = None
-    if game.wait_for(T.CG_TITLE, timeout=OPEN_WAIT, interval=0.4) is None:
+    if game.wait_for(T.CG_TITLE, timeout=OPEN_WAIT, interval=BOARD_POLL) is None:
         return False
     _scroll["page"] = 0  # it opens at its top
-    game.wait(0.6)  # the tiles pop in
+    game.wait(TILES_POP_IN)
     game.refresh()
     return True
 
@@ -497,7 +507,7 @@ def close_board(game: Game) -> None:
             return
         if not game.click(T.CG_CLOSE):
             break
-        game.wait(0.8)
+        game.wait(BOARD_CLOSE_WAIT)
     screens.settle(game)
 
 
@@ -682,7 +692,7 @@ def catch_note(game: Game, wait: float = NOTE_WAIT) -> np.ndarray | None:
             break
         if game.clock() >= deadline:
             return None
-        game.wait(0.3, exact=True)
+        game.wait(LOOK_POLL, exact=True)
     game.wait(NOTE_SETTLE, exact=True)
     game.refresh()
     title = game.find(T.CG_NOTE)
@@ -736,7 +746,7 @@ def _close_popup(game: Game) -> None:
         return
     if game.has(T.CG_CHALLENGES_TAB) and game.click(T.CG_CHALLENGES_TAB):
         for _ in range(6):
-            game.wait(0.3, exact=True)
+            game.wait(LOOK_POLL, exact=True)
             game.refresh()
             if _popup_button(game) is None:
                 game.wait(CLOSE_SETTLE, exact=True)  # a tap while it fades is lost
@@ -752,7 +762,7 @@ def _open_tile(game: Game, tile: Tile):
         game.screen = None
         deadline = game.clock() + POPUP_WAIT / 2
         while game.clock() < deadline:
-            game.wait(0.3, exact=True)
+            game.wait(LOOK_POLL, exact=True)
             game.refresh()
             button = _popup_button(game)
             if button is not None:
@@ -806,18 +816,18 @@ def start(game: Game, tile: Tile) -> bool:
         return False
     game.tap_match(button)
     game.screen = None
-    return game.wait_for(T.CG_TRASH, timeout=POPUP_WAIT, interval=0.3) is not None
+    return game.wait_for(T.CG_TRASH, timeout=POPUP_WAIT, interval=LOOK_POLL) is not None
 
 
 def trash(game: Game) -> bool:
     """Trash the challenge whose window is open: Trash, then Okay."""
     if not game.click(T.CG_TRASH):
         return False
-    if game.wait_for(T.CG_TRASH_TITLE, timeout=POPUP_WAIT, interval=0.3) is None:
+    if game.wait_for(T.CG_TRASH_TITLE, timeout=POPUP_WAIT, interval=LOOK_POLL) is None:
         return False
-    if not game.click_when_visible(T.OKAY, timeout=2):
+    if not game.click_when_visible(T.OKAY, timeout=TRASH_OKAY_TIMEOUT):
         return False
-    game.wait(0.8)
+    game.wait(TRASHED_WAIT)
     game.refresh()
     return game.find(T.CG_TRASH_TITLE) is None
 
@@ -1103,7 +1113,7 @@ def collect_rewards(game: Game) -> bool | None:
         return None
     try:
         game.click(T.CG_REWARDS_TAB)
-        game.wait(1.0)
+        game.wait(REWARD_TAP_WAIT)
         _save(game, "rewards")
         screen = game.refresh()
         infos = game.find_all(T.CG_INFO, threshold=REWARD_SURE) if game.has(T.CG_INFO) else []
@@ -1122,12 +1132,12 @@ def collect_rewards(game: Game) -> bool | None:
         picked = 0
         for x, y in reward_picks(screen, infos, tiers):
             game.tap(x, y)
-            game.wait(1.0)
+            game.wait(REWARD_TAP_WAIT)
             found = wordbuttons.read(game.refresh())
             for rect, text in found:
                 if wordbuttons._plain(text) in CONFIRM_WORDS:
                     game.tap(rect.x + rect.w // 2, rect.y + rect.h // 2)
-                    game.wait(1.0)
+                    game.wait(REWARD_TAP_WAIT)
                     break
             picked += 1
         _save(game, "rewards_after")

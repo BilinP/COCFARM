@@ -89,6 +89,19 @@ PLACE_THRESHOLD = 0.7  # the two together are found at a lower likeness than one
 # What tapping a row did (upgrade_row): the first two started something.
 UPGRADED, PLACED, LOCKED, FAILED = "upgraded", "placed", "locked", ""
 
+# Timings, in seconds.
+FILTER_MENU_WAIT = 1.0  # for the filter menu to open or close, when no sort picture shows it
+TAB_WAIT = 1.2  # after tapping one of the list's tabs
+LIST_SETTLE_WAIT = 0.8  # before the list is looked at for coming to rest
+LIST_SETTLE_POLL = 0.3  # between looks while it comes to rest
+PAGE_SWIPE_WAIT = 0.3  # between two page swipes when a page is skipped unread
+WINDOW_CLOSE_WAIT = 0.8  # after closing a window with its X
+CONFIRM_POLL = 0.5  # between looks for a building's window (or its tick and cross)
+UPGRADE_WAIT = 1.5  # after confirming an upgrade
+CROSS_WAIT = 1.0  # after taking a new building away again
+TICK_WAIT = 1.5  # after building a new building where the game put it
+ROW_TAP_WAIT = 1.0  # after tapping a FREE row
+
 
 def started(outcome: str) -> bool:
     return outcome in (UPGRADED, PLACED)
@@ -366,7 +379,7 @@ def _set_filter(game: Game, resource: str | None, kind: str | None, sort: str | 
 
     game.tap_match(button)
     if not sorts or not _until(game, shown, MENU_OPENS):
-        game.wait(1.0)  # (no sort pictures to see it by: as long as it takes)
+        game.wait(FILTER_MENU_WAIT)  # (no sort pictures to see it by: as long as it takes)
     else:
         _still(game, menu, MENU_OPENS)  # it slides open: its buttons found where they stop
     ok, grey = True, False
@@ -393,7 +406,7 @@ def _set_filter(game: Game, resource: str | None, kind: str | None, sort: str | 
             ok &= bool(m) and _lit(game.screen, m)
     game.tap_match(button)  # closes the menu
     if not sorts or not _until(game, lambda: not shown(), MENU_CLOSES):
-        game.wait(1.0)
+        game.wait(FILTER_MENU_WAIT)
     _settled(game, LIST_SETTLES)  # the rows re-sort
     return ok, grey
 
@@ -430,7 +443,7 @@ def open_tab(game: Game, tab: str, lst: BuildList = HOME) -> None:
     for _ in range(2):
         before = game._current()[title].astype(np.int16)
         game.tap(w - lst.tabs[tab], h - lst.tab_from_bottom)
-        game.wait(1.2)
+        game.wait(TAB_WAIT)
         game.refresh()
         lit = tab_open(game, tab, lst)
         if lit or (lit is None and float(np.abs(game.screen[title].astype(np.int16) - before).mean()) > 5):
@@ -581,10 +594,10 @@ def settle_list(game: Game, looks: int = 4) -> None:
     swipe still coasts a little), the screen refreshed. Rows read while it
     moves are tapped where they no longer are (a wall, say, slid into the
     upgrade's place). Raises ListClosed if the list isn't there any more."""
-    game.wait(0.8)
+    game.wait(LIST_SETTLE_WAIT)
     before = game.refresh().copy()
     for _ in range(looks):
-        game.wait(0.3, exact=True)
+        game.wait(LIST_SETTLE_POLL, exact=True)
         if list_still(before, game.refresh()):
             break
         before = game.screen.copy()
@@ -629,7 +642,7 @@ def first_affordable(game: Game, budget: dict[str, int], lst: BuildList = HOME,
         if far:
             log.debug("Upgrades: the page costs %s+ (budget %s): swiping a page past unread",
                       f"{min(r.price for r in on_show):,}", f"{amount:,}")
-            game.wait(0.3)
+            game.wait(PAGE_SWIPE_WAIT)
             game.swipe(x, y, x, y - LIST_PAGE, duration_ms=SLOW_SWIPE_MS)
         settle_list(game)  # (looked at for rows on the next turn)
         if list_still(before, game.screen):
@@ -1017,7 +1030,7 @@ def close_windows(game: Game, list_close_y: int) -> None:
         if not xs:
             return
         game.tap_match(max(xs, key=lambda m: m.score))
-        game.wait(0.8)
+        game.wait(WINDOW_CLOSE_WAIT)
 
 
 def upgrade_row(game: Game, row: Row, lst: BuildList = HOME) -> str:
@@ -1039,7 +1052,7 @@ def upgrade_row(game: Game, row: Row, lst: BuildList = HOME) -> str:
         # the builder base's map (two bases) that can take a while.
         deadline = game.clock() + (BB_CONFIRM_TIMEOUT if lst.builder_base else CONFIRM_TIMEOUT)
         while confirm is None and game.clock() < deadline:
-            game.wait(0.5)
+            game.wait(CONFIRM_POLL)
             game.refresh()
             if placing(game):
                 return PLACED if place(game) else FAILED
@@ -1064,7 +1077,7 @@ def upgrade_row(game: Game, row: Row, lst: BuildList = HOME) -> str:
         confirm = None
     if confirm is not None:
         game.tap(*confirm)
-        game.wait(1.5)
+        game.wait(UPGRADE_WAIT)
     elif locked:
         log.info("Upgrades: that upgrade is locked until other buildings are built; on to the next")
     else:
@@ -1109,7 +1122,7 @@ def place(game: Game) -> bool:
     deadline = game.clock() + PLACE_TIMEOUT
     pair = placing(game)
     while pair is None and game.clock() < deadline:
-        game.wait(0.5)
+        game.wait(CONFIRM_POLL)
         game.refresh()
         pair = placing(game)
     if pair is None:
@@ -1118,10 +1131,10 @@ def place(game: Game) -> bool:
     if not _green(game.screen, tick):
         log.info("Upgrades: no room for that new building; leaving it for now")
         game.tap_match(cross)
-        game.wait(1.0)
+        game.wait(CROSS_WAIT)
         return False
     game.tap_match(tick)
-    game.wait(1.5)
+    game.wait(TICK_WAIT)
     game.refresh()
     window = game.find_all(T.CLOSE)
     if not window and placing(game) is None:
@@ -1134,13 +1147,13 @@ def place(game: Game) -> bool:
         if not window:
             break
         game.tap_match(max(window, key=lambda m: m.score))
-        game.wait(0.8)
+        game.wait(WINDOW_CLOSE_WAIT)
         game.refresh()
         window = game.find_all(T.CLOSE)
     again = placing(game)
     if again:
         game.tap_match(again[1])
-        game.wait(1.0)
+        game.wait(CROSS_WAIT)
     return False
 
 
@@ -1165,7 +1178,7 @@ def place_free(game: Game, m: Match) -> bool:
     was put down)."""
     w, _ = game.size
     game.tap(w - ROW_TAP_FROM_RIGHT, m.y - round(FREE_TAP_ABOVE * m.h))
-    game.wait(1.0)
+    game.wait(ROW_TAP_WAIT)
     game.refresh()
     return place(game)
 

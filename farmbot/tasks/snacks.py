@@ -48,6 +48,13 @@ BADGE_RED = 120  # pixels of strong red at least
 SAME_DIGITS = 0.75  # overlap of two badges' white digits, at least, for the same number
 STRIP_BRIGHT = 0.2  # share of the band bright with the strip open
 
+# Timings, in seconds.
+SWIPE_WAIT = 1.0  # after swiping the strip
+SETTLE_POLL = 0.4  # between looks while the strip slides
+STRIP_OPEN_WAIT = 1.5  # the strip opens, or goes back to its start
+CLOSE_WAIT = 0.8  # after closing an item's window
+STRIP_CLOSE_WAIT = 1.0  # after closing the strip
+
 
 def _box(game: Game):
     if not game.has(T.SNACK_BOX):
@@ -119,7 +126,7 @@ def _find_green(game: Game, box, band: Rect):
             break
         x, y = start
         game.swipe(x, y, max(x - round(SWIPE_LENGTH * box.w), 0), y, 500)
-        game.wait(1.0)
+        game.wait(SWIPE_WAIT)
         game.refresh()
         if _moved(game, band, before) < SAME_STRIP:
             break  # the strip's end
@@ -158,7 +165,7 @@ def _settle(game: Game, band: Rect) -> None:
     """Wait for the strip to stop sliding, so a ribbon found is where it stays."""
     for _ in range(SETTLE):
         before = _strip(game, band)
-        game.wait(0.4)
+        game.wait(SETTLE_POLL)
         game.refresh()
         if _moved(game, band, before) < SAME_STRIP:
             return
@@ -174,7 +181,7 @@ def use_snacks(game: Game) -> int:
         return -1
     used = 0
     game.tap(box.x, box.y)  # the strip opens
-    game.wait(1.5)
+    game.wait(STRIP_OPEN_WAIT)
     game.refresh()
     band = _band(game, box)
     try:
@@ -188,17 +195,17 @@ def use_snacks(game: Game) -> int:
                 game.refresh()
                 if game.has(T.CLOSE):
                     game.click(T.CLOSE)
-                    game.wait(0.8)
+                    game.wait(CLOSE_WAIT)
                 return used
             used += 1
-            game.wait(1.5)  # the strip goes back to its start
+            game.wait(STRIP_OPEN_WAIT)
             game.refresh()
     finally:
         game.refresh()
         again = _box(game)
         if again is not None and _strip_open(game, again):  # a second tap on the box closes it
             game.tap(again.x, again.y)
-            game.wait(1.0)
+            game.wait(STRIP_CLOSE_WAIT)
     if used:
         log.info("Snacks: used %d", used)
     return used

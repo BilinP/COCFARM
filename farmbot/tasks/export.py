@@ -35,6 +35,15 @@ LOCK_WAIT = 60.0  # another farm reading its export: wait for it
 
 NEEDED = (T.SETTINGS_TAB, T.MORE_SETTINGS, T.DATA_EXPORT, T.EXPORT_COPY, T.CLOSE)
 
+# Timings, in seconds (more above).
+CLIPBOARD_RETRY = 0.05  # another program may have the clipboard open for a moment
+LOCK_POLL = 0.5  # between looks at another farm's lock
+SETTINGS_TIMEOUT = 4  # for the settings' tab, then More Settings, to show
+MORE_SETTINGS_WAIT = 2  # after More Settings, for its list
+LIST_SWIPE_WAIT = 0.8  # after swiping the list
+LIST_REST = 0.6  # the list coming to rest
+COPY_POLL = 0.5  # between looks at the clipboard
+
 
 class Clipboard(Protocol):
     def available(self) -> bool: ...
@@ -77,7 +86,7 @@ class WindowsClipboard:
                 finally:
                     user32.CloseClipboard()
                 return
-            time.sleep(0.05)
+            time.sleep(CLIPBOARD_RETRY)
         yield False
 
     def text(self) -> str | None:
@@ -137,7 +146,7 @@ def _one_at_a_time(path: str | None = None, wait: float = LOCK_WAIT) -> Iterator
                 pass
             if time.monotonic() >= end:
                 break
-            time.sleep(0.5)
+            time.sleep(LOCK_POLL)
     try:
         yield fd is not None
     finally:
@@ -175,19 +184,19 @@ def _copy(game: Game, clipboard: Clipboard, now: Callable[[], float]) -> str | N
     tab = None
     for _ in range(2):  # (a popup may take the first tap)
         game.tap(*PROFILE_AT)
-        tab = game.wait_for(T.SETTINGS_TAB, timeout=4)
+        tab = game.wait_for(T.SETTINGS_TAB, timeout=SETTINGS_TIMEOUT)
         if tab is not None:
             break
     if tab is None:
         log.info("Village data: the profile didn't open")
         return None
     game.tap_match(tab)
-    more = game.wait_for(T.MORE_SETTINGS, timeout=4)
+    more = game.wait_for(T.MORE_SETTINGS, timeout=SETTINGS_TIMEOUT)
     if more is None:
         log.info("Village data: no More Settings button in Settings")
         return None
     game.tap_match(more)
-    game.wait(2)
+    game.wait(MORE_SETTINGS_WAIT)
     row = None
     for i in range(MAX_SWIPES + 1):
         game.refresh()
@@ -195,11 +204,11 @@ def _copy(game: Game, clipboard: Clipboard, now: Callable[[], float]) -> str | N
         if row is not None or i == MAX_SWIPES:
             break
         game.swipe(*LIST_SWIPE, 600)
-        game.wait(0.8)
+        game.wait(LIST_SWIPE_WAIT)
     if row is None:
         log.info("Village data: no Data Export in More Settings")
         return None
-    game.wait(0.6)  # the list coming to rest
+    game.wait(LIST_REST)
     game.refresh()
     row = game.find(T.DATA_EXPORT) or row
     width = game.size[0] - row.x
@@ -211,7 +220,7 @@ def _copy(game: Game, clipboard: Clipboard, now: Callable[[], float]) -> str | N
     game.tap_match(copy)
     deadline = game.clock() + COPY_WAIT
     while True:
-        game.wait(0.5, exact=True)
+        game.wait(COPY_POLL, exact=True)
         text = clipboard.text()
         village = townhall.parse(text)
         if village is not None and (not village.timestamp or village.timestamp >= asked - FRESH):
