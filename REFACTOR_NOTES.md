@@ -341,7 +341,7 @@ Very little: values and control flow are unchanged. One thing to watch: a name a
 
 ### Where this departs from section 5
 - **The Windows back-ends did not move into `platform/`.** The Android build leaves files out by name, through `bot-excludes.txt`. A Windows-only file at a new path such as `platform/win32_window.py` would ship to Android and fail its import check. So `window.py`, `bluestacks.py`, `ldplayer.py`, `mumu.py` and `ports.py` stay where they are, and `platform/__init__.py` reaches them lazily.
-- **`AdbDevice` stays in `device.py` for now.** Tests patch `device` module globals (`_ports`, `SERVER_PORT`). A re-export shim wouldn't pass those patches on to code that has moved. `device.py` is 780 lines, so step 5 has to split it anyway; the move belongs there, with the tests updated or the module aliased.
+- **`AdbDevice` stays in `device.py` for now.** Tests patch `device` module globals (`_ports`, `SERVER_PORT`). A re-export shim wouldn't pass those patches on to code that has moved. `device.py` is 787 lines, so step 5 has to split it anyway; the move belongs there, with the tests updated or the module aliased.
 
 ### What's risky
 - `DeviceError`, `Device` and the other moved classes now report `farmbot.platform.base` as their module. Nothing in COCFARM uses class module names; the detection baseline records exception names only.
