@@ -701,20 +701,7 @@ def dearest_affordable(game: Game, kind: str, amount: int, lst: BuildList = HOME
         if list_still(before, game.screen):
             break
     if best is None:
-        # Everything from here down to the boundary was passed over, but the
-        # list may have been left part way down (by the row tried before):
-        # the cheaper rows above, dearest (lowest) first, up to the top.
-        for _ in range(MAX_SORTED_SCROLLS):
-            before = game.screen
-            game.swipe(x, y - LIST_PAGE, x, y, duration_ms=SLOW_SWIPE_MS)
-            settle_list(game)
-            if list_still(before, game.screen):
-                return None  # the top: nothing above
-            for m, row in reversed(priced(game, (kind,), lst)):
-                if row is not None and not too_dear(m, row) and not passed_over(row, skip):
-                    log.debug("Upgrades: the rows below passed over; the dearest above is %s", f"{row.price:,}")
-                    return _clear_of_top(game, row, kind, lst, x, y)
-        return None
+        return _dearest_above(game, kind, lst, skip, x, y, too_dear)
     # It may be on the page before (the boundary at the top of this one).
     for back in range(2):
         for r in rows(game, (kind,), lst):
@@ -724,6 +711,24 @@ def dearest_affordable(game: Game, kind: str, amount: int, lst: BuildList = HOME
             break
         game.swipe(x, y - LIST_PAGE, x, y, duration_ms=SLOW_SWIPE_MS)
         settle_list(game)
+    return None
+
+
+def _dearest_above(game: Game, kind: str, lst: BuildList, skip: set[tuple] | None, x: int, y: int,
+                   too_dear) -> Row | None:
+    """For :func:`dearest_affordable`: everything from here down to the boundary was passed over,
+    but the list may have been left part way down (by the row tried before): the cheaper rows
+    above, dearest (lowest) first, up to the top."""
+    for _ in range(MAX_SORTED_SCROLLS):
+        before = game.screen
+        game.swipe(x, y - LIST_PAGE, x, y, duration_ms=SLOW_SWIPE_MS)
+        settle_list(game)
+        if list_still(before, game.screen):
+            return None  # the top: nothing above
+        for m, row in reversed(priced(game, (kind,), lst)):
+            if row is not None and not too_dear(m, row) and not passed_over(row, skip):
+                log.debug("Upgrades: the rows below passed over; the dearest above is %s", f"{row.price:,}")
+                return _clear_of_top(game, row, kind, lst, x, y)
     return None
 
 
