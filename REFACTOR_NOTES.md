@@ -317,3 +317,45 @@ Very little: values and control flow are unchanged. One thing to watch: a name a
 - **Test suite in this worktree (no screenshots present):** 1325 passed, 465 skipped and 1 failed, with `-n 6`.
   - The failure is the known timing-flaky `test_splash_ask.py` test. It passes when run alone.
   - Most of the 465 skips are detection tests whose screenshots are missing in this worktree (see question 3).
+
+## Phase 3, step 2: the platform layer (first part, before the rebase)
+
+### What changed (commit `5100d61`)
+- **New `farmbot/platform/base.py`:** the one interface. It holds:
+  - the `Device` Protocol and the device errors, moved from `device.py`;
+  - Protocols naming each optional capability the bot probes with `getattr`: `tap_many`, `press`, `drag`, `zoom_out`, `back`, `shell`, `refocus_app` and `stop_fast_taps`;
+  - the `Clipboard` Protocol, moved from `tasks/export.py`.
+- **New `farmbot/platform/win_clipboard.py`:** `WindowsClipboard`, moved from `tasks/export.py`. Its Windows APIs still load only when it is used.
+- **New `farmbot/platform/__init__.py`:**
+  - `open_device(cfg, retry=False)` is the one door to a device. It calls `bluestacks.open_device` or `open_device_retrying`, looked up at call time, so existing test patches still reach them.
+  - `default_clipboard()` gives the village export its clipboard when none is passed.
+- **Kept working:** `device.py` and `tasks/export.py` import the moved names, so every old import path works. `cli.py` now opens devices through `platform.open_device`.
+- **Removed:** unused imports only (`Protocol` in `device.py`; `sys` and `Protocol` in `tasks/export.py`).
+
+### How it was checked
+- **Moved code:** every moved class is AST-identical to the original at HEAD. `Clipboard` gained only a docstring.
+- **Full suite with the detection baseline:** 2137 passed and 1 skipped. The flaky splash test failed once; it passes when run alone.
+- **Import guard:** the engine import test now also covers `platform`, `platform.base`, `platform.win_clipboard` and `device`.
+- **Android:** I ran a copy of the Android repo's `check_imports.py`, pointed at this worktree's `farmbot/` with the same exclude list and the same blocked modules. All 85 shipped modules import. That covers only the `farmbot` modules, not the app's own modules, which are written against the Android repo's own copy.
+- **Launch:** the GUI launch check passes, and `python -m farmbot --help` runs.
+
+### Where this departs from section 5
+- **The Windows back-ends did not move into `platform/`.** The Android build leaves files out by name, through `bot-excludes.txt`. A Windows-only file at a new path such as `platform/win32_window.py` would ship to Android and fail its import check. So `window.py`, `bluestacks.py`, `ldplayer.py`, `mumu.py` and `ports.py` stay where they are, and `platform/__init__.py` reaches them lazily.
+- **`AdbDevice` stays in `device.py` for now.** Tests patch `device` module globals (`_ports`, `SERVER_PORT`). A re-export shim wouldn't pass those patches on to code that has moved. `device.py` is 780 lines, so step 5 has to split it anyway; the move belongs there, with the tests updated or the module aliased.
+
+### What's risky
+- `DeviceError`, `Device` and the other moved classes now report `farmbot.platform.base` as their module. Nothing in COCFARM uses class module names; the detection baseline records exception names only.
+- A package named `platform` inside `farmbot` doesn't shadow the standard library's `platform`: imports are absolute, and `diag.py` and `logshare.py` still get the standard library. It would shadow it only if `farmbot/` itself were put on `sys.path`, and nothing does that today.
+
+### Left for after the rebase
+- **`gui.py` opens devices itself, in four places** (`bluestacks.open_device`, `open_device_retrying` and `restart_emulator`). These move to `platform.open_device` once `gui.py` can be edited.
+- **`bot.py` imports `instances`.** That module mixes neutral helpers (farm folders, `resolve`, `claim_account`) with emulator discovery, whose emulator imports are lazy. The final check that bot logic imports no Windows code has to settle this: either split `instances`, or record why it's acceptable.
+- **OCR still runs PowerShell inside `accounts.read_name` and `redact.read_text`,** at call time. That is the last Windows-only call in engine code.
+
+### Found: the Android repo's `farmbot/` has drifted from this one
+`clashfarmer-android` keeps its own copy of `farmbot/` and builds the app from it. That copy has hooks this repo lacks:
+- `redact.reader`, an OCR hook;
+- `accounts.hud_height` and `accounts.name_ui_scale`;
+- `export.copy_village`, which reads `device.clipboard` before falling back to `WindowsClipboard`.
+
+Adding them here would add behaviour, so I didn't. They would fit the platform layer as a `TextReader` hook and as `default_clipboard(device)`, and adding them would bring the two copies back together. That's for you to decide.
