@@ -140,8 +140,15 @@ def recommend(village: townhall.Village | None, survey_path: str | Path | None, 
     if left is not None and not (left - {"Town Hall", "Wall"}) and "Town Hall" in left:
         advice.tips.append(Tip(f"Upgrade the Town Hall to {village.town_hall + 1}",
                                f"Everything else at Town Hall {village.town_hall} is done (the walls aside)."))
+    _idle_builders(advice, village, now, left)
+    _idle_lab(advice, village, now, left_research, research_wanted)
+    _behind_tip(advice, village, now)
+    _rest_of_build_list(advice, left)
+    return advice
 
-    # Builders with nothing to do.
+
+def _idle_builders(advice: Advice, village: townhall.Village, now: float, left: set[str] | None) -> None:
+    """Builders with nothing to do: a tip naming the Build list's next ones."""
     idle = village.builders - builders_busy(village, now) if village.builders else 0
     if idle > 0:
         waiting = sorted(left - {"Wall"}, key=rank) if left is not None else []
@@ -152,7 +159,10 @@ def recommend(village: townhall.Village | None, survey_path: str | Path | None, 
             f"{village.builders} builders, {builders_busy(village, now)} at work by the village data.",
             picks=tuple(names)))
 
-    # The Laboratory with nothing to do.
+
+def _idle_lab(advice: Advice, village: townhall.Village, now: float, left_research: set[str] | None,
+              research_wanted: tuple[str, ...]) -> None:
+    """The Laboratory with nothing to do: a tip naming research to start, the player's picks first."""
     if village.has(townhall.LABORATORY) and not researching(village, now):
         options = sorted(left_research or (), key=lambda n: (n not in research_wanted, n))
         names = tuple(n for n in options if n in RESEARCHABLE)[:3]
@@ -160,7 +170,9 @@ def recommend(village: townhall.Village | None, survey_path: str | Path | None, 
                                "Next: " + ", ".join(names) + "." if names else
                                "No research under way by the village data.", research=names))
 
-    # Copies behind the others (one tip: the highest copy shows what this Town Hall allows).
+
+def _behind_tip(advice: Advice, village: townhall.Village, now: float) -> None:
+    """Copies behind the others (one tip: the highest copy shows what this Town Hall allows)."""
     late = behind(village, now)
     if late:
         shown = late[:6]
@@ -172,7 +184,9 @@ def recommend(village: townhall.Village | None, survey_path: str | Path | None, 
             + ", ".join(f"{name} {low} → {top}" for name, _, low, top in shown) + ".",
             picks=tuple(name for name, *_ in late)))
 
-    # The rest the Build list showed, most useful first.
+
+def _rest_of_build_list(advice: Advice, left: set[str] | None) -> None:
+    """The rest the Build list showed, most useful first; or a note that it isn't read yet."""
     named = {n for t in advice.tips for n in t.picks}
     if left is not None:
         rest = [n for n in sorted(left, key=rank) if n in PICKABLE and n not in named and n in _RANK]
@@ -184,7 +198,6 @@ def recommend(village: townhall.Village | None, survey_path: str | Path | None, 
     elif not advice.note:
         advice.note = ("The bot hasn't read the Build list through at this Town Hall yet: with upgrades on, it "
                        "does once a day, and more tips show here then.")
-    return advice
 
 
 def _many(name: str) -> str:
