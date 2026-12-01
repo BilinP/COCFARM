@@ -330,24 +330,15 @@ def attacks(game: Game, cfg: Config, dry_run: bool = False) -> int:
             while not fought:
                 pick = pick_target(bases, first or len(bases), target, war.max_stars, attacked)
                 if pick is None:
-                    if target == "gain":
-                        log.info("War: no base left where an attack is likely to add a star")
-                    else:
-                        log.info("War: no base left with %d star%s or fewer to attack", war.max_stars,
-                                 "" if war.max_stars == 1 else "s")
+                    _log_none_left(target, war.max_stars)
                     return done
                 go_to(game, len(bases), pick.number)
                 button = attack_button(game)
                 if button is None:
                     if not tried:  # the first grey one this time: most likely no attacks are left at all
                         tried = True
-                        other = next((b for b in bases if b.number != pick.number and b.stars < 3), None)
-                        if other is not None:
-                            go_to(game, pick.number, other.number)
-                            if attack_button(game) is None:
-                                log.info("War: no attacks left in this war")
-                                return done
-                            go_to(game, other.number, pick.number)
+                        if _no_attacks_left(game, bases, pick):
+                            return done
                     log.info("War: base %d can't be attacked (already attacked by this account)", pick.number)
                     attacked.add(pick.number)
                     go_to(game, pick.number, len(bases))
@@ -370,3 +361,25 @@ def attacks(game: Game, cfg: Config, dry_run: bool = False) -> int:
     finally:
         leave(game)
     return done
+
+
+def _log_none_left(target: str, max_stars: int) -> None:
+    """Says why no base is left to attack."""
+    if target == "gain":
+        log.info("War: no base left where an attack is likely to add a star")
+    else:
+        log.info("War: no base left with %d star%s or fewer to attack", max_stars,
+                 "" if max_stars == 1 else "s")
+
+
+def _no_attacks_left(game: Game, bases: list, pick) -> bool:
+    """After ``pick``'s Attack! showed grey: whether another base's is grey too (no attacks left
+    in this war). If not, the view is back on ``pick``."""
+    other = next((b for b in bases if b.number != pick.number and b.stars < 3), None)
+    if other is not None:
+        go_to(game, pick.number, other.number)
+        if attack_button(game) is None:
+            log.info("War: no attacks left in this war")
+            return True
+        go_to(game, other.number, pick.number)
+    return False
