@@ -1083,8 +1083,8 @@ def _save(game: Game, step: str) -> None:
     try:
         LOGS.mkdir(exist_ok=True)
         imagefile.write(str(LOGS / f"clan_games_{datetime.now():%Y%m%d-%H%M%S}_{step}.png"), game.refresh())
-    except Exception:  # noqa: BLE001 - only a record
-        pass
+    except Exception as exc:  # noqa: BLE001 - only a record
+        log.debug("Clan Games: couldn't save the %s picture: %s", step, exc)
 
 
 def _colourful(screen: np.ndarray, x: int, y: int, half: int = 30) -> float:

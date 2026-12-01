@@ -57,7 +57,8 @@ def check(device, fix: bool) -> list[str]:
     found: list[str] = []
     try:
         size_out, density_out = str(shell("wm", "size")), str(shell("wm", "density"))
-    except Exception:  # noqa: BLE001 - a device that can't say is left alone
+    except Exception as exc:  # noqa: BLE001 - a device that can't say is left alone
+        log.debug("Display: couldn't read the size and density: %s", exc)
         return []
     want_size = f"{standard.WIDTH}x{standard.HEIGHT}"
 

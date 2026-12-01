@@ -300,7 +300,7 @@ class _DailyLog(TimedRotatingFileHandler):
         try:
             super().rotate(source, dest)
         except OSError:
-            pass
+            pass  # (not logged: this runs inside the log's own handler, and a line here would come back to it)
 
 
 def _farm_tag(record: logging.LogRecord) -> bool:

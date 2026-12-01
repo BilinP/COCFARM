@@ -162,8 +162,8 @@ class AdbDevice:
         if self._direct and args and args[0] in ("shell", "exec-out"):
             try:
                 return self._via_server(args)
-            except _NoServer:
-                pass  # adb.exe starts the server; the next call finds it
+            except _NoServer:  # adb.exe starts the server; the next call finds it
+                log.debug("No adb server listening: %s through adb.exe", args[0])
         return self._run(command)
 
     def _via_server(self, args: tuple[str, ...]) -> bytes:
@@ -362,7 +362,7 @@ class AdbDevice:
                 self._push_direct(data, remote)
                 return
             except _NoServer:
-                pass
+                log.debug("No adb server listening: pushing %s with adb push", remote)
         with tempfile.NamedTemporaryFile(prefix="farmbot_push", delete=False) as fh:
             fh.write(data)
         try:

@@ -63,8 +63,8 @@ def _one_at_a_time(path: str | None = None, wait: float = LOCK_WAIT) -> Iterator
                 if time.time() - os.path.getmtime(path) > 2 * wait:  # left by a farm that crashed
                     os.unlink(path)
                     continue
-            except OSError:
-                pass
+            except OSError as exc:  # (the other farm let go meanwhile, or still holds it)
+                log.debug("Clipboard lock %s: couldn't check or clear it: %s", path, exc)
             if time.monotonic() >= end:
                 break
             time.sleep(LOCK_POLL)

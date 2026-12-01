@@ -82,7 +82,8 @@ def _logo() -> bytes | None:
         image = cv2.resize(image, (LOGO_SIZE, LOGO_SIZE), interpolation=cv2.INTER_AREA)
         ok, png = cv2.imencode(".png", image)
         return png.tobytes() if ok else None
-    except Exception:  # no logo: the message goes without it
+    except Exception as exc:  # no logo: the message goes without it
+        log.debug("Notifications: no logo: %s", exc)
         return None
 
 

@@ -153,7 +153,8 @@ def device_facts(device, package: str) -> dict[str, str]:
     def ask(name: str, *args: str, pick=lambda out: out.strip()) -> None:
         try:
             value = pick(str(shell(*args)))
-        except Exception:  # noqa: BLE001 - a fact it can't tell: left out
+        except Exception as exc:  # noqa: BLE001 - a fact it can't tell: left out
+            log.debug("Device facts: no %s: %s", name, exc)
             return
         if value:
             found[name] = value[:60]

@@ -4,6 +4,7 @@ can show before the rest of COCFARM loads."""
 
 from __future__ import annotations
 
+import logging
 import math
 import sys
 import time
@@ -14,6 +15,8 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import QApplication, QWidget
 
 from farmbot import __version__
+
+log = logging.getLogger(__name__)
 
 LOGO = Path(__file__).parent / "assets" / "cocfarm.png"
 WIDTH, HEIGHT = 420, 300
@@ -46,8 +49,8 @@ def application() -> QApplication:
 
         try:
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("COCFARM.App")
-        except (AttributeError, OSError):
-            pass
+        except (AttributeError, OSError) as exc:  # (only the taskbar's grouping is lost)
+            log.debug("Taskbar: couldn't set COCFARM's own app id: %s", exc)
     return QApplication.instance() or QApplication(sys.argv[:1])
 
 

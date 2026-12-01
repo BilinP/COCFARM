@@ -55,8 +55,8 @@ def _win32():
         user32, gdi32 = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("gdi32")
         try:  # real pixels, not ones scaled for the Windows display zoom
             ctypes.windll.shcore.SetProcessDpiAwareness(2)
-        except (AttributeError, OSError):
-            pass
+        except (AttributeError, OSError) as exc:  # (set already, or an older Windows)
+            log.debug("Window capture: DPI awareness not set: %s", exc)
         enum_proc = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
         for name, args, res in [
             ("EnumWindows", [enum_proc, W.LPARAM], W.BOOL),

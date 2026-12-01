@@ -27,7 +27,8 @@ def android_language(device) -> str | None:
             for prop in PROPS:
                 try:
                     value = str(shell("getprop", prop)).strip()
-                except Exception:  # noqa: BLE001 - any failure: not known
+                except Exception as exc:  # noqa: BLE001 - any failure: not known
+                    log.debug("Language: couldn't read %s: %s", prop, exc)
                     break
                 if value:
                     found = value
@@ -66,5 +67,5 @@ def warn_once(device) -> None:
                     "game shows %s, set it to English in its Settings -> Language", name(tag), tag, name(tag))
         try:
             device._language_warned = True
-        except AttributeError:
-            pass
+        except AttributeError:  # (a device that takes no new attributes: warned again next time)
+            log.debug("Language: couldn't mark %r as warned", type(device).__name__)

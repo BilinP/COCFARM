@@ -56,7 +56,8 @@ def version(device, package: str) -> str | None:
     """The installed game's version ("19.32.4"), or None if it can't be told."""
     try:
         found = re.search(r"versionName=(\S+)", device.shell("dumpsys", "package", package))
-    except Exception:
+    except Exception as exc:  # noqa: BLE001 - not known
+        log.debug("Store: couldn't read the game's version: %s", exc)
         return None
     return found.group(1) if found else None
 
@@ -66,15 +67,16 @@ def store_buttons(device) -> dict[str, tuple[int, int]]:
     case) and their middles in device pixels."""
     try:
         device.shell("rm", "-f", DUMP)
-    except Exception:
-        pass
+    except Exception as exc:  # noqa: BLE001 - the dump below overwrites it anyway
+        log.debug("Store: couldn't remove the old screen dump: %s", exc)
     try:
         device.shell("uiautomator", "dump", DUMP)
-    except Exception:
-        pass  # (MuMu's uiautomator crashes once it has written the file)
+    except Exception as exc:  # noqa: BLE001 - (MuMu's uiautomator crashes once it has written the file)
+        log.debug("Store: uiautomator dump failed (the file may still be written): %s", exc)
     try:
         xml = device.shell("cat", DUMP)
-    except Exception:
+    except Exception as exc:  # noqa: BLE001 - nothing read: no buttons
+        log.debug("Store: couldn't read the screen dump: %s", exc)
         return {}
     found: dict[str, tuple[int, int]] = {}
     for node in re.findall(r"<node [^>]*>", xml):
@@ -137,8 +139,8 @@ def update(game, button: Rect, package: str | None = None) -> bool:
         # install, it stayed on a black screen (an account's, 16 Nov 2026).
         try:
             device.stop_app(package)
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001 - started below either way
+            log.debug("Store: couldn't close the game before starting it: %s", exc)
         game.wait(3)
         device.start_app(package)
         game.screen = None
@@ -166,7 +168,8 @@ def _wait_loaded(game) -> None:
 def _foreground(device) -> str | None:
     try:
         return device.foreground_package()
-    except Exception:
+    except Exception as exc:  # noqa: BLE001 - not known
+        log.debug("Store: couldn't tell the app in front: %s", exc)
         return None
 
 

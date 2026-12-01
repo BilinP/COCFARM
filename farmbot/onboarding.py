@@ -24,8 +24,11 @@ Who gets it. Only a new install, never someone who downloaded an update:
 from __future__ import annotations
 
 import json
+import logging
 import sys
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 STATE = "onboarding.json"
 # Kept by a player who has used COCFARM before (and by every update): any of
@@ -104,8 +107,8 @@ def _write(config_path: str | Path, done: bool) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"done": done}), encoding="utf-8")
-    except OSError:
-        pass  # (a read-only folder: the tour just shows this once)
+    except OSError as exc:  # (a read-only folder: the tour just shows this once)
+        log.debug("Onboarding: couldn't write %s: %s", path, exc)
 
 
 def start_if_new(config_path: str | Path) -> bool:
