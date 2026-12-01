@@ -47,12 +47,17 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import TYPE_CHECKING, Collection
 
 import cv2
 import numpy as np
 
 from farmbot.game import Game, T
 from farmbot.geometry import Rect
+
+if TYPE_CHECKING:
+    from farmbot.config import ClanGamesConfig
+    from farmbot.tasks.search import Loot
 
 log = logging.getLogger(__name__)
 
@@ -270,7 +275,7 @@ class Memory:
         return memory
 
 
-def memory_path(village_path) -> Path | None:
+def memory_path(village_path: str | Path | None) -> Path | None:
     """Beside the village export: ``x.village.json`` -> ``x.clan_games.json``."""
     if village_path is None:
         return None
@@ -356,7 +361,7 @@ def classify(name: str, text: str, unit: str | None = None, builder_card: bool =
     return None
 
 
-def stuck_after(cfg) -> int:
+def stuck_after(cfg: ClanGamesConfig) -> int:
     """Battles with no progress after which the challenge going is traded
     in (0: never)."""
     try:
@@ -365,7 +370,7 @@ def stuck_after(cfg) -> int:
         return 0
 
 
-def goal_of(cfg) -> int:
+def goal_of(cfg: ClanGamesConfig) -> int:
     """The score to play up to ("Play up to"): 10,000 unless set lower."""
     try:
         return int(getattr(cfg, "goal", "10000") or 10000)
@@ -421,7 +426,7 @@ def loot_for(name: str, text: str = "") -> tuple[str, ...]:
     return ("gold", "elixir", "dark")
 
 
-def nearly_full(loot, maxes: dict[str, int]) -> set[str]:
+def nearly_full(loot: Loot, maxes: dict[str, int]) -> set[str]:
     """The storages full or close to it (``CLOSE_TO_FULL``): ``loot``
     (what's in them) against ``maxes`` (what they hold)."""
     return {k for k, most in maxes.items() if most and getattr(loot, k, 0) >= most * CLOSE_TO_FULL}
@@ -707,7 +712,7 @@ def catch_note(game: Game, wait: float = NOTE_WAIT) -> np.ndarray | None:
     return game.screen[max(0, title.y + y):title.y + y + h, max(0, title.x + x):title.x + x + w].copy()
 
 
-def note_says(part: np.ndarray):
+def note_says(part: np.ndarray) -> str | tuple[int, int]:
     """What a note's bar says: "done" ("Completed!"), the progress (3, 10),
     or "" if it doesn't read."""
     if part is None or not part.size:
@@ -718,7 +723,7 @@ def note_says(part: np.ndarray):
     return _fraction(lines) or _read_fraction(part) or ""
 
 
-def read_note(game: Game, wait: float = NOTE_WAIT):
+def read_note(game: Game, wait: float = NOTE_WAIT) -> str | tuple[int, int] | None:
     """The challenge's note: "done", its progress, "" for one seen but not
     read, or ``None`` with no note."""
     part = catch_note(game, wait)
@@ -872,7 +877,7 @@ def army_units(game: Game, wanted: list[str], pictures: dict[str, np.ndarray]) -
 ARMY_FRESH = 2 * 60 * 60  # s an army reading is kept
 
 
-def play(game: Game, cfg, builder: bool, memory: Memory | None = None, full=(),
+def play(game: Game, cfg: ClanGamesConfig, builder: bool, memory: Memory | None = None, full: Collection[str] = (),
          per_battle: dict | None = None) -> Visit:
     """Look at the board (the home village showing) and start the best
     challenge the farm can do; with none, trade one in (``cfg.trade_in``).

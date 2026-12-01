@@ -18,12 +18,16 @@ the strip's band right above the box, wherever the box is.
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
 
 from farmbot.game import Game, T
 from farmbot.geometry import Rect
+
+if TYPE_CHECKING:
+    from farmbot.vision import Match
 
 log = logging.getLogger(__name__)
 
@@ -72,7 +76,7 @@ def _band(game: Game, box) -> Rect:
     return Rect(0, top, min(box.x + box.w, game.size[0]), round(box.y - BAND_BOTTOM * box.h) - top)
 
 
-def badge(game: Game, box) -> np.ndarray | None:
+def badge(game: Game, box: Match) -> np.ndarray | None:
     """The red number on the box, or None without one: the badge alone,
     red and the white digits on it (the village behind it moves, and
     isn't part of it), to tell a new count from the last."""

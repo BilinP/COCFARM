@@ -6,6 +6,10 @@ language, so Android's is the best sign COCFARM can read."""
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from farmbot.platform.base import Device
 
 log = logging.getLogger(__name__)
 
@@ -18,7 +22,7 @@ NAMES = {"fr": "French", "de": "German", "es": "Spanish", "it": "Italian", "pt":
 NOT_ENGLISH = "isn't in English"  # in the message: friendly.py names the problem by it
 
 
-def android_language(device) -> str | None:
+def android_language(device: Device) -> str | None:
     """Android's language in the emulator, like "fr-FR", or None if it can't be read."""
     if not hasattr(device, "_android_language"):
         found = None
@@ -51,7 +55,7 @@ def is_english(tag: str | None) -> bool:
     return not tag or tag.replace("_", "-").split("-")[0].lower() == "en"
 
 
-def stuck_hint(device) -> str:
+def stuck_hint(device: Device) -> str:
     """For a bot that recognises nothing: why that may be, or ""."""
     tag = android_language(device)
     if is_english(tag):
@@ -61,7 +65,7 @@ def stuck_hint(device) -> str:
             "-> Language")
 
 
-def warn_once(device) -> None:
+def warn_once(device: Device) -> None:
     """A note in the log when the emulator isn't in English."""
     tag = android_language(device)
     if not is_english(tag) and not getattr(device, "_language_warned", False):

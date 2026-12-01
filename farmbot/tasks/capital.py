@@ -36,11 +36,16 @@ import logging
 import random
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
 
 from farmbot.game import Game, T
+
+if TYPE_CHECKING:
+    from farmbot.config import CapitalConfig
+    from farmbot.text import Font
 
 log = logging.getLogger(__name__)
 
@@ -236,7 +241,7 @@ def ready(game: Game) -> bool:
     return all(game.has(n) for n in names)
 
 
-def raid_capital(game: Game, cfg) -> int:
+def raid_capital(game: Game, cfg: CapitalConfig) -> int:
     """Raid with every raid attack left (the home village showing).
     Returns how many raids were made; raises NotAllowed when the game
     refuses them for this weekend."""
@@ -365,7 +370,7 @@ def stars(screen: np.ndarray, middle: tuple[int, int]) -> int | None:
     return won
 
 
-def percent(screen: np.ndarray, middle: tuple[int, int], font) -> int | None:
+def percent(screen: np.ndarray, middle: tuple[int, int], font: Font) -> int | None:
     """A district's destruction so far (0-100), or None if it can't be read."""
     from farmbot import text
     from farmbot.geometry import Rect
@@ -401,7 +406,7 @@ def _split_touching(mask: np.ndarray) -> list[np.ndarray]:
     return parts
 
 
-def pick_district(screen: np.ndarray, font=None) -> tuple[str, tuple[int, int]] | None:
+def pick_district(screen: np.ndarray, font: Font | None = None) -> tuple[str, tuple[int, int]] | None:
     """The open district nearest to falling: the most destroyed (under
     three stars). Finishing one earns a bonus attack, so a half-destroyed
     district goes first. If any open district's % can't be read (or
@@ -794,7 +799,7 @@ def health_bars(screen: np.ndarray) -> list[tuple[int, int, float]]:
     return found
 
 
-def battle(game: Game, cfg) -> float:
+def battle(game: Game, cfg: CapitalConfig) -> float:
     """Drops the player's army and heals it. Returns when the troops were dropped."""
     game.wait(SETTLE)
     screen = game.refresh()

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field, replace
+from typing import Iterable
 
 import cv2
 import numpy as np
@@ -230,7 +231,7 @@ def same_look(a: tuple, b: tuple) -> bool:
     return False
 
 
-def passed_over(row: Row, skip) -> bool:
+def passed_over(row: Row, skip: Iterable[tuple] | None) -> bool:
     """Whether ``row`` is one in ``skip``: (resource, price, look) of the
     rows that wouldn't upgrade. Another row of the same price isn't."""
     return any(kind == row.kind and price == row.price and same_look(look, row.look)
@@ -933,7 +934,7 @@ def top_row_affordable(game: Game, kinds: tuple[str, ...], lst: BuildList = HOME
     return price_affordable(game.screen, min(icons, key=lambda i: i.y))
 
 
-def price_affordable(screen: np.ndarray, m) -> bool | None:
+def price_affordable(screen: np.ndarray, m: Match) -> bool | None:
     """Whether the price beside cost icon ``m`` is drawn white (can be paid)
     or red (can't); ``None`` if it can't be told."""
     x0, y0 = m.x - round(PRICE_LEFT * m.h), m.y - m.h // 2 - 2
@@ -957,7 +958,7 @@ CONFIRM_SIZES = (0.8, 0.87, 0.94, 1.08, 1.15, 1.22, 1.29)
 CONFIRM_PICTURE_H = 20  # px tall the Confirm picture is: the green looked at goes by it
 
 
-def green_confirm(game: Game, any_size: bool = False):
+def green_confirm(game: Game, any_size: bool = False) -> Match | None:
     """The upgrade window's Confirm that pays in resources: green. (The grey
     one next to it spends a Hammer magic item: never pressed.) ``any_size``:
     looked for at CONFIRM_SIZES too (slow: only once the window is open)."""
@@ -1006,7 +1007,7 @@ GEM_BELOW_BUTTON = 80  # an upgrade window's price is this far below its button'
 GEM_ABOVE_BUTTON = 250
 
 
-def shows_gems(screen, top: int, bottom: int, gem) -> bool:
+def shows_gems(screen: np.ndarray, top: int, bottom: int, gem: np.ndarray) -> bool:
     """True if a gem icon is anywhere in the window between ``top`` and
     ``bottom`` (bot px)."""
     area = screen[max(top, 0):bottom, POPUP_AREA[0]:POPUP_AREA[1]]

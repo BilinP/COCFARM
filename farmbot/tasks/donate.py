@@ -28,6 +28,7 @@ import logging
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import Sequence
 
 import cv2
 import numpy as np
@@ -36,7 +37,7 @@ from farmbot.castle import Castle, castle_for, preset
 from farmbot.config import ClanConfig
 from farmbot.game import Game, T
 from farmbot.geometry import Rect
-from farmbot.text import TextStyle, pieces
+from farmbot.text import Font, TextStyle, pieces
 from farmbot.units import BY_NAME, BY_SLUG
 
 log = logging.getLogger(__name__)
@@ -115,7 +116,7 @@ def _pictures(folder: str) -> tuple[tuple[str, np.ndarray], ...]:
     return tuple(out)
 
 
-def name_card(card: np.ndarray, pictures) -> str | None:
+def name_card(card: np.ndarray, pictures: list[tuple[str, np.ndarray]]) -> str | None:
     """The unit whose picture ``card`` looks most like among ``pictures``,
     or None if none looks enough alike."""
     art = cv2.cvtColor(_art(card), cv2.COLOR_BGR2GRAY)
@@ -157,7 +158,8 @@ def _columns(screen: np.ndarray, y0: int, y1: int) -> list[tuple[int, int]]:
     return out
 
 
-def read_cards(screen: np.ndarray, rows, pictures, dy: int = 0) -> list[DonateCard]:
+def read_cards(screen: np.ndarray, rows: Sequence[tuple[int, int]], pictures: list[tuple[str, np.ndarray]],
+               dy: int = 0) -> list[DonateCard]:
     """The donate window's cards in ``rows`` (moved down ``dy``), each named
     and marked whether it can be given (in colour)."""
     cards = []
@@ -216,7 +218,7 @@ def _title_dy(game: Game) -> int | None:
     return None if match is None else match.y - TITLE_Y
 
 
-def read_room(screen: np.ndarray, font, button: tuple[int, int], kind: str) -> int | None:
+def read_room(screen: np.ndarray, font: Font, button: tuple[int, int], kind: str) -> int | None:
     """The room for one kind ("troops", "spells", "siege") in the bubble of
     the request whose Donate button is at ``button``, or ``None`` if it
     can't be read."""
@@ -376,7 +378,7 @@ def _at_rest(game: Game, rows, dy: int) -> np.ndarray:
     return last
 
 
-def scroll_row(game: Game, rows, dy: int, to_end: bool = False, back: bool = False) -> np.ndarray | None:
+def scroll_row(game: Game, rows: Sequence[tuple[int, int]], dy: int, to_end: bool = False, back: bool = False) -> np.ndarray | None:
     """Move a row of cards on (a page, or a flick towards its end; ``back``:
     a flick towards its start); the screen after, or ``None`` if it didn't
     move (it was at that end) or the window closed."""

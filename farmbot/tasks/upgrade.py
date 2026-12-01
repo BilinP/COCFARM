@@ -41,7 +41,7 @@ import logging
 from dataclasses import replace
 from typing import Callable
 
-from farmbot.config import BuilderConfig, Config
+from farmbot.config import BuilderConfig, Config, UpgradeConfig
 from farmbot.diag import FILE_ONLY
 from farmbot.game import Game, T
 from farmbot.tasks.build_list import (BUILDER, FAILED, HOME, HUD_SHIFT_PX, LOCKED, PLACED, BuildList, Row, busy,
@@ -117,13 +117,13 @@ def around_walls(order: list[str], enabled: dict[str, bool], walls: bool) -> tup
     return [k for k in kinds if order.index(k) < place], [k for k in kinds if order.index(k) > place]
 
 
-def home_kinds(ucfg) -> dict[str, bool]:
+def home_kinds(ucfg: UpgradeConfig) -> dict[str, bool]:
     """The home village's kinds of upgrade, each on or off (``upgrade.*``)."""
     return {"pets": ucfg.pets, "hero": ucfg.heroes, "research": ucfg.lab, "equipment": ucfg.equipment,
             "building": ucfg.buildings}
 
 
-def builder_kinds(bcfg) -> dict[str, bool]:
+def builder_kinds(bcfg: BuilderConfig) -> dict[str, bool]:
     """The builder base's, the same (``builder.upgrade_*``)."""
     return {"hero": bcfg.upgrade_heroes, "research": bcfg.upgrade_lab, "building": bcfg.upgrade_buildings}
 

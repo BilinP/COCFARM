@@ -35,7 +35,7 @@ from farmbot.tasks.search import Loot
 from farmbot.game import VIEW_AREA, VIEW_NEAR, VIEW_STILL, Game, T, view_change, view_shift
 from farmbot.tasks.build_list import asks_for_gems
 from farmbot.tasks import village
-from farmbot.vision import Match
+from farmbot.vision import Match, Vision
 
 log = logging.getLogger(__name__)
 
@@ -1035,7 +1035,7 @@ def without_hero(cfg: BuilderConfig) -> BuilderConfig:
                    first_troop_x=round(cfg.first_troop_x - cfg.card_step))
 
 
-def troop_count(screen: np.ndarray, slot: Slot, cfg: BuilderConfig, vision) -> int | None:
+def troop_count(screen: np.ndarray, slot: Slot, cfg: BuilderConfig, vision: Vision) -> int | None:
     """Ordinary blue cards show Nx; purple/remaining single-unit cards hold one."""
     patch = screen[cfg.card_y - 34:cfg.card_y - 18, slot.x - 30:slot.x + 30]
     h, _, v = np.median(cv2.cvtColor(patch, cv2.COLOR_BGR2HSV), axis=(0, 1))

@@ -17,6 +17,7 @@ import itertools
 import logging
 import math
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Iterator
 
 import cv2
 import numpy as np
@@ -26,6 +27,9 @@ from farmbot.armybar import Card
 from farmbot.config import WALK_FOXES, Config
 from farmbot.game import Game, T
 from farmbot.geometry import Point
+
+if TYPE_CHECKING:
+    from farmbot.townhall import Village
 
 log = logging.getLogger(__name__)
 
@@ -386,7 +390,7 @@ def start_point(edges: dict[str, list[Point]], side: str) -> Point:
     return plan.nearest_point(edges, side, plan.middle(edges[side]))
 
 
-def spear_level(village) -> int | None:
+def spear_level(village: Village | None) -> int | None:
     """The Rocket Spear's level by the village export already kept (never
     read for this), None without one. (The export lists an Epic piece at
     level 1 whether it's had or not: it's only gone by once the spear's seen
@@ -404,7 +408,7 @@ def spear_early(level: int | None) -> bool:
 
 def walk(game: Game, cfg: Config, singles: list[Card], troops: list[Card], spells: list[Card],
          counts: dict[Card, int | None], edges: dict[str, list[Point]], sides: list[str],
-         fallback=None, spear: int | None = None) -> Walk | None:
+         fallback: Iterator[Point] | None = None, spear: int | None = None) -> Walk | None:
     """The walk: the hero down (her Healers on her heels), then her health
     watched till she falls (``walk_time`` seconds at most). Once it drops to
     ``walk_invisibility_health`` an Invisibility Spell goes on her, and

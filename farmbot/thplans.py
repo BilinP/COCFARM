@@ -15,12 +15,16 @@ set, and saving the settings never writes a plan's picks into it.
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import TYPE_CHECKING, Iterable
+
+if TYPE_CHECKING:
+    from farmbot.config import UpgradeConfig
 
 KEYS = ("only", "research_only")
 LEVELS = range(1, 19)  # Town Hall levels a plan can be made for
 
 
-def clean(plans) -> dict[str, dict[str, list[str]]]:
+def clean(plans: object) -> dict[str, dict[str, list[str]]]:
     """Plans as kept: by level ("1" to "18"), each with its two lists of
     names; anything else (a level out of range, a list of other things)
     left out, so a hand-edited file can't break a round."""
@@ -41,7 +45,7 @@ def clean(plans) -> dict[str, dict[str, list[str]]]:
     return dict(sorted(out.items(), key=lambda kv: int(kv[0])))
 
 
-def plan_for(plans, town_hall: int | None) -> dict[str, list[str]] | None:
+def plan_for(plans: object, town_hall: int | None) -> dict[str, list[str]] | None:
     """The plan for this Town Hall level; None without one (or the level
     not known)."""
     if not town_hall:
@@ -49,7 +53,7 @@ def plan_for(plans, town_hall: int | None) -> dict[str, list[str]] | None:
     return clean(plans).get(str(town_hall))
 
 
-def applied(upgrade, town_hall: int | None):
+def applied(upgrade: UpgradeConfig, town_hall: int | None) -> UpgradeConfig:
     """``upgrade`` (an UpgradeConfig) with the plan for ``town_hall`` in
     place of its picks; itself without a plan for that level."""
     plan = plan_for(getattr(upgrade, "plans", None), town_hall)
@@ -58,7 +62,7 @@ def applied(upgrade, town_hall: int | None):
     return replace(upgrade, only=list(plan["only"]), research_only=list(plan["research_only"]))
 
 
-def with_plan(plans, town_hall: int, only, research_only) -> dict[str, dict[str, list[str]]]:
+def with_plan(plans: object, town_hall: int, only: Iterable[str], research_only: Iterable[str]) -> dict[str, dict[str, list[str]]]:
     """``plans`` with the one for ``town_hall`` set to these picks (taken
     away when both are empty)."""
     out = clean(plans)

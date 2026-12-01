@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -29,6 +30,9 @@ from farmbot.config import Config
 from farmbot.game import Game, T
 from farmbot.geometry import Rect
 from farmbot.tasks import attack
+
+if TYPE_CHECKING:
+    from farmbot.vision import Match
 
 log = logging.getLogger(__name__)
 
@@ -129,7 +133,7 @@ def on_war_screen(game: Game) -> bool:
     return game.find(T.WAR_TO_ENEMY) is not None or game.find(T.WAR_TO_HOME) is not None
 
 
-def war_button(game: Game):
+def war_button(game: Game) -> Match | None:
     """The war button on the home village (on screen), or None: no clan,
     or no war."""
     # The swords clash now and then while attacks are left: a look can fall on that.
@@ -143,7 +147,7 @@ def war_button(game: Game):
     return None
 
 
-def attacks_waiting(game: Game, button) -> bool:
+def attacks_waiting(game: Game, button: Match) -> bool:
     """The red badge at the war button's corner: attacks this account can
     still make (it shows only on battle day, and goes with the last one)."""
     x0, y0, x1, y1 = (button.x + BADGE[0], button.y + BADGE[1], button.x + BADGE[2], button.y + BADGE[3])
@@ -274,7 +278,7 @@ def survey(game: Game) -> tuple[list[Base], int]:
     return bases, start
 
 
-def attack_button(game: Game):
+def attack_button(game: Game) -> Match | None:
     """The panel's orange Attack!, or None: greyed (no attacks left, or this
     account already attacked the base) or not there."""
     match = game.find(T.WAR_ATTACK, region=game.region(PANEL))

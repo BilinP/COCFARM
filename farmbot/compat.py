@@ -16,6 +16,11 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from farmbot.config import RegionsConfig
+    from farmbot.game import Game
 
 log = logging.getLogger(__name__)
 
@@ -52,7 +57,7 @@ def keep(folder: Path, version: str) -> None:
         log.info("Couldn't keep the game's version in %s: %s", path, exc)
 
 
-def check_home(game, regions) -> list[str]:
+def check_home(game: Game, regions: RegionsConfig) -> list[str]:
     """What the bot can't see on the home screen as it should, one line
     each (empty: all well). Looks only."""
     from farmbot.game import T

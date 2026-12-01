@@ -20,8 +20,13 @@ from __future__ import annotations
 
 import logging
 import re
+from typing import TYPE_CHECKING
 
 from farmbot.geometry import Rect
+
+if TYPE_CHECKING:
+    from farmbot.game import Game
+    from farmbot.platform.base import Device
 
 log = logging.getLogger(__name__)
 
@@ -52,7 +57,7 @@ def find_button(lines: list[tuple[Rect, str]]) -> Rect | None:
     return next((rect for rect, text in plain if text in BUTTON_WORDS), None)
 
 
-def version(device, package: str) -> str | None:
+def version(device: Device, package: str) -> str | None:
     """The installed game's version ("19.32.4"), or None if it can't be told."""
     try:
         found = re.search(r"versionName=(\S+)", device.shell("dumpsys", "package", package))
@@ -62,7 +67,7 @@ def version(device, package: str) -> str | None:
     return found.group(1) if found else None
 
 
-def store_buttons(device) -> dict[str, tuple[int, int]]:
+def store_buttons(device: Device) -> dict[str, tuple[int, int]]:
     """The store's words on screen (each node's text or description, lower
     case) and their middles in device pixels."""
     try:
@@ -91,7 +96,7 @@ def store_buttons(device) -> dict[str, tuple[int, int]]:
     return found
 
 
-def update(game, button: Rect, package: str | None = None) -> bool:
+def update(game: Game, button: Rect, package: str | None = None) -> bool:
     """Press the window's Update, update the game in the Play Store, start it
     again. True once a new version is installed."""
     device = game.device

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 import cv2
 
@@ -14,6 +14,10 @@ from farmbot.config import RegionsConfig, SearchConfig
 from farmbot.game import Game, T
 from farmbot.geometry import Rect
 from farmbot.text import SNOW, YELLOW, TextStyle
+
+if TYPE_CHECKING:
+    import random
+    import numpy as np
 
 log = logging.getLogger(__name__)
 
@@ -117,7 +121,7 @@ def too_deep(judge: ReachJudge | None, loot: Loot, criteria: SearchConfig) -> fl
     return out if out is not None and out < criteria.min_loot_reach else None
 
 
-def near_miss(rng, loot: Loot, criteria: SearchConfig, accepted: bool) -> bool | None:
+def near_miss(rng: random.Random, loot: Loot, criteria: SearchConfig, accepted: bool) -> bool | None:
     """"Imperfect choices": True to attack a base up to NEAR under the
     minimums after all, False to pass over one up to NEAR over them, None
     to leave the choice as it is (nearly always)."""
@@ -503,7 +507,7 @@ WHITE_PIXEL = (40, 215)  # saturation at most, value at least
 LOCKOUT_WHITE = 0.6  # share of the screen that white
 
 
-def white_share(screen) -> float:
+def white_share(screen: np.ndarray) -> float:
     """Share of ``screen`` that is plain white (the "Unable to attack" screen)."""
     import cv2
 
@@ -620,7 +624,7 @@ def _view(screen):
     return cv2.cvtColor(small, cv2.COLOR_BGR2GRAY).astype("int16")
 
 
-def same_base(before, after) -> bool:
+def same_base(before: np.ndarray | None, after: np.ndarray | None) -> bool:
     """Whether two small views (see :func:`_view`) show the same base: the
     loot alone can be the same on two bases."""
     if before is None or after is None or before.shape != after.shape:

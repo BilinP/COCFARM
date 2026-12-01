@@ -35,8 +35,13 @@ import sys
 from collections.abc import Iterable
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from farmbot import __version__
+
+if TYPE_CHECKING:
+    from farmbot.config import Config
+    from farmbot.platform.base import Device
 
 # GitHub refuses an issue or a comment over 65,536 characters: the pasted
 # log, with its header and code fence, stays under that.
@@ -209,7 +214,7 @@ def instance_titles() -> list[str]:
 EMULATOR_KINDS = ("ldplayer", "mumu", "bluestacks")
 
 
-def emulator_section(device, farms: int = 1) -> list[str]:
+def emulator_section(device: Device, farms: int = 1) -> list[str]:
     """What the bot plays on: the emulator and its version, the instance
     (its number, not its name), the connection, and Windows."""
     from farmbot import instances, standard
@@ -267,7 +272,7 @@ def _leaves(obj, prefix: str = ""):
             yield path, value
 
 
-def settings_section(config) -> list[str]:
+def settings_section(config: Config) -> list[str]:
     """The settings: each on/off one under On or Off, by section, and every
     other one that isn't at its default. Ones holding web addresses or
     tokens only say they're set; the profiles' names are player names."""

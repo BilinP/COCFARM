@@ -15,9 +15,12 @@ import logging
 import threading
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 from farmbot import ai
+
+if TYPE_CHECKING:
+    from farmbot.tasks.search import Loot
 
 log = logging.getLogger(__name__)
 
@@ -53,7 +56,7 @@ class Suggestion:
         return f"{ACTIONS[self.action]}. {self.why}".strip()
 
 
-def describe(now: datetime, resources, storage: dict[str, int], builders: tuple[int, int] | None,
+def describe(now: datetime, resources: Loot | None, storage: dict[str, int], builders: tuple[int, int] | None,
              free_in: float | None, recent: list, attacks: int, today: int, limit: int | None,
              since_break: int, settings: dict[str, object]) -> str:
     """How things stand, for the model (numbers only)."""

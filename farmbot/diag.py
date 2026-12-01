@@ -22,6 +22,10 @@ import threading
 import time
 import traceback
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from farmbot.platform.base import Device
 
 log = logging.getLogger(__name__)
 
@@ -142,7 +146,7 @@ def startup() -> str:
             f"Python {platform.python_version()}")
 
 
-def device_facts(device, package: str) -> dict[str, str]:
+def device_facts(device: Device, package: str) -> dict[str, str]:
     """The game's version and the device's Android, display and density, as
     the device answers (an answer it can't give is left out)."""
     shell = getattr(device, "shell", None)

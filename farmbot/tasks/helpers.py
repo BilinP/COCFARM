@@ -16,9 +16,13 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from farmbot.game import Game, T
 from farmbot.geometry import Rect
+
+if TYPE_CHECKING:
+    from farmbot.vision import Match
 
 log = logging.getLogger(__name__)
 
@@ -52,7 +56,7 @@ def needed(helper: Helper = APPRENTICE) -> tuple[str, ...]:
     return (helper.face, helper.title) + SHARED
 
 
-def idle_bubble(game: Game, helper: Helper = APPRENTICE):
+def idle_bubble(game: Game, helper: Helper = APPRENTICE) -> Match | None:
     """The helper's "Available" bubble (a match to tap), if he's idle."""
     faces = game.find_all(helper.face)
     for word in game.find_all(T.HELPER_AVAILABLE):
@@ -109,7 +113,7 @@ def assign_helper(game: Game, helper: Helper = APPRENTICE) -> bool:
             game.wait(CLOSE_WAIT)
 
 
-def idle_apprentice(game: Game):
+def idle_apprentice(game: Game) -> Match | None:
     """The apprentice builder's "Available" bubble, if he's idle."""
     return idle_bubble(game, APPRENTICE)
 
