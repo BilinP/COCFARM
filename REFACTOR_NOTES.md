@@ -286,6 +286,31 @@ The files the battle-loop work changes: zoom and pan maths in `game.py` (`view_s
 ### Results
 Full suite with screenshots present: 1795 passed and 0 skipped (11m50s, `-n 6`).
 
+## Phase 3, step 1: magic numbers (first part, files the battle work doesn't touch)
+
+### What changed
+- Commits `77a787d` and `eec0e07` cover 18 files: `bot.py` and these task modules:
+  - `builder`, `capital`, `build_list`, `clan_games`, `clan`, `search`, `war`, `snacks`, `export`;
+  - `equipment`, `helpers`, `super_troops`, `ranked`, `donate`, `browse`, `upgrade`, `walk`.
+- Every literal number in a `wait`, `wait_for`, `click_when_visible` or `sleep` call is now a named constant near the top of its file, 136 in all. Each constant has a comment saying what it waits for.
+- Where two waits share a meaning, they share a name (for example `STOP_APP_WAIT` in `bot.py`). Where the same number means different things, they get different names.
+- Where a call had a comment describing its wait, the comment moved onto the constant.
+
+### How it was checked
+- **Code identity:** every file's code is AST-identical to before once the new constants are put back in place (a scratch checker, run per file).
+- **Full suite with the detection baseline:** 2134 passed, 1 skipped. The skip is the golden file's record-only switch. In the first run the flaky splash test failed once; it passes when run alone.
+- **Launch:** the worktree's GUI opened to the Dashboard in an isolated home and working folder, with no errors. The emulator scans and update check were stubbed for this, no farm was started, and the window was then closed.
+
+### What was deleted
+Nothing.
+
+### What's risky
+Very little: values and control flow are unchanged. One thing to watch: a name added at module level could shadow a later import of the same name. The AST check would not catch that, but the full suite would.
+
+### Left for after the rebase
+- The files the battle work touches: `game.py`, `tasks/attack.py`, `village.py`, `plan.py`, `human.py`, `config.py`, `gui.py` and the rest.
+- Coordinates and colours: most of these in the untouched files are already named (`Rect`s, HSV ranges). A few inline tap offsets remain (for example `equipment.py`'s `w - 280` and `capital.py`'s swipe). They are left until the battle files are done, so step 1 can be finished in one sweep.
+
 ## Baseline
 
 - **Branch:** `refactor`, from `d06db0b`.
