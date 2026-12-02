@@ -15,7 +15,7 @@ from farmbot import (accounts, diag, display, gamedata, history, human, imagefil
 from farmbot.timings import Timings
 from farmbot.notify import Notifier
 from farmbot.config import BotConfig, Config, search_minimums_for, unreachable_minimums, unreachable_note
-from farmbot.device import DeviceError, GameNotInstalled, GaveUp
+from farmbot.device import Device, DeviceError, GameNotInstalled, GaveUp
 from farmbot.game import Game, Stopped, T
 from farmbot.history import AttackRecord
 from farmbot.tasks import attack, browse, builder, capital, clan, clan_games, export, ranked, search, snacks, super_troops, upgrade, village, war
@@ -875,6 +875,16 @@ class Bot:
         self._centred_in_a_row += 1
         if self._centred_in_a_row >= RECENTRE_RETIRE:
             log.info("The village has come back centred %d rounds in a row: no longer checked", RECENTRE_RETIRE)
+
+    def use_device(self, device: Device) -> None:
+        """Drive ``device`` from now on: the emulator was closed and opened
+        again (another farm had a turn), so the game opens afresh, rested,
+        and the display is checked again."""
+        self.game.device = device
+        self.game.screen = None
+        self._left_selected = self._left_zoomed_in = False  # (the game opens afresh)
+        self._fresh_at = None
+        self._check_display()
 
     def restart_game(self) -> None:
         """Closes the game and starts it again (after a failed round)."""

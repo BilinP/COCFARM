@@ -8423,11 +8423,7 @@ class FarmbotWindow(FluentWindow):
                     raise Stopped()
             take_turn()
             self.events.put(("status", "Connecting to the device…"))
-            bot.game.device = open_device_retrying(self.config.device)
-            bot.game.screen = None
-            bot._left_selected = bot._left_zoomed_in = False  # (the game opens afresh)
-            bot._fresh_at = None
-            bot._check_display()
+            bot.use_device(open_device_retrying(self.config.device))
             bot.ensure_game_running()
             return True
 
