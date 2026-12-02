@@ -33,7 +33,7 @@ from farmbot.armybar import Card
 UNIT_DIR = "cards/units"  # T.UNIT_CARDS: templates/cards/units/<slug>.png (and <slug>/*.png: more looks)
 # Pictures taught before this one folder: they count too.
 OLDER = {"bat_spell": "cards/bat_spell", "earthquake_spell": "cards/earthquake_spell",
-         "invisibility_spell": "cards/invisibility_spell"}
+         "invisibility_spell": "cards/invisibility_spell", "totem_spell": "cards/totem_spell"}
 
 FLOOR = 0.8  # a card is a unit when its best picture matches this well...
 MARGIN = 0.05  # ...and better by this than any other unit's (Heal and Jump look alike: 0.78)

@@ -43,6 +43,7 @@ maintain_only = false
 
 [attack]
 sides = ["nw", "ne", "sw", "se"]
+pair_sides = false  # farming: only the two opposite sides of these (nw+se or ne+sw) found widest on each base
 waves = 1
 troop_speed = 7
 wave_speed = 8
@@ -69,6 +70,10 @@ spells = "bat"  # "bat": only Bat Spells; "earthquake": Bat Spells and Earthquak
 quakes_per_spot = 4  # Earthquake Spells this many at a time on one spot (4 open the walls there), the rest elsewhere
 quake_aim = "path"  # "path": quakes first, on the walls where the troops go in (good with Valkyries); "spots": after the troops, round the middle
 funnel = "off"  # quake_aim "path": "off", or before the army "troops" (2 at each end of the way in) or "heroes" (all but the Warden) clear the outside first
+push_lead = "quakes"  # quake_aim "path": "quakes" (Earthquakes, then the heroes behind them) or "heroes" (heroes and siege first where the troops go in, then the Earthquakes, then the troops)
+warden_mode = "auto"  # the Grand Warden walks or flies: "auto" (as the army: an air army, he flies), "ground", "air" or "off" (as the game has him)
+rage_ahead = false  # Rage/Haste one at a time ahead of the troops on their way in (one-side pushes), not all at once
+hero_side = "troops"  # heroes and siege: all with the "troops" (where most went out), or "round" the sides
 hero_step_out = 40  # a hero or siege machine refused on the red area: tried again this many px further out (0: another side)
 spell_spot = "random"  # one spot: "middle" of the base, or "random" within its middle half
 # War and ranked battles: "side" sends the army in from one side, "corner" from two neighbouring

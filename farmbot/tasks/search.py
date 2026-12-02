@@ -141,15 +141,30 @@ def look_at_base(game: Game, loot: Loot, criteria: SearchConfig, picked: bool, o
         game.wait(seconds, exact=True)
 
 
+# The most loot a base can offer, boosted (3x) included: a reading over it is
+# scenery read as digits (1 Dec: dark read 55,555,555,555; any read in battle
+# then looked like 99% taken, and the battle was ended 23 s in).
+LOOT_MOST = {"loot_gold": 30_000_000, "loot_elixir": 30_000_000, "loot_dark": 1_500_000}
+
+
 def _loot_number(game: Game, regions: RegionsConfig, name: str) -> int | None:
     region = game.region(regions.rect(name))
-    found = game.read_number(region, T.LOOT_FONT)
+    most = LOOT_MOST.get(name)
+
+    def read(*style) -> int | None:
+        got = game.read_number(region, T.LOOT_FONT, *style)
+        if got is not None and most is not None and got > most:
+            log.debug("%s read as %d: more than any base holds; not taken", name, got)
+            return None
+        return got
+
+    found = read()
     if found is None:
         # Snow behind the digits passes for their white and joins them: again without its blue.
-        found = game.read_number(region, T.LOOT_FONT, SNOW)
+        found = read(SNOW)
     # With "Loot Available 2x" the digits are yellow (white reads bits of the
     # cupcake beside them, "15"): the longer of the two readings is the number.
-    yellow = game.read_number(region, T.LOOT_FONT, YELLOW)
+    yellow = read(YELLOW)
     if yellow is not None and (found is None or len(str(yellow)) > len(str(found))):
         return yellow
     return found

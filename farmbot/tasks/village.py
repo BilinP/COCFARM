@@ -304,7 +304,22 @@ def clear_popups(game: Game, rounds: int = 5) -> int:
         log.info("Dismissed popup via %s", hit)
         pressed += 1
         game.wait(1.5)
+        if hit == T.STAR_BONUS_CLAIM:
+            _await_star_chest(game)
     return pressed
+
+
+STAR_CHEST_WAIT = 4.0  # s after the Star Bonus's Claim for its chest ("Tap!") to show
+
+
+def _await_star_chest(game: Game) -> None:
+    """The Star Bonus chest comes a moment after its window's Claim (the
+    village can show in between): looked for a few seconds, so the next
+    round of :func:`clear_popups` opens it instead of stopping, the chest
+    left over the Battle button."""
+    deadline = game.clock() + STAR_CHEST_WAIT
+    while not in_chest_room(game, refresh=True) and game.clock() < deadline:
+        game.wait(0.5, exact=True)
 
 
 def leave_battle(game: Game) -> bool:

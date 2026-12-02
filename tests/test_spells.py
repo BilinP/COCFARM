@@ -155,12 +155,13 @@ def test_earthquakes_go_four_on_a_spot_then_the_rest_on_another(monkeypatch):
     assert [len(p) for kind, p in game.taps if kind == "spot"] == [2, 2]
 
 
-def test_too_few_earthquakes_for_a_spot_of_their_own_join_the_last_one(monkeypatch):
+def test_no_spot_gets_more_earthquakes_than_break_its_wall(monkeypatch):
+    # 30 Nov: 5 on one spot, where 4 break the wall: the 5th was wasted; it goes on the next wall in.
     monkeypatch.setattr(attack.armybar, "is_spent", lambda *a: False)
     monkeypatch.setattr(attack, "_wait", lambda *a, **k: None)
     monkeypatch.setattr(attack, "read_count", lambda *a: None)  # (no count read after: nothing tapped again)
     game, card = _Taps(), type("C", (), {"center": (500, 860)})()
-    for count, groups in ((5, [5]), (6, [4, 2]), (11, [4, 4, 3]), (9, [4, 5]), (3, [3])):
+    for count, groups in ((5, [4, 1]), (6, [4, 2]), (11, [4, 4, 3]), (9, [4, 4, 1]), (3, [3])):
         game.taps.clear()
         attack.cast_quakes(game, card, iter([(1, 1), (2, 2), (3, 3)]), count, Config())
         assert [len(p) for kind, p in game.taps if kind == "spot"] == groups, count

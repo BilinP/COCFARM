@@ -5273,6 +5273,10 @@ class FarmbotWindow(FluentWindow):
                       "The Queen (her Healers behind her) or the Royal Champion goes in alone first and walks round "
                       "the base; the army follows her in. Invisibility Spells hide her when she's hurt.",
                       {"off": "Off", "queen": "Queen", "champion": "Champion"}, width=90)
+        self.segments(heroes, "attack.warden_mode", FIF.PEOPLE, "Grand Warden",
+                      "He walks or flies, by the button on his card. Like the army: he flies with an air army "
+                      "and walks with a ground one (known by their card pictures). Off: as the game has him.",
+                      {"auto": "Like the army", "ground": "Walks", "air": "Flies", "off": "Off"}, width=100)
         walking = MoreCard("Walk timing", "How long she walks, and when she's hidden")
         self.number(walking, "attack.walk_time", FIF.STOP_WATCH, "The army follows at most after",
                     "Seconds after she goes down; the army goes in sooner if she falls.", "s")
@@ -5312,8 +5316,16 @@ class FarmbotWindow(FluentWindow):
                       "Heroes (all but the Grand Warden, who stays with the army) clear the buildings outside it, "
                       "so the army walks straight in.",
                       {"troops": "Troops", "heroes": "Heroes", "off": "Off"}, width=80)
+        self.segments(spells, "attack.push_lead", Glyph.SPREAD, "Who leads",
+                      "With Earthquakes on the way in: Earthquakes (then the heroes and siege behind them) or "
+                      "Heroes (the heroes and siege first where the troops go in, to clear the outside of the "
+                      "way; then the Earthquakes; then the troops), as a Valkyrie push does.",
+                      {"quakes": "Earthquakes", "heroes": "Heroes"}, width=100)
         self.depends("attack.spells", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel",
-                     when=("earthquake", "all"))
+                     "attack.push_lead", when=("earthquake", "all"))
+        self.switch(spells, "attack.rage_ahead", Glyph.TARGET, "Rage ahead of the troops",
+                    "When the army goes in from one side: Rage (and Haste) Spells one at a time just ahead of the "
+                    "troops as they get there, each further in, not all at once round the base.")
         self.segments(spells, "attack.spell_placement", Glyph.SPREAD, "Spells go",
                       "One spot: every spell at once, on one spot. Spread: over the base.",
                       {"together": "One spot", "spread": "Spread"}, width=90)
@@ -7908,11 +7920,11 @@ class FarmbotWindow(FluentWindow):
     LOCKED_PARTS = {
         "bases": {"dark": ("search.min_dark",)},
         "army": {"spells": ("attack.spells", "attack.unit_roles", "attack.spell_placement", "attack.spell_spot", "attack.quakes_per_spot",
-                             "attack.quake_aim", "attack.funnel"),
+                             "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead"),
                       "heroes": ("attack.hero_abilities", "attack.hero_ability_delay", "attack.ability_health",
                                  "attack.ability_max_wait", "attack.hero_walk", "attack.walk_time",
                                  "attack.walk_invisibility_health", "attack.walk_fox",
-                                 "attack.walk_spear_early"),
+                                 "attack.walk_spear_early", "attack.warden_mode"),
                       "super_troops": ("attack.super_troops",),
                       "siege": ("attack.use_siege",)},
         "village": {"dark": ("bot.collect_dark", "storage.dark")},

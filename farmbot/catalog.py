@@ -37,6 +37,7 @@ QUICK_EXIT = "Leaving battles without restarting the game"
 SNACKS = "Using snacks and potions"
 BAT_SPELLS = "Casting only Bat Spells"
 QUAKES = "Casting Earthquake Spells"
+TOTEMS = "Casting Totem Spells with the troops"
 WARDEN_SIDE = "Putting the Grand Warden with the most troops"
 HERO_WALK = "Queen and Champion walks"
 SUPER_TROOPS = "Activating super troops"
@@ -59,9 +60,15 @@ PICTURES: list[Picture] = [
             "Bat Spell card (not its count or level).", BAT_SPELLS),
     Picture(T.EARTHQUAKE_SPELL_CARD, "Earthquake Spell card", "Troop bar during a battle: the cracked ground "
             "on the Earthquake Spell card (not its count or level).", QUAKES),
+    Picture(T.TOTEM_SPELL_CARD, "Totem Spell card", "Troop bar during a battle: the bottle with the orange "
+            "lid on the Totem Spell card (not its count or level).", TOTEMS),
     Picture(T.WARDEN_CARD, "Grand Warden card", "Troop bar during a battle: the Grand Warden's face on his "
             "card: just his mouth and beard (not his level, the equipment icon in the corner or the green "
             "button).", WARDEN_SIDE),
+    Picture(T.WARDEN_GROUND, "Grand Warden walks", "During a battle, the green button on the Grand Warden's "
+            "card opens a picker of two Wardens: the boot at the bottom right of the one who walks.", WARDEN_SIDE),
+    Picture(T.WARDEN_AIR, "Grand Warden flies", "The same picker: the cloud at the bottom right of the "
+            "Warden who flies.", WARDEN_SIDE),
     Picture(T.QUEEN_CARD, "Archer Queen card", "Troop bar during a battle: the Archer Queen's face on her "
             "card, eyes to chin (not her level or the pet in the corner).", HERO_WALK),
     Picture(T.CHAMPION_CARD, "Royal Champion card", "Troop bar during a battle: the Royal Champion's face on "

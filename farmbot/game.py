@@ -311,7 +311,10 @@ class T:
     WAR_CONFIRM_ATTACK = "war/confirm_attack"  # its green "Attack!"
     BAT_SPELL_CARD = "cards/bat_spell"  # the Bat Spell card's picture in the troop bar
     EARTHQUAKE_SPELL_CARD = "cards/earthquake_spell"  # the Earthquake Spell card's
+    TOTEM_SPELL_CARD = "cards/totem_spell"  # the Totem Spell card's: cast with the troops, to tank for them
     WARDEN_CARD = "cards/grand_warden"  # the Grand Warden card's picture in the troop bar
+    WARDEN_GROUND = "cards/warden_ground"  # his walk/fly picker: the boot on the Warden who walks
+    WARDEN_AIR = "cards/warden_air"  # ...the cloud on the one who flies
     QUEEN_CARD = "cards/archer_queen"  # the Archer Queen card's (her face): she walks first
     CHAMPION_CARD = "cards/royal_champion"  # the Royal Champion card's (her face)
     HEALER_CARD = "cards/healer"  # the Healer card's: they follow the Queen on her walk

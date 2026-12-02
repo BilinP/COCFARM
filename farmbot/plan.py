@@ -24,8 +24,21 @@ from farmbot.geometry import Point
 log = logging.getLogger(__name__)
 
 RING = ("nw", "ne", "se", "sw")  # the sides in order round the base: each meets the next at a corner
+OPPOSITE = (("nw", "se"), ("ne", "sw"))  # the two pairs of sides that face each other across the base
 TRUSTED = ("red line", "building ring")  # where a side's points may come from to be pushed in from
 NEAR_TIE = 0.85  # a side with at least this share of the best side's points is as good a pick
+
+
+def opposite_pair(edges: dict[str, list[Point]], origins: dict[str, str], sides: list[str]) -> list[str] | None:
+    """Of the pairs of opposite sides in ``sides`` (nw and se, ne and sw),
+    the one whose sides were both found on the base itself (``TRUSTED``
+    origins) with the most points: the wider front, the one less cut off by
+    the screen's edges and buttons (the narrower side first, then the sum).
+    None when no pair was found whole."""
+    options = [p for p in OPPOSITE if all(s in sides and origins.get(s) in TRUSTED and edges.get(s) for s in p)]
+    if not options:
+        return None
+    return list(max(options, key=lambda p: (min(len(edges[s]) for s in p), sum(len(edges[s]) for s in p))))
 
 
 def focus_sides(edges: dict[str, list[Point]], origins: dict[str, str], sides: list[str], how: str,

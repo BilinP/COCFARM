@@ -209,6 +209,10 @@ class SearchConfig:
 @dataclass
 class AttackConfig:
     sides: list[str] = field(default_factory=lambda: ["nw", "ne", "sw", "se"])
+    # Farming: of ``sides``, only the pair facing each other across the base (nw and se,
+    # or ne and sw) whose edge was found widest, picked per base (rounds 21, 30: two
+    # opposite sides took more loot a minute than four).
+    pair_sides: bool = False
     waves: int = 1  # split each troop type over 1-3 waves
     # Where troops go when farming: "spread" round the sides above, or
     # "loot": in from the edge nearest where most loot is seen on the base
@@ -298,11 +302,29 @@ class AttackConfig:
     # in: "troops" (two of the first troop card at each end), "heroes" (all
     # but the Grand Warden, who stays with the army) or "off".
     funnel: str = "off"
+    # With quake_aim "path", who leads: "quakes" (the Earthquakes first, then
+    # the heroes and siege behind them) or "heroes" (the heroes and siege
+    # first, where the troops will go in, to clear the outside of the way;
+    # then the Earthquakes open its walls; then the troops).
+    push_lead: str = "quakes"
+    # Rage (and Haste) Spells one at a time ahead of the troops on their way
+    # in, each a little further in than the last, as they get there; not all
+    # at once round the base (only when the army goes in from one side).
+    rage_ahead: bool = False
+    # The Grand Warden walks (ground) or flies (air), by the button on his card:
+    # "auto" sets it to the army's kind (by its card pictures: an air army, he
+    # flies with it), "ground"/"air" always that, "off": as the game has it.
+    warden_mode: str = "auto"
     # A hero or siege machine the game refuses ("You cannot deploy troops on the
     # red area!": the guessed ring ran inside the red line) is tried again this
     # many px further out from the base, on the same spot, each time (30 Nov, 12
     # battles: no hero given up on, against 2). 0: the next point round the sides.
     hero_step_out: float = 40.0
+    # Where the heroes and siege machine go: "troops" (all with the troops, where
+    # most of them went out) or "round" (each to the next point round the sides;
+    # the Grand Warden with the troops). 1 Dec, 24 battles (Barch): "troops" took
+    # 82% of the loot against 65%, +50% loot a minute, damage and stars no worse.
+    hero_side: str = "troops"
     # "together": the one spot, "middle" (the base centre) or "random" (a new
     # spot each battle, within the middle half of the base).
     spell_spot: str = "random"
@@ -821,6 +843,9 @@ SPELL_SPOTS = ("middle", "random")
 HERO_WALKS = ("off", "queen", "champion")
 WALK_FOXES = {"off": 0.0, "1-4": 3.0, "5-9": 3.5, "10": 4.0}  # the Spirit Fox's level: s it hides her each time
 QUAKE_AIMS = ("path", "spots")
+PUSH_LEADS = ("quakes", "heroes")
+HERO_SIDES = ("round", "troops")
+WARDEN_MODES = ("auto", "ground", "air", "off")
 FUNNELS = ("troops", "heroes", "off")
 STAR_FOCUS = ("side", "corner", "spread")
 WAR_TARGETS = ("mirror", "bottom", "gain")
@@ -1020,6 +1045,12 @@ class Config:
             raise ValueError("attack.quakes_per_spot must be from 1 to 20")
         if self.attack.quake_aim not in QUAKE_AIMS:
             raise ValueError(f"attack.quake_aim must be one of {QUAKE_AIMS}")
+        if self.attack.warden_mode not in WARDEN_MODES:
+            raise ValueError(f"attack.warden_mode must be one of {WARDEN_MODES}")
+        if self.attack.hero_side not in HERO_SIDES:
+            raise ValueError(f"attack.hero_side must be one of {HERO_SIDES}")
+        if self.attack.push_lead not in PUSH_LEADS:
+            raise ValueError(f"attack.push_lead must be one of {PUSH_LEADS}")
         if self.attack.funnel not in FUNNELS:
             raise ValueError(f"attack.funnel must be one of {FUNNELS}")
         if self.attack.hero_walk not in HERO_WALKS:

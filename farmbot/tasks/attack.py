@@ -570,11 +570,18 @@ def spells_to_cast(game: Game, spells: list[Card], cfg: Config) -> list[Card]:
     quakes = quake_cards(game, spells) if cfg.attack.spells == "earthquake" else []
     if cfg.attack.spells == "earthquake" and not game.vision.library.has(T.EARTHQUAKE_SPELL_CARD):
         log.warning("No Earthquake Spell picture (%s.png): casting no Earthquakes", T.EARTHQUAKE_SPELL_CARD)
-    chosen = [c for c in spells if c in bats or c in quakes]
+    totems = totem_cards(game, spells)  # (always: they tank for the troops, whichever spells are cast)
+    chosen = [c for c in spells if c in bats or c in quakes or c in totems]
     if len(chosen) < len(spells):
-        log.info("Casting %d Bat Spell card(s)%s; leaving %d other spell card(s)", len([c for c in chosen if c in bats]),
-                 f" and {len(quakes)} Earthquake card(s)" if quakes else "", len(spells) - len(chosen))
+        log.info("Casting %d Bat Spell card(s)%s%s; leaving %d other spell card(s)",
+                 len([c for c in chosen if c in bats]), f" and {len(quakes)} Earthquake card(s)" if quakes else "",
+                 f" and {len(totems)} Totem card(s)" if totems else "", len(spells) - len(chosen))
     return chosen
+
+
+def totem_cards(game: Game, spells: list[Card]) -> list[Card]:
+    """The Totem Spell cards among ``spells`` (none without their picture)."""
+    return (_cards_like(game, spells, T.TOTEM_SPELL_CARD) or []) if spells else []
 
 
 def quake_cards(game: Game, spells: list[Card]) -> list[Card]:
@@ -596,12 +603,13 @@ def quake_spots(first: Point, edges: dict[str, list[Point]], center: Point | Non
 
 def cast_quakes(game: Game, card: Card, spots: Iterator[Point], count: int | None, cfg: Config) -> None:
     """The Earthquakes on ``card``, ``quakes_per_spot`` on a spot, then the
-    next ones on the next spot, until the card's spent. Half a spot's worth
-    or more left over get a spot of their own (11 by 4: 4, 4 and 3, not 4 and
-    7 piled up on one); fewer join the last spot: too few alone to do much."""
+    next ones on the next spot, until the card's spent. No spot gets more
+    than ``quakes_per_spot``: that many break its wall and more are wasted
+    there, so what's left over goes on the next spot, further in (5 by 4: 4,
+    then 1 on the next wall; 11 by 4: 4, 4 and 3)."""
     per = cfg.attack.quakes_per_spot
     left = count
-    groups = QUAKE_SPOTS if count is None else max(1, count // per + (2 * (count % per) >= per))
+    groups = QUAKE_SPOTS if count is None else max(1, -(-count // per))
     for group in range(groups):
         spot = next(spots)
         taps = per if left is None else (left if group == groups - 1 else min(per, left))
@@ -717,23 +725,120 @@ def quake_front(edges: dict[str, list[Point]], troop_edges: dict[str, list[Point
 FUNNEL_REACH = 1.6  # a funnel's two ends: this many FRONT_REACHes either way of the middle of the way in
 FUNNEL_TROOPS = 2  # funnel "troops": this many units of the first troop card at each end
 FUNNEL_WAIT = 6.0  # s for the funnel to clear the outside before the main army goes in
+HERO_LEAD_REACH = 0.7  # push_lead "heroes": the heroes this many FRONT_REACHes either way of the troops' drop,
+# close enough to clear what stands right in front of it (FUNNEL_REACH's ends left that to the troops, who
+# then went round the base after it)
+HERO_LEAD_WAIT = 10.0  # s for the leading heroes to clear the front before the Earthquakes and the troops
+TIGHT_REACH = 35.0  # px on a screen 860 wide: push_lead "heroes": the troops' drop either way of the way in's middle
 
 
-def funnel_ends(edges: dict[str, list[Point]], sides: list[str], at: Point, width: int) -> tuple[Point, Point] | None:
+def tight_front(points: list[Point], at: Point, width: int) -> list[Point]:
+    """push_lead "heroes": the troops' drop, the few points of ``points``
+    nearest ``at`` (the middle of the way in), so they all go through the
+    opening the heroes cleared either side of, none wandering round outside."""
+    nearest = min(points, key=lambda p: math.dist(p, at))
+    reach = scaled(TIGHT_REACH, width)
+    return [p for p in points if math.dist(p, nearest) <= reach] or [nearest]
+
+
+def funnel_ends(edges: dict[str, list[Point]], sides: list[str], at: Point, width: int,
+                share: float = FUNNEL_REACH) -> tuple[Point, Point] | None:
     """The two ends of a funnel round ``at`` (the middle of the way in), on
     the deploy points of ``sides`` (their whole length): the point nearest
     FUNNEL_REACH away on one side of it, then the one nearest that far on the
-    other (well away from the first). None without points both ways."""
+    other (well away from the first). None without points both ways.
+    ``share``: how far, in FRONT_REACHes, if not FUNNEL_REACH."""
     points = [p for s in sides for p in edges.get(s, [])]
     if not points:
         return None
-    reach = lootspots.scaled(lootspots.FRONT_REACH * FUNNEL_REACH, width)
+    reach = lootspots.scaled(lootspots.FRONT_REACH * share, width)
     first = min(points, key=lambda p: abs(math.dist(p, at) - reach))
     other = [p for p in points if math.dist(p, first) >= reach]
     if not other:
         return None
     second = min(other, key=lambda p: abs(math.dist(p, at) - reach))
     return first, second
+
+
+WARDEN_BUTTON = (0.72, 0.87)  # the green walk/fly button on his card (before he's out): across, down, in card shares
+WARDEN_PICKS = {"ground": T.WARDEN_GROUND, "air": T.WARDEN_AIR}  # the picker's two Wardens, by the icon on each
+WARDEN_PICK_LIKENESS = 0.78  # (30 Nov: each icon 1.00 on its own Warden, 0.72 at most anywhere else;
+# 1 Dec: the cloud 0.83 on its Warden, 0.63 elsewhere; the boot 0.91, 0.69 on the cloud's Warden)
+WARDEN_PICK_UP = 0.4  # the picker opens above the troop bar: within this share of the screen's height over it
+
+
+def warden_pick(game: Game, screen, card: Card, want: str) -> Point | None:
+    """Where the picker opened over the Warden's card shows the Warden who
+    walks ("ground", a boot on him) or flies ("air", a cloud): the middle of
+    the best match of that icon, or None if it isn't there. The match must
+    also be more like that icon than the other one there (the bar is low
+    enough for the cloud's 0.83 of 1 Dec, so a boot mustn't pass for it)."""
+    name = WARDEN_PICKS[want]
+    library = game.vision.library
+    if not library.has(name):
+        return None
+    top = max(card.top - int(WARDEN_PICK_UP * screen.shape[0]), 0)
+    area = screen[top:card.top]
+    other = [p for n, pictures in WARDEN_PICKS.items() if n != want and library.has(pictures)
+             for _, p in library.get(pictures)]
+    best, at = WARDEN_PICK_LIKENESS, None
+    for _, picture in library.get(name):
+        if area.shape[0] < picture.shape[0] or area.shape[1] < picture.shape[1]:
+            continue
+        result = cv2.matchTemplate(area, picture, cv2.TM_CCOEFF_NORMED)
+        _, score, _, (x, y) = cv2.minMaxLoc(result)
+        if score < best:
+            continue
+        spot = area[y:y + picture.shape[0], x:x + picture.shape[1]]
+        if any(p.shape[:2] == spot.shape[:2]
+               and cv2.matchTemplate(spot, p, cv2.TM_CCOEFF_NORMED)[0, 0] >= score for p in other):
+            continue  # more like the other Warden's icon
+        best, at = score, (x + picture.shape[1] // 2, top + y + picture.shape[0] // 2)
+    return at
+
+
+def army_kind(game: Game, cards: list[Card]) -> str | None:
+    """"air" or "ground": what most of the troop cards are, by the pictures
+    the user has of each kind's cards; None if not known."""
+    library = game.vision.library
+
+    def pictures(name: str) -> list:
+        return [p for _, p in library.get(name)] if library.has(name) else []
+
+    units = [c for c in cards if c.kind == "troop"]
+    return plan.army_kind(game.screen, units, pictures(T.AIR_CARDS), pictures(T.GROUND_CARDS), armybar.card_is)
+
+
+def set_warden_mode(game: Game, cfg: Config, cards: list[Card], singles: list[Card]) -> None:
+    """Before anyone goes down: the Grand Warden walks or flies as
+    ``warden_mode`` says ("auto": as the army does: 30 Nov, he walked behind
+    an air army). The green button on his card opens a picker of the two;
+    the one wanted is picked (picking it again changes nothing, so his mode
+    needn't be read first). Not found there, the picker is shut again."""
+    how = cfg.attack.warden_mode
+    if how == "off" or not singles:
+        return
+    want = army_kind(game, cards) if how == "auto" else how
+    if want is None:
+        return
+    warden = warden_card(game, singles)
+    if warden is None or not game.vision.library.has(WARDEN_PICKS[want]):
+        return
+    w, h = warden.right - warden.left, warden.bottom - warden.top
+    button = (warden.left + round(WARDEN_BUTTON[0] * w), warden.top + round(WARDEN_BUTTON[1] * h))
+    game.tap(*button)
+    _wait(game, cfg, 0.6, SETTLE)
+    at = warden_pick(game, game.refresh(), warden, want)
+    if at is None:
+        log.warning("Grand Warden: the walk/fly picker didn't show him %s: left as he is",
+                    "flying" if want == "air" else "walking")
+        game.tap(*button)  # (shut it again, if it opened)
+        _wait(game, cfg, 0.4, SETTLE)
+        return
+    game.tap(*at)
+    _wait(game, cfg, 0.4, SETTLE)
+    log.info("Grand Warden: set to %s, %s", "fly" if want == "air" else "walk",
+             f"as the {want} army" if how == "auto" else "as the settings say")
 
 
 def warden_card(game: Game, singles: list[Card]) -> Card | None:
@@ -746,14 +851,15 @@ def warden_card(game: Game, singles: list[Card]) -> Card | None:
 
 
 def open_funnel(game: Game, cfg: Config, ends: tuple[Point, Point], troops: list[Card], singles: list[Card],
-                counts: dict[Card, int | None], fallback: Iterator[Point]) -> list[Card]:
+                counts: dict[Card, int | None], fallback: Iterator[Point], how: str | None = None,
+                wait: float = FUNNEL_WAIT) -> list[Card]:
     """Before the main army: a few units at each end of the way in, to clear
     the buildings outside it, so the army behind them walks straight in
     rather than round the base. "troops": FUNNEL_TROOPS of the first troop
     card at each end (taken off its count); "heroes": every hero but the
     Grand Warden (he stays with the main army), shared between the ends.
-    Then FUNNEL_WAIT s for them to get at it. Returns the heroes that went."""
-    how = cfg.attack.funnel
+    Then ``wait`` s for them to get at it. Returns the heroes that went."""
+    how = how or cfg.attack.funnel
     went: list[Card] = []
     if how == "heroes":
         warden = warden_card(game, singles)
@@ -770,7 +876,7 @@ def open_funnel(game: Game, cfg: Config, ends: tuple[Point, Point], troops: list
             counts[card] = max(counts[card] - 2 * FUNNEL_TROOPS, 0)
         went = [card]
     if went:
-        _wait(game, cfg, FUNNEL_WAIT, SETTLE)
+        _wait(game, cfg, wait, SETTLE)
     return [c for c in went if c.kind == "single"]
 
 
@@ -886,6 +992,32 @@ def cast_round_rim(game: Game, card: Card, edges: dict[str, list[Point]], center
         deploy_card(game, card, itertools.cycle(rim_points(edges, center, max(taps, 4), game.rng)), cfg)
 
 
+RAGE_FIRST = 4.0  # rage_ahead: s after the troops are down that the first Rage goes, as they reach the walls
+RAGE_GAP = 9.0  # ...and between one Rage and the next (Valkyries fight their way in slowly)
+RAGE_DEPTH = 0.25  # the first this far in along the way (0: the deploy line, 1: the centre)
+RAGE_STEP = 0.12  # each next one this much further in (30 Nov: 0.2 every 6 s ran well ahead of the Valkyries)
+RAGE_DEEPEST = 0.85
+
+
+def rage_plan(count: int | None, start: float, edges: dict[str, list[Point]], center: Point | None,
+              sides: list[str]) -> list[tuple[float, Point]]:
+    """rage_ahead: when (by the game's clock) and where each of a Rage card's
+    ``count`` spells goes: one at a time, ahead of the troops on their way in
+    from ``sides``, each further in than the last. None: the count wasn't
+    read, so one card's worth is guessed at 3."""
+    return [(start + RAGE_FIRST + i * RAGE_GAP,
+             plan.push_spot(edges, center, sides, min(RAGE_DEPTH + i * RAGE_STEP, RAGE_DEEPEST)))
+            for i in range(count or 3)]
+
+
+def cast_one(game: Game, card: Card, spot: Point, cfg: Config) -> None:
+    """One spell from ``card`` on ``spot`` (the card keeps the rest)."""
+    game.tap(*card.center)
+    _wait(game, cfg, 0.1, SETTLE)
+    game.tap(*spot, jitter=4)
+    _wait(game, cfg, 0.2, SETTLE)
+
+
 @dataclass
 class LaterSpell:
     """A spell card cast a while after the push's spells (see :mod:`farmbot.roles`)."""
@@ -897,6 +1029,7 @@ class LaterSpell:
     edges: dict = field(default_factory=dict)
     center: Point | None = None
     heroes: list = field(default_factory=list)  # placed heroes: one hurt brings a Heal sooner
+    one: bool = False  # just one spell of the card (rage_ahead), not all it holds
 
 
 def cast_at(game: Game, card: Card, spot: Point | None, edges: dict[str, list[Point]], center: Point | None,
@@ -928,13 +1061,21 @@ def cast_due(game: Game, cfg: Config) -> None:
     if not isinstance(later, list) or not later:
         return
     now = game.clock()
+    raged = False
     for spell in list(later):
+        if spell.one and raged:
+            continue  # (one Rage a look: two due at once, late, would land on top of each other)
         hurt = None
         if spell.role == roles.HEAL and spell.heroes and game.screen is not None:
             hurt = next((h for h in (armybar.hero_health(game.screen, c) for c in spell.heroes)
                          if h is not None and h <= roles.HEAL_HURT), None)
         if now >= spell.due or hurt is not None:
             later.remove(spell)
+            if spell.one and spell.spot is not None:
+                log.info("Rage ahead of the troops: one on %s", spell.spot)
+                cast_one(game, spell.card, spell.spot, cfg)
+                raged = True
+                continue
             log.info("%s Spell %s", spell.role.capitalize(),
                      f"now a hero is hurt ({hurt:.0%})" if hurt is not None and now < spell.due else "on its time")
             cast_at(game, spell.card, spell.spot, spell.edges, spell.center, spell.count, cfg)
@@ -1206,6 +1347,22 @@ def warden_points(game: Game, singles: list[Card], points: Iterator[Point]) -> d
     log.info("Grand Warden goes where most troops went out: (%d, %d) on the %s side, %d of them",
              heart[1][0], heart[1][1], side, heart[2])
     return {warden: itertools.chain([heart[1]], points.on_side(side))}
+
+
+def troop_side_points(singles: list[Card], points: Iterator[Point],
+                      own: dict[Card, Iterator[Point]]) -> dict[Card, Iterator[Point]]:
+    """``hero_side`` "troops": every hero and siege machine with the troops,
+    on the side most of them went out (from the point they were thickest, if
+    seen); the Warden keeps his own points in ``own``."""
+    if not singles or not isinstance(points, DeployPoints):
+        return own
+    heart = points.heart()
+    side = heart[0] if heart else points.busiest()
+    if side is None:
+        return own
+    together = itertools.chain([heart[1]] if heart else [], points.on_side(side))
+    log.info("Heroes and siege go on the %s side, with the troops", side)
+    return {c: own.get(c, together) for c in singles}
 
 
 HERO_BEAT = 0.6  # human-like: about this long between the last troops and the first hero
@@ -1932,6 +2089,9 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     elif loot_pick:
         sides = loot_pick.sides
         troop_edges = {**edges, **loot_pick.stretches}
+    elif acfg.pair_sides and (pair := plan.opposite_pair(edges, game.deploy_origins or {}, acfg.sides)):
+        sides = pair
+        log.info("Opposite sides: the army goes in from the %s and %s sides", *pair)
     elif game.uses("few_sides"):
         # (Only sides that have points: one with none would leave nowhere to go.)
         sides = human.fewer_sides(game.rng, [s for s in acfg.sides if edges.get(s)]) or acfg.sides
@@ -1951,8 +2111,14 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                                          game.rng, game.size[0])
     if walking:
         log.info("%s walk from the %s side; the army follows her in", hero_walk.NAMES[acfg.hero_walk], sides[0])
-    ends = (funnel_ends(edges, sides, plan.push_spot(troop_edges, center, sides, 0.0), game.size[0])
-            if quakes_first and acfg.funnel != "off" else None)  # (where the funnel opens the way in)
+    heroes_lead = quakes_first and acfg.push_lead == "heroes"
+    ends = (funnel_ends(edges, sides, plan.push_spot(troop_edges, center, sides, 0.0), game.size[0],
+                        HERO_LEAD_REACH if heroes_lead else FUNNEL_REACH)
+            if quakes_first and (acfg.funnel != "off" or heroes_lead) else None)  # (where the funnel opens the way in)
+    if heroes_lead:  # the troops all go through the middle of the opening
+        middle_in = plan.push_spot(troop_edges, center, sides, 0.0)
+        troop_edges = {**troop_edges, **{s: tight_front(troop_edges[s], middle_in, game.size[0])
+                                         for s in sides if troop_edges.get(s)}}
     spare = [s for s in acfg.sides if s not in sides]  # brought in if the ones picked are refused
     edge_points = cycle_points(troop_edges, sides, game.rng, _rhythm(cfg), spare)
     fixed_points = cycle_points(fixed_lines(game.size[0], cfg), sides, game.rng, _rhythm(cfg), spare)
@@ -2045,7 +2211,33 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                    or (c.kind in ("single", "siege") and not _out_already(game.screen, c))]
         spells = spells_to_cast(game, [c for c in cards if c.kind == "spell"], cfg)
         quakes = quake_cards(game, spells) if acfg.spells in ("earthquake", "all") else []
+        # Totems go straight after the first troops, round where they go in, to tank for them
+        # (league: with the other spells after the squad, as before).
+        totems = [] if league else totem_cards(game, spells)
+        spells = [c for c in spells if c not in totems]
 
+        def cast_totems() -> None:
+            nonlocal totems
+            for card in totems:
+                log.info("Totem Spell: card at x=%d round the base, straight after the first troops", card.left)
+                cast_round_rim(game, card, edges, center, counts.get(card), cfg)
+            totems = []
+
+        if page == 0 and not league:
+            set_warden_mode(game, cfg, cards, singles)
+
+        led_first: list[Card] = []
+        if quakes_first and quakes and page == 0 and acfg.push_lead == "heroes" and singles:
+            # The heroes and siege first, where the troops go in: they clear the outside of the
+            # way, then the Earthquakes open its walls, then the troops follow.
+            log.info("Heroes first, either side of the way in; the Earthquakes after them")
+            led_first = (open_funnel(game, cfg, ends, troops, singles, counts, edge_points, how="heroes",
+                                     wait=HERO_LEAD_WAIT) if ends
+                         else place_singles(game, singles, edge_points, cfg, fixed_points))
+            if led_first:
+                led_at = game.clock()
+                if not ends:
+                    _wait(game, cfg, acfg.star_ground_lead, SETTLE)
         if quakes_first and quakes and page == 0:
             # Before anyone goes down: the walls are open when the troops get there.
             for card in quakes:
@@ -2073,8 +2265,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                 singles_seen += 1
                 placed_total += went.fired  # (one still to fire is counted with the others, in ``here``)
 
-        here: list[Card] = []
-        if ends and page == 0:
+        here: list[Card] = list(led_first)
+        if ends and page == 0 and not here:
             here = open_funnel(game, cfg, ends, troops, singles, counts, edge_points)
             if here:
                 led_at = game.clock()
@@ -2103,6 +2295,13 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                     else:
                         game.later_spells.append(LaterSpell(card, role, game.clock() + roles.LATER[role], at,
                                                             counts.get(card), edges, center))
+                elif role == roles.PUSH and acfg.rage_ahead and (focus or quakes_first) and not scrolls:
+                    # (timed from when the troops went down: the Warden and the abilities take a while)
+                    for due, at in rage_plan(counts.get(card), troops_at or game.clock(), troop_edges, center,
+                                             sides):
+                        game.later_spells.append(LaterSpell(card, role, due, at, 1, edges, center, one=True))
+                    log.info("Rage: %d one at a time ahead of the troops, from %.0f s", counts.get(card) or 3,
+                             RAGE_FIRST)
                 elif role == roles.PUSH and not focus:
                     cast_round_rim(game, card, edges, center, counts.get(card), cfg)  # where the troops are
                 elif acfg.spell_placement == "together":
@@ -2120,6 +2319,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         # count, or one batch when unreadable); the last wave empties them.
         remaining = dict(counts)
         unfinished: list[Card] = []
+        troops_at = None  # when the troops went down (the last wave)
         for wave in range(waves):
             if waves > 1:
                 log.info("Wave %d of %d", wave + 1, waves)
@@ -2135,6 +2335,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                         unfinished.append(card)
                     if league and card is troops[0]:
                         cast_spells()
+                    if card is troops[0]:
+                        cast_totems()
                     continue
                 left = remaining.get(card)
                 share = (human.share(game.rng, left, waves - wave, _rhythm(cfg)) if left else
@@ -2144,6 +2346,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                     remaining[card] = left - share
             if not last:
                 _wait(game, cfg, acfg.wave_delay)
+        troops_at = game.clock()
+        cast_totems()  # (no troops on this screen: still with the army)
 
         if league:
             # The squad, its Totems, the other troops, then the heroes (4x once all is down).
@@ -2151,6 +2355,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             spells = []
         rest = [c for c in singles if c not in here]
         own = warden_points(game, rest, edge_points)
+        if acfg.hero_side == "troops":
+            own = troop_side_points(rest, edge_points, own)
         here += place_singles(game, rest, edge_points, cfg, fixed_points, own, quick=league)
         for card in unfinished:
             # Troops a card still holds: another go, now the others are down.
