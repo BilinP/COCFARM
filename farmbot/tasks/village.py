@@ -6,7 +6,7 @@ import logging
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 import cv2
 import numpy as np
@@ -20,6 +20,9 @@ from farmbot.tasks.build_list import (LIST_BOTTOM_FROM_BOTTOM, LIST_PAGE, LIST_S
                                       asks_for_gems, free_builders, green_confirm, list_still, open_tab, set_filter,
                                       shows_gems)
 from farmbot.tasks.search import Loot
+
+if TYPE_CHECKING:
+    from farmbot.vision import Match, TemplateLibrary
 
 log = logging.getLogger(__name__)
 
@@ -81,7 +84,7 @@ TREASURY_CONFIRM_TIMEOUT = 3  # for "Collect Resources?"
 TREASURY_SETTLE = 1.5  # after its Okay
 
 
-def chest_room(game: Game, refresh: bool = False):
+def chest_room(game: Game, refresh: bool = False) -> tuple[Match, bool] | None:
     """The chest room's window picture (the chest is under it), its Skip
     button or the "Tap!" over its chest, whichever shows: ``(match,
     is_window)``, or ``None``. Skip and "Tap!" are the same in every room,
@@ -495,7 +498,7 @@ def _walls_in_view(game: Game) -> list:
     return before
 
 
-def find_wall_entry(game: Game):
+def find_wall_entry(game: Game) -> Match | None:
     """Scroll the Buildings & Heroes list to the walls and return the row to
     tap: the block's last wall, the cheapest. ``None`` if there are no walls
     or the block's end couldn't be brought into view."""
@@ -536,7 +539,7 @@ def find_wall_entry(game: Game):
     return None
 
 
-def first_wall(game: Game):
+def first_wall(game: Game) -> Match | None:
     """In a sorted list, scroll down to the first "Wall x N" row and return
     it once its whole row shows; ``None`` if the list ends without one."""
     w, h = game.size
@@ -560,7 +563,7 @@ def _price_rect(entry) -> Rect:
     return Rect(entry.x + round(PRICE_X * h), entry.y + round(PRICE_Y * h), round(PRICE_W * h), round(PRICE_H * h))
 
 
-def wall_price(game: Game, entry) -> int | None:
+def wall_price(game: Game, entry: Match) -> int | None:
     """The price on a "Wall x N" row of the list (right of it, a little lower),
     white or red (the game's red: short of one resource; the builder base's
     walls take either, so the other may pay)."""
@@ -583,7 +586,7 @@ def _red_digits(box: np.ndarray) -> np.ndarray:
 RED_PRICE_SHARE = 0.05  # of the price's box in red digits: more than there is to pay with
 
 
-def price_is_red(game: Game, entry) -> bool:
+def price_is_red(game: Game, entry: Match) -> bool:
     """True if the row's price shows in the game's red: there isn't enough
     to pay it (the digits are white when there is)."""
     r = _price_rect(entry)
@@ -840,7 +843,7 @@ def _wait_for_any(game: Game, names: str | tuple[str, ...], timeout: float):
         game.wait(ANY_POLL, exact=True)
 
 
-def select_wall(game: Game, entry, button: str | tuple[str, ...] = T.UPGRADE) -> bool:
+def select_wall(game: Game, entry: Match, button: str | tuple[str, ...] = T.UPGRADE) -> bool:
     """Tap a "Wall x N" row: the game selects one of those walls, its
     Upgrade button (``button``, or any of several looks) under it. A tap the
     list took as the end of a glide shows no button: the row is tapped once more."""
@@ -999,7 +1002,7 @@ def _white_letters(image: np.ndarray) -> np.ndarray:
     return ((hsv[:, :, 2] > 190) & (hsv[:, :, 1] < 70)).astype(np.float32)
 
 
-def castle_labels(screen: np.ndarray, library) -> list[tuple[float, float, int]]:
+def castle_labels(screen: np.ndarray, library: TemplateLibrary) -> list[tuple[float, float, int]]:
     """Each "Full!" or "Request" label on ``screen`` (``buttons/castle_label``
     pictures), as (x, y, height) of its middle: "Request" first (only the
     castle shows it; "Full!" shows over full storages too), then best match

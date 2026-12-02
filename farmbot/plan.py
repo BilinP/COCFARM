@@ -18,8 +18,16 @@ from __future__ import annotations
 import logging
 
 import math
+from typing import TYPE_CHECKING, Callable
 
 from farmbot.geometry import Point
+
+if TYPE_CHECKING:
+    import random
+    
+    import numpy as np
+    
+    from farmbot.armybar import Card
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +50,7 @@ def opposite_pair(edges: dict[str, list[Point]], origins: dict[str, str], sides:
 
 
 def focus_sides(edges: dict[str, list[Point]], origins: dict[str, str], sides: list[str], how: str,
-                rng=None, toward: list[Point] | None = None) -> list[str] | None:
+                rng: random.Random | None = None, toward: list[Point] | None = None) -> list[str] | None:
     """The side(s) to push in from, or None to spread round the base as
     usual (``how`` "spread", or no side found on the base itself).
 
@@ -111,7 +119,8 @@ def nearest_point(edges: dict[str, list[Point]], side: str, place: Point) -> Poi
     return min(edges[side], key=lambda p: math.dist(place, p))
 
 
-def army_kind(screen, troops: list, air: list, ground: list, same) -> str | None:
+def army_kind(screen: np.ndarray, troops: list, air: list, ground: list,
+              same: Callable[[np.ndarray, Card, str], bool]) -> str | None:
     """"air" or "ground": what most of the ``troops`` cards are, by the
     ``air`` and ``ground`` card pictures (``same(screen, card, picture)``
     tells a card by a picture); None if no card is known or it's even."""

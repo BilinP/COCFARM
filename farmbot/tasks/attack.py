@@ -8,7 +8,7 @@ import math
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import TYPE_CHECKING, Callable, Iterator
 
 import cv2
 import numpy as np
@@ -20,6 +20,13 @@ from farmbot.game import VIEW_STILL, Game, T, view_change
 from farmbot.geometry import STANDARD_WIDTH, Point, Rect, middle, points_along, scaled
 from farmbot.tasks.search import Loot, loot_value, read_loot
 from farmbot.tasks.village import open_event_chests, pick_reward
+
+if TYPE_CHECKING:
+    import random
+    
+    from farmbot.config import AttackConfig
+    from farmbot.text import Font
+    from farmbot.townhall import Village
 
 log = logging.getLogger(__name__)
 
@@ -197,7 +204,7 @@ def league_settings(cfg: Config) -> Config:
     return replace(cfg, attack=fast)
 
 
-def damage_font(game: Game):
+def damage_font(game: Game) -> Font | None:
     """The Overall Damage's digits, or None without them."""
     try:
         return game.vision.font(DAMAGE_FONT)
@@ -224,7 +231,8 @@ SHADED_SIDE_MAX = 0.35
 PLAIN_SIDE_MAX = 0.1
 
 
-def on_open_ground(screen, points: list[Point], cfg: Config, blocked=None, rims: bool = False) -> list[Point]:
+def on_open_ground(screen: np.ndarray, points: list[Point], cfg: Config, blocked: np.ndarray | None = None,
+                   rims: bool = False) -> list[Point]:
     """Red-line points that sit on open ground. The real boundary runs over
     grass; wall edges that look like it (golden walls do) sit among
     buildings, so a side whose points are mostly cluttered is dropped.
@@ -451,7 +459,7 @@ SIDE_REFUSALS = 2  # batches in a row a side's points go nowhere before it's dro
 SKIP_POINT = 0.2  # human-like: chance a point along a side is passed over
 
 
-def cycle_points(edges: dict[str, list[Point]], sides: list[str], rng=None,
+def cycle_points(edges: dict[str, list[Point]], sides: list[str], rng: random.Random | None = None,
                  human_like: bool = False, spare: list[str] | tuple[str, ...] = ()) -> DeployPoints:
     """Deploy points round ``sides`` in turn (:class:`DeployPoints`)."""
     return DeployPoints(edges, sides, rng, human_like, spare)
@@ -484,7 +492,8 @@ def _ring(edges: dict[str, list[Point]], center: Point | None):
     return (cx, cy), toward, min(rx, ry)
 
 
-def spell_points(edges: dict[str, list[Point]], center: Point | None, reach: float, rng=None) -> Iterator[Point]:
+def spell_points(edges: dict[str, list[Point]], center: Point | None, reach: float,
+                 rng: random.Random | None = None) -> Iterator[Point]:
     """Spread spells: points ``reach`` of the way from the centre to the
     deploy ring, evenly round the centre (each one a golden angle on from
     the last, from a random start), a little in or out at random. However
@@ -505,7 +514,7 @@ SPOT_MOVE = 0.5  # a random spot is at least this share of SPOT_REACH from the l
 SPOT_TRIES = 30
 
 
-def spell_spot(edges: dict[str, list[Point]], center: Point | None, how: str, rng,
+def spell_spot(edges: dict[str, list[Point]], center: Point | None, how: str, rng: random.Random,
                last: Point | None = None) -> Point:
     """The one spot for spells cast together: the middle of the base, or a
     random spot within its middle half, a new one each battle (well away
@@ -524,7 +533,8 @@ def spell_spot(edges: dict[str, list[Point]], center: Point | None, how: str, rn
     return spot
 
 
-def spell_aim(edges: dict[str, list[Point]], center: Point | None, focus: list[str] | None, acfg, rng,
+def spell_aim(edges: dict[str, list[Point]], center: Point | None, focus: list[str] | None,
+              acfg: AttackConfig, rng: random.Random,
               last: Point | None = None) -> Point:
     """The spells' one spot this battle. Fought for stars, they follow the
     push (``focus``: its sides): its spot, or with "random" somewhere
@@ -595,7 +605,8 @@ def quake_cards(game: Game, spells: list[Card]) -> list[Card]:
 QUAKE_SPOTS = 5  # Earthquake spots at most: a card whose count isn't read stops there
 
 
-def quake_spots(first: Point, edges: dict[str, list[Point]], center: Point | None, rng) -> Iterator[Point]:
+def quake_spots(first: Point, edges: dict[str, list[Point]], center: Point | None,
+                rng: random.Random) -> Iterator[Point]:
     """Where Earthquakes go, a few at a time: the spells' spot first, then
     new random spots in the middle half, each well away from the last."""
     spot = first
@@ -707,7 +718,8 @@ def path_spots(edges: dict[str, list[Point]], center: Point | None, sides: list[
 
 
 def quake_front(edges: dict[str, list[Point]], troop_edges: dict[str, list[Point]], center: Point | None,
-                sides: list[str], push: list[str] | None, origins: dict[str, str], rng, width: int
+                sides: list[str], push: list[str] | None, origins: dict[str, str],
+                rng: random.Random, width: int
                 ) -> tuple[list[str], dict[str, list[Point]]]:
     """Where the troops go in behind the Earthquakes: the push's sides when
     fought for stars, else one side (the widest found on the base itself; the
@@ -770,7 +782,7 @@ WARDEN_PICK_LIKENESS = 0.78  # (30 Nov: each icon 1.00 on its own Warden, 0.72 a
 WARDEN_PICK_UP = 0.4  # the picker opens above the troop bar: within this share of the screen's height over it
 
 
-def warden_pick(game: Game, screen, card: Card, want: str) -> Point | None:
+def warden_pick(game: Game, screen: np.ndarray, card: Card, want: str) -> Point | None:
     """Where the picker opened over the Warden's card shows the Warden who
     walks ("ground", a boot on him) or flies ("air", a cloud): the middle of
     the best match of that icon, or None if it isn't there. The match must
@@ -944,7 +956,7 @@ RIM_PACE = (0.06, 0.14)  # s between one pair and the next, at random
 RIM_GAP = 0.04  # s between the two fingers of a pair
 
 
-def rim_points(edges: dict[str, list[Point]], center: Point | None, count: int, rng=None,
+def rim_points(edges: dict[str, list[Point]], center: Point | None, count: int, rng: random.Random | None = None,
                reach: float = RIM_REACH) -> list[Point]:
     """``count`` spots evenly round the base's outer part (not its middle),
     from a random start, a little in or out and round at random."""
@@ -2023,7 +2035,7 @@ def mend_slid_pinch(game: Game) -> bool:
 
 
 def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, int] | None = None,
-           for_stars: bool = False, war_map: bool = False, village=None) -> float | None:
+           for_stars: bool = False, war_map: bool = False, village: Village | None = None) -> float | None:
     """Attack the base on screen; ``target`` is its loot as scouted, and
     ``room`` what the storages still hold (the battle ends once that's taken).
     Returns the share of it taken, when the loot could be read.
