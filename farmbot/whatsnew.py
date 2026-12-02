@@ -18,6 +18,79 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.10.0": [
+        ("New", "AI help on your own PC",
+         "With Ollama installed, an AI on this PC (no cloud, no key) explains the errors in your log, changes "
+         "settings from a sentence (you approve each change first) and suggests a next step between rounds."),
+        ("New", "Dashboard in your browser",
+         "See how your farms are doing in a browser, on this PC only or on your network with a token. It only "
+         "shows, it changes nothing."),
+        ("New", "Troops and spells by their role",
+         "Each card in your army is played for what it does, from its picture: tanks first, then the damage, "
+         "with healers and spells where they help."),
+        ("New", "Saved attack setups", "Save how you attack and switch between setups and strategies."),
+        ("New", "Town Hall plans and upgrade advice",
+         "Plans for your Town Hall level, advice on what to upgrade next, and a score for each base."),
+        ("New", "More ways to be told",
+         "Alerts through Telegram or Windows notifications, and a message when an upgrade is done."),
+        ("New", "Stop targets and a donations-only mode",
+         "Stop once you reach a target, or only donate. Minimums go down by themselves when searching drags on, "
+         "and your settings are backed up."),
+        ("Fixed", "No troops dropped on the screen's edge",
+         "Points next to the edge of the screen are skipped, so no troops go to the very top."),
+        ("Fixed", "Private details kept out of logs",
+         "Your webhook, Telegram bot token and chat id no longer show in logs you share."),
+    ],
+    "1.9.9": [
+        ("New", "The COCFARM Discord server",
+         "A click away at the bottom of the side bar, and in the README."),
+        ("New", "Limit on farms open at once",
+         "Choose how many emulator farms run at the same time, counting BlueStacks, LDPlayer and MuMu together. "
+         "Farms past the limit wait their turn. Off by default."),
+        ("New", "Clan Castle troops without a siege machine",
+         "Your Clan Castle reinforcements are deployed even when the army has no siege machine."),
+        ("Fixed", "Builder battles without a hero",
+         "The counted troops go down, and the battle stops if a troop count can't be read."),
+        ("Fixed", "No white strip while resizing", "The window keeps its own colour while you resize it."),
+    ],
+    "1.9.8": [
+        ("New", "Clan Games (beta)",
+         "Off by default. Picks the challenge with the quickest points it can do (stars, loot, buildings, Builder "
+         "Base or a unit in your army), plays it in normal rounds and picks the rewards. Play up to 4,000 or "
+         "10,000, and trade in challenges it can't do or that are stuck."),
+        ("New", "Emulator display checked at connect",
+         "An unusual screen size or density is reset and the game restarted, so the bot sees what it expects."),
+        ("Fixed", "Upgrade Confirm at other zoom sizes", ""),
+        ("Fixed", "Emulator settings that don't stick",
+         "MuMu, LDPlayer and BlueStacks settings are read back, tried again once, then warned about."),
+    ],
+    "1.9.7": [
+        ("New", "Town Hall 19",
+         "Its new buildings, troops, spells, pets and Clan Castle level."),
+        ("New", "Empty the Clan Castle before a request",
+         "Off by default: the castle is emptied and troops requested in one trip, without opening clan chat."),
+        ("Improved", "Why a request didn't go out",
+         "The log says whether the request button was free or on cooldown."),
+    ],
+    "1.9.6": [
+        ("Improved", "Quicker, steadier Builder Base rounds",
+         "Upgrades, walls and battles go on from the second base without trips back, the attack cooldown is "
+         "waited out, and a search that runs too long is cancelled."),
+        ("New", "Full Elixir Cart collected",
+         "Collected at once, and left while the elixir storage is full."),
+        ("Fixed", "Builder Base walls at the list's end", "Thanks to Leviaria."),
+        ("Fixed", "Build list taps and swipes",
+         "A row half under the list's title is brought into view first, and the village isn't dragged when the "
+         "list closes."),
+        ("Fixed", "A boat home that didn't sail", "It's tapped again."),
+        ("Fixed", "Zooming out on a zoomed-in village",
+         "A pinch the game ignored was taken as zoomed out, so the village could stay zoomed in."),
+        ("Improved", "Donations",
+         "Greyed-out cards aren't lost, a request that names its units gets them first, and siege machines and "
+         "main troops further along the list are reached."),
+        ("Improved", "Royal Champion walk",
+         "Her Invisibility Spells lead the way and follow her better."),
+    ],
     "1.9.5": [
         ("New", "League bonus farming",
          "Turn it on under Attacking → Ending the battle: every base is attacked, the whole army goes down at once "

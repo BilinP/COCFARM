@@ -36,6 +36,18 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -e . pyinstaller
+      - name: Pick the release version
+        id: release
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          elif [[ -n "${{ github.event.inputs.version }}" ]]; then
+            echo "tag=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: A release needs its What's new notes
+        if: steps.release.outputs.tag != ''
+        run: python packaging/check_whatsnew.py ${{ steps.release.outputs.tag }}
       - run: python packaging/build.py
       - name: Self-test the built exe
         shell: pwsh
@@ -50,15 +62,6 @@ jobs:
           path: dist/COCFARM/
           retention-days: 30
 
-      - name: Pick the release version
-        id: release
-        shell: bash
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          elif [[ -n "${{ github.event.inputs.version }}" ]]; then
-            echo "tag=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
-          fi
       - name: Publish the GitHub Release
         if: steps.release.outputs.tag != ''
         uses: softprops/action-gh-release@v3
