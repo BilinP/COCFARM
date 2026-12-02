@@ -41,6 +41,45 @@ CHEST_MIDDLE = (0.5, 0.49)  # where a chest sits in a room without the window, i
 SKIP_AREA = (0.75, 0.70)  # the chest room's Skip is right of and below these shares of the screen
 TAP_AREA = (0.3, 0.1, 0.4, 0.4)  # where "Tap!" over a chest may be: left, top, width, height (shares)
 
+# Waits, in seconds (timeouts: how long a button may take to show).
+CHEST_POLL = 0.5  # between looks for a chest or the village back
+CHEST_CONTINUE_WAIT = 1.5  # for Continue once a chest's taps are done
+CHEST_SKIP_SETTLE = 1.5  # after Skip on a chest that didn't open with taps
+CHEST_SKIP_CONTINUE = 10  # for Continue after that Skip
+REWARD_POLL = 0.3  # between looks for the next reward
+REWARD_PICK_SETTLE = 1.5  # after picking a reward card
+OBSTRUCTED_SETTLE = 1.0  # after the obstructed-layout window's Attack
+RATE_DIALOG_SETTLE = 1  # after Never on Google Play's rating dialog
+AD_CLOSE_SETTLE = 1.5  # after an ad's X
+POPUP_SETTLE = 1.5  # after each popup button pressed
+STAR_CHEST_POLL = 0.5  # between looks for the Star Bonus's chest
+SURRENDER_OK_TIMEOUT = 4
+RETURN_HOME_TIMEOUT = 10
+RETURN_HOME_SETTLE = 3  # after Return Home, for the village to load
+COLLECT_SETTLE = 0.8  # after a tap on a collector's bubble
+WALL_VIEW_POLL = 0.4  # between looks at the walls (and ~0.2 s for the screenshot)
+COUNTERS_SETTLE = 1.5  # the resource counters run down to what's left
+WALL_LIST_OPEN = 4  # for the Build list to open, to find walls
+WALL_LIST_SETTLE = 1.2  # the Build list open, before reading it
+WALL_BUTTONS_FADE = 0.6  # the buttons fade in
+WALL_WINDOW_SETTLE = 1.5  # after the wall upgrade window opens
+ANY_POLL = 0.5  # between looks, waiting for any of several buttons
+WALL_BUTTON_TIMEOUT = 4  # for the Upgrade button under a tapped wall
+UPGRADE_MORE_TIMEOUT = 3
+ADD_WALL_TIMEOUT = 4  # for the Add Wall buttons after Upgrade More
+ADD_WALL_SETTLE = 0.4  # the Add Wall buttons shown, before the first tap
+ADD_WALL_TAP_GAP = 0.4  # after each +1 or +10
+CONFIRM_POLL = 0.5  # between looks for the walls' confirm button
+CLOSE_SETTLE = 0.8  # after each Close, before looking for another window
+GRAVESTONE_FADE = 3  # gravestones fade out
+CART_COLLECT_TIMEOUT = 3  # for the loot cart's Collect
+CART_SETTLE = 1.5  # after collecting the loot cart
+CASTLE_LOOK_GAP = 1  # between looks for the Clan Castle (a troop walking past can cover it)
+TREASURY_TIMEOUT = 2  # for the Treasury button after a tap near the castle
+TREASURY_OPEN = 4  # for the Treasury window
+TREASURY_CONFIRM_TIMEOUT = 3  # for "Collect Resources?"
+TREASURY_SETTLE = 1.5  # after its Okay
+
 
 def chest_room(game: Game, refresh: bool = False):
     """The chest room's window picture (the chest is under it), its Skip
@@ -88,7 +127,7 @@ def open_event_chests(game: Game, limit: int = 3) -> int:
                 # The village back: a chest comes before it, never after it.
                 if game.clock() >= deadline or game.find(T.BATTLE):
                     break
-                game.wait(0.5)
+                game.wait(CHEST_POLL)
         if found is None:
             break
         room, is_window = found
@@ -103,13 +142,13 @@ def open_event_chests(game: Game, limit: int = 3) -> int:
             game.refresh()
             if game.find(T.CONTINUE):
                 break
-        if not game.find(T.CONTINUE) and not game.wait_for(T.CONTINUE, timeout=1.5):
+        if not game.find(T.CONTINUE) and not game.wait_for(T.CONTINUE, timeout=CHEST_CONTINUE_WAIT):
             skip = chest_room(game, refresh=True)
             if skip is not None and skip[0].name.startswith(T.CHEST_SKIP):
                 log.info("The chest didn't open with taps: pressing Skip")
                 game.tap(skip[0].x, skip[0].y)
-                game.wait(1.5)
-        if not game.click_when_visible(T.CONTINUE, timeout=10):
+                game.wait(CHEST_SKIP_SETTLE)
+        if not game.click_when_visible(T.CONTINUE, timeout=CHEST_SKIP_CONTINUE):
             log.info("No Continue button after the chest")
         opened += 1
         # A chest can hold several rewards, each with its own Continue; done
@@ -125,7 +164,7 @@ def _after_chest(game: Game) -> bool:
     for _ in range(CHEST_MAX_REWARDS):
         deadline = game.clock() + CHEST_AFTER
         while True:
-            game.wait(0.3, exact=True)
+            game.wait(REWARD_POLL, exact=True)
             game.refresh()
             if game.find(T.BATTLE):
                 return False
@@ -209,7 +248,7 @@ def pick_reward(game: Game) -> bool:
     log.info("Picking the rightmost reward (of %s) at x=%d", len(cards) or "?", x)
     _keep_reward_screen(game.screen)
     game.tap(x, y, jitter=10)
-    game.wait(1.5)
+    game.wait(REWARD_PICK_SETTLE)
     game.refresh()
     return True
 
@@ -224,7 +263,7 @@ def attack_despite_obstructed_layout(game: Game) -> bool:
     if not game.click(T.OBSTRUCTED_ATTACK):
         log.warning("The obstructed-layout window's Attack button wasn't found")
         return False
-    game.wait(1.0)
+    game.wait(OBSTRUCTED_SETTLE)
     return True
 
 
@@ -252,7 +291,7 @@ def close_rate_dialog(game: Game) -> bool:
     if not game.click(T.RATE_NEVER):
         return False
     log.info("Closed Google Play's \"Rate Clash of Clans\" dialog (Never)")
-    game.wait(1)
+    game.wait(RATE_DIALOG_SETTLE)
     return True
 
 
@@ -270,7 +309,7 @@ def close_ad(game: Game) -> bool:
         return False
     log.info("Closing an ad with its X (never its Okay, which opens the ad)")
     game.tap(badge.x + round(AD_CLOSE_RIGHT * badge.w), badge.y)
-    game.wait(1.5)
+    game.wait(AD_CLOSE_SETTLE)
     return True
 
 
@@ -303,7 +342,7 @@ def clear_popups(game: Game, rounds: int = 5) -> int:
             break
         log.info("Dismissed popup via %s", hit)
         pressed += 1
-        game.wait(1.5)
+        game.wait(POPUP_SETTLE)
         if hit == T.STAR_BONUS_CLAIM:
             _await_star_chest(game)
     return pressed
@@ -319,7 +358,7 @@ def _await_star_chest(game: Game) -> None:
     left over the Battle button."""
     deadline = game.clock() + STAR_CHEST_WAIT
     while not in_chest_room(game, refresh=True) and game.clock() < deadline:
-        game.wait(0.5, exact=True)
+        game.wait(STAR_CHEST_POLL, exact=True)
 
 
 def leave_battle(game: Game) -> bool:
@@ -332,10 +371,10 @@ def leave_battle(game: Game) -> bool:
     game.click(T.END_BATTLE)
     # Scouting goes straight home; a started battle asks first, then shows results.
     if game.has(T.SURRENDER_OK):
-        game.click_when_visible(T.SURRENDER_OK, timeout=4)
+        game.click_when_visible(T.SURRENDER_OK, timeout=SURRENDER_OK_TIMEOUT)
     if game.has(T.RETURN_HOME):
-        game.click_when_visible(T.RETURN_HOME, timeout=10)
-    game.wait(3)
+        game.click_when_visible(T.RETURN_HOME, timeout=RETURN_HOME_TIMEOUT)
+    game.wait(RETURN_HOME_SETTLE)
     return True
 
 
@@ -373,7 +412,7 @@ def collect_resources(game: Game, kinds: tuple[str, ...] = ("gold", "elixir", "d
             # The one nearest the middle (any one collects them all).
             best = min(seen, key=lambda b: abs(b.x - w / 2) + abs(b.y - h / 2))
             game.tap(best.x, best.y)
-            game.wait(0.8)
+            game.wait(COLLECT_SETTLE)
             collected.append(kind)
             continue
         name = COLLECTOR_PICTURES.get(kind)
@@ -385,7 +424,7 @@ def collect_resources(game: Game, kinds: tuple[str, ...] = ("gold", "elixir", "d
             continue
         bubble = min(found, key=lambda m: abs(m.x - w / 2) + abs(m.y - h / 2))
         game.tap_match(bubble)
-        game.wait(0.8)
+        game.wait(COLLECT_SETTLE)
         collected.append(kind)
     if collected:
         log.info("Collected %s", ", ".join(collected))
@@ -446,7 +485,7 @@ def _walls_in_view(game: Game) -> list:
     game.refresh()
     before = sorted(game.find_all(T.WALL_SUGGESTION), key=lambda m: m.y)
     for _ in range(5):
-        game.wait(0.4)  # (and ~0.2 s for the screenshot)
+        game.wait(WALL_VIEW_POLL)
         game.refresh()
         walls = sorted(game.find_all(T.WALL_SUGGESTION), key=lambda m: m.y)
         if [m.y // 4 for m in walls] == [m.y // 4 for m in before]:
@@ -652,7 +691,7 @@ def upgrade_walls(game: Game, cfg: WallsConfig, read_resources: Callable[..., Lo
             game.zoom_out()
     if not upgraded:
         return 0
-    game.wait(1.5)  # the resource counters run down to what's left
+    game.wait(COUNTERS_SETTLE)
     return walls_done(start, read_resources(), upgraded)
 
 
@@ -709,10 +748,10 @@ def _upgrade_walls(game: Game, cfg: WallsConfig, loot: Loot, budget: list[str], 
     if not in_list:
         close_all_windows(game)
         game.refresh()
-        if not game.click(T.BUILD) or not game.wait_for(T.CLOSE, timeout=4):
+        if not game.click(T.BUILD) or not game.wait_for(T.CLOSE, timeout=WALL_LIST_OPEN):
             log.info("Walls: the Build list didn't open")
             return 0, None, loot, False
-        game.wait(1.2)
+        game.wait(WALL_LIST_SETTLE)
     # Sorted Cost Min, the first wall down the list is the cheapest; without
     # the filter's pictures, it's the last of the walls where the game lists
     # them by itself. A list still open is still sorted.
@@ -739,7 +778,7 @@ def _upgrade_walls(game: Game, cfg: WallsConfig, loot: Loot, budget: list[str], 
         log.info("Walls: no Upgrade button under the wall (%.2f alike)", game.likeness(T.UPGRADE))
         _keep_screen(WALL_SCREENS, game.screen)
         return 0, None, loot, False
-    game.wait(0.6)  # the buttons fade in
+    game.wait(WALL_BUTTONS_FADE)
     game.refresh()
     buttons ={cost_kind(game.screen, m.x, m.y, _icon_offset(m)): m for m in game.find_all(T.UPGRADE)}
     takes = {k for k in buttons if k in ("gold", "elixir")}
@@ -780,7 +819,7 @@ def _upgrade_walls(game: Game, cfg: WallsConfig, loot: Loot, budget: list[str], 
         log.info("Walls: the upgrade window didn't open (Confirm %.2f, Okay %.2f alike)",
                  game.likeness(T.UPGRADE_CONFIRM), game.likeness(T.OKAY))
         return 0, None, loot, False
-    game.wait(1.5)
+    game.wait(WALL_WINDOW_SETTLE)
     # Buildings & Heroes stays open, for the other resource's walls.
     left = getattr(loot, kind) - count * price if price else getattr(loot, kind)
     return count, price, replace(loot, **{kind: left}), True
@@ -797,7 +836,7 @@ def _wait_for_any(game: Game, names: str | tuple[str, ...], timeout: float):
         match = next((m for n in names if (m := game.find(n)) is not None), None)
         if match is not None or game.clock() >= deadline:
             return match
-        game.wait(0.5, exact=True)
+        game.wait(ANY_POLL, exact=True)
 
 
 def select_wall(game: Game, entry, button: str | tuple[str, ...] = T.UPGRADE) -> bool:
@@ -805,7 +844,7 @@ def select_wall(game: Game, entry, button: str | tuple[str, ...] = T.UPGRADE) ->
     Upgrade button (``button``, or any of several looks) under it. A tap the
     list took as the end of a glide shows no button: the row is tapped once more."""
     game.tap_match(entry)
-    if _wait_for_any(game, button, timeout=4):
+    if _wait_for_any(game, button, timeout=WALL_BUTTON_TIMEOUT):
         return True
     rows = game.find_all(T.WALL_SUGGESTION)
     row = min(rows, key=lambda m: abs(m.y - entry.y), default=None)
@@ -813,7 +852,7 @@ def select_wall(game: Game, entry, button: str | tuple[str, ...] = T.UPGRADE) ->
         return False  # the list closed (or moved): not some other row
     log.info("Walls: the list stayed open; tapping the wall again")
     game.tap_match(row)
-    return _wait_for_any(game, button, timeout=4) is not None
+    return _wait_for_any(game, button, timeout=WALL_BUTTON_TIMEOUT) is not None
 
 
 def select_more(game: Game, count: int) -> int:
@@ -821,14 +860,14 @@ def select_more(game: Game, count: int) -> int:
     Wall +10 (left; only while ten more are left) and +1 each add that
     many to the selection. Returns how many are selected (1 if the Add Wall
     buttons didn't show: Upgrade then upgrades the one selected)."""
-    if not game.click_when_visible(T.UPGRADE_MORE, timeout=3):
+    if not game.click_when_visible(T.UPGRADE_MORE, timeout=UPGRADE_MORE_TIMEOUT):
         log.info("Walls: no Upgrade More button (%.2f alike); upgrading one wall", game.likeness(T.UPGRADE_MORE))
         return 1
-    if not game.wait_for(T.ADD_WALL, timeout=4):
+    if not game.wait_for(T.ADD_WALL, timeout=ADD_WALL_TIMEOUT):
         log.info("Walls: the Add Wall buttons didn't show after Upgrade More (%.2f alike); upgrading one wall",
                  game.likeness(T.ADD_WALL))
         return 1
-    game.wait(0.4)
+    game.wait(ADD_WALL_SETTLE)
     selected = 1
     while selected < count:
         game.refresh()
@@ -842,7 +881,7 @@ def select_more(game: Game, count: int) -> int:
         game.tap_match(buttons[0] if ten else buttons[-1])
         selected += 10 if ten else 1
         log.debug("Walls: +%d (%d of %d selected)", 10 if ten else 1, selected, count)
-        game.wait(0.4)
+        game.wait(ADD_WALL_TAP_GAP)
     return selected
 
 
@@ -879,7 +918,7 @@ def _confirm_walls(game: Game, timeout: float = 4) -> bool | None:
             return True
         if game.clock() >= deadline:
             return False
-        game.wait(0.5)
+        game.wait(CONFIRM_POLL)
 
 
 def close_all_windows(game: Game) -> None:
@@ -888,7 +927,7 @@ def close_all_windows(game: Game) -> None:
         game.refresh()
         if not game.click(T.CLOSE):
             break
-        game.wait(0.8)
+        game.wait(CLOSE_SETTLE)
 
 
 def deselect(game: Game) -> None:
@@ -910,7 +949,7 @@ def clear_gravestones(game: Game) -> bool:
     if stone is None:
         return False
     game.tap_match(stone)
-    game.wait(3)  # they fade out
+    game.wait(GRAVESTONE_FADE)
     game.refresh()
     left = len(game.find_all(T.GRAVESTONE, threshold=COLLECTOR_THRESHOLD))
     if left:
@@ -932,10 +971,10 @@ def collect_loot_cart(game: Game) -> bool:
     if label is None:
         return False
     game.tap(label.x, label.y + round(CART_BELOW_LABEL * label.h))
-    if not game.click_when_visible(T.LOOT_CART_COLLECT, timeout=3):
+    if not game.click_when_visible(T.LOOT_CART_COLLECT, timeout=CART_COLLECT_TIMEOUT):
         log.info("Loot cart tapped but its Collect button didn't show")
         return False
-    game.wait(1.5)
+    game.wait(CART_SETTLE)
     log.info("Collected the loot cart")
     return True
 
@@ -991,7 +1030,7 @@ def _castle_spots(game: Game) -> list[tuple[float, float, float, tuple]]:
     library = game.vision.library
     for look in range(CASTLE_LOOKS):  # a troop or hero walking past can cover it a moment
         if look:
-            game.wait(1)
+            game.wait(CASTLE_LOOK_GAP)
         screen = game.refresh()
         spots = [(x, y, h, LABEL_TAPS) for x, y, h in castle_labels(screen, library)[:MAX_SPOTS]]
         if library.has(T.CASTLE_BADGE):
@@ -1017,7 +1056,7 @@ def collect_treasury(game: Game) -> bool:
         for x, y, unit, taps in spots:
             for dx, dy in taps:
                 game.tap(round(x + dx * unit), round(y + dy * unit))
-                if game.click_when_visible(T.TREASURY, timeout=2):
+                if game.click_when_visible(T.TREASURY, timeout=TREASURY_TIMEOUT):
                     opened = True
                     break
             if opened:
@@ -1025,7 +1064,7 @@ def collect_treasury(game: Game) -> bool:
         if not opened:
             log.info("Treasury: taps by the Clan Castle picked something else each time")
             return False
-        if not game.wait_for(T.TREASURY_TITLE, timeout=4):
+        if not game.wait_for(T.TREASURY_TITLE, timeout=TREASURY_OPEN):
             log.info("Treasury: its window didn't open")
             return False
         game.refresh()
@@ -1034,14 +1073,14 @@ def collect_treasury(game: Game) -> bool:
             return False
         # "Collect Resources? Are you sure you want to transfer all
         # resources from the Treasury to your storages?" Cancel / Okay.
-        if not game.wait_for(T.TREASURY_CONFIRM, timeout=3):
+        if not game.wait_for(T.TREASURY_CONFIRM, timeout=TREASURY_CONFIRM_TIMEOUT):
             log.info("Treasury: Collect was tapped but its \"Collect Resources?\" question didn't show; not collected")
             return False
         game.refresh()
         if not game.click(T.TREASURY_OKAY):
             log.info("Treasury: no Okay under \"Collect Resources?\"; not collected")
             return False
-        game.wait(1.5)
+        game.wait(TREASURY_SETTLE)
         game.refresh()
         if game.find(T.TREASURY_CONFIRM):
             log.info("Treasury: Okay was tapped but the question stayed; not collected")

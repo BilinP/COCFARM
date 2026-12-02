@@ -137,6 +137,8 @@ _TINTED: list[tuple[QWidget, Any, str]] = []  # every coloured widget, to recolo
 
 
 NOTICE_LONG = 60  # characters of title and text past which a bar puts the text under the title
+ACCOUNT_POLL = 0.5  # seconds between looks, from the bot's thread, at whether the window has picked the profile
+HAND_OFF_POLL = 1.0  # seconds between looks at Stop while the emulator is closed for another farm's turn
 
 
 def notice(icon: InfoBarIcon, title: str, content: str, duration: int, parent: QWidget,
@@ -4560,7 +4562,7 @@ class FarmbotWindow(FluentWindow):
         box: dict[str, str | None] = {}
         done = threading.Event()
         self.events.put(("account", (mask, box, done, picture)))
-        while not done.wait(0.5):
+        while not done.wait(ACCOUNT_POLL):
             if self.stop_event is None or self.stop_event.is_set():
                 return None
         return box.get("name")
@@ -8414,7 +8416,7 @@ class FarmbotWindow(FluentWindow):
                 if self.pause_event.is_set() and not paused:
                     say_paused()
                 paused = self.pause_event.is_set()
-                if stop_event.wait(1.0):
+                if stop_event.wait(HAND_OFF_POLL):
                     raise Stopped()
             take_turn()
             self.events.put(("status", "Connecting to the device…"))

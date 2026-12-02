@@ -380,6 +380,11 @@ SELECTED_TOP = 0.6  # a selected building's buttons show below this share of the
 PAN_LEAST = 0.04
 PAN_SURE = 0.42
 PAN_BACK_MS = 900  # the drag back: slow, so the map doesn't fling on past where it's let go
+ZOOM_SETTLE = 0.5  # after a pinch out, before looking whether the view still moves
+PAN_BACK_SETTLE = 0.6  # after each drag that undoes a pinch that slid the map
+DESELECT_LIST_OPEN = 4  # seconds for the Build list to open, to drop a selected building
+DESELECT_LIST_SETTLE = 0.5  # the Build list open, before closing it
+DESELECT_CLOSE_SETTLE = 0.8  # after each Close, before looking for another window to close
 
 
 def pinch_slid(before: np.ndarray, after: np.ndarray) -> tuple[int, int] | None:
@@ -992,7 +997,7 @@ class Game:
                 # whether the view still moves (a second costs ~1 s a battle).
                 if not (pinch() if i == 0 else _pinch_once(pinch)):
                     return False
-                self.wait(0.5)
+                self.wait(ZOOM_SETTLE)
                 after = self.refresh()
                 moved = pinch_slid(before, after)
                 if moved is not None:
@@ -1033,7 +1038,7 @@ class Game:
         # Back by as much, in two drags if it's far (one drag stops at the screen's edge).
         for part in (0.5, 0.5) if abs(dx) > w // 3 or abs(dy) > h // 3 else (1.0,):
             self.swipe(x, y, x - round(dx * part), y - round(dy * part), duration_ms=PAN_BACK_MS)
-            self.wait(0.6)
+            self.wait(PAN_BACK_SETTLE)
         self.pinch_pans = True
         self._zoomed_view = None
         self.refresh()
@@ -1103,13 +1108,13 @@ class Game:
         if not (always or self.selected()):
             return False
         self.refresh()
-        if self.click(T.BUILD) and self.wait_for(T.CLOSE, timeout=4):
-            self.wait(0.5)
+        if self.click(T.BUILD) and self.wait_for(T.CLOSE, timeout=DESELECT_LIST_OPEN):
+            self.wait(DESELECT_LIST_SETTLE)
             for _ in range(2):
                 self.refresh()
                 if not self.click(T.CLOSE):
                     break
-                self.wait(0.8)
+                self.wait(DESELECT_CLOSE_SETTLE)
         return True
 
     def swipe(self, x1: int, y1: int, x2: int, y2: int, duration_ms: int = 500) -> None:
