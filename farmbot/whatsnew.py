@@ -18,6 +18,23 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.12.0": [
+        ("New", "COCFARM in your language",
+         "The window comes in 15 languages. A new install starts in the language Windows uses; change it in "
+         "Advanced → App → Language and press Restart."),
+        ("New", "Pick your language in the welcome tour",
+         "The tour's first step lists every language, and the tour goes on in the one you pick."),
+        ("Improved", "Shorter setting descriptions",
+         "Troops go, Attack setups, upgrades and other settings explain themselves in fewer words."),
+        ("Fixed", "Troops no longer press the boost buttons",
+         "Troops dropped near End Battle could tap Boost Heroes instead, and the heroes were never placed."),
+        ("Fixed", "Spells spread round the base when one side shows",
+         "When the red line only shows on one side of the screen, Totem Spells go round the whole base instead "
+         "of bunching up."),
+        ("Fixed", "Heroes from Town Hall 4",
+         "The Barbarian King comes at Town Hall 4 with the Hero Hall, so hero settings are no longer locked "
+         "until Town Hall 7."),
+    ],
     "1.11.0": [
         ("Improved", "Heroes go in with the troops",
          "Heroes and siege machines join the troops on the side most of them went in, so more of the loot is "
