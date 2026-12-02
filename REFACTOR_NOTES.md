@@ -510,3 +510,54 @@ Nothing.
 ### Left for after the rebase, and why
 - Battle-touched files still lacking docstrings or hints: `game` (13), `tasks/attack` (14), `tasks/village` (8), `human` (8), `config` (8), `catalog` (4), `plan` (3) and `gui` (102). Editing them now would conflict with the battle work.
 - Windows-only and UI modules the Android app leaves out are not core: `cli` (12), `tour` (9), `ldplayer` (7), `bluestacks` (6), `mumu` (5), `glyphs` (4), `splash` (3), `installed` (2) and `icons` (1). `ldplayer`, `mumu` and `bluestacks` are emulator management (finding, starting and copying instances), not the `Device` interface; the device their `open_device` functions hand back is an `AdbDevice` or a `WindowDevice`, both documented.
+
+## After the rebase onto the battle work (main at b1c4a85)
+
+The branch was rebased onto main's two new commits (`29e7408` What's new check, `b1c4a85` the battle work) with no conflicts. The battle-touched files became editable for the refactor from here on.
+
+### What changed
+- **Safety net re-pinned on main's code** (`b3d4938`):
+  - The detection baseline (`tests/fixtures/_baseline.json`, local only) was recorded again from main's own pre-refactor tree (`b1c4a85`, copied out to a scratch folder), since the battle work changed detection (the loot-reading cap, roles, new card pictures). The refactor matches it on all 280 screenshots.
+  - New `tests/test_battle_logic_golden.py` and `tests/golden/battle_logic.json` (committed, synthetic inputs) pin what Phase 2 left for after the rebase: deploy-point planning in `tasks/attack` (cycle and deploy points, spell and quake spots, funnels, rims, the rage plan, role spots, batches, loot shares, league settings), `plan`, the `human` draws, `game`'s view maths (`pinch_slid`, `view_shift`, `view_scale`) and `config`'s search minimums. It was recorded on `b1c4a85` and the refactor matches it.
+  - **It pins the attack defaults**, so a deliberate change on main (the battle loop) will fail it. Record it again on the new code: `set COCFARM_RECORD_GOLDEN=1` then `python -m pytest tests/test_battle_logic_golden.py`.
+- **Step 1** (`4ce0717`): the literal waits in `game` (5), `gui` (2) and `tasks/village` (37) are named constants with comments. Checked as before: identical by AST once the constants are put back.
+- **Step 7** (`1602b98`, `c8c56cb`): docstrings on 41 public functions and hints on 20 in `game`, `tasks/attack`, `tasks/village`, `human`, `config`, `catalog` and `plan`. `hints.py` lists none missing in those files. Code unchanged by AST apart from type-only imports.
+- **Step 6** (`62d5c6d`): the silent fallbacks left in battle files now log at debug level: `village._keep_screen`, `gui`'s theme-signal disconnect, and `gui`'s "no farm folder yet" catches (three).
+- **Step 4** (`b697335`): `Bot.use_device(device)` is the one public way to hand the bot a reopened device. `gui.py`'s farm hand-off no longer sets `Bot`'s private fields (`_left_selected`, `_left_zoomed_in`, `_fresh_at`, `_check_display`); the method runs the same statements in the same order. `tests/test_use_device.py` covers it. `gui.py` now reaches no `bot._…` field.
+- **Step 2** (`5186e1f`): `gui.py` opens devices through `platform.open_device` (four places, `retry=True` where it used `open_device_retrying`). The platform function looks `bluestacks.open_device…` up at call time, so tests that patch those still reach them.
+- **`bot.py` split** (`b411e63`, steps 4 and 5): 2875 → 2213 lines. 35 methods moved, as written, into mixins `Bot` inherits, in the new package `farmbot/botparts/`:
+  - `schedule.ScheduleMixin`: `pause_reason`, `_off_the_hour`, `daily_limit`, `_seed`, `_day_factor`, `_go_offline`, `_tire`.
+  - `clan.ClanMixin`: `_shows`, `_clan_visit`, `_clan_check`, `_close_chat`, `_request_troops`, `_donate_due`, `_donate`, `_browse`, `_capital`.
+  - `clan_games.ClanGamesMixin`: `_games_fighting`, `_games_building`, `_loot_per_battle`, `_games_stuck`, `_fight_for_games`, `_clan_games`, `_games_note`, `_note_battle`; with `GAMES_QUIET`.
+  - `wars.WarsMixin`: `raid_capital`, `ranked_attacks`, `_war_config`, `war_attacks`; with `WAR_LOOK`, `RANKED_LOOK` and `raid_report`.
+  - `builder_base.BuilderBaseMixin`: `_village_full`, `_clock_tower`, `_elixir_cart`, `builder_cycle`, `_bb_collect`, `_builder_battle`, `_no_battle`.
+
+### How the split was kept safe
+- Only clusters that read no `bot.py` name a test replaces (`BLOCKED_WAIT`, `IDLE_LOOK`, `BOOT_SETTLE`, `ERROR_SCREENS_KEPT` and the rest stay with the methods that read them in `bot.py`). Every alias tests use for the module (`bot`, `bot_module`, `botmod`, `botmodule`) was checked: the only name replaced on the module itself is `ERROR_SCREENS_KEPT`, which no moved method reads. Other patches change attributes of shared modules (`war.attacks`, `screens.settle`, `village.clear_popups`), which reach the moved code too.
+- Each moved method's AST is identical to the original's; so are the moved constants and `raid_report`.
+- Each part logs through `logging.getLogger("farmbot.bot")`, so log lines keep the name the log panel, the daily log and `logshare` see.
+- `bot.py` imports back everything that moved or that it no longer uses itself (`GAMES_QUIET`, `WAR_LOOK`, `RANKED_LOOK`, `raid_report`, and the modules `capital`, `clan`, `ranked`, `war`, `strategies`, `timezone`): `farmbot.bot.<name>` still works. A first try without the modules failed `test_strategies`, which reaches `farmbot.bot.war`.
+- The exe build collects all of `farmbot`'s submodules (`--collect-submodules farmbot`), so `botparts` ships. Android: the copy of `check_imports.py` imports all 93 shipped modules (the six new ones included).
+
+### How it was checked
+- Full suite with the detection baseline at `b411e63`: 2181 passed, 2 skipped, 1 failed: the known splash timing test, which passed when run alone right after.
+- After the hints (`c8c56cb`): the golden, import-guard and battle tests pass.
+- Launch: the window opens in an isolated folder ("COCFARM 1.10.0") with no errors.
+- Line endings: CRLF on disk, LF in git, for every new and changed file.
+
+### What was deleted
+Nothing. `bot.py` keeps importing the names that moved.
+
+### What's risky
+- **The moved constants and `raid_report` are re-exports now.** Reading `farmbot.bot.GAMES_QUIET` still works, but setting it (a test patch) no longer reaches the moved code: patch `farmbot.botparts.clan_games.GAMES_QUIET` instead. No test does this today.
+- **Rebasing onto main from now on:** a change on main to one of the 35 moved methods lands in `bot.py` on main and must be carried over by hand into its `botparts` file.
+- `Bot.use_device` is new public surface; the Android app doesn't call it (it has no hand-off).
+
+### Left, and why
+- **`tasks/attack.py`'s 11 literal waits and the `read_result` font catch:** the battle loop is changing `_wait_for_result` and `finish_battle` on main (the reconnect at the end of a battle, not committed yet). They wait for that change to land and be rebased.
+- **Splitting `attack()`, `finish_battle`, `deploy_card`, `deploy_edges`:** main is still changing them, and only their pure helpers are pinned.
+- **Step 3 (dedupe):** each pair has a half in `tasks/attack` or `tasks/village`; it waits with the above.
+- **`gui.py`:** 102 public functions without docstrings, and the split into pages (section 5). Both are large and mechanical; the second needs `gui.py` to stop changing on main for a while.
+- **`gui.py`'s `setLevel(INFO)`** (its second logging setup) stays. It is behaviour: with `--verbose`, the window still cuts logging back to INFO when it opens. Removing it would change what the log panel and the daily log show, so that's the user's call.
+- **The rest of `bot.py`** (the game and recovery, village chores, upgrades, the round): these read the module constants tests patch, so they move only with those tests updated to patch the new home.
+- **Other files over 500 lines** (section "Files over 500 lines"): unchanged.
