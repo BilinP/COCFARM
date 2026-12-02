@@ -697,6 +697,7 @@ class BotConfig:
     mode: str = "home"
     auto_first: str = "home"  # mode "auto": the village it starts with ("home" or "builder")
     theme: str = "auto"  # the window's look: "auto" (follow Windows), "light" or "dark"
+    language: str = "en"  # the window's language: a file in locales/ (English when it has none)
     templates: str = "templates"
     threshold: float = 0.85
     collect_resources: bool = True
@@ -1032,6 +1033,8 @@ class Config:
             raise ValueError('bot.auto_first must be "home" or "builder"')
         if self.bot.theme not in THEMES:
             raise ValueError(f"bot.theme must be one of {THEMES}")
+        if not re.fullmatch(r"[a-z]{2,3}(-[A-Za-z]{2,4})?", self.bot.language):
+            raise ValueError("bot.language must be a language code, like \"en\" or \"pt-BR\"")
         if self.schedule.daily_attacks_max and self.schedule.daily_attacks_min > self.schedule.daily_attacks_max:
             raise ValueError("schedule.daily_attacks_min can't be more than schedule.daily_attacks_max")
         if self.schedule.break_by not in BREAK_BY:

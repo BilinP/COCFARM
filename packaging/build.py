@@ -126,6 +126,14 @@ def main() -> int:
         print(f"error: {APP} holds a COCFARM's own data ({', '.join(kept)}); "
               "move them somewhere safe (or delete them) first", file=sys.stderr)
         return 1
+    # Every language says what the English says: a text changed since it was translated stops the build.
+    sys.path.insert(0, str(ROOT / "packaging"))
+    import locales
+
+    problems = locales.check()
+    if problems:
+        print("error: the language files need work first:\n  " + "\n  ".join(problems), file=sys.stderr)
+        return 1
     shutil.rmtree(DIST, ignore_errors=True)
     shutil.rmtree(ROOT / "build", ignore_errors=True)
     subprocess.run([
@@ -134,6 +142,7 @@ def main() -> int:
         "--icon", str(ROOT / "packaging" / "cocfarm.ico"),
         "--add-data", f"{ROOT / 'farmbot' / 'assets'}{os.pathsep}farmbot/assets",
         "--add-data", f"{ROOT / 'farmbot' / 'profiles'}{os.pathsep}farmbot/profiles",
+        "--add-data", f"{ROOT / 'locales'}{os.pathsep}locales",  # the window's languages (farmbot/i18n.py)
         "--add-data", f"{ROOT / 'farmbot' / 'ocr.ps1'}{os.pathsep}farmbot",  # Windows' OCR: reads player names
         "--add-data", f"{ROOT / 'farmbot' / 'ocr_lines.ps1'}{os.pathsep}farmbot",  # and finds war maps' text
         # Their modules only: --collect-all also copied their source next to

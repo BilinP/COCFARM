@@ -163,3 +163,10 @@ def test_only_the_pieces_had_count_as_owned():
                              '{"data": 90000032, "lvl": 1}, {"data": 90000052, "lvl": 1}, {"data": 90000002, "lvl": 3}]}')
     assert upgradable.owned_equipment(village, row_names.HOME_EQUIPMENT) == {"Barbarian Puppet", "Giant Gauntlet"}
     assert upgradable.owned_equipment(None, row_names.HOME_EQUIPMENT) is None
+
+
+def test_the_first_hero_comes_at_town_hall_4():
+    # Supercell: the Barbarian King is usable from Town Hall 4 with Hero Hall level 1
+    hall = {townhall.LABORATORY: (5, 1), townhall.CLAN_CASTLE: (3, 1)}
+    assert "Town Hall 4" in townhall.locked(townhall.Village(3, dict(hall)))["heroes"]
+    assert townhall.locked(townhall.Village(5, dict(hall)))["heroes"] == "no hero in the village yet"

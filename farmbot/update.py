@@ -363,6 +363,43 @@ def install(staged: Path, app: Path | None = None, version: str = "", state_path
         subprocess.Popen(command, cwd=str(app), creationflags=flags, close_fds=True)
 
 
+def restart_command(pid: int | None = None, argv: list[str] | None = None, cwd: str | None = None) -> list[str]:
+    """A hidden PowerShell that waits for this COCFARM to close, then opens it
+    again as it was started (the same program, folder and arguments). It
+    must wait: a COCFARM opened while one is open hands over to it and quits."""
+    argv = list(sys.argv if argv is None else argv)
+    if getattr(sys, "frozen", False) or not argv or not argv[0].lower().endswith(".py"):
+        program, args = sys.executable, argv[1:]  # COCFARM.exe
+    else:
+        program, args = sys.executable, argv  # python <script> ...
+        quiet = Path(program).with_name("pythonw.exe")  # (python.exe would open a console window beside it)
+        if Path(program).name.lower() == "python.exe" and quiet.exists():
+            program = str(quiet)
+
+    def quoted(text: str) -> str:
+        return "'" + text.replace("'", "''") + "'"
+
+    script = (f"Wait-Process -Id {pid or os.getpid()} -ErrorAction SilentlyContinue; "
+              f"Start-Process -FilePath {quoted(program)} -WorkingDirectory {quoted(cwd or os.getcwd())}"
+              + (f" -ArgumentList {quoted(subprocess.list2cmdline(args))}" if args else ""))
+    return ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+            "-Command", script]
+
+
+def restart(launch: Callable[[list[str]], object] | None = None) -> None:
+    """Open COCFARM again once it closes. The caller must quit straight after."""
+    command = restart_command()
+    if launch:
+        launch(command)
+        return
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    try:
+        subprocess.Popen(command, close_fds=True,
+                         creationflags=flags | getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0))
+    except OSError:
+        subprocess.Popen(command, close_fds=True, creationflags=flags)
+
+
 def finished_install(state_path: Path | None = None, folder: Path | None = None,
                      current: str = __version__) -> str | None:
     """After an update: what to tell the user (once), and tidy up."""

@@ -12,6 +12,7 @@ from typing import Any
 
 from farmbot.human import HABITS
 from farmbot.config import RANGES, RESOURCES, SIDES, Config, unreachable_minimums, unreachable_note
+from farmbot.i18n import tr
 
 SIDE_LABELS = {"nw": "Top-left (NW)", "ne": "Top-right (NE)", "sw": "Bottom-left (SW)", "se": "Bottom-right (SE)"}
 
@@ -100,6 +101,7 @@ FIELDS = [
     Field("bot.stop_at_dark", "amount"),
     Field("bot.mode", "text"),
     Field("bot.theme", "text"),
+    Field("bot.language", "text"),
     Field("bot.check_updates", "bool"),
     Field("bot.auto_first", "text"),
     Field("builder.corner", "text"),
@@ -463,32 +465,35 @@ def plan_summary(values: dict[str, Any]) -> str:
         return f"{amount / 1_000_000:g}M" if amount >= 1_000_000 else f"{amount // 1_000}k" if amount >= 1_000 \
             else str(amount)
 
-    village = {"home": "the home village", "builder": "the builder base"}.get(values.get("bot.mode"))
+    # (each piece through tr(): the window's language, farmbot/i18n.py; English as it is)
+    village = {"home": tr("the home village"), "builder": tr("the builder base")}.get(values.get("bot.mode"))
     if village is None:  # auto
-        first = "builder base" if values.get("bot.auto_first") == "builder" else "home village"
-        village = f"the {first}, then the other once its storages are full"
+        first = tr("builder base") if values.get("bot.auto_first") == "builder" else tr("home village")
+        village = tr(f"the {first}, then the other once its storages are full")
     parts = []
     if values.get("bot.mode") != "builder":
         if values.get("search.maintain_only"):
-            parts.append("no attacks")
+            parts.append(tr("no attacks"))
         else:
-            wants = [f"{short(values[f'search.min_{k}'])} {name}" for k, name in
-                     (("gold", "gold"), ("elixir", "elixir"), ("dark", "dark"))
+            names = {"gold": tr("gold"), "elixir": tr("elixir"), "dark": tr("dark")}
+            wants = [f"{short(values[f'search.min_{k}'])} {names[k]}" for k in ("gold", "elixir", "dark")
                      if values.get(f"search.min_{k}")]
-            joiner = " or " if values.get("search.match_any") else " and "
-            parts.append(f"attacks bases with {joiner.join(wants)}" if wants else "attacks any base")
-        for path, what in (("bot.collect_resources", "collects"), ("walls.enabled", "walls"),
-                           ("upgrade.enabled", "upgrades"), ("clan.donate", "donates"),
-                           ("clan.request_troops", "requests troops"), ("capital.raid", "raids"),
-                           ("clan_games.enabled", "plays the Clan Games")):
+            joiner = tr(" or ") if values.get("search.match_any") else tr(" and ")
+            parts.append(tr(f"attacks bases with {joiner.join(wants)}") if wants else tr("attacks any base"))
+        for path, what in (("bot.collect_resources", tr("collects")), ("walls.enabled", tr("walls")),
+                           ("upgrade.enabled", tr("upgrades")), ("clan.donate", tr("donates")),
+                           ("clan.request_troops", tr("requests troops")), ("capital.raid", tr("raids")),
+                           ("clan_games.enabled", tr("plays the Clan Games"))):
             if values.get(path):
                 parts.append(what)
     if values.get("schedule.enabled"):
-        parts.append("only in its hours")
+        parts.append(tr("only in its hours"))
     full = values.get("bot.stop_when_full") or []
     if full:
-        parts.append("stops when its " + " and ".join(full) + " storages are full")
-    summary = f"Plays {village}: " + ", ".join(parts) + "."
+        kinds = tr(" and ").join(tr(kind) for kind in full)
+        parts.append(tr(f"stops when its {kinds} storages are full"))
+    listed = tr(", ").join(parts)
+    summary = tr(f"Plays {village}: {listed}.")
     if values.get("bot.mode") != "builder" and not values.get("search.maintain_only"):
         wanted = {k: values.get(f"search.min_{k}", 0) for k in ("gold", "elixir", "dark")}
         too_high = unreachable_minimums(wanted)
@@ -497,4 +502,4 @@ def plan_summary(values: dict[str, Any]) -> str:
         if too_high and (not values.get("search.match_any") or len(too_high) == len(wanted)):
             k, v = next(iter(too_high.items()))
             summary += " ⚠ " + unreachable_note(k, v, False)
-    return summary + " Press Start (F5)."
+    return summary + tr(" Press Start (F5).")

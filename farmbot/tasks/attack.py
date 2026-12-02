@@ -101,7 +101,10 @@ def deploy_edges(game: Game, cfg: Config, war_map: bool = False) -> tuple[dict[s
     return found, center
 
 
-BUTTON_ROW_MARGIN = 12  # px kept clear above the battle buttons
+BUTTON_ROW_MARGIN = 24  # px on a screen 860 wide kept clear above End Battle's picture: the buttons' outlines
+# (Boost Army's and Boost Heroes' too) start about 7 px above the picture's top there, and a troop tap lands up
+# to 3 px off (Discord, 30 Nov: 12 px, unscaled, left 2 px at 1177 wide; taps pressed Boost Heroes, and the
+# heroes were never placed)
 RIGHT_CORNER = (0.88, 0.56, 0.86)  # the speed button and the Overall Damage: x from, y from, y to (screen shares)
 
 
@@ -218,7 +221,8 @@ def button_row_top(game: Game) -> int | None:
     is dropped there. ``None`` if neither End Battle nor Next is seen."""
     tops = [m.y - m.h // 2 for name in (T.END_BATTLE, T.NEXT) if game.has(name)
             for m in game.find_all(name)[:1]]
-    return min(tops) - BUTTON_ROW_MARGIN if tops else None
+    width = game.screen.shape[1] if game.screen is not None else STANDARD_WIDTH
+    return round(min(tops) - scaled(BUTTON_ROW_MARGIN, width)) if tops else None
 
 
 POINT_MAX_BLOCKED = 0.5  # a red-line point with more non-ground around it is dropped
@@ -957,9 +961,11 @@ RIM_GAP = 0.04  # s between the two fingers of a pair
 
 
 def rim_points(edges: dict[str, list[Point]], center: Point | None, count: int, rng: random.Random | None = None,
-               reach: float = RIM_REACH) -> list[Point]:
+               reach: float = RIM_REACH, width: int | None = None) -> list[Point]:
     """``count`` spots evenly round the base's outer part (not its middle),
-    from a random start, a little in or out and round at random."""
+    from a random start, a little in or out and round at random. ``width``:
+    the screen's, whose middle the base's is taken to be when the deploy
+    points show on its left or right half only."""
     # A diamond, as the map is (an oval through the deploy points reaches out
     # past the base's corners, onto the grass the troops went down on). Its
     # width from the side points; its height no more than the map's shape
@@ -973,6 +979,14 @@ def rim_points(edges: dict[str, list[Point]], center: Point | None, count: int, 
         # (the top and bottom points are cut short by the screen's edges).
         low, high = min(left), max(right)
         cx, cy = (low[0] + high[0]) / 2, (low[1] + high[1]) / 2
+    elif width and (left or right):
+        # One half only (2 Dec: ne and se): the red line's own middle is that
+        # half's, so the spots bunched there at half the size. The battle
+        # opens with the base in the screen's middle; the corner found is
+        # level with it.
+        corner = max(right) if right else min(left)
+        if (corner[0] - width / 2) * (1 if right else -1) > 0:
+            cx, cy = width / 2, corner[1]
     rx = max(max(abs(x - cx) for x, _ in every), 1)
     ry = rx * RIM_ISO
     start = rng.random() * math.tau if rng is not None else 0.0
@@ -995,7 +1009,8 @@ def cast_round_rim(game: Game, card: Card, edges: dict[str, list[Point]], center
     round the base's outer part, two at a time as with two fingers, a
     short pause between pairs: quick, not a burst in one blink."""
     taps = count or SPELL_BURST
-    spots = rim_points(edges, center, taps, game.rng)
+    width = game.screen.shape[1] if game.screen is not None else None
+    spots = rim_points(edges, center, taps, game.rng, width=width)
     game.tap(*card.center)
     _wait(game, cfg, 0.1, SETTLE)
     for i in range(0, len(spots), RIM_FINGERS):
@@ -1004,7 +1019,7 @@ def cast_round_rim(game: Game, card: Card, edges: dict[str, list[Point]], center
             game.wait(game.rng.uniform(*RIM_PACE), exact=True)
     _wait(game, cfg, 0.3, SETTLE)
     if not armybar.is_spent(game.refresh(), card, cfg.bar):
-        deploy_card(game, card, itertools.cycle(rim_points(edges, center, max(taps, 4), game.rng)), cfg)
+        deploy_card(game, card, itertools.cycle(rim_points(edges, center, max(taps, 4), game.rng, width=width)), cfg)
 
 
 RAGE_FIRST = 4.0  # rage_ahead: s after the troops are down that the first Rage goes, as they reach the walls

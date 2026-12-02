@@ -75,7 +75,7 @@ def helped_end(start: int, left: int, level: int, cooldown: int) -> float:
 # Town Hall levels that open a feature (only those that are certain: a
 # feature is left out only when it can't be there yet).
 DARK_ELIXIR_AT = 7
-HEROES_AT = 7
+HEROES_AT = 4  # the Barbarian King, with Hero Hall level 1 (upgrades and equipment from Town Hall 7)
 BUILDER_BASE_AT = 6  # the boat is repaired from Town Hall 6 (an account that repaired it earlier, when the
 # game let it, keeps its builder base: see Village.builder_base)
 SPELLS_AT = 5  # the Spell Factory
@@ -311,7 +311,7 @@ def locked(village: Village | None) -> dict[str, str]:
     if not village.has(CLAN_CASTLE):
         out["clan"] = "the Clan Castle isn't rebuilt yet (rebuild it in the game)"
     if village.heroes == 0:
-        out["heroes"] = (f"the first hero comes at Town Hall {HEROES_AT}" if th < HEROES_AT else
+        out["heroes"] = (f"the Barbarian King comes at Town Hall {HEROES_AT}, with the Hero Hall" if th < HEROES_AT else
                          "no hero in the village yet")
     if village.pets == 0:
         out["pets"] = (f"pets come at Town Hall {PETS_AT}" if th < PETS_AT else "no pet unlocked yet")

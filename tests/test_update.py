@@ -203,3 +203,26 @@ def test_the_installer_puts_the_old_version_back_if_it_fails(tmp_path):
         run_installer(commands[0] + ["-Tries", "2"])
     assert (app / "COCFARM.exe").read_text() == "old" and (app / "_internal" / "lib.dll").read_text() == "old"
     assert "Putting the old version back" in (app / "_update" / "install.log").read_text()
+
+
+def test_a_restart_waits_for_cocfarm_to_close_then_opens_it_as_it_was(monkeypatch, tmp_path):
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", r"C:\Games\COC FARM\COCFARM.exe")
+    command = update.restart_command(pid=42, argv=[r"C:\Games\COC FARM\COCFARM.exe", "-c", "it's.toml", "gui"],
+                                     cwd=r"C:\Games\COC FARM")
+    script = command[-1]
+    assert command[0] == "powershell.exe" and "Hidden" in command
+    assert script.startswith("Wait-Process -Id 42 ")  # (opened sooner, it would hand over to this one and quit)
+    assert r"-FilePath 'C:\Games\COC FARM\COCFARM.exe'" in script
+    assert r"-WorkingDirectory 'C:\Games\COC FARM'" in script
+    assert "-ArgumentList '-c it''s.toml gui'" in script
+    monkeypatch.setattr(sys, "frozen", False)
+    python = tmp_path / "python.exe"
+    (tmp_path / "pythonw.exe").write_text("")
+    monkeypatch.setattr(sys, "executable", str(python))
+    script = update.restart_command(pid=42, argv=["packaging/farmbot_app.py", "gui"], cwd="x")[-1]
+    assert "-ArgumentList 'packaging/farmbot_app.py gui'" in script  # (python, its script first)
+    assert f"-FilePath '{tmp_path / 'pythonw.exe'}'" in script  # (no console window opening with it)
+    commands = []
+    update.restart(launch=commands.append)
+    assert commands and commands[0][0] == "powershell.exe"

@@ -52,6 +52,8 @@ from farmbot import (__version__, accounts, catalog, diag, gamedata, icons, inst
                      upgradable, wakeup)
 from farmbot.config import EMULATORS, Config, DeviceConfig, ensure_config, load_config, save_config, unreachable_minimums, unreachable_note
 from farmbot.form import BY_PATH, apply_form, form_values, parse_amount, plan_summary, validate
+from farmbot import i18n
+from farmbot.i18n import tr
 from farmbot.friendly import Problem, Status, describe_status, explain, in_sentence
 from farmbot.geometry import Rect
 from farmbot.glyphs import Glyph
@@ -67,30 +69,16 @@ DISCORD_URL = "https://discord.gg/sfnU8dwEvR"  # the COCFARM Discord server
 LOGO = ASSETS / "cocfarm.png"
 ICON_TOOLS = getattr(FIF, "DEVELOPER_TOOLS", FIF.SETTING)
 ICON_SCREEN = getattr(FIF, "FIT_PAGE", FIF.ZOOM)
-UPGRADE_HELP = ("Once a storage is full (or at the amount under Start sooner), spends it on the dearest upgrades "
-                "while builders are free, before walls unless they're put higher in What to upgrade first (a builder "
-                "is kept for them: see Builders to use). Off by "
-                "default: it spends loot.")
-ORDER_HELP = ("Top first: each takes what it can of the full storages before the next. The arrows move one; the "
-              "switch turns it off. Only the resources shown are spent. Walls (the same switch as under Walls, "
-              "below) spend down to the share they keep: last, they get what's left; higher up, they come before "
-              "what's below them, which may then find little left.")
+UPGRADE_HELP = ("Spends full storages on the dearest upgrades while builders are free. Off by default: "
+                "it spends loot.")
+ORDER_HELP = ("Top first: each takes what it can before the next. The arrows move one; the switch turns it off.")
 FIRST_HELP = ("Then the rest. Army: camps, barracks, the laboratory and the like. Any: the dearest of any kind. "
               "Off while buildings are picked below.")
-ONLY_HELP = ("Pick buildings, then put them in order: the first gets a builder first, and every other building "
-             "is passed over (what's free, like new walls, is still put down). None picked: any building. The "
-             "Town Hall, walls and heroes have their own settings. Greyed out: nothing left to upgrade at your "
-             "Town Hall for now (back once it's upgraded). COCFARM reads the names in the Build list with "
-             "Windows' own text reading.")
-EQUIPMENT_HELP = ("Pick hero equipment, then put it in order: the Blacksmith upgrades the first one your ore "
-                  "(Shiny, Glowy, Starry) covers, then the next, up to 3 a round; it takes no builder and is done "
-                  "at once. None picked: any, the equipped pieces first. Each shows its level, from your village "
-                  "data; outlined in green: maxed (Common pieces go to 18, Epic ones to 27). Needs the Blacksmith "
-                  "(Town Hall 8) and Windows' own text reading.")
-RESEARCH_HELP = ("Pick troops, spells and siege machines, then put them in order: the laboratory researches the "
-                 "first it can pay for, and nothing else. None picked: any. Each shows its level, from your village "
-                 "data. Greyed out: nothing left to research at your Laboratory for now (back once it's "
-                 "upgraded); outlined in green too: unlocked and maxed there.")
+ONLY_HELP = ("Pick buildings and put them in order: the first gets a builder first. None picked: any building.")
+EQUIPMENT_HELP = ("Pick equipment and put it in order: the Blacksmith upgrades the first your ore covers. "
+                  "None picked: any.")
+RESEARCH_HELP = ("Pick units and put them in order: the laboratory researches the first it can pay for. "
+                 "None picked: any.")
 
 
 class Tone:
@@ -2995,9 +2983,8 @@ class FarmsPage(Page):
     has this page; ``owner`` is the window it's in."""
 
     def __init__(self, owner: FarmbotWindow):
-        super().__init__("Farms", "Farms", "Farm several accounts at once, one emulator instance each. Switch "
-                         "farms on, then press Start. View shows a farm here; the square button opens it in a "
-                         "window of its own (closing it switches the farm off).", badge="Beta")
+        super().__init__("Farms", "Farms", "One emulator instance per account. Switch farms on, then press "
+                         "Start.", badge="Beta")
         self.owner = owner
         self.hub = owner.hub or owner
         top = QWidget()
@@ -3020,9 +3007,7 @@ class FarmsPage(Page):
         self.maximum.setText(str(self.hub.farm_queue.limit))
         self.maximum.textChanged.connect(self._limit_changed)
         self.limit_card = Card(FIF.COMMAND_PROMPT, "Most emulators open at once",
-                               "Saves memory: the other farms queue, and take turns after rounds and during "
-                               "breaks. BlueStacks, LDPlayer and MuMu count together. Only farms whose "
-                               "emulator COCFARM opens. 0: no limit.",
+                               "Farms past the limit wait their turn. 0: no limit.",
                                self.maximum, _muted(BodyLabel("0 = no limit")))
         self.add(self.limit_card)
         self.rows: dict[int, FarmRow] = {}
@@ -3245,6 +3230,11 @@ class FarmbotWindow(FluentWindow):
             log.info("First run: created %s with the settings for BlueStacks at 860 x 672", self.config_path)
         self.profiles = accounts.Profiles.beside(self.config_path)
         self.config = accounts.load_active(self.config_path)  # with its profile's settings, if one is in use
+        if self.first_run and self.onboarding_due and self.config.bot.language != i18n.current():
+            # The language Windows is in (run_gui picked it): kept, so skipping the tour keeps it too.
+            self.config.bot.language = i18n.current()
+            save_config(self.config, self.config_path)
+        self.tour_step = 0  # where the tour opens (past its language step once one was picked there)
         if serial:
             self.config.device.serial = serial
         if farm > 1:
@@ -4892,7 +4882,7 @@ class FarmbotWindow(FluentWindow):
         for axis in chart.axes():
             chart.removeAxis(axis)
         span = [today - timedelta(days=i) for i in range(self.HISTORY_DAYS - 1, -1, -1)]
-        keys = self.HISTORY_VIEWS.get(self.history_view.currentText(), self.HISTORY_VIEWS["All loot"])
+        keys = list(self.HISTORY_VIEWS.values())[max(self.history_view.currentIndex(), 0)]  # (its text may be translated)
         names = {"gold": "Gold", "elixir": "Elixir", "dark": "Dark elixir"}
         values = {k: [max(getattr(days.get(day, (0, Loot(0, 0, 0)))[1], k), 0) for day in span] for k in keys}
         peak = max((v for vs in values.values() for v in vs), default=0)
@@ -5174,10 +5164,7 @@ class FarmbotWindow(FluentWindow):
         self.switch(loot, "search.match_any", FIF.FILTER, "Any one is enough",
                     "On: one amount above is enough. Off: a base must have them all.")
         self.number(loot, "search.min_loot_reach", FIF.ZOOM_OUT, "Skip bases whose loot sits deep",
-                    "How far out a base's loot must sit on average, from its middle (0%) to its edge (100%): "
-                    "storages behind the core walls are about 45%, in the outer rings about 70%, collectors "
-                    "on the grass about 80%. Measured on the elixir and loot pictures taught; a base it can't "
-                    "judge goes by the amounts. 0% is off; 55% skips most bases with their loot in the core.",
+                    "How far out the loot must sit, from the middle (0%) to the edge (100%). 0%: off.",
                     "% out")
         more = page.add(SettingCardGroup("While searching"))
         self.share(more, "search.min_own_gold_share", icons.icon("gold", 28), "Don't search while my gold is below",
@@ -5209,10 +5196,8 @@ class FarmbotWindow(FluentWindow):
         drop = TransparentPushButton(FIF.DELETE, "Delete")
         drop.clicked.connect(self._delete_setup)
         self._card(saved, None, FIF.BOOK_SHELF, "Attack setups",
-                   "Keep the attack settings that work under a name, e.g. \"Dragons TH12\", and load them again "
-                   "later. Shared by every profile. The list also has built-in strategies, a farming and a war "
-                   "one for each group of Town Hall levels (yours first): loading one says the army to train, "
-                   "and sets only the settings that army needs.", self.setup_name, load, keep, drop)
+                   "Save your attack settings under a name and load them later. Built-in strategies for each Town "
+                   "Hall are listed too.", self.setup_name, load, keep, drop)
         self._show_setups()
         deploy = page.add(SettingCardGroup("Deploying"))
         grid = QWidget()
@@ -5232,12 +5217,8 @@ class FarmbotWindow(FluentWindow):
         card.setFixedHeight(110)
         self.segments(deploy, "attack.placement", FIF.MARKET,
                       "Troops go",
-                      "Spread: round the sides above. Toward the loot: in from the edge nearest each "
-                      "big heap of loot seen on the base, split between them: elixir storages and "
-                      "collectors by their colour, gold and "
-                      "dark elixir ones from pictures taught as Loot buildings. By the base: each "
-                      "base by how that loot sits: spread when it's all round the base, toward it "
-                      "when it's by the edge, and from two sides when it's in the middle. Farming only.",
+                      "Spread: all round. Toward the loot: next to the biggest loot. By the base: picked "
+                      "for each base.",
                       {"spread": "Spread", "loot": "Toward the loot", "layout": "By the base"}, width=120)
         line = MoreCard("Where on a side", "Along the red line, or around the buildings")
         self.switch(line, "redline.enabled", Glyph.CROSSHAIR, "Follow the red line",
@@ -5272,12 +5253,10 @@ class FarmbotWindow(FluentWindow):
         self.depends("attack.hero_abilities", "attack.hero_ability_delay", "attack.ability_health",
                      "attack.ability_max_wait")
         self.segments(heroes, "attack.hero_walk", FIF.PEOPLE, "Hero walk",
-                      "The Queen (her Healers behind her) or the Royal Champion goes in alone first and walks round "
-                      "the base; the army follows her in. Invisibility Spells hide her when she's hurt.",
+                      "The Queen or the Royal Champion walks round the base first; the army follows her in.",
                       {"off": "Off", "queen": "Queen", "champion": "Champion"}, width=90)
         self.segments(heroes, "attack.warden_mode", FIF.PEOPLE, "Grand Warden",
-                      "He walks or flies, by the button on his card. Like the army: he flies with an air army "
-                      "and walks with a ground one (known by their card pictures). Off: as the game has him.",
+                      "Flies with an air army, walks with a ground one. Off: as the game has him.",
                       {"auto": "Like the army", "ground": "Walks", "air": "Flies", "off": "Off"}, width=100)
         walking = MoreCard("Walk timing", "How long she walks, and when she's hidden")
         self.number(walking, "attack.walk_time", FIF.STOP_WATCH, "The army follows at most after",
@@ -5288,8 +5267,7 @@ class FarmbotWindow(FluentWindow):
                       "Its level: it hides her every so often, and the spells fill the gaps between.",
                       {"off": "None", "1-4": "1-4", "5-9": "5-9", "10": "10"}, width=55)
         self.switch(walking, "attack.walk_spear_early", FIF.SEND, "Rocket Spear ability at once",
-                    "With the Rocket Spear on the Royal Champion, her ability goes as she goes in, far from the "
-                    "defences: it reaches them from further than they reach her. Off: it waits for her last stand.")
+                    "With the Rocket Spear, her ability fires as she goes in. Off: it waits for her last stand.")
         _add_expanding(heroes, walking)
         self.depends("attack.hero_walk", "attack.walk_time", "attack.walk_invisibility_health",
                      "attack.walk_fox", when=("queen", "champion"))
@@ -5301,27 +5279,19 @@ class FarmbotWindow(FluentWindow):
                       "Spells. All: every spell.",
                       {"bat": "Bat Spells only", "earthquake": "Bats + quakes", "all": "All spells"}, width=120)
         self.switch(spells, "attack.unit_roles", Glyph.TARGET, "Troops and spells by role",
-                    "Tell the troop and spell cards apart by their pictures and play each for what it is for: "
-                    "tanks first, Wall Breakers in groups, ranged troops last; a Jump on the way in, Rage and "
-                    "Haste with the troops, then a Freeze, a Heal (once a hero is hurt) and a Poison. Cards with "
-                    "no picture play as before.")
+                    "Plays each troop and spell for its role: tanks first, then damage, with healers and spells "
+                    "where they help.")
         self.number(spells, "attack.quakes_per_spot", Glyph.TARGET, "Earthquakes on one spot",
                     "Earthquake Spells go this many at a time on one spot (4 open the walls there for the troops); "
                     "the rest on another spot.")
         self.segments(spells, "attack.quake_aim", Glyph.TARGET, "Earthquakes go",
-                      "Way in: first, before the troops, on the walls where they go in (outer walls, then the "
-                      "core's); the army goes in behind them from that side, good for Valkyries. Middle: after "
-                      "the troops, round the middle of the base.",
+                      "Way in: on the walls before the troops go in. Middle: after the troops, round the middle.",
                       {"path": "Way in", "spots": "Middle"}, width=90)
         self.segments(spells, "attack.funnel", Glyph.SPREAD, "Funnel first",
-                      "With Earthquakes on the way in: before the army, Troops (two at each end of the way in) or "
-                      "Heroes (all but the Grand Warden, who stays with the army) clear the buildings outside it, "
-                      "so the army walks straight in.",
+                      "Troops or heroes clear the way in before the army, so it walks straight in.",
                       {"troops": "Troops", "heroes": "Heroes", "off": "Off"}, width=80)
         self.segments(spells, "attack.push_lead", Glyph.SPREAD, "Who leads",
-                      "With Earthquakes on the way in: Earthquakes (then the heroes and siege behind them) or "
-                      "Heroes (the heroes and siege first where the troops go in, to clear the outside of the "
-                      "way; then the Earthquakes; then the troops), as a Valkyrie push does.",
+                      "Which goes first behind the Earthquakes: the troops or the heroes.",
                       {"quakes": "Earthquakes", "heroes": "Heroes"}, width=100)
         self.depends("attack.spells", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel",
                      "attack.push_lead", when=("earthquake", "all"))
@@ -5340,30 +5310,23 @@ class FarmbotWindow(FluentWindow):
         ranked = page.add(badged(SettingCardGroup("Ranked battles")))
         self.switch(ranked, "ranked.enabled", Glyph.TROPHY,
                     "Make the day's ranked attacks",
-                    "Before farming, each ranked attack you have left is started by itself and fought for stars: "
-                    "the battle is never left early over loot. The army trained is used. The bot doesn't sign "
-                    "up for the tournament: do that in the game.")
+                    "Plays your ranked attacks for stars before farming. Sign up for the tournament in the game.")
 
     def _attacking_end(self, page: Page) -> None:
         end = page.add(SettingCardGroup("Ending the battle"))
         self.switch(end, "attack.end_when_full", FIF.HOME,
                     "End battle when storages are full (turn off to keep attacking)",
-                    "On: the battle ends once the loot taken fills your storages (the ones picked under When "
-                    "these storages are full, or all of them), since the rest couldn't be kept. Off: the battle "
-                    "goes on (for stars, trophies or the rest of the base) until the other rules below end it.")
+                    "Ends the battle once the loot fills your storages.")
         self.switch(end, "attack.speed_up", Glyph.FAST, "Play battles at 4x",
                     "Presses the 1x button as soon as it shows, while the army goes down.")
         self.switch(end, "attack.league_bonus", Glyph.TROPHY, "League bonus farming",
-                    "The fastest farming in a high league: every base is attacked (no search minimums), the "
-                    "whole army goes down at once round the base, the heroes' abilities straight away, and the "
-                    "battle is left once the Overall Damage reaches the share below, where the league bonus is "
-                    "paid in full. Daily Star Bonus battles are still fought for stars.")
+                    "Attacks every base, drops the whole army at once and leaves at the damage below, "
+                    "for the full league bonus.")
         self.number(end, "attack.league_bonus_damage", FIF.COMPLETED, "Leave at this damage",
                     "Overall Damage to reach before leaving (70% pays the full league bonus).", "%")
         self.depends("attack.league_bonus", "attack.league_bonus_damage")
         self.switch(end, "attack.star_bonus", Glyph.TROPHY, "Earn the daily Star Bonus",
-                    "Until the day's five stars are lit (the strip above Battle), battles are fought for stars "
-                    "and never left early over loot. The bonus loot goes to the Clan Castle's treasury.")
+                    "Battles are fought for stars until the day's five Star Bonus stars are lit.")
         self.switch(end, "attack.end_when_no_loot", FIF.RETURN, "Leave when the loot stops",
                     "Ends the battle early once no more loot is coming in.")
         leaving = MoreCard("When exactly to leave", "How long without loot, or how much loot is enough")
@@ -5396,20 +5359,15 @@ class FarmbotWindow(FluentWindow):
         self.switch(village, "bot.collect_loot_cart", FIF.SHOPPING_CART, "Collect the loot cart",
                     "Empties the loot cart when it shows \"Collect\".")
         self.switch(village, "bot.use_snacks", FIF.CAFE, "Use snacks and potions",
-                    "When the box left of Build shows a number: uses every item marked Use (green). Ones already "
-                    "working (blue) and ones that can't be used yet (grey, \"Full!\") are left alone.")
+                    "Uses every item marked Use in the box left of Build.")
         self.switch(village, "bot.clear_gravestones", FIF.BROOM, "Clear gravestones",
                     "After someone attacks you, taps a gravestone once: that clears them all.")
         self.switch(village, "bot.collect_treasury", Glyph.CASTLE, "Collect the Clan Castle treasury",
-                    "Every few hours, unless the storages are full (what doesn't fit stays in it). Loot in the treasury is protected; in the "
-                    "storages it can be raided. Finds the castle by the \"Full!\" or \"Request\" over it; with "
-                    "neither showing, by a picture of your clan's badge, if you add one (Advanced → Pictures).")
+                    "Collects the Clan Castle's treasury every few hours, unless the storages are full.")
         self._storage_group(page, "home")
         village = page.add(SettingCardGroup("Village data"))
         self.switch(village, "bot.read_village", FIF.DICTIONARY, "Read the village data once a day",
-                    "Profile → Settings → More Settings → Data Export → Copy: the game's own list of your Town "
-                    "Hall and buildings, kept with the profile. What your Town Hall hasn't unlocked yet is "
-                    "skipped, and marked here. Whatever you had copied on the PC is put back.")
+                    "Reads your Town Hall and buildings from the game's Data Export, once a day.")
         look = PushButton(FIF.VIEW, "Show")
         look.clicked.connect(self.show_village)
         self.village_card = self._card(village, None, FIF.DOCUMENT, "Your village data",
@@ -5451,18 +5409,14 @@ class FarmbotWindow(FluentWindow):
             ups, "upgrade.equipment_only", HOME_EQUIPMENT, "Only this equipment", EQUIPMENT_HELP, "equipment",
             tiles=True)
         self.switch(ups, "upgrade.new_buildings", FIF.ADD, "Build new buildings",
-                    "Buildings your Town Hall has unlocked but you haven't built yet come first (the cheapest "
-                    "take seconds), put down where the game places them; you can move them later. New walls, "
-                    "which are free, are put down too.")
+                    "Builds what your Town Hall has unlocked before upgrading, new walls included.")
         self.switch(ups, "upgrade.town_hall", FIF.HOME_FILL, "Upgrade the Town Hall",
                     "First among the buildings, once gold is full. While it can't be (the game wants other "
                     "buildings built first), the next upgrade is started instead.")
         helpers = MoreCard("Helpers and resting", "The Builder's Apprentice, the Lab Assistant, and resting "
                            "between upgrades")
         self.switch(helpers, "upgrade.wait_for_town_hall", Glyph.MOON, "Rest while the Town Hall upgrades",
-                    "Once gold and elixir are full and nothing is left to upgrade, more loot has nowhere to go: "
-                    "the game is closed until the Town Hall is done, then the farm carries on. It looks in "
-                    "every 2 hours (a builder potion or a book ends the upgrade sooner).")
+                    "With nothing left to upgrade, closes the game until the Town Hall upgrade is done.")
         wake = SwitchButton()
         self._bind("upgrade.wake_up", bind_switch(wake))
         self._card(helpers, "upgrade.wake_up", FIF.HISTORY, "Close COCFARM between upgrades",
@@ -5475,22 +5429,16 @@ class FarmbotWindow(FluentWindow):
                    "If the PC is asleep or off then, it opens once the PC is back.", wake)
         wake.checkedChanged.connect(self._wake_switched)
         self.switch(helpers, "upgrade.pause_when_idle", FIF.PAUSE, "Pause when there's nothing left to upgrade",
-                    "Once every builder and the laboratory are busy (or have nothing left to start), attacking "
-                    "stops: the game is closed until the soonest upgrade under way is done, then the farm "
-                    "carries on. COCFARM and the emulator stay open (any emulator or phone). Needs the village "
-                    "data. Upgrades are tried each round with the loot you have; equipment doesn't count, as "
-                    "it's upgraded at once.")
+                    "Once every builder and the laboratory are busy, closes the game until the first "
+                    "upgrade is done.")
         self.switch(helpers, "upgrade.apprentice", FIF.PEOPLE, "Put the Builder's Apprentice to work",
-                    "When he's idle, he's put on the upgrade under way with the most time left, and kept on it "
-                    "until it's done (the game puts him back on it each time he's ready). After each round's "
-                    "upgrades. Nothing is paid.")
+                    "Puts him on the upgrade with the most time left. Nothing is paid.")
         self.switch(helpers, "upgrade.lab_assistant", FIF.EDUCATION, "Put the Lab Assistant to work",
-                    "When he's idle, he's put on the research under way with the most time left, and kept on it "
-                    "until it's done. After each round's research. Nothing is paid.")
+                    "Puts him on the research with the most time left. Nothing is paid.")
         _add_expanding(ups, helpers)
         self.builders_card = self._builders(
-            ups, "upgrade.builders", "How many of your builders upgrades may keep busy; the rest stay free for "
-            "walls (a wall needs a free builder) or for you. Default: all but one. From your village data.")
+            ups, "upgrade.builders", "Builders upgrades may keep busy; the rest stay free for walls. "
+                                     "Default: all but one.")
         self.depends("upgrade.enabled", "upgrade.start_gold", "upgrade.start_elixir", "upgrade.start_dark",
                      "upgrade.order", "upgrade.pets", "upgrade.heroes", "upgrade.lab",
                      "upgrade.buildings", "upgrade.first", "upgrade.only", "upgrade.research_only", "upgrade.plans",
@@ -5518,9 +5466,7 @@ class FarmbotWindow(FluentWindow):
         remove = PushButton(FIF.DELETE, "Remove")
         held = {"plans": {}}
         callbacks: list = []
-        intro = ("Pick a level, then Keep: the buildings and research picked above become that level's plan, "
-                 "first to last. While your village is at a level with a plan, its picks are used instead of "
-                 "those above; once the Town Hall's upgrade is done, the next level's plan takes over.")
+        intro = ("Save the picks above as a Town Hall level's plan. It's used while your village is at that level.")
 
         def chosen() -> int:
             return level.currentIndex() + thplans.LEVELS.start
@@ -5581,9 +5527,7 @@ class FarmbotWindow(FluentWindow):
         self.switch(walls, "walls.only_when_full", FIF.SAVE, "Only when storage is full",
                     "Spends gold or elixir on walls only once its storages are full.")
         self.number(walls, "walls.save_minutes", FIF.STOP_WATCH, "Save for a builder about to finish",
-                    "While a building or hero upgrade ends within this time (by the village data), walls take "
-                    "only from full storages, so the next upgrade finds the loot. Needs Upgrade automatically. "
-                    "0: off.", "min")
+                    "While an upgrade ends within this time, walls only take from full storages. 0: off.", "min")
         self.depends("walls.enabled", "walls.use", "walls.keep_gold", "walls.keep_elixir",
                      "walls.only_when_full", "walls.save_minutes")
         self._note(page, self._template_note("Upgrading walls", "Upgrades"))
@@ -6098,9 +6042,7 @@ class FarmbotWindow(FluentWindow):
                           "Look for requests every", "Minutes, picked at random each time. With attacking off, "
                           "it waits in the village in between. 0 to 0 = every round.", "min")
         self.switch(donate, "clan.idle_actions", FIF.VIEW, "Look around while waiting",
-                    "With attacking off: between looks at the chat, now and then opens the chat or the Build "
-                    "list and closes it, or drags the village a little, as a person passing time does. Nothing "
-                    "is tapped in them. Stops for breaks and the schedule's off hours.")
+                    "With attacking off, now and then opens and closes a menu, as a person passing time does.")
         self.depends("clan.donate", "clan.donate_every_min", "clan.donate_every_max", "clan.idle_actions")
         self.depends("search.maintain_only", "clan.idle_actions")
         # What to give: one army for every request, or one for each Clan Castle level
@@ -6116,9 +6058,9 @@ class FarmbotWindow(FluentWindow):
         space = {u.name: f"{u.housing} space" for kind in units.values() for u in kind}
         army = self._picker(
             donate, "clan.donate_army", {h: tuple(u.name for u in us) for h, us in units.items()},
-            "The army", "Click the units to give, troops, spells and a siege machine alike: each goes to the "
-            "order, the first given first. A unit the request doesn't ask for, isn't boosted (a super troop) or "
-            "doesn't fit is passed over.", "units", tiles=lambda name: UnitTile(name, space[name]), counted=True,
+            "The army", "Click the units to give, in order. Ones the request doesn't want or that "
+                        "don't fit are skipped.", "units", tiles=lambda name: UnitTile(name, space[name]),
+            counted=True,
             empty="Only what Fill the rest gives, if it's on",
             order_hint="The first goes first: drag to change it. Each gives all that fit, or one at most (click).",
             icon=FIF.PEOPLE)
@@ -6186,19 +6128,14 @@ class FarmbotWindow(FluentWindow):
         self.number(request, "clan.request_every_minutes", FIF.DATE_TIME, "If the timer can't be read",
                     "Minutes to wait between requests.", "min")
         self.switch(request, "clan.empty_castle", FIF.DELETE, "Empty the Clan Castle to request again",
-                    "Before each request, removes the troops, spells and siege machine in the Clan Castle, so a "
-                    "request goes out again without attacking (for a clan's donated-and-received rules, or so "
-                    "clanmates earn XP). Both happen in the army window (Battle, Edit Army), and only once the "
-                    "request is free. What's removed is gone: attacks may go without Clan Castle troops.")
+                    "Empties the Clan Castle before each request, so it can be filled again. "
+                    "What's removed is gone.")
         self.depends("clan.request_troops", "clan.request_every_minutes", "clan.empty_castle")
         self._note(page, self._template_note("Donating", "Requesting troops", "Emptying the Clan Castle"))
 
         games = page.add(badged(SettingCardGroup("Clan Games")))
         self.switch(games, "clan_games.enabled", Glyph.TROPHY, "Play the Clan Games",
-                    "While the Clan Games run, opens the challenge board between rounds and starts the best "
-                    "challenge the bot can play: stars, loot, Builder Base wins, destroying buildings, or using a "
-                    "troop or spell that's in your army. Normal rounds then play it. Challenges it can't do "
-                    "(donations, wars, raids, gems...) are skipped. Stops at your score goal.")
+                    "Starts the best Clan Games challenge the bot can play between rounds, up to your score goal.")
         self.segments(games, "clan_games.goal", FIF.FLAG, "Play up to",
                       "The score to stop at. 4,000 is the tier with the bonus reward, where many players stop; "
                       "10,000 is the most a player can earn.", {"4000": "4,000", "10000": "10,000"}, width=80)
@@ -6206,18 +6143,12 @@ class FarmbotWindow(FluentWindow):
                     "If no challenge on the board can be played, starts the lowest one and trashes it (free, but "
                     "no challenge can start for 10 minutes) so a new one comes in.")
         self.switch(games, "clan_games.clear_out", FIF.DELETE, "Clear out challenges it can't do",
-                    "When a challenge is done and the board runs low on ones the bot can do, one it can't do is "
-                    "traded in before the next starts, so "
-                    "the board doesn't fill up with them (a new one comes in its place; nothing can start for 10 "
-                    "minutes after). Needs \"Trade in\" on.")
+                    "Trades in a challenge the bot can't do when the board runs low. Needs \"Trade in\" on.")
         self.segments(games, "clan_games.stuck_after", FIF.HISTORY, "Trash a stuck challenge after",
-                      "A challenge that made no progress in this many of its battles is trashed so a new one comes "
-                      "in (nothing can start for 10 minutes after). Needs \"Trade in\" on.",
+                      "Trashes a challenge with no progress after this many battles. Needs \"Trade in\" on.",
                       {"0": "Never", "3": "3 battles", "5": "5 battles"}, width=90)
         self.switch(games, "clan_games.fight_on", Glyph.SWORDS, "Fight on for the challenge",
-                    "While a challenge for stars or for destroying buildings is going (or one using a unit), "
-                    "home battles are fought to the end like the Star Bonus's: not left early once the loot "
-                    "is in or the storages are full. Battles take longer, and loot comes slower meanwhile.")
+                    "During a stars or buildings challenge, battles are fought to the end.")
         self.switch(games, "clan_games.rewards", FIF.CERTIFICATE, "Pick the rewards",
                     "Once the games end, picks a reward in each tier you reached: magic items first, then gems, "
                     "then the rest. New: check the picks in the game.")
@@ -6240,10 +6171,7 @@ class FarmbotWindow(FluentWindow):
                    "0: only bases nobody took a star from yet. 1 or 2: bases with that many stars or fewer "
                    "may be attacked again. 3: any base.")
         self.segments(war, "war.strategy", FIF.ROBOT, "How to attack",
-                      "Attack tab: war battles are fought with the Attack tab's settings, as farming is. "
-                      "Built-in strategy: with the war strategy for your Town Hall (Attack → Attack setups lists "
-                      "each one and the army to train for it); farming keeps the Attack tab's settings. Train "
-                      "that army before battle day: the bot attacks with the army it finds.",
+                      "Attack tab: the farming settings. Built-in strategy: the war strategy for your Town Hall.",
                       {"off": "Attack tab", "auto": "Built-in strategy"}, width=140)
         self.depends("war.enabled", "war.target", "war.max_stars", "war.strategy")
         self._note(page, self._template_note(catalog.WAR))
@@ -6376,9 +6304,8 @@ class FarmbotWindow(FluentWindow):
                       FIRST_HELP,
                       {"none": "Any", "defense": "Defenses", "resource": "Resources", "army": "Army"}, width=90)
         self.builder_builders_card = self._builders(
-            ups, "builder.upgrade_builders", "How many of the builder base's builders (the Master Builder, and "
-            "O.T.T.O once you have him) upgrades may keep busy; the rest stay free for walls or for you. "
-            "Default: all but one. From your village data.")
+            ups, "builder.upgrade_builders", "Builder base builders upgrades may keep busy; the rest stay free. "
+                                             "Default: all but one.")
         self.depends("builder.upgrade", "builder.upgrade_order", "builder.upgrade_heroes", "builder.upgrade_lab",
                      "builder.upgrade_buildings", "builder.upgrade_first", "builder.upgrade_builders")
 
@@ -6580,9 +6507,8 @@ class FarmbotWindow(FluentWindow):
         self._bind("bot.stop_when_full", bind_toggles(buttons))
         self.stop_full_buttons = buttons
         card = self._card(stop, "bot.stop_when_full", FIF.POWER_BUTTON, "When these storages are full",
-                          "Pick the resources you farm for. It stops once every one you picked is full; with Auto "
-                          "switch (Dashboard) it moves on to the other village first. None picked: it never stops for this. "
-                          "With attacking off (donating), it never stops for this either.",
+                          "Stops once every resource picked is full. With Auto switch, moves to the "
+                          "other village first.",
                           storages)
         card.setFixedHeight(96)
         self._stop_amounts(stop)
@@ -6604,9 +6530,7 @@ class FarmbotWindow(FluentWindow):
         copy_logs.clicked.connect(self._copy_logs)
         self.copy_logs_button = copy_logs
         self._card(group, None, FIF.DOCUMENT, "Copy the log",
-                   "Your emulator, your settings (which are on and off) and the step-by-step log, with player names, "
-                   "tags, instance names, your Windows user name and other personal details taken out: as much as a "
-                   "GitHub issue takes. Paste it into the bug report's \"COCFARM report\" box.",
+                   "Your emulator, settings and log, personal details taken out. Paste it into the bug report.",
                    self.report_errors, copy_logs)
         self._show_error_count()
         self._ai_group(page)
@@ -7022,7 +6946,46 @@ class FarmbotWindow(FluentWindow):
             return
         from farmbot import tour
 
-        tour.show(self)
+        tour.show(self, self.tour_step)
+
+    def reopen(self) -> FarmbotWindow:
+        """This (main) window made again, e.g. in another language: the new
+        one opens where this one was, this one closes. Its tour, if it's not
+        done, shows again in the new one past its language step."""
+        server = getattr(self, "_wake_server", None)
+        if server is not None:  # (the new window listens for a second COCFARM instead)
+            server.close()
+            self._wake_server = None
+        before = getattr(self, "_before_tour", None)  # (the size it goes back to after the tour)
+        new = FarmbotWindow(str(self.config_path))
+        new.tour_step = 1  # (tour.WELCOME: the step after the language)
+        new.listen_for_wake()
+        new.setGeometry(self.geometry())
+        if self.onboarding_dialog is not None:
+            # The tour opens in the new window before it shows: no glimpse of the Dashboard behind it.
+            new.show_onboarding()
+            new.setGeometry(self.geometry())
+            if before is not None:
+                new._before_tour = before
+            self.onboarding_dialog.done_ = True
+        new.setWindowOpacity(0.0)
+        new.show()  # (shown before this one closes: COCFARM stays open)
+        fade = QPropertyAnimation(new, b"windowOpacity", new)
+        fade.setDuration(220)
+        fade.setStartValue(0.0)
+        fade.setEndValue(1.0)
+        fade.setEasingCurve(QEasingCurve.OutCubic)
+
+        def swapped() -> None:
+            if self.onboarding_dialog is not None:
+                self.onboarding_dialog.close()
+                self.onboarding_dialog = None
+            self.close()
+            self.deleteLater()
+
+        fade.finished.connect(swapped)
+        fade.start()
+        return new
 
     def _mirror(self, path: str, binding: Binding, card: Card) -> None:
         """Show the setting ``path`` (bound elsewhere) on a second card too."""
@@ -7131,8 +7094,7 @@ class FarmbotWindow(FluentWindow):
         """What COCFARM sets each emulator to (``farmbot/standard.py``): shown,
         not settings."""
         card = ListCard("Emulator set-up (fixed)",
-                        "What COCFARM sets each emulator to, the screen it's trained on. These can't be changed: "
-                        "anything changed in the emulator is put back when COCFARM connects (it restarts once).")
+                        "What COCFARM sets each emulator to. Changes in the emulator are put back when it connects.")
         grid = QGridLayout()
         grid.setHorizontalSpacing(24)
         grid.setVerticalSpacing(4)
@@ -7226,6 +7188,12 @@ class FarmbotWindow(FluentWindow):
         look = tab.add(SettingCardGroup("Appearance"))
         self.segments(look, "bot.theme", FIF.PALETTE, "Theme", "Light or dark window. Follow Windows uses your "
                       "Windows setting.", THEMES, width=120)
+        languages = ComboBox()
+        self._bind("bot.language", bind_choice(languages, {
+            code: own if own == name else f"{own} · {name}" for code, name, own in i18n.available()}))
+        languages.setMinimumWidth(220)
+        self._card(look, "bot.language", FIF.LANGUAGE, "Language", "The window's language. It changes when "
+                   "COCFARM opens again.", languages)
 
         updates = tab.add(SettingCardGroup("Updates"))
         self.update_button = PushButton(FIF.SYNC, "Check now")
@@ -7306,8 +7274,7 @@ class FarmbotWindow(FluentWindow):
         self.number(group, "web.port", FIF.CONNECT, "Port", "The number after the address's colon. Change it "
                     "only if another program uses it.")
         self.switch(group, "web.lan", FIF.PHONE, "Open from other devices",
-                    "On: your phone or another PC on the same network (Wi-Fi) can open it, with the address below "
-                    "(it holds an access key: keep it to yourself). Off: this PC only.")
+                    "On: other devices on your network can open it. Off: this PC only.")
         self.web_address = CaptionLabel("Off")
         self.web_address.setTextInteractionFlags(Qt.TextSelectableByMouse)
         copy = PushButton(FIF.COPY, "Copy")
@@ -7819,6 +7786,7 @@ class FarmbotWindow(FluentWindow):
         self._show_big_buttons()
         if form.get("bot.theme") in THEMES and form.get("bot.theme") != self._theme:
             self._apply_theme(form.get("bot.theme"))
+        self._language_changed(form.get("bot.language"))
         self._show_error_places(errors)
         if not errors:
             self.save_label.setToolTip("")
@@ -8659,15 +8627,16 @@ class FarmbotWindow(FluentWindow):
         """Show what the bot is doing: the title bar chip and the Dashboard's big panel."""
         self.status_now = status
         fg, bg = STATES[status.state]
-        if self.state_chip.text() != f"{status.symbol}  {status.word}":  # (a new state: let it show)
+        chip = f"{status.symbol}  {tr(status.word)}"
+        if self.state_chip.text() != chip:  # (a new state: let it show)
             _fade_in(self.state_chip, 260, 0.25)
             _fade_in(self.big_state, 260, 0.25)
-        self.state_chip.setText(f"{status.symbol}  {status.word}")
+        self.state_chip.setText(chip)
         self.state_chip.setStyleSheet(f"color: {fg}; background: {bg}; border-radius: 11px; padding: 3px 12px; "
                                       "font-weight: 600;")
         self.status_label.setText(status.headline)
         self.status_label.setToolTip(status.detail)
-        self.big_state.setText(f"{status.symbol}  {status.word}")
+        self.big_state.setText(chip)
         self.big_state.setStyleSheet(f"color: {fg}; background: {bg}; border-radius: 22px; padding: 10px 22px; "
                                      "font-size: 26px; font-weight: 700;")
         self.big_headline.setText(status.headline)
@@ -8714,14 +8683,16 @@ class FarmbotWindow(FluentWindow):
         else:
             primary, secondary = "Start", ""
         self.big_primary.setText(primary)
+        self.big_primary.setProperty("english", primary)  # (what it does, whatever the language shown)
         self.big_primary.setToolTip({"Start": "Start farming (F5)", "Pause": "Pause once the current step is done (Esc)",
                                      "Resume": "Carry on farming (F5)"}.get(primary, ""))
         self.big_primary.setEnabled(primary not in ("Start", "Resume") or self.start_button.isEnabled())
         self.big_secondary.setText(secondary)
+        self.big_secondary.setProperty("english", secondary)
         self.big_secondary.setVisible(bool(secondary))
 
     def _big_primary_clicked(self) -> None:
-        text = self.big_primary.text()
+        text = self.big_primary.property("english") or self.big_primary.text()
         if text in ("Start", "Resume"):
             self.start()
         elif text == "Pause":
@@ -8730,13 +8701,55 @@ class FarmbotWindow(FluentWindow):
             self._do_fix(self.problem.action, retry=self.start)
 
     def _big_secondary_clicked(self) -> None:
-        text = self.big_secondary.text()
+        text = self.big_secondary.property("english") or self.big_secondary.text()
         if text == "Stop now":
             self.stop()
         elif text == "Start again":
             self.start()
         elif text == "Show the log":
             self._show_details(True)
+
+    def _language_changed(self, code: str | None) -> None:
+        """A new language picked: it shows once COCFARM restarts. A bar says
+        so in that language, with a button that restarts it (told once per pick)."""
+        shown = getattr(self, "_language_told", i18n.current())
+        if not code or code == shown:
+            return
+        self._language_told = code
+        self._close_language_bar()
+        if code == i18n.current() or not self.isVisible():
+            return
+        button = PrimaryPushButton(FIF.SYNC, i18n.speak(code, "Restart"))
+        button.clicked.connect(self._restart_for_language)
+        self.language_bar = notice(InfoBarIcon.INFORMATION, i18n.speak(code, "Language"),
+                                   i18n.speak(code, "COCFARM shows in this language once it restarts."), -1,
+                                   self, button)
+
+    def _close_language_bar(self) -> None:
+        bar, self.language_bar = getattr(self, "language_bar", None), None
+        if bar is not None:
+            try:
+                bar.close()
+            except RuntimeError:  # already closed with its X, and deleted
+                pass
+
+    def _restart_for_language(self) -> None:
+        """COCFARM closes and opens again, in the language picked."""
+        if self._running() or any(self.farm_running(n) for n in self.children):  # (closing stops every farm)
+            notice(InfoBarIcon.WARNING, "Stop farming first",
+                   "Restarting COCFARM stops every farm. Stop them, then press Restart again.", 8000, self)
+            return
+        from farmbot import update
+
+        self._close_language_bar()
+        self._flush_save()
+        try:
+            update.restart()
+        except OSError as exc:
+            notice(InfoBarIcon.ERROR, "Couldn't restart", f"Close COCFARM and open it again. ({exc})", 8000, self)
+            return
+        self.close()
+        QApplication.instance().quit()
 
     def _apply_theme(self, name: str) -> None:
         global _setting_theme
@@ -8980,9 +8993,7 @@ class FarmbotWindow(FluentWindow):
         """Bug report → your own AI: Ollama, on this PC, explains the errors."""
         ai = page.add(SettingCardGroup("Ask your own AI (optional)"))
         self.switch(ai, "ai.enabled", FIF.ROBOT, "Use your Ollama",
-                    "A free AI model running on this PC (ollama.com) explains the log's errors (with personal "
-                    "details taken out) and changes settings from a sentence. Needs Ollama and a model; the bot "
-                    "works the same without it.")
+                    "A free AI on this PC (Ollama) explains errors and changes settings from a sentence.")
         self.text(ai, "ai.ollama_url", FIF.LINK, "Ollama address",
                   "Where Ollama answers: this PC unless you run it elsewhere.", width=220)
         self.ai_model = EditableComboBox()
@@ -9007,9 +9018,7 @@ class FarmbotWindow(FluentWindow):
         page.add(self.ai_answer)
         self._ai_command_cards(ai, page)
         self.number(ai, "ai.suggest_every", FIF.ROBOT, "Suggest what to do next",
-                    "Every this many attacks, your Ollama looks at how the farm is going (loot, storages, "
-                    "builders, searches, breaks) and suggests one next step: in the log and in a note here. "
-                    "Only a suggestion: COCFARM carries on as set. 0: never.", "attacks")
+                    "Every this many attacks, your Ollama suggests a next step. 0: never.", "attacks")
         self.depends("ai.enabled", "ai.ollama_url", "ai.model", "ai.suggest_every")
 
     def _ai_command_cards(self, group, page: Page) -> None:
@@ -9379,6 +9388,15 @@ def create_app() -> QApplication:
 
 def run_gui(config_path: str, serial: str | None = None, start: bool = False) -> int:
     app = create_app()
+    from farmbot import gui_lang
+    if onboarding.new_install(config_path):  # a first start: the language Windows is in (the tour's first step)
+        language = gui_lang.system_language()
+    else:
+        try:
+            language = load_config(config_path).bot.language
+        except Exception:  # (an unreadable file: the window says why, in English)
+            language = i18n.ENGLISH
+    gui_lang.install(app, language)
     splash.message("Building the window…")
     window = FarmbotWindow(config_path, serial)
     window.listen_for_wake()

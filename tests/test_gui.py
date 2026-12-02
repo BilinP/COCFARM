@@ -528,7 +528,7 @@ MAPPING = {
                         "notify.on_emulator_restart", "notify.daily_summary", "notify.on_raids", "notify.progress_every",
                         "notify.on_critical_error", "notify.on_deploy_failed", "notify.on_upgrade_done",
                         "notify.alert_cooldown_minutes"],
-    "Advanced/app": ["bot.theme", "bot.check_updates", "web.enabled", "web.port", "web.lan"],
+    "Advanced/app": ["bot.theme", "bot.language", "bot.check_updates", "web.enabled", "web.port", "web.lan"],
     "Advanced/report": ["ai.enabled", "ai.ollama_url", "ai.model", "ai.suggest_every"],
     "Advanced/settings": ["device.mode", "device.bluestacks_instance", "device.launch_emulator", "device.enable_adb", "device.mute",
                           "device.ldplayer", "device.ldplayer_index", "device.mumu_index", "device.serial",
@@ -1625,7 +1625,7 @@ def test_a_minimum_typed_in_the_onboarding_reaches_its_page_before_that_is_built
     try:
         onboarding.begin(path)
         dialog = tour.show(window)
-        dialog.go(3)
+        dialog.go(tour.FARM)
         edit = dialog.loot_boxes["gold"]
         edit.setText("2m")
         edit.textEdited.emit("2m")
@@ -1639,6 +1639,100 @@ def test_a_minimum_typed_in_the_onboarding_reaches_its_page_before_that_is_built
         assert window._autosave() and load_config(path).storage.builder_gold == 1_500_000
         window.show_page("Builder base", "village")  # (its tab is made when first shown)
         assert window.bindings["storage.builder_gold"].get() == "1,500,000"
+    finally:
+        window.close()
+
+
+def test_a_first_start_keeps_the_language_windows_is_in(app, tmp_path, monkeypatch):
+    """run_gui picks Windows' language on a new install: kept in the settings,
+    so skipping the tour keeps it too."""
+    from farmbot import i18n, onboarding
+    from farmbot.config import load_config
+    from farmbot.gui import FarmbotWindow
+
+    monkeypatch.setattr(onboarding, "installed_elsewhere", lambda folder: False)
+    path = tmp_path / "farmbot.toml"
+    i18n.use("de")
+    try:
+        window = FarmbotWindow(str(path))
+        try:
+            assert window.onboarding_due and load_config(path).bot.language == "de"
+        finally:
+            window.close()
+    finally:
+        i18n.use(i18n.ENGLISH)
+
+
+def test_a_language_picked_in_the_tour_remakes_the_window_in_it(app, tmp_path, monkeypatch):
+    import time
+
+    from farmbot import gui_lang, i18n, onboarding, tour
+    from farmbot.config import load_config
+    from farmbot.gui import FarmbotWindow
+
+    monkeypatch.setattr(onboarding, "installed_elsewhere", lambda folder: False)
+    path = tmp_path / "farmbot.toml"
+    window = FarmbotWindow(str(path))
+    new = None
+    try:
+        dialog = tour.show(window)
+        assert dialog.stack.currentIndex() == tour.LANGUAGE
+        dialog.pick_language("fr")
+        assert dialog.language_tiles["fr"].styleSheet().count("2px") == 1  # (shown as picked)
+        dialog._next()
+        assert i18n.current() == "fr" and load_config(path).bot.language == "fr"
+        # Seen at once, in the new language, while the window is made again: nothing more to press.
+        assert dialog.next_button.text() == i18n.tr("Switching language…") != "Switching language…"
+        assert not dialog.next_button.isEnabled() and not dialog.language_tiles["en"].isEnabled()
+        assert app.overrideCursor() is not None
+        end = time.time() + 5
+        new = None
+        while new is None and time.time() < end:
+            app.processEvents()
+            new = next((w for w in app.topLevelWidgets() if isinstance(w, FarmbotWindow) and w is not window
+                        and w.isVisible()), None)
+        assert new is not None and app.overrideCursor() is None
+        # The tour is already open as the new window first shows: no Dashboard in between.
+        assert new.onboarding_dialog is not None and new.onboarding_dialog.isVisibleTo(new)
+        end = time.time() + 2
+        while window.onboarding_dialog is not None and time.time() < end:  # (the new one fades in, then this closes)
+            app.processEvents()
+        assert not window.isVisible() and window.onboarding_dialog is None and new.windowOpacity() == 1.0
+        assert new.tour_step == tour.WELCOME and onboarding.due(path)  # its tour goes on, past the language
+        assert new.onboarding_dialog.stack.currentIndex() == tour.WELCOME
+        assert new.onboarding_dialog.rail_steps[tour.LANGUAGE][0].text() == "✓"  # (that step done)
+        assert new.onboarding_dialog.title.text() == i18n.tr("Welcome to COCFARM") != "Welcome to COCFARM"
+        assert new.big_primary.text() == i18n.tr("Start") != "Start"
+    finally:
+        gui_lang.uninstall(app)
+        for w in (window, new):
+            if w is not None:
+                w.close()
+
+
+def test_a_language_picked_in_the_settings_offers_a_restart_in_it(app, tmp_path, monkeypatch):
+    from qfluentwidgets import PrimaryPushButton
+
+    from farmbot import i18n, update
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    restarts, quits = [], []
+    monkeypatch.setattr(update, "restart", lambda: restarts.append(1))
+    monkeypatch.setattr(app, "quit", lambda: quits.append(1))
+    try:
+        window.show()
+        window._language_changed("fr")
+        bar = window.language_bar
+        assert bar is not None and bar.title == "Langue"  # (in the language picked, not the one in use)
+        assert "redémarrage" in bar.content
+        button = bar.findChild(PrimaryPushButton)
+        assert button.text() == "Redémarrer"
+        window._language_changed("fr")  # (told once per pick)
+        assert window.language_bar is bar
+        button.click()
+        assert restarts == [1] and quits == [1] and not window.isVisible()
+        assert i18n.current() == "en"
     finally:
         window.close()
 

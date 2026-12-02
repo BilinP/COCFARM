@@ -150,6 +150,34 @@ def test_league_spells_go_evenly_round_the_rim():
     assert all(0.3 < r < 0.6 for r in reach)
 
 
+def test_totems_spread_as_wide_when_the_line_shows_on_one_half_only():
+    """2 Dec: the red line showed on ne and se only, its middle that half's,
+    and the Totems went down bunched at half the size. The base sits in the
+    screen's middle: the spots spread as wide as with all four sides."""
+    import random
+
+    # The same diamond as above, centred on an 800-wide screen: corners (100, 400) and (700, 400).
+    edges = {"nw": [(100 + i * 30, 400 - i * 22) for i in range(10)], "ne": [(400 + i * 30, 180 + i * 22) for i in range(11)],
+             "sw": [(100 + i * 30, 400 + i * 22) for i in range(10)], "se": [(700 - i * 30, 400 + i * 22) for i in range(10)]}
+    right = {s: edges[s] for s in ("ne", "se")}
+    red_middle = (550, 400)  # (the middle of the red that showed: that half's)
+
+    def spread(spots):
+        xs, ys = [x for x, _ in spots], [y for _, y in spots]
+        return max(xs) - min(xs), max(ys) - min(ys), (sum(xs) / len(xs), sum(ys) / len(ys))
+
+    full_w, full_h, _ = spread(attack.rim_points(edges, None, 8, random.Random(1)))
+    w, h, (mx, my) = spread(attack.rim_points(right, red_middle, 8, random.Random(1), width=800))
+    assert w > 0.85 * full_w and h > 0.85 * full_h
+    assert abs(mx - 400) < 40 and abs(my - 400) < 40  # round the base's middle, not that half's
+    # Without the screen's width: as before (the red line's middle).
+    w, _, _ = spread(attack.rim_points(right, red_middle, 8, random.Random(1)))
+    assert w < 0.6 * full_w
+    # A half on the far side of the screen's middle isn't believed: as before.
+    assert attack.rim_points(right, red_middle, 8, random.Random(1), width=1600) == \
+        attack.rim_points(right, red_middle, 8, random.Random(1))
+
+
 def test_league_battle_kept_while_the_damage_rises(make_game, monkeypatch):
     """Max, 19 Nov: a league battle was left at 55% for "no loot gained",
     its troops still taking down defences (damage, no loot). And one at 60%

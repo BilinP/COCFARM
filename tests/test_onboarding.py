@@ -151,7 +151,7 @@ def test_a_new_install_gets_the_onboarding(app, tmp_path):
         _pump(app, 0.6)  # it opens just after the window
         dialog = window.onboarding_dialog
         assert dialog is not None and dialog.isVisibleTo(window)
-        assert dialog.title.text() == "Welcome to COCFARM"
+        assert dialog.title.text() == "Choose your language"  # (the first step: the language)
         assert "Setup" not in window.pages
     finally:
         window.close()
@@ -181,7 +181,7 @@ def test_quitting_halfway_shows_it_again_and_finishing_never(app, tmp_path):
     window = FarmbotWindow(str(path))
     try:
         _pump(app, 0.6)
-        window.onboarding_dialog.go(2)
+        window.onboarding_dialog.go(3)
     finally:
         window.close()  # closed without finishing
     assert path.exists()
@@ -237,6 +237,7 @@ def test_the_choices_made_are_saved(app, tmp_path):
         window.found = [instances.Choice("0", "0: LDPlayer", "ldplayer", "LDPlayer 9"),
                         instances.Choice("1", "1: LDPlayer-1", "ldplayer", "LDPlayer 9"),
                         instances.Choice("Pie64", "Pie64", "bluestacks")]
+        dialog.next_button.click()  # the language as it is, to the welcome
         dialog.next_button.click()  # to the emulator
         assert dialog.found_label.text() == "On this PC: LDPlayer, BlueStacks 5"
         shown = {k: b.isVisibleTo(dialog) for k, b in dialog.download_buttons.items()}
@@ -274,7 +275,7 @@ def test_suggested_amounts_grey_the_boxes_out_and_set_them(app, tmp_path):
     try:
         _pump(app, 0.6)
         dialog = window.onboarding_dialog
-        dialog.go(3)
+        dialog.go(4)
         assert dialog.suggested_switch.isChecked()  # a new install: COCFARM's amounts
         assert not any(box.isEnabled() for box in dialog.loot_boxes.values())
         dialog.suggested_switch.setChecked(False)
@@ -320,15 +321,15 @@ def test_any_other_emulator_by_its_adb_address(app, tmp_path):
         _pump(app, 0.6)
         dialog = window.onboarding_dialog
         window._found = {"bluestacks": False, "ldplayer": True, "mumu": False}
-        dialog.go(1)
+        dialog.go(2)
         assert dialog.instance_row.isVisibleTo(dialog) and not dialog.serial_row.isVisibleTo(dialog)
         dialog.mode_picker.items["manual"].click()
         assert dialog.serial_row.isVisibleTo(dialog) and dialog.adb_row.isVisibleTo(dialog)
         assert not dialog.instance_row.isVisibleTo(dialog)
         dialog.serial_box.setText("127.0.0.1:21503")
         dialog.adb_box.setText(r"C:\Emu\adb.exe")
-        dialog.go(2)
-        dialog.go(1)  # back again: Other stays picked, though LDPlayer is installed
+        dialog.go(3)
+        dialog.go(2)  # back again: Other stays picked, though LDPlayer is installed
         assert window._value("device.mode") == "manual" and dialog.serial_row.isVisibleTo(dialog)
         dialog.skip_button.click()
         saved = load_config(path)
@@ -350,7 +351,7 @@ def test_the_emulator_step_fits_without_scrolling(app, tmp_path):
         window.resize(tour.TOUR_SIZE)  # (the test screen is smaller than a real one)
         window._found = {"bluestacks": False, "ldplayer": True, "mumu": False}
         window.found = [instances.Choice("0", "0: LDPlayer", "ldplayer", "LDPlayer 9")]
-        dialog.go(1)
+        dialog.go(2)
         for mode in ("ldplayer", "manual"):
             dialog.mode_picker.items[mode].click()
             _pump(app, 0.3)
@@ -370,11 +371,11 @@ def test_a_step_on_the_rail_is_clicked_to_go_there(app, tmp_path):
         _pump(app, 0.6)
         dialog = window.onboarding_dialog
         steps = [dot.parentWidget() for dot, _, _ in dialog.rail_steps]
-        QTest.mouseClick(steps[3], Qt.LeftButton)
-        assert dialog.stack.currentIndex() == 3 and dialog.next_button.text() == "Finish"
-        QTest.mouseClick(steps[1], Qt.LeftButton)
-        assert dialog.stack.currentIndex() == 1
-        assert dialog.rail_steps[3][0].text() == "✓" and dialog.rail_steps[2][0].text() == "3"  # seen, not seen
+        QTest.mouseClick(steps[4], Qt.LeftButton)
+        assert dialog.stack.currentIndex() == 4 and dialog.next_button.text() == "Finish"
+        QTest.mouseClick(steps[2], Qt.LeftButton)
+        assert dialog.stack.currentIndex() == 2
+        assert dialog.rail_steps[4][0].text() == "✓" and dialog.rail_steps[3][0].text() == "4"  # seen, not seen
     finally:
         window.close()
 
@@ -397,7 +398,7 @@ def test_it_fills_the_window_and_farming_starts_from_the_window(app, tmp_path):
         assert not window.titleBar.maxBtn.isVisibleTo(window)  # not resized or maximised during the tour
         assert not window.navigationInterface.isVisibleTo(window)  # no back arrow
         assert not window.start_button.isVisibleTo(window)  # the window's Start: back after the tour
-        dialog.go(3)
+        dialog.go(4)
         assert dialog.next_button.text() == "Finish" and dialog.skip_button.isVisibleTo(dialog)
         started = []
         window.start = lambda *a, **k: started.append(1)
@@ -424,7 +425,7 @@ def test_the_emulator_step_downloads_the_tested_versions(app, tmp_path, monkeypa
         _pump(app, 0.6)
         dialog = window.onboarding_dialog
         window._found = {"bluestacks": False, "ldplayer": False, "mumu": False}
-        dialog.go(1)
+        dialog.go(2)
         assert list(dialog.download_buttons) == ["mumu", "ldplayer9", "ldplayer14", "bluestacks"]  # MuMu first
         assert all(b.isVisibleTo(dialog) for b in dialog.download_buttons.values())
         assert [d[3] for d in tour.DOWNLOADS] == [True, False, False, False]  # and the one starred
@@ -446,7 +447,7 @@ def test_the_check_shows_in_the_onboarding_with_its_fix(app, tmp_path):
     try:
         _pump(app, 0.6)
         dialog = window.onboarding_dialog
-        dialog.go(2)
+        dialog.go(3)
         window.events.put(("device", (False, "BlueStacks is not running. Start it, or turn on 'Open the "
                                              "emulator automatically' in Advanced → Emulator.")))
         window._poll()
