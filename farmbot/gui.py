@@ -5763,6 +5763,7 @@ class FarmbotWindow(FluentWindow):
         try:
             path = upgradable.path_for(self.village_file(self.config.profiles.active or None))
         except Exception:  # no farm folder yet
+            log.debug("No Build list survey to read yet", exc_info=True)
             path = None
         found = advice.recommend(village, path, time.time(),
                                  research_wanted=tuple(self.config.upgrade.research_only or ()))
@@ -7848,6 +7849,7 @@ class FarmbotWindow(FluentWindow):
             try:
                 self._village = townhall.load(self.village_file(profile))
             except Exception:  # no farm folder yet
+                log.debug("No village data to read yet", exc_info=True)
                 self._village = None
         return self._village
 
@@ -7863,6 +7865,7 @@ class FarmbotWindow(FluentWindow):
         try:
             path = upgradable.path_for(self.village_file(self.config.profiles.active or None))
         except Exception:  # no farm folder yet
+            log.debug("No Build list survey to read yet", exc_info=True)
             path = None
         th, lab = upgradable.levels(village) if village else (0, 0)
         for key, which, why in (
@@ -9327,7 +9330,7 @@ class FarmbotWindow(FluentWindow):
         try:
             qconfig.themeChanged.disconnect(self._theme_signal)
         except (RuntimeError, TypeError):
-            pass
+            log.debug("The theme signal was already let go", exc_info=True)
         self.stop()
         if self.save_timer.isActive():
             self.save_timer.stop()

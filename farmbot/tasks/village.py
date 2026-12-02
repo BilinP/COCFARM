@@ -230,7 +230,7 @@ def _keep_screen(folder: Path, screen: np.ndarray | None) -> None:
             path.unlink()
         imagefile.write(str(folder / f"{datetime.now():%Y%m%d-%H%M%S}.png"), screen)
     except OSError:
-        pass
+        log.debug("Couldn't keep a screen in %s", folder, exc_info=True)
 
 
 def _keep_reward_screen(screen: np.ndarray) -> None:
