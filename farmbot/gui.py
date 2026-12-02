@@ -6911,7 +6911,8 @@ class FarmbotWindow(FluentWindow):
         tint(self.crop_info, MUTED)
 
         def work() -> None:
-            from farmbot.bluestacks import open_device, restart_emulator
+            from farmbot.bluestacks import restart_emulator
+            from farmbot.platform import open_device
             from farmbot.game import normalize_screen
             from farmbot.vision import Vision
 
@@ -7677,7 +7678,7 @@ class FarmbotWindow(FluentWindow):
         self.seen_text.show()
 
         def work() -> None:
-            from farmbot.bluestacks import open_device
+            from farmbot.platform import open_device
             from farmbot.game import normalize_screen
             from farmbot.inspect import describe
             from farmbot.vision import Vision
@@ -8357,7 +8358,8 @@ class FarmbotWindow(FluentWindow):
 
     def _run_bot(self, stop_event: threading.Event) -> None:
         from farmbot.bot import Bot
-        from farmbot.bluestacks import close_emulator, open_device_retrying, restart_emulator
+        from farmbot.bluestacks import close_emulator, restart_emulator
+        from farmbot.platform import open_device
         from farmbot.game import Game
         from farmbot.vision import TemplateLibrary, Vision
 
@@ -8423,14 +8425,14 @@ class FarmbotWindow(FluentWindow):
                     raise Stopped()
             take_turn()
             self.events.put(("status", "Connecting to the device…"))
-            bot.use_device(open_device_retrying(self.config.device))
+            bot.use_device(open_device(self.config.device, retry=True))
             bot.ensure_game_running()
             return True
 
         def attempt() -> None:
             take_turn()
             self.events.put(("status", "Connecting to the device…"))
-            device = open_device_retrying(self.config.device)
+            device = open_device(self.config.device, retry=True)
             instances.connected.add(self.farm)
             vision = Vision(TemplateLibrary(self.config.bot.templates), self.config.bot.threshold)
             game = Game(device, vision, stop_event=stop_event, ui_scale=self.config.device.ui_scale,
@@ -8573,7 +8575,7 @@ class FarmbotWindow(FluentWindow):
 
         def work() -> None:
             from farmbot import gamecheck
-            from farmbot.bluestacks import open_device
+            from farmbot.platform import open_device
             from farmbot.game import Game
             from farmbot.vision import Vision
 
