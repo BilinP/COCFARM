@@ -28,6 +28,8 @@ class Picture:
     folder: bool = False  # a directory of several pictures (one per variant)
 
     def file_for(self, root: Path, variant: str = "") -> Path:
+        """Where this picture's file is under ``root`` (one of its looks,
+        ``variant``, for a folder of looks)."""
         if self.folder:
             return root / self.name / f"{variant or 'picture'}.png"
         return root / f"{self.name}.png"
@@ -418,6 +420,7 @@ BY_NAME = {p.name: p for p in PICTURES}
 
 
 def present(library: TemplateLibrary, picture: Picture) -> bool:
+    """Whether the library has ``picture``."""
     return library.has(picture.name)
 
 
@@ -427,6 +430,8 @@ def slow_exit(library: TemplateLibrary) -> bool:
 
 
 def missing(library: TemplateLibrary, required_only: bool = False) -> list[Picture]:
+    """The pictures the library lacks (only the required ones with
+    ``required_only``)."""
     return [p for p in PICTURES if (p.required or not required_only) and not present(library, p)]
 
 
@@ -442,6 +447,8 @@ def lookalike_score(screen: np.ndarray, crop: np.ndarray) -> float:
 
 
 def save_crop(root: Path, picture: Picture, crop: np.ndarray, variant: str = "") -> Path:
+    """Saves ``crop`` as ``picture`` (its look ``variant``) under ``root``.
+    Its path; raises OSError if it couldn't be written."""
     path = picture.file_for(root, variant)
     path.parent.mkdir(parents=True, exist_ok=True)
     if not imagefile.write(str(path), crop):

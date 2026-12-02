@@ -74,6 +74,7 @@ class RegionsConfig:
     own_dark: list[int] = field(default_factory=lambda: [-285, 130, 95, 32])
 
     def rect(self, name: str) -> Rect:
+        """The region ``name`` as a :class:`Rect`."""
         return Rect.from_list(getattr(self, name))
 
 
@@ -354,10 +355,12 @@ class AttackConfig:
 
     @property
     def tap_delay(self) -> float:
+        """Seconds between troop taps, from troop_speed (9: quickest)."""
         return 0.03 + (9 - _speed(self.troop_speed)) * 0.04
 
     @property
     def wave_delay(self) -> float:
+        """Seconds between waves, from wave_speed (9: quickest)."""
         return 0.5 + (9 - _speed(self.wave_speed)) * 0.75
 
 
@@ -630,9 +633,11 @@ class HumanConfig:
     hold_deploy: bool = False  # big troop cards go down with a held finger
 
     def uses(self, habit: str) -> bool:
+        """Whether the habit ``habit`` is on (and person-like play with it)."""
         return self.enabled and bool(getattr(self, habit))
 
     def active(self) -> set[str]:
+        """The keys of the habits that are on."""
         from farmbot.human import HABITS
 
         return {h.key for h in HABITS if self.uses(h.key)}
@@ -959,6 +964,8 @@ class StorageConfig:
         return {k: v for k, v in known.items() if v > 0}
 
     def set(self, village: str, maxes: dict[str, int]) -> None:
+        """Keeps the storages' capacity ``maxes`` for ``village`` ("home" or
+        "builder")."""
         for kind, most in maxes.items():
             setattr(self, f"builder_{kind}" if village == "builder" else kind, most)
 
@@ -1006,6 +1013,7 @@ class Config:
     profiles: ProfilesConfig = field(default_factory=ProfilesConfig)
 
     def validate(self) -> None:
+        """Raises ValueError for a setting out of range or unknown, naming it."""
         bad = [s for s in self.attack.sides if s not in SIDES]
         if bad:
             raise ValueError(f"unknown attack side(s) {bad}; use {SIDES}")
@@ -1235,6 +1243,9 @@ def _upgrade_orders(config: Config) -> None:
 
 
 def load_config(path: str | Path | None) -> Config:
+    """The settings in ``path`` over the defaults (only the defaults for
+    None), with older settings carried over to their new keys. Raises
+    ValueError for a bad setting."""
     config = Config()
     if path is not None:
         # utf-8-sig: Notepad (and PowerShell) can save the file with a byte-order mark.

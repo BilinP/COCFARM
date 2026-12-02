@@ -108,6 +108,7 @@ def chest_room(game: Game, refresh: bool = False):
 
 
 def in_chest_room(game: Game, refresh: bool = False) -> bool:
+    """Whether a chest room shows (:func:`chest_room`)."""
     return chest_room(game, refresh) is not None
 
 

@@ -425,6 +425,7 @@ _find_pool_lock = threading.Lock()
 
 
 def find_pool() -> ThreadPoolExecutor:
+    """The thread pool picture searches share (made on first use)."""
     global _find_pool
     with _find_pool_lock:
         if _find_pool is None:
@@ -625,6 +626,7 @@ class Game:
 
     # -- timing ---------------------------------------------------------
     def uses(self, habit: str) -> bool:
+        """Whether the person-like ``habit`` (a :class:`human.Habit` key) is on."""
         return habit in self.habits
 
     def note(self, habit: str, expected: float, added: float = 0.0) -> None:
@@ -654,6 +656,8 @@ class Game:
 
     # -- screen ---------------------------------------------------------
     def refresh(self) -> np.ndarray:
+        """A new screenshot, scaled to the reference frame; earlier looks are
+        forgotten."""
         self.raw = self.device.screenshot()
         self._has = {}
         return self._rescale()
@@ -745,6 +749,7 @@ class Game:
 
     @property
     def size(self) -> tuple[int, int]:
+        """The current screenshot's size (width, height), in reference pixels."""
         h, w = self._current().shape[:2]
         return w, h
 
@@ -754,6 +759,7 @@ class Game:
         return rect.resolve(*self.size)
 
     def has(self, name: str) -> bool:
+        """Whether the picture ``name`` is in the library (some are optional)."""
         # Asked before nearly every look, and each ask reads the pictures'
         # folder: answered once a screenshot (a picture added since shows on the next).
         known = self.__dict__.setdefault("_has", {})
@@ -762,10 +768,15 @@ class Game:
         return known[name]
 
     def find(self, name: str, threshold: float | None = None, region: Rect | None = None) -> Match | None:
+        """The best match of the picture ``name`` on the current screenshot, or
+        None."""
         matches = self.find_all(name, threshold, region)
         return matches[0] if matches else None
 
     def find_all(self, name: str, threshold: float | None = None, region: Rect | None = None) -> list[Match]:
+        """Every match of the picture ``name`` on the current screenshot, best
+        first (within ``region`` when given). The first look at an anchor
+        measures the UI scale."""
         screen = self._current()
         if not self.ui_scale and name in ANCHORS and self._calibrate(name):
             screen = self.screen
@@ -849,6 +860,8 @@ class Game:
                    for _, image in self.vision.library.get(name))
 
     def read_number(self, region: Rect, font: str, style: TextStyle = TextStyle()) -> int | None:
+        """The number in ``region`` of the current screenshot, read in ``font``,
+        or None."""
         return self.vision.read_number(self._current(), region, font, style)
 
     # -- input ----------------------------------------------------------
@@ -1118,6 +1131,8 @@ class Game:
         return True
 
     def swipe(self, x1: int, y1: int, x2: int, y2: int, duration_ms: int = 500) -> None:
+        """A swipe from (x1, y1) to (x2, y2), in reference pixels, over
+        ``duration_ms``: varied and curved when those habits are on."""
         self.check_in_front()
         plain = duration_ms
         x1, y1, x2, y2, duration_ms = human.swipe(self.rng, x1, y1, x2, y2, duration_ms, self.uses("swipes"))
@@ -1194,10 +1209,13 @@ class Game:
         self.screen = None
 
     def tap_match(self, match: Match) -> None:
+        """A tap near the middle of a matched picture."""
         # Tap somewhere inside the middle of the matched button.
         self.tap(match.x, match.y, jitter=max(0, min(match.w, match.h) // 5))
 
     def click(self, name: str, threshold: float | None = None, region: Rect | None = None, leftmost: bool = False) -> bool:
+        """Taps the picture ``name`` if it shows (the leftmost of several with
+        ``leftmost``). True if it was tapped."""
         matches = self.find_all(name, threshold, region)
         if not matches:
             return False
@@ -1208,6 +1226,8 @@ class Game:
         return True
 
     def wait_for(self, name: str, timeout: float, interval: float = 0.5, threshold: float | None = None) -> Match | None:
+        """Looks for the picture ``name`` every ``interval`` seconds for up to
+        ``timeout``: its match, or None."""
         deadline = self.clock() + timeout
         while True:
             self.refresh()
@@ -1217,6 +1237,8 @@ class Game:
             self.wait(interval, exact=True)  # a poll: see wait()
 
     def click_when_visible(self, name: str, timeout: float, threshold: float | None = None, leftmost: bool = False) -> bool:
+        """Waits up to ``timeout`` for the picture ``name``, then taps it. True
+        if it was tapped."""
         if not self.wait_for(name, timeout, threshold=threshold):
             return False
         return self.click(name, threshold, leftmost=leftmost)

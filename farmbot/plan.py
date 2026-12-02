@@ -97,6 +97,7 @@ def push_spot(edges: dict[str, list[Point]], center: Point | None, sides: list[s
 
 
 def middle(points: list[Point]) -> tuple[float, float]:
+    """The average of ``points``."""
     return sum(x for x, _ in points) / len(points), sum(y for _, y in points) / len(points)
 
 

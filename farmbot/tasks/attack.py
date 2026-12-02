@@ -198,6 +198,7 @@ def league_settings(cfg: Config) -> Config:
 
 
 def damage_font(game: Game):
+    """The Overall Damage's digits, or None without them."""
     try:
         return game.vision.font(DAMAGE_FONT)
     except (FileNotFoundError, ValueError, AttributeError):
@@ -409,6 +410,7 @@ class DeployPoints:
         return True
 
     def landed(self, side: str) -> None:
+        """Troops landed on ``side``: its misses are forgotten."""
         self.misses[side] = 0
         self.seen_land.add(side)
 
@@ -451,6 +453,7 @@ SKIP_POINT = 0.2  # human-like: chance a point along a side is passed over
 
 def cycle_points(edges: dict[str, list[Point]], sides: list[str], rng=None,
                  human_like: bool = False, spare: list[str] | tuple[str, ...] = ()) -> DeployPoints:
+    """Deploy points round ``sides`` in turn (:class:`DeployPoints`)."""
     return DeployPoints(edges, sides, rng, human_like, spare)
 
 
@@ -1454,6 +1457,8 @@ def read_count(game: Game, card: Card, cfg: Config) -> int | None:
 
 
 def deploy_taps(game: Game, card: Card, points: Iterator[Point], taps: int, cfg: Config) -> None:
+    """Selects ``card`` and taps it out ``taps`` times along ``points``, in
+    one burst."""
     game.tap(*card.center)
     _wait(game, cfg, 0.15, SETTLE)
     # (round the sides, a point each)
@@ -1462,6 +1467,7 @@ def deploy_taps(game: Game, card: Card, points: Iterator[Point], taps: int, cfg:
 
 
 def loot_left(game: Game, cfg: Config) -> Loot | None:
+    """The base's loot still to take, read off the battle screen, or None."""
     return read_loot(game, cfg.regions)
 
 
@@ -1793,6 +1799,7 @@ def bar_fits(game: Game, cfg: Config) -> bool:
 
 
 def rewind_bar(game: Game, cfg: Config) -> None:
+    """Scrolls the troop bar back to its start."""
     for _ in range(BAR_PAGES):
         if not scroll_bar(game, cfg, forward=False):
             return
