@@ -18,6 +18,22 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.11.0": [
+        ("Improved", "Heroes go in with the troops",
+         "Heroes and siege machines join the troops on the side most of them went in, so more of the loot is "
+         "taken."),
+        ("New", "Totem Spells are cast",
+         "A Totem Spell in your army goes down round the base right after the first troops, instead of being "
+         "left in the bar."),
+        ("New", "The Grand Warden walks or flies with the army",
+         "He is set to fly with an air army and to walk with a ground one, by himself."),
+        ("Fixed", "Misread loot no longer ends a battle",
+         "A loot reading bigger than any base can hold is thrown out instead of ending the battle early."),
+        ("Fixed", "The Star Bonus chest is opened",
+         "After claiming the Star Bonus, its chest is waited for and opened."),
+        ("Improved", "Earthquakes aren't wasted",
+         "No spot gets more Earthquake Spells than it takes to break its wall."),
+    ],
     "1.10.0": [
         ("New", "AI help on your own PC",
          "With Ollama installed, an AI on this PC (no cloud, no key) explains the errors in your log, changes "
