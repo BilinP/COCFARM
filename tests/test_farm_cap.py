@@ -11,6 +11,7 @@ import pytest
 from farmbot import bluestacks, claims, gui, instances
 from farmbot import bot as botmodule
 from farmbot.config import Config
+from farmbot.device import DeviceError
 
 
 def eventually(check, seconds=3.0):
@@ -171,13 +172,14 @@ def world(monkeypatch):
     class Bot:
         """Two rounds, a hand-off after the first (as Bot.run does)."""
         def __init__(self, game, config, hand_off=None, **k):
-            self.game, self.hand_off = game, hand_off
+            self.game, self.config, self.hand_off = game, config, hand_off
             self.rounds = 0
             self.left_until = None
 
         def _check_display(self): pass
         def ensure_game_running(self): pass
         def pause_reason(self): return None
+        def use_device(self, device): self.game.device = device
 
         def run(self):
             while not w.gate.is_set() and not self.game.stop_event.is_set():
@@ -223,6 +225,57 @@ def test_four_farms_take_turns_two_at_a_time(world):
     assert world.most == 2
     assert not world.open and not hub.farm_queue.active
     assert sorted(set(world.opened)) == [f"instance-{n}" for n in range(1, 5)]
+
+
+@pytest.mark.parametrize("handoff", [True, False], ids=["round-handoff", "worker-exit"])
+def test_five_farms_wait_for_real_exit_at_cap_three(world, monkeypatch, handoff):
+    hub = SimpleNamespace(farm_queue=instances.FarmQueue(3))
+    first_yields = threading.Event()
+    failed_close = threading.Event()
+    original_close = bluestacks.close_emulator
+
+    def close(cfg, *args, **kwargs):
+        if cfg.bluestacks_instance == "instance-1" and "instance-1" in world.open:
+            failed_close.set()
+            raise DeviceError("Could not confirm the emulator closed")
+        original_close(cfg, *args, **kwargs)
+
+    def run(bot):
+        if bot.config.device.bluestacks_instance == "instance-1":
+            first_yields.wait(15)
+            if handoff:
+                bot.hand_off(0)
+        else:
+            bot.game.stop_event.wait(15)
+
+    monkeypatch.setattr(bluestacks, "close_emulator", close)
+    monkeypatch.setattr(bluestacks, "emulator_closed", lambda cfg: cfg.bluestacks_instance not in world.open,
+                        raising=False)
+    monkeypatch.setattr("farmbot.bot.Bot.run", run)
+    first, _, _ = worker_window(world, 1, hub)
+    _, stop2, _ = worker_window(world, 2, hub)
+    worker_window(world, 3, hub)
+    eventually(lambda: len(world.open) == 3)
+    worker_window(world, 4, hub)
+    eventually(lambda: hub.farm_queue.waiting == [4])
+    worker_window(world, 5, hub)
+    eventually(lambda: hub.farm_queue.waiting == [4, 5])
+    try:
+        first_yields.set()
+        assert failed_close.wait(3)
+        seen = []
+        eventually(lambda: seen.extend(statuses(first)) or any("exit is confirmed" in s for s in seen)
+                   or "instance-4" in world.open)
+        assert world.open == {"instance-1", "instance-2", "instance-3"}
+        assert hub.farm_queue.active == {1, 2, 3}
+        world.open.remove("instance-1")
+        eventually(lambda: "instance-4" in world.open)
+        assert "instance-5" not in world.open
+        stop2.set()
+        eventually(lambda: "instance-5" in world.open)
+        assert world.most == 3
+    finally:
+        world.open.discard("instance-1")
 
 
 def test_no_limit_leaves_the_emulator_open_as_before(world):

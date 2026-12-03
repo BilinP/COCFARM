@@ -8326,7 +8326,7 @@ class FarmbotWindow(FluentWindow):
 
     def _run_bot(self, stop_event: threading.Event) -> None:
         from farmbot.bot import Bot
-        from farmbot.bluestacks import close_emulator, restart_emulator
+        from farmbot.bluestacks import close_emulator, emulator_closed, restart_emulator
         from farmbot.platform import open_device
         from farmbot.game import Game
         from farmbot.vision import TemplateLibrary, Vision
@@ -8373,7 +8373,17 @@ class FarmbotWindow(FluentWindow):
             """Close the emulator and free the slot (kept if it couldn't be closed)."""
             nonlocal holding
             if holding:
-                close_emulator(self.config.device, only_instance=True)
+                try:
+                    close_emulator(device_cfg, only_instance=True)
+                except Exception as exc:  # a failed close cannot release a BlueStacks slot
+                    if device_cfg.mode != "bluestacks":
+                        raise
+                    message = (f"Close {instances.describe(device_cfg)} to free its emulator slot. "
+                               "The slot is held until exit is confirmed.")
+                    log.warning("%s (%s)", message, exc)
+                    self.events.put(("status", message))
+                    while not emulator_closed(device_cfg):
+                        time.sleep(1)
                 holding = False
                 farms.release(self.farm)
 
@@ -8456,7 +8466,9 @@ class FarmbotWindow(FluentWindow):
                     restarts.append(time.monotonic())
                     log.warning("Starting the farm again (%d of %d)", len(restarts), RESTARTS_MOST)
                     device_cfg = self.config.device
-                    if device_cfg.mode in EMULATORS and device_cfg.launch_emulator:  # (else it's yours)
+                    # A released, capped BlueStacks turn already verified its exit.
+                    if (device_cfg.mode in EMULATORS and device_cfg.launch_emulator
+                            and not (device_cfg.mode == "bluestacks" and farms and farms.limit and not holding)):
                         try:
                             close_emulator(device_cfg)  # (a fresh start: it may be what went wrong)
                         except Exception as close:  # noqa: BLE001 - opening it again tries anyway
