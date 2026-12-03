@@ -1050,6 +1050,7 @@
       "attacking_builder_base_base": "攻撃中（ナイトモード）：村",
       "storage_full_switching_to_the": "貯蔵庫が満杯、次は",
       "stopped_storage_full": "停止：貯蔵庫が満杯",
+      "close_describe_to_free_its": "{describe} を閉じてエミュレーターの枠を空けてください。終了が確認されるまで枠は使用中のままです。",
       "queued_waiting_for_a_free": "待機中：エミュレーターの空きを待っています",
       "paused_by_you": "あなたが一時停止",
       "searching": "検索中",

@@ -1050,6 +1050,7 @@
       "attacking_builder_base_base": "进攻中（建筑大师基地）：基地",
       "storage_full_switching_to_the": "储存库已满：切换到",
       "stopped_storage_full": "已停止：储存库已满",
+      "close_describe_to_free_its": "请关闭 {describe} 以释放其模拟器名额。确认退出后才会释放该名额。",
       "queued_waiting_for_a_free": "排队中：等待空闲的模拟器名额",
       "paused_by_you": "已由你暂停",
       "searching": "搜索中",

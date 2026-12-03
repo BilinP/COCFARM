@@ -1050,6 +1050,7 @@
       "attacking_builder_base_base": "Atak (Baza Budowniczego): baza",
       "storage_full_switching_to_the": "Magazyn pełny: przejście do",
       "stopped_storage_full": "Zatrzymano: magazyn pełny",
+      "close_describe_to_free_its": "Zamknij {describe}, aby zwolnić miejsce emulatora. Miejsce pozostaje zajęte do potwierdzenia zamknięcia.",
       "queued_waiting_for_a_free": "W kolejce: czeka na wolne miejsce w emulatorze",
       "paused_by_you": "Wstrzymane przez ciebie",
       "searching": "Szukanie",
