@@ -10,8 +10,9 @@ import pytest
 
 from farmbot import bluestacks, claims, gui, instances
 from farmbot import bot as botmodule
+from farmbot.bluestacks import open_device_retrying
 from farmbot.config import Config
-from farmbot.device import DeviceError
+from farmbot.device import DeviceError, NoAnswer
 
 
 def eventually(check, seconds=3.0):
@@ -270,6 +271,72 @@ def test_five_farms_wait_for_real_exit_at_cap_three(world, monkeypatch, handoff)
         assert world.most == 3
     finally:
         world.open.discard("instance-1")
+
+
+def test_editing_the_binding_does_not_move_a_running_turn(world, monkeypatch):
+    hub = SimpleNamespace(farm_queue=instances.FarmQueue(1))
+    acquired, released = [], []
+    monkeypatch.setattr(claims, "claim", lambda name, farm: acquired.append((farm, name)))
+    monkeypatch.setattr(claims, "release", released.append)
+    first, _, first_thread = worker_window(world, 1, hub)
+    eventually(lambda: "instance-1" in world.open)
+    second = worker(world, 2, hub)
+    eventually(lambda: 2 in hub.farm_queue.waiting)
+
+    first.config.device.bluestacks_instance = "idle-instance"
+    world.gate.set()
+    for thread in (first_thread, second):
+        thread.join(3)
+        assert not thread.is_alive()
+
+    assert world.closed[0] == "instance-1"
+    assert world.opened.count("instance-1") == 2
+    assert set(world.opened) == {"instance-1", "instance-2"}
+    assert world.most == 1 and not world.open
+    first_claim = acquired[0][1]
+    assert first_claim.endswith("instance-1") and first_claim in released
+
+
+@pytest.mark.parametrize("startup_timeout", [True, False], ids=["startup-retry", "watchdog"])
+def test_capped_bluestacks_recovery_requires_verified_close(world, monkeypatch, startup_timeout):
+    hub = SimpleNamespace(farm_queue=instances.FarmQueue(1))
+    opened, close_modes = [], []
+    original_close = bluestacks.close_emulator
+    original_init = botmodule.Bot.__init__
+
+    def open_device(cfg, *, sleep):
+        opened.append(cfg.bluestacks_instance)
+        if startup_timeout and len(opened) == 1:
+            raise NoAnswer("The emulator has not answered")
+        return object()
+
+    def close(cfg, *args, only_instance=False):
+        close_modes.append(only_instance)
+        if len(close_modes) == 1:
+            if only_instance:
+                raise DeviceError("Could not confirm BlueStacks exited")
+            return
+        original_close(cfg, *args, only_instance=only_instance)
+
+    def retry(cfg, *args, closer=close):
+        return open_device_retrying(cfg, lambda _: None, opener=open_device, closer=closer)
+
+    def init(bot, *args, reopen_device, **kwargs):
+        original_init(bot, *args, **kwargs)
+        bot.reopen_device = reopen_device
+
+    monkeypatch.setattr(bluestacks, "open_device_retrying", retry)
+    monkeypatch.setattr(bluestacks, "close_emulator", close)
+    monkeypatch.setattr(bluestacks, "mute", lambda device: None)
+    monkeypatch.setattr(botmodule.Bot, "__init__", init)
+    monkeypatch.setattr(botmodule.Bot, "run", lambda bot: bot.reopen_device() if not startup_timeout else None)
+
+    thread = worker(world, 1, hub)
+    thread.join(3)
+    assert not thread.is_alive()
+    assert close_modes == [True, True]
+    assert opened == ["instance-1"]
+    assert not hub.farm_queue.active
 
 
 def test_no_limit_leaves_the_emulator_open_as_before(world):

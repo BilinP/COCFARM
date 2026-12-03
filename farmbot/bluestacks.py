@@ -232,7 +232,8 @@ def stop_player(sleep: Callable[[float], None] = time.sleep, running: Callable[[
         except OSError as exc:
             if owned.poll() is None:
                 raise DeviceError(f"Could not close BlueStacks instance {instance!r}: {exc}") from exc
-        running = lambda: owned.poll() is None
+        instance_running = running
+        running = lambda: owned.poll() is None or (instance_running is not None and instance_running())
     elif only_owned:
         return  # close_emulator verifies the instance after the shutdown has settled
     elif instance:

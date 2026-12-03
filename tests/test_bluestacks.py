@@ -133,6 +133,25 @@ class Clock:
         self.now += s
 
 
+def test_settings_wait_for_the_instance_after_the_owned_player_exits(monkeypatch, tmp_path):
+    instance = bluestacks.Instance("Pie64", "Main", 5555)
+    install = bluestacks.Install(tmp_path, tmp_path, True, [instance])
+    owned = SimpleNamespace(code=None)
+    owned.poll = lambda: owned.code
+    owned.terminate = lambda: setattr(owned, "code", 0)
+    monkeypatch.setitem(bluestacks._owned_players, instance.name.lower(), owned)
+    writes = []
+    monkeypatch.setattr(bluestacks, "_write_conf", lambda *args: writes.append(args))
+    monkeypatch.setattr(bluestacks, "_not_kept", lambda *args: {})
+
+    with pytest.raises(DeviceError, match="did not close"):
+        bluestacks.apply_settings(install, instance, {"dpi": 240}, sleep=lambda _: None,
+                                  running=lambda: True)  # a successor of the same instance remains
+
+    assert owned.poll() == 0
+    assert not writes
+
+
 def test_auto_connects_with_bluestacks_adb(tmp_path):
     install = bluestacks.find_install(registry=lambda k: make_install(tmp_path) if k.endswith("_nxt") else None, defaults=())
     clock = Clock()
