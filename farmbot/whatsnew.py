@@ -18,6 +18,17 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.12.1": [
+        ("Fixed", "The language you pick sticks",
+         "With account profiles, a language picked in Advanced → App or the tour went back after Restart. "
+         "It's now kept for COCFARM as a whole, whichever account is on."),
+        ("Improved", "Opening without the pause",
+         "The loading card grows into the window and fades without stopping halfway."),
+        ("Fixed", "Connection lost as a battle ends",
+         "Try Again is tapped and the battle is finished, instead of the round failing."),
+        ("Fixed", "The Battle button after a reload",
+         "The Welcome Back popup that comes after Reload is closed, so searching can start."),
+    ],
     "1.12.0": [
         ("New", "COCFARM in your language",
          "The window comes in 15 languages. A new install starts in the language Windows uses; change it in "
