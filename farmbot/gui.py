@@ -8327,7 +8327,8 @@ class FarmbotWindow(FluentWindow):
 
     def _run_bot(self, stop_event: threading.Event) -> None:
         from farmbot.bot import Bot
-        from farmbot.bluestacks import close_emulator, emulator_closed, open_device_retrying, restart_emulator
+        from farmbot.bluestacks import (close_emulator, emulator_closed, no_unowned_players,
+                                       open_device_retrying, restart_emulator)
         from farmbot.platform import open_device
         from farmbot.game import Game
         from farmbot.vision import TemplateLibrary, Vision
@@ -8375,13 +8376,18 @@ class FarmbotWindow(FluentWindow):
         def say_paused() -> None:  # (what Stop waits to hear before switching the farm off)
             self.events.put(("status", "Paused by you: press Resume to carry on"))
 
+        def say_startup_hold() -> None:
+            log.warning("Waiting for a verified BlueStacks inventory with no unowned players")
+            self.events.put(("status", " ".join((tr("Close"), "BlueStacks"))))
+
         def take_turn() -> None:
             nonlocal holding
             if farms is None or holding:
                 return
             if not farms.acquire(self.farm, stop_event, self.pause_event,
                                  lambda: self.events.put(("status", "Queued: waiting for a free emulator slot")),
-                                 say_paused):
+                                 say_paused, on_startup_hold=say_startup_hold,
+                                 startup_ready=no_unowned_players if device_cfg.mode == "bluestacks" else None):
                 raise Stopped()
             holding = True
 

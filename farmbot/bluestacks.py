@@ -180,6 +180,16 @@ def _shows(shown: str, instance: str, main: str) -> bool:
     return (shown or main).lower() == (instance or main).lower()
 
 
+def no_unowned_players() -> bool:
+    """A restarted controller has no handles for players that survived it."""
+    try:
+        live = players(strict=True)
+    except DeviceError:
+        return False
+    owned = {p.pid for p in _owned_players.copy().values() if p.poll() is None}
+    return all(pid in owned for pid, _ in live)
+
+
 def _player_closed(instance: str) -> bool:
     name = instance.lower()
     owned = _owned_players.copy()

@@ -143,6 +143,8 @@ class FarmQueue:
         self.waiting: list[int] = []
         self._paused: dict[int, threading.Event] = {}
         self._turns = threading.Condition()
+        self._startup_clear = False
+        self._checking_startup = False
 
     def set_limit(self, value: int) -> None:
         """How many farms may play at once (lowered: the ones open finish
@@ -152,7 +154,9 @@ class FarmQueue:
             self._turns.notify_all()
 
     def acquire(self, n: int, stopped: threading.Event, paused: threading.Event,
-                on_wait: Callable[[], None] | None = None, on_pause: Callable[[], None] | None = None) -> bool:
+                on_wait: Callable[[], None] | None = None, on_pause: Callable[[], None] | None = None,
+                *, startup_ready: Callable[[], bool] | None = None,
+                on_startup_hold: Callable[[], None] | None = None) -> bool:
         """Wait for a slot; False if Stop was pressed meanwhile. ``on_wait`` and
         ``on_pause`` hear when it starts waiting, or is paused, while in line."""
         said = None
@@ -164,13 +168,30 @@ class FarmQueue:
             try:
                 while not stopped.is_set():
                     ready = [f for f in self.waiting if not self._paused[f].is_set()]
-                    if ready[:1] == [n] and (not self.limit or len(self.active) < self.limit):
-                        self.active.add(n)
-                        return True
                     now = "paused" if paused.is_set() else "waiting"
+                    if ready[:1] == [n] and (not self.limit or len(self.active) < self.limit):
+                        if not self.limit or startup_ready is None or self._startup_clear:
+                            self.active.add(n)
+                            return True
+                        now = "startup"
+                        if not self._checking_startup:
+                            self._checking_startup = True
+                            # Keep Stop and limit changes responsive during the OS probe.
+                            self._turns.release()
+                            try:
+                                clear = startup_ready()
+                            finally:
+                                self._turns.acquire()
+                                self._checking_startup = False
+                                self._turns.notify_all()
+                            if clear:
+                                self._startup_clear = True
+                                continue  # recheck queue order, Stop and the cap
                     if now != said:  # ("Paused by you" lets Stop switch a queued farm off)
                         said = now
                         tell = on_pause if now == "paused" else on_wait
+                        if now == "startup":
+                            tell = on_startup_hold
                         if tell is not None:
                             tell()
                     self._turns.wait(0.5)  # (also notices Pause and Resume)
