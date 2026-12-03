@@ -48,7 +48,6 @@ tests/replay.py
 
 # Your own Clan Castle, marked in the Bug report tab (personal: never shared)
 templates/redact/
-templates/obstacles/
 
 # Working notes on the window overhaul (kept locally, never pushed)
 gui-changes.md
