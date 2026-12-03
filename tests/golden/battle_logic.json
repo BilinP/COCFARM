@@ -2538,6 +2538,7 @@
     "star_spell_depth": 0.4,
     "super_troops": false,
     "taps_per_batch": 12,
+    "totem_timing": "after",
     "troop_speed": 9,
     "unit_roles": false,
     "use_siege": false,

@@ -195,6 +195,9 @@ class SearchConfig:
     # with the minimums on a long search. 0: off.
     min_loot_reach: float = 0.0
     next_delay: float = 2.5  # seconds to wait for the next base to load
+    # Readings (0.3 s apart) of a base's loot for two in a row to agree; the
+    # counters count up as a base loads. Not settled in these, it's skipped.
+    settle_reads: int = 4
     sound_on_match: bool = False
     # Skip searching while your own gold is below this share of what your
     # gold storages hold (0 = always search).
@@ -326,6 +329,9 @@ class AttackConfig:
     # the Grand Warden with the troops). 1 Dec, 24 battles (Barch): "troops" took
     # 82% of the loot against 65%, +50% loot a minute, damage and stars no worse.
     hero_side: str = "troops"
+    # When the Totem Spells go: "after" the first troop card (to tank for it)
+    # or "before" any troops (the defences are on them as the troops get there).
+    totem_timing: str = "after"
     # "together": the one spot, "middle" (the base centre) or "random" (a new
     # spot each battle, within the middle half of the base).
     spell_spot: str = "random"
@@ -851,6 +857,7 @@ WALK_FOXES = {"off": 0.0, "1-4": 3.0, "5-9": 3.5, "10": 4.0}  # the Spirit Fox's
 QUAKE_AIMS = ("path", "spots")
 PUSH_LEADS = ("quakes", "heroes")
 HERO_SIDES = ("round", "troops")
+TOTEM_TIMINGS = ("after", "before")
 WARDEN_MODES = ("auto", "ground", "air", "off")
 FUNNELS = ("troops", "heroes", "off")
 STAR_FOCUS = ("side", "corner", "spread")
@@ -1020,6 +1027,8 @@ class Config:
             raise ValueError(f"unknown attack side(s) {bad}; use {SIDES}")
         if not self.attack.sides:
             raise ValueError("attack.sides needs at least one side")
+        if self.search.settle_reads < 2:
+            raise ValueError("search.settle_reads needs at least 2 (two readings must agree)")
         if self.device.mode not in EMULATORS + ("manual",):
             raise ValueError('device.mode must be "bluestacks", "ldplayer", "mumu" or "manual"')
         bad_kinds = [k for k in self.bot.stop_when_full if k not in RESOURCES]
@@ -1060,6 +1069,8 @@ class Config:
             raise ValueError(f"attack.warden_mode must be one of {WARDEN_MODES}")
         if self.attack.hero_side not in HERO_SIDES:
             raise ValueError(f"attack.hero_side must be one of {HERO_SIDES}")
+        if self.attack.totem_timing not in TOTEM_TIMINGS:
+            raise ValueError(f"attack.totem_timing must be one of {TOTEM_TIMINGS}")
         if self.attack.push_lead not in PUSH_LEADS:
             raise ValueError(f"attack.push_lead must be one of {PUSH_LEADS}")
         if self.attack.funnel not in FUNNELS:

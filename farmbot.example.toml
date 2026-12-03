@@ -37,6 +37,7 @@ min_dark = 0
 match_any = false
 max_searches = 150
 next_delay = 2.5
+settle_reads = 4  # readings of a base's loot (0.3 s apart) for two in a row to agree, before it's skipped
 sound_on_match = false
 min_own_gold_share = 0.01  # of what your gold storages hold
 maintain_only = false
@@ -74,6 +75,7 @@ push_lead = "quakes"  # quake_aim "path": "quakes" (Earthquakes, then the heroes
 warden_mode = "auto"  # the Grand Warden walks or flies: "auto" (as the army: an air army, he flies), "ground", "air" or "off" (as the game has him)
 rage_ahead = false  # Rage/Haste one at a time ahead of the troops on their way in (one-side pushes), not all at once
 hero_side = "troops"  # heroes and siege: all with the "troops" (where most went out), or "round" the sides
+totem_timing = "after"  # Totem Spells "after" the first troop card, or "before" any troops
 hero_step_out = 40  # a hero or siege machine refused on the red area: tried again this many px further out (0: another side)
 spell_spot = "random"  # one spot: "middle" of the base, or "random" within its middle half
 # War and ranked battles: "side" sends the army in from one side, "corner" from two neighbouring

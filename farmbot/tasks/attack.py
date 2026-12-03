@@ -1662,16 +1662,38 @@ def _keep_result_screen(game: Game) -> None:
     log.warning("No way home on the result screen; kept it in %s", RESULT_SCREENS)
 
 
+RECONNECT_WAIT = 20.0  # s more for the result screen after a "Connection lost" Try Again
+END_AGAIN_TRIES = 2  # times a battle still on after a reconnect is ended again
+
+
 def _wait_for_result(game: Game, timeout: float) -> bool:
     """Until Return Home shows, taking any reward offered over the results
-    on the way (a "Pick a Reward!" after a star bonus, say). True if it did."""
+    on the way (a "Pick a Reward!" after a star bonus, say). True if it did.
+    A "Connection lost" over the battle's end gets its Try Again; if the
+    battle is still on once the game is back (the End Battle never got
+    through), it's ended again."""
     deadline = game.clock() + timeout
+    reconnected, ended_again = False, 0
     while True:
         game.check_in_front()  # a closed game is that, not a missing result screen
         game.refresh()
         if game.find(T.RETURN_HOME):  # (its pictures include "Claim Reward")
             return True
         if pick_reward(game):
+            continue
+        if game.has(T.TRY_AGAIN) and game.find(T.TRY_AGAIN):  # (an optional picture)
+            log.info("Connection lost as the battle ended: tapping Try Again")
+            game.click(T.TRY_AGAIN)
+            reconnected = True
+            deadline = max(deadline, game.clock() + RECONNECT_WAIT)
+            game.wait(2.0, exact=True)
+            continue
+        if reconnected and ended_again < END_AGAIN_TRIES and game.has(T.END_BATTLE) and game.find(T.END_BATTLE):
+            log.info("The battle is still on after the reconnect: ending it again")
+            ended_again += 1
+            game.click(T.END_BATTLE)
+            game.click_when_visible(T.SURRENDER_OK, timeout=5)
+            deadline = max(deadline, game.clock() + RECONNECT_WAIT)
             continue
         if game.clock() >= deadline:
             return False
@@ -2351,6 +2373,9 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             troops = sorted(troops, key=lambda c: -(counts.get(c) or 0))
         # Troops in waves: earlier waves send a share of each card (by its
         # count, or one batch when unreadable); the last wave empties them.
+        if acfg.totem_timing == "before" and totems:
+            log.info("Totem Spells first, before the troops: the defences are on them as the troops get there")
+            cast_totems()
         remaining = dict(counts)
         unfinished: list[Card] = []
         troops_at = None  # when the troops went down (the last wave)

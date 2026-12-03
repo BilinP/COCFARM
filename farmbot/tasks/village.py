@@ -56,6 +56,8 @@ RATE_DIALOG_SETTLE = 1  # after Never on Google Play's rating dialog
 AD_CLOSE_SETTLE = 1.5  # after an ad's X
 POPUP_SETTLE = 1.5  # after each popup button pressed
 STAR_CHEST_POLL = 0.5  # between looks for the Star Bonus's chest
+RELOAD_WAIT = 20.0  # s after Reload / Try Again for the game to come back (the village or a popup)
+RELOAD_AFTER = 2.0  # s more once it's back: "Welcome Back Chief!" can come a moment after the village
 SURRENDER_OK_TIMEOUT = 4
 RETURN_HOME_TIMEOUT = 10
 RETURN_HOME_SETTLE = 3  # after Return Home, for the village to load
@@ -349,7 +351,24 @@ def clear_popups(game: Game, rounds: int = 5) -> int:
         game.wait(POPUP_SETTLE)
         if hit == T.STAR_BONUS_CLAIM:
             _await_star_chest(game)
+        if hit in (T.RELOAD, T.TRY_AGAIN):
+            _await_reload(game)
     return pressed
+
+
+def _await_reload(game: Game) -> None:
+    """After Reload or Try Again the game loads again for a few seconds:
+    looked for until the village or a popup shows, so the next round of
+    :func:`clear_popups` sees what the reload brings up ("Welcome Back
+    Chief!") instead of stopping on the loading screen (2 Dec: a search
+    then failed, "battle button not visible")."""
+    deadline = game.clock() + RELOAD_WAIT
+    while game.clock() < deadline:
+        game.refresh()
+        if game.find(T.BATTLE) or any(game.has(b) and game.find(b) for b in POPUP_BUTTONS):
+            game.wait(RELOAD_AFTER, exact=True)
+            return
+        game.wait(ANY_POLL, exact=True)
 
 
 STAR_CHEST_WAIT = 4.0  # s after the Star Bonus's Claim for its chest ("Tap!") to show

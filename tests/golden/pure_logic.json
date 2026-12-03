@@ -2008,6 +2008,7 @@
     "min_own_gold_share": 0.01,
     "minimums_by_hand": false,
     "next_delay": 2.5,
+    "settle_reads": 4,
     "sound_on_match": false
    },
    {
@@ -2023,6 +2024,7 @@
     "min_own_gold_share": 0.01,
     "minimums_by_hand": false,
     "next_delay": 2.5,
+    "settle_reads": 4,
     "sound_on_match": false
    },
    {
@@ -2038,6 +2040,7 @@
     "min_own_gold_share": 0.01,
     "minimums_by_hand": false,
     "next_delay": 2.5,
+    "settle_reads": 4,
     "sound_on_match": false
    },
    {
@@ -2053,6 +2056,7 @@
     "min_own_gold_share": 0.01,
     "minimums_by_hand": false,
     "next_delay": 2.5,
+    "settle_reads": 4,
     "sound_on_match": false
    },
    {
@@ -2068,6 +2072,7 @@
     "min_own_gold_share": 0.01,
     "minimums_by_hand": false,
     "next_delay": 2.5,
+    "settle_reads": 4,
     "sound_on_match": false
    },
    {
@@ -2083,6 +2088,7 @@
     "min_own_gold_share": 0.01,
     "minimums_by_hand": false,
     "next_delay": 2.5,
+    "settle_reads": 4,
     "sound_on_match": false
    },
    {
@@ -2098,6 +2104,7 @@
     "min_own_gold_share": 0.01,
     "minimums_by_hand": false,
     "next_delay": 2.5,
+    "settle_reads": 4,
     "sound_on_match": false
    },
    {
@@ -2113,6 +2120,7 @@
     "min_own_gold_share": 0.01,
     "minimums_by_hand": false,
     "next_delay": 2.5,
+    "settle_reads": 4,
     "sound_on_match": false
    },
    {
@@ -2128,6 +2136,7 @@
     "min_own_gold_share": 0.01,
     "minimums_by_hand": false,
     "next_delay": 2.5,
+    "settle_reads": 4,
     "sound_on_match": false
    },
    {
@@ -2143,6 +2152,7 @@
     "min_own_gold_share": 0.01,
     "minimums_by_hand": false,
     "next_delay": 2.5,
+    "settle_reads": 4,
     "sound_on_match": false
    },
    {
@@ -2158,6 +2168,7 @@
     "min_own_gold_share": 0.01,
     "minimums_by_hand": false,
     "next_delay": 2.5,
+    "settle_reads": 4,
     "sound_on_match": false
    },
    {
@@ -2173,6 +2184,7 @@
     "min_own_gold_share": 0.01,
     "minimums_by_hand": false,
     "next_delay": 2.5,
+    "settle_reads": 4,
     "sound_on_match": false
    }
   ],

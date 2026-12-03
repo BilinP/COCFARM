@@ -241,12 +241,13 @@ def unboosted(loot: Loot, boost: int) -> Loot:
 SETTLE_READS = 4  # tries at a steady reading of a base's loot
 
 
-def read_settled_loot(game: Game, regions: RegionsConfig, interval: float = 0.3) -> Loot | None:
+def read_settled_loot(game: Game, regions: RegionsConfig, interval: float = 0.3,
+                      reads: int = SETTLE_READS) -> Loot | None:
     """The base's loot once two readings in a row agree: the counters
     count up when a base loads, and a reading mid-way is wrong. ``None``
-    if it never reads the same twice."""
+    if it never reads the same twice in ``reads`` tries."""
     last = None
-    for attempt in range(SETTLE_READS):
+    for attempt in range(reads):
         if attempt:
             game.wait(interval)
             game.refresh()
@@ -666,7 +667,7 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
         if count == 1 and zoom_out:
             game.zoom_out()
         game.refresh()
-        loot, zoomed = _read_loot(game, regions, zoomed)
+        loot, zoomed = _read_loot(game, regions, zoomed, criteria.settle_reads)
         if loot is None:
             unreadable += 1
             if unreadable >= MAX_UNREADABLE:
@@ -701,15 +702,16 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
     raise SearchError(f"no base matched after {criteria.max_searches} searches")
 
 
-def _read_loot(game: Game, regions: RegionsConfig, zoomed: bool) -> tuple[Loot | None, bool]:
+def _read_loot(game: Game, regions: RegionsConfig, zoomed: bool,
+               reads: int = SETTLE_READS) -> tuple[Loot | None, bool]:
     """The base's loot (None: unreadable), and whether the battle is zoomed out now."""
-    loot = read_settled_loot(game, regions)
+    loot = read_settled_loot(game, regions, reads=reads)
     if loot is None and not zoomed:
         # The battle opens at the village's zoom: left zoomed in on an
         # upgrade, the base's health bars can sit over the numbers.
         zoomed = True
         game.zoom_out()
-        loot = read_settled_loot(game, regions)
+        loot = read_settled_loot(game, regions, reads=reads)
     return loot, zoomed
 
 
