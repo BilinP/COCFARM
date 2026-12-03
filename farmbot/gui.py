@@ -3351,13 +3351,13 @@ class FarmbotWindow(FluentWindow):
                 QTimer.singleShot(300, self.show_onboarding)
             self.update_timer = QTimer(self, interval=600_000, timeout=self._check_for_update)  # hourly at most
             self.update_timer.start()
-            QTimer.singleShot(1500, self._after_update)
-            QTimer.singleShot(600, self._whats_new)
+            QTimer.singleShot(1500, lambda: splash.after(self._after_update))
+            QTimer.singleShot(600, lambda: splash.after(self._whats_new))
             self._check_for_update()
             QTimer.singleShot(0, self._apply_web)
             self.scan_emulators()
             self.farms_page.rebuild()
-            QTimer.singleShot(1500, self._prebuild)  # the other farms' windows, so they show at once
+            QTimer.singleShot(1500, lambda: splash.after(self._prebuild))  # the other farms' windows, so they show at once
         else:
             self.farms_page.rebuild()
         QShortcut(QKeySequence("Esc"), self, activated=self.stop)
@@ -8783,6 +8783,8 @@ class FarmbotWindow(FluentWindow):
         tint(self.verdict, fg, f"background: {bg}; border-radius: 14px; padding: 6px 18px; font-weight: 700;")
 
     def _poll(self) -> None:
+        if splash.leaving():  # (the scan's farm list, log lines: after the card has gone, or it pauses)
+            return
         try:
             while True:
                 kind, data = self.events.get_nowait()

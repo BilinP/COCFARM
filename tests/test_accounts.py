@@ -79,6 +79,30 @@ def test_profiles_keep_the_account_settings_and_share_the_pc_ones(tmp_path):
     assert held.builder.collect_every == 4 and held.bot.theme == "dark"
 
 
+def test_the_language_is_cocfarm_wide_not_the_profile_s(tmp_path):
+    """The window's language is read from the main file at start-up, so a
+    change made while a profile is active must land there, and an older
+    profile file's language must not win over it."""
+    main_path = tmp_path / "farmbot.toml"
+    save_config(Config(), main_path)
+    profiles = accounts.Profiles.beside(main_path)
+    profiles.create("Ava", Config())  # an older profile: its file says "en"
+    main = load_config(main_path)
+    main.profiles.active = "Ava"
+    save_config(main, main_path)
+
+    config = accounts.load_active(main_path)
+    config.bot.language = "de"
+    accounts.save_active(config, main_path)
+    assert load_config(main_path).bot.language == "de"
+    assert accounts.load_active(main_path).bot.language == "de"
+
+    held = Config()  # switching account keeps the window's language
+    held.bot.language = "de"
+    accounts.take(load_config(profiles.path("Ava")), held)
+    assert held.bot.language == "de"
+
+
 def test_a_profile_copied_to_another_keeps_its_storage_sizes(tmp_path):
     profiles = accounts.Profiles(tmp_path)
     shared = Config()

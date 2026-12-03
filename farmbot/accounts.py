@@ -47,7 +47,7 @@ OCR_TIMEOUT = 30.0
 
 # Kept in the main settings file, shared by every profile.
 SHARED_SECTIONS = ("device", "regions", "notify", "profiles", "ai", "web")  # (this PC's: every account's)
-SHARED_BOT = ("theme", "templates", "threshold", "update_repo", "check_updates")
+SHARED_BOT = ("theme", "language", "templates", "threshold", "update_repo", "check_updates")
 
 
 def name_mask(screen: np.ndarray) -> np.ndarray | None:

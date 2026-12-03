@@ -39,6 +39,8 @@ LOGO_SIZE = 130
 LOGO_MIDDLE, TITLE_TOP, VERSION_TOP, BAR_TOP, MESSAGE_TOP = -55, 18, 52, 84, 96
 
 _running: list[QVariantAnimation] = []  # kept until they finish
+_leaving: QWidget | None = None  # the card, while it grows into the window and fades
+_waiting: list = []  # what waits for it to go (``after``)
 
 
 def application() -> QApplication:
@@ -376,12 +378,13 @@ class Overlay(QWidget):
 def finish(window) -> None:
     """Show ``window`` and leave the loading screen: the card grows into
     the window, which is then shown under it, and fades away."""
-    global _splash
+    global _splash, _leaving
     splash, _splash = _splash, None
     if splash is None:
         _centre(window, QApplication.primaryScreen())
         window.show()
         return
+    _leaving = splash
     # Shown unseen first: its first show takes a moment, lays it out and
     # settles its size, which the card then grows to.
     window.setWindowOpacity(0.0)
@@ -397,7 +400,30 @@ def finish(window) -> None:
         def gone() -> None:
             splash.close()
             splash.deleteLater()
+            _gone()
 
         QTimer.singleShot(PAINT_MS, lambda: _animate(FADE_MS, QEasingCurve.Type.OutQuad, splash.set_fade, gone))
 
     _animate(GROW_MS, QEasingCurve.Type.OutCubic, splash.set_grow, grown)
+
+
+def leaving() -> bool:
+    """True while the card grows into the window and fades: work on the
+    window's thread then stalls it (it pauses on screen), so it waits."""
+    return _leaving is not None
+
+
+def after(do) -> None:
+    """``do()`` once the card has gone: now if it has, else just after."""
+    if _leaving is None:
+        do()
+    else:
+        _waiting.append(do)
+
+
+def _gone() -> None:
+    global _leaving
+    _leaving = None
+    waiting, _waiting[:] = list(_waiting), []
+    for do in waiting:  # one at a time: the window can paint between them
+        QTimer.singleShot(0, do)
