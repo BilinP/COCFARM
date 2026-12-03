@@ -76,6 +76,39 @@ def test_window_validates_and_autosaves(app, tmp_path):
         window.close()
 
 
+def test_obstacle_fold_preserves_choices_when_master_is_toggled(app, tmp_path):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from farmbot.config import load_config
+    from farmbot.gui import FarmbotWindow, FoldCard
+
+    path = tmp_path / "farmbot.toml"
+    path.write_text("[bot]\ncheck_updates = false\n", encoding="utf-8")
+    window = FarmbotWindow(str(path))
+    window.show_page("Home village", "village")
+    master = window.bindings["bot.remove_obstacles"].widgets[0]
+    gem = window.bindings["bot.remove_gem_boxes"].widgets[0]
+    stones = window.bindings["bot.remove_stones"].widgets[0]
+    fold = next(card for card in window.findChildren(FoldCard) if card.card.titleLabel.text() == "Remove obstacles")
+    assert not fold.isExpand and not master.isChecked()
+    assert "Seasonal decorations are never removed." in fold.card.contentLabel.text()
+    QTest.mouseClick(fold.card.expandButton, Qt.LeftButton)
+    assert fold.isExpand and gem.isChecked() and stones.isChecked()
+    stones.click()
+    assert window._autosave()
+    saved = load_config(path).bot
+    assert not saved.remove_obstacles and not saved.remove_stones and saved.remove_gem_boxes
+    for enabled in (True, False, True):
+        QTest.mouseClick(master.indicator, Qt.LeftButton)
+        assert master.isChecked() is enabled
+        assert not stones.isChecked() and gem.isChecked()
+        assert window._autosave()
+        saved = load_config(path).bot
+        assert saved.remove_obstacles is enabled
+        assert not saved.remove_stones and saved.remove_gem_boxes
+
+
 def test_each_picker_group_shows_its_chips_and_the_order_fits(app, tmp_path):
     # (a group's tab passes True as it's clicked: that once hid every group)
     from qfluentwidgets import SegmentedWidget, SimpleCardWidget, TogglePushButton
@@ -327,7 +360,9 @@ def test_every_setting_has_a_home_and_an_explanation(app, tmp_path):
                                      "upgrade.only": "upgrade.first",
                                      "upgrade.research_only": "upgrade.lab",
                                          "upgrade.equipment_only": "upgrade.equipment"}.get(field.path, field.path))
-            assert card is not None and card.help_text.strip(), f"{field.path} has no explanation"
+            assert (card is not None and card.help_text.strip()) or widget.toolTip().strip(), (
+                f"{field.path} has no explanation"
+            )
     finally:
         window.close()
 
@@ -483,7 +518,11 @@ MAPPING = {
     "Home village/village": ["bot.collect_resources", "bot.collect_gold", "bot.collect_elixir", "bot.collect_dark", "bot.collect_ice", "bot.collect_every",
                              "bot.collect_minutes_min", "bot.collect_minutes_max", "bot.collect_on_start",
                              "bot.collect_after_break",
-                             "bot.collect_loot_cart", "bot.clear_gravestones", "bot.use_snacks", "bot.collect_treasury", "bot.read_village", "storage.gold", "storage.elixir", "storage.dark",
+                             "bot.collect_loot_cart", "bot.clear_gravestones",
+                             "bot.remove_obstacles", "bot.remove_trees", "bot.remove_stones", "bot.remove_gem_boxes",
+                             "bot.remove_bushes", "bot.remove_trunks", "bot.remove_mushrooms",
+                             "bot.use_snacks", "bot.collect_treasury", "bot.read_village",
+                             "storage.gold", "storage.elixir", "storage.dark",
                              "storage.read"],
     "Home village/upgrades": ["walls.enabled", "walls.use", "walls.keep_gold", "walls.keep_elixir",
                               "walls.only_when_full", "walls.save_minutes", "upgrade.enabled", "upgrade.order", "upgrade.pets", "upgrade.heroes",

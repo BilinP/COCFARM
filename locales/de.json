@@ -1055,7 +1055,21 @@
       "searching": "Suche",
       "builder_base": "Bauarbeiterbasis",
       "you_have_gold_gold_elixir": "Du hast  Gold {gold}  ·  Elixier {elixir}  ·  Dunkel {dark}",
-      "closed_until_until_windows_opens": "Geschlossen bis {until}: Windows öffnet COCFARM für die nächste Verbesserung"
+      "closed_until_until_windows_opens": "Geschlossen bis {until}: Windows öffnet COCFARM für die nächste Verbesserung",
+      "removes_only_ordinary_obstacles_and": "Entfernt nur gewöhnliche Hindernisse und Juwelenkisten. Saisonale Dekorationen werden nie entfernt.",
+      "uses_elixir_above_the_configured": "Verwendet Elixier oberhalb der eingestellten Mauerreserve.",
+      "remove_obstacles": "Hindernisse entfernen",
+      "choose_obstacle_types": "Hindernisarten auswählen",
+      "reserve_add_local_obstacle_pictures": "{reserve} Lokale Hindernisbilder unter Erweitert → Bilder hinzufügen.",
+      "trees": "Bäume",
+      "bushes": "Büsche",
+      "trunks": "Baumstämme",
+      "mushrooms": "Pilze",
+      "uses_100_elixir_above_the": "Verwendet 100 Elixier oberhalb der eingestellten Mauerreserve.",
+      "stones": "Steine",
+      "uses_gold_above_the_configured": "Verwendet Gold oberhalb der eingestellten Reserve für die Gegnersuche.",
+      "gem_boxes": "Juwelenkisten",
+      "uses_1_000_elixir_above": "Verwendet 1.000 Elixier oberhalb der eingestellten Mauerreserve."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Nichts ist eingerichtet",

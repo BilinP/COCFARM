@@ -1055,7 +1055,21 @@
       "searching": "Recherche",
       "builder_base": "la Base des ouvriers",
       "you_have_gold_gold_elixir": "Vous avez  or {gold}  ·  élixir {elixir}  ·  noir {dark}",
-      "closed_until_until_windows_opens": "Fermé jusqu'à {until} : Windows ouvre COCFARM pour la prochaine amélioration"
+      "closed_until_until_windows_opens": "Fermé jusqu'à {until} : Windows ouvre COCFARM pour la prochaine amélioration",
+      "removes_only_ordinary_obstacles_and": "Supprime uniquement les obstacles ordinaires et les boîtes de gemmes. Les décorations saisonnières sont toujours conservées.",
+      "uses_elixir_above_the_configured": "Utilise l’élixir au-delà de la réserve définie pour les remparts.",
+      "remove_obstacles": "Supprimer les obstacles",
+      "choose_obstacle_types": "Choisir les types d’obstacles",
+      "reserve_add_local_obstacle_pictures": "{reserve} Ajoutez des images locales d’obstacles dans Avancé → Images.",
+      "trees": "Arbres",
+      "bushes": "Buissons",
+      "trunks": "Troncs",
+      "mushrooms": "Champignons",
+      "uses_100_elixir_above_the": "Utilise 100 élixirs au-delà de la réserve définie pour les remparts.",
+      "stones": "Pierres",
+      "uses_gold_above_the_configured": "Utilise l’or au-delà de la réserve définie pour la recherche d’adversaires.",
+      "gem_boxes": "Boîtes de gemmes",
+      "uses_1_000_elixir_above": "Utilise 1 000 élixirs au-delà de la réserve définie pour les remparts."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Rien n'est configuré",

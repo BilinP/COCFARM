@@ -1055,7 +1055,21 @@
       "searching": "Mencari",
       "builder_base": "Markas Tukang",
       "you_have_gold_gold_elixir": "Kamu punya  emas {gold}  ·  elixir {elixir}  ·  gelap {dark}",
-      "closed_until_until_windows_opens": "Ditutup sampai {until}: Windows membuka COCFARM untuk upgrade berikutnya"
+      "closed_until_until_windows_opens": "Ditutup sampai {until}: Windows membuka COCFARM untuk upgrade berikutnya",
+      "removes_only_ordinary_obstacles_and": "Hanya menghapus rintangan biasa dan Kotak Permata. Dekorasi musiman tidak pernah dihapus.",
+      "uses_elixir_above_the_configured": "Memakai eliksir di atas cadangan tembok yang ditetapkan.",
+      "remove_obstacles": "Hapus rintangan",
+      "choose_obstacle_types": "Pilih jenis rintangan",
+      "reserve_add_local_obstacle_pictures": "{reserve} Tambahkan gambar rintangan lokal di Lanjutan → Gambar.",
+      "trees": "Pohon",
+      "bushes": "Semak",
+      "trunks": "Batang pohon",
+      "mushrooms": "Jamur",
+      "uses_100_elixir_above_the": "Memakai 100 eliksir di atas cadangan tembok yang ditetapkan.",
+      "stones": "Batu",
+      "uses_gold_above_the_configured": "Memakai emas di atas cadangan pencarian lawan yang ditetapkan.",
+      "gem_boxes": "Kotak Permata",
+      "uses_1_000_elixir_above": "Memakai 1.000 eliksir di atas cadangan tembok yang ditetapkan."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Belum ada yang diatur",

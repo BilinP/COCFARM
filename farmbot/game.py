@@ -1213,6 +1213,13 @@ class Game:
         # Tap somewhere inside the middle of the matched button.
         self.tap(match.x, match.y, jitter=max(0, min(match.w, match.h) // 5))
 
+    def tap_once(self, x: int, y: int) -> None:
+        """Send a verified payment input without a transport retry."""
+        if self.stop_event.is_set():
+            raise Stopped
+        self.check_in_front()
+        self.device.tap_once(round(x * self.scale), round(y * self.scale))
+
     def click(self, name: str, threshold: float | None = None, region: Rect | None = None, leftmost: bool = False) -> bool:
         """Taps the picture ``name`` if it shows (the leftmost of several with
         ``leftmost``). True if it was tapped."""

@@ -13,13 +13,14 @@ import numpy as np
 
 from farmbot import bubbles, imagefile, redact
 from farmbot.config import WallsConfig
-from farmbot.game import Game, T
+from farmbot.game import Game, Stopped, T, view_scale, view_shift
 from farmbot.geometry import Rect
 from farmbot.tasks.build_list import (LIST_BOTTOM_FROM_BOTTOM, LIST_PAGE, LIST_STEP, LIST_SWIPE_FROM_BOTTOM,
                                       LIST_SWIPE_X, LIST_TOP, MAX_SORTED_SCROLLS, SLOW_SWIPE_MS,
                                       asks_for_gems, free_builders, green_confirm, list_still, open_tab, set_filter,
                                       shows_gems)
 from farmbot.tasks.search import Loot
+from farmbot.text import TextStyle
 
 if TYPE_CHECKING:
     from farmbot.vision import Match, TemplateLibrary
@@ -957,6 +958,208 @@ def deselect(game: Game) -> None:
     """Leave nothing selected, even a building being upgraded (no Upgrade
     button shows under it): see ``Game.deselect``."""
     game.deselect(always=True)
+
+
+OBSTACLE_VIEW = (1177, 920)
+OBSTACLE_MAP = Rect(123, 55, 897, 582)
+# Include the full pictures of stones and tall trees on the southern grass.
+OBSTACLE_STONE_MAP = replace(OBSTACLE_MAP, h=617)
+OBSTACLE_TREE_MAP = replace(OBSTACLE_MAP, h=651)
+OBSTACLE_MUSHROOM_MAP = replace(OBSTACLE_MAP, w=907, h=702)
+OBSTACLE_TITLE = Rect(445, 646, 288, 46)
+OBSTACLE_ACTION = Rect(545, 750, 90, 50)
+OBSTACLE_CURRENCY = Rect(557, 703, 59, 66)
+OBSTACLE_CONFIDENCE = .90
+GEM_BOX_MAP_CONFIDENCE = .80  # The selected title and payment controls still use the stricter check.
+OBSTACLE_REMOVE = "obstacles/remove"
+OBSTACLE_PRICES = {"Gem Box": (1_000,), "Stone": (500, 10_000, 20_000),
+                   "Tree": (2_000, 7_500, 10_000), "Bush": (250,), "Trunk": (1_000,), "Mushroom": (100,)}
+MUSHROOM_PRICE_STYLE = TextStyle(max_saturation=60, min_value=225)
+
+
+
+def obstacle_pictures(game: Game, kind: str) -> bool:
+    return all(game.has(key) for key in (f"obstacles/map/{kind}", f"obstacles/title/{kind}",
+                                         OBSTACLE_REMOVE, "obstacles/gold", "obstacles/elixir"))
+
+
+def _obstacle_view_offset(before: np.ndarray, after: np.ndarray) -> tuple[int, int] | None:
+    if before.shape != after.shape:
+        return None
+    shift, scale = view_shift(before, after), view_scale(before, after)
+    if shift is None or max(map(abs, shift)) > 6 or scale is None or not .99 <= scale <= 1.01:
+        return None
+    return shift
+
+
+def _obstacle_bright_title(band: np.ndarray, light: np.ndarray, box: Rect, label: str) -> bool:
+    """Read the whole ordinary obstacle title when the first mask confuses its letters."""
+    # Inspect the middle of the title line for additional letters. The map
+    # behind the title can show bright foliage above it or isolated specks.
+    ink = (light[:, :, 0] == 0).astype(np.uint8)
+    ink = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    line = ink[box.y + 4:box.y + box.h - 4]
+    if not line.any():
+        return False
+    outside = line.copy()
+    outside[:, max(0, box.x - 4):box.x + box.w + 4] = 0
+    if outside.any():
+        if label != "Tree":
+            return False
+        # On south-edge Trees, small foliage highlights can show beside the
+        # title. Keep refusing anything tall enough to be part of a letter.
+        _, _, components, _ = cv2.connectedComponentsWithStats(outside)
+        if any(components[1:, cv2.CC_STAT_HEIGHT] > 5):
+            return False
+
+    hsv = cv2.cvtColor(band, cv2.COLOR_BGR2HSV)
+    zoom = 2.5 if label == "Tree" else 1.5
+    for minimum_value in ((210, 200) if label == "Tree" else (210,)):
+        bright = np.where((hsv[..., 2] > minimum_value) & (hsv[..., 1] < 120), 0, 255).astype(np.uint8)
+        lines = redact.read_text(cv2.cvtColor(bright, cv2.COLOR_GRAY2BGR), zoom)
+        if not lines or len(lines) != 1:
+            continue
+        other, text = lines[0]
+        if (text.strip().casefold() == label.casefold()
+                and max(abs(other.x - box.x), abs(other.y - box.y),
+                        abs(other.x + other.w - box.x - box.w),
+                        abs(other.y + other.h - box.y - box.h)) <= 4):
+            return True
+    return False
+
+
+def _obstacle_payment(game: Game, title_key: str, label: str, currency: str) -> tuple[Match, int] | None:
+    """Prove the full title, unique action, currency and amount in one frame."""
+    if game.size != OBSTACLE_VIEW:
+        return None
+    titles = game.find_all(title_key, OBSTACLE_CONFIDENCE, OBSTACLE_TITLE)
+    actions = game.find_all(OBSTACLE_REMOVE, OBSTACLE_CONFIDENCE, OBSTACLE_ACTION)
+    if len(titles) != 1 or len(actions) != 1:
+        return None
+    action = actions[0]
+    if min(action.w, action.h) < 10:
+        return None
+    icons = [(kind, icon) for kind in ("gold", "elixir")
+             for icon in game.find_all(f"obstacles/{kind}", OBSTACLE_CONFIDENCE, OBSTACLE_CURRENCY)
+             if abs(icon.x - action.x) <= 6 and 27 <= action.y - icon.y <= 43]
+    if len(icons) != 1 or icons[0][0] != currency:
+        return None
+    r = OBSTACLE_TITLE
+    band = game.screen[r.y:r.y + r.h, r.x:r.x + r.w]
+    light = redact.light_text(band)
+    lines = redact.read_text(light, 2.0)
+    if not lines or len(lines) != 1:
+        return None
+    box, text = lines[0]
+    if abs(box.x + box.w / 2 - r.w / 2) > 6:
+        return None
+    if (label in ("Stone", "Tree", "Trunk") and text.strip().casefold() != label.casefold()
+            and _obstacle_bright_title(band, light, box, label)):
+        text = label
+    if text.strip().casefold() != label.casefold() and label in ("Stone", "Tree"):
+        # A short match can sit inside a longer seasonal title. The fallback
+        # must cover the same band, with no pale glyphs outside the first OCR box.
+        pale = light[:, :, 0] == 0
+        line = pale[max(0, box.y - 4):box.y + box.h + 4, max(0, box.x - 4):box.x + box.w + 4]
+        if not pale.any() or pale.sum() != line.sum():
+            return None
+        gray = cv2.cvtColor(band, cv2.COLOR_BGR2GRAY)
+        # Gray OCR reads the same whole line on the retained vegetation panels,
+        # and can read the ordinary Stone title with a zero.
+        lines = redact.read_text(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR), 2.0)
+        gray_title = "st0ne" if label == "Stone" else label.casefold()
+        if not lines or len(lines) != 1 or lines[0][1].strip().casefold() != gray_title:
+            if label != "Stone":
+                return None
+            raised = cv2.createCLAHE(clipLimit=6, tileGridSize=(16, 16)).apply(gray)
+            lines = redact.read_text(cv2.cvtColor(raised, cv2.COLOR_GRAY2BGR), 2.5)
+            if not lines or len(lines) != 1 or lines[0][1].strip().casefold() != "stone":
+                return None
+        other, _ = lines[0]
+        if max(abs(other.x - box.x), abs(other.y - box.y),
+               abs(other.x + other.w - box.x - box.w), abs(other.y + other.h - box.y - box.h)) > 4:
+            return None
+        text = label
+    if text.strip().casefold() != label.casefold():
+        return None
+    _, icon = icons[0]
+    price_line = Rect(icon.x - 49, icon.y - 43, 98, 26)
+    if label == "Mushroom":
+        # The price is white. Ignore colored panel detail beside the digits.
+        price = game.read_number(price_line, T.LOOT_FONT, MUSHROOM_PRICE_STYLE)
+    else:
+        price = game.read_number(Rect(icon.x - 49, icon.y - 49, 98, 30), T.LOOT_FONT)
+        if price is None and label == "Stone":
+            # Keep the full width of the quote and exclude the nearby title pixels.
+            price = game.read_number(price_line, T.LOOT_FONT)
+    expected_prices = OBSTACLE_PRICES.get(label, ())
+    return (action, price) if price is not None and price in expected_prices else None
+
+
+def remove_home_obstacle(game: Game, kind: str, read_bank: Callable[[], Loot | None],
+                         keep: int, checkpoint: Callable[[], None]) -> bool:
+    """Select a matching Home obstacle and verify one exact resource debit."""
+    from farmbot import screens
+
+    checkpoint()
+    if (screens.identify(game) is not screens.Screen.HOME or game.size != OBSTACLE_VIEW or
+            game.find_all(OBSTACLE_REMOVE, OBSTACLE_CONFIDENCE, OBSTACLE_ACTION)):
+        return False
+    gem_box = kind == "gem_box"
+    label = "Gem Box" if gem_box else kind.capitalize()
+    currency = "gold" if kind == "stone" else "elixir"
+    confidence = GEM_BOX_MAP_CONFIDENCE if gem_box else OBSTACLE_CONFIDENCE
+    region = {"stone": OBSTACLE_STONE_MAP, "tree": OBSTACLE_TREE_MAP,
+              "mushroom": OBSTACLE_MUSHROOM_MAP}.get(kind, OBSTACLE_MAP)
+    candidates = game.find_all(f"obstacles/map/{kind}", confidence, region)
+    if not candidates or (gem_box and len(candidates) != 1):
+        return False
+    # The map chooses where to look. The selected panel decides whether it is payable.
+    target = min(candidates, key=lambda match: (-match.score, match.y, match.x))
+    reference = game.screen.copy()
+    game.tap_match(target)
+    game.wait(0.5)
+    checkpoint()
+    before = read_bank()
+    if screens.identify(game, refresh=False) is not screens.Screen.HOME:
+        raise screens.StuckError(f"Could not verify Home after selecting {label}")
+    quote = None if before is None else _obstacle_payment(game, f"obstacles/title/{kind}", label, currency)
+    if before is None or quote is None or _obstacle_view_offset(reference, game.screen) is None:
+        deselect(game)
+        return False
+    action, price = quote
+    balance = getattr(before, currency)
+    remaining = balance - price
+    if remaining < keep:
+        deselect(game)
+        return False
+
+    # Stop this run on uncertainty. The normal ADB tap can retry during reconnect.
+    expected = replace(before, **{currency: remaining})
+    unresolved = f"{label} removal debit could not be verified; stopping this run."
+    try:
+        game.tap_once(action.x, action.y)
+        log.info("%s Remove dispatched for %d %s", label, price, currency)
+        deadline = game.clock() + 12
+        last = None
+        while game.clock() < deadline:
+            game.wait(0.7, exact=True)
+            actual = read_bank()
+            if screens.identify(game, refresh=False) is not screens.Screen.HOME:
+                break
+            if actual == expected and actual == last:
+                log.info("%s removal debit verified: %d %s (balance %d to %d)",
+                         label, price, currency, balance, remaining)
+                return True
+            last = actual
+    except Stopped:
+        log.warning(unresolved)
+        raise
+    except Exception as exc:
+        log.warning(unresolved)
+        raise Stopped(unresolved) from exc
+    log.warning(unresolved)
+    raise Stopped(unresolved)
 
 
 CART_BELOW_LABEL = 1.9  # the cart sits this many label heights below its label

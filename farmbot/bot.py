@@ -48,6 +48,7 @@ EXTRA_NAMES = {"_collect": "collecting", "_loot_cart": "the loot cart", "_graves
                "_clan_games": "the Clan Games",
                "_request_troops": "troop requests", "_donate": "donations",
                "_clan_check": "the clan check", "_close_chat": "closing the clan chat",
+               "_remove_home_obstacles": "removing obstacles",
                "_upgrades": "upgrades", "builder": "the Builder Base", "_browse": "looking around the game",
                "ranked_attacks": "ranked battles", "war_attacks": "clan war attacks"}
 ERROR_SCREENS_KEPT = 200  # newest failed-round screens kept; older ones are deleted
@@ -1135,6 +1136,43 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             job() if job == self._clan_visit else self._extra(job)
         self._extra(self._browse)
         self._extra(self._upgrades)
+        if cfg.bot.remove_obstacles is True:
+            self._extra(self._remove_home_obstacles)
+
+    def _remove_home_obstacles(self) -> None:
+        cfg = self.config
+        storage = cfg.storage
+        if (not callable(getattr(self.game.device, "tap_once", None)) or self._account_mask is None or
+                (storage.read and storage.read_on != self._now().date().isoformat())):
+            return
+        keep = storage.keep("home", {"gold": cfg.search.min_own_gold_share, "elixir": cfg.walls.keep_elixir})
+        options = ((cfg.bot.remove_gem_boxes, "gem_box", "elixir"),
+                   (cfg.bot.remove_stones, "stone", "gold"),
+                   (cfg.bot.remove_trees, "tree", "elixir"),
+                   (cfg.bot.remove_bushes, "bush", "elixir"),
+                   (cfg.bot.remove_trunks, "trunk", "elixir"),
+                   (cfg.bot.remove_mushrooms, "mushroom", "elixir"))
+        targets = [(kind, keep[resource]) for enabled, kind, resource in options
+                   if enabled and resource in keep and village.obstacle_pictures(self.game, kind)]
+        if not targets:
+            return
+        village.close_all_windows(self.game)
+        if screens.identify(self.game) is not screens.Screen.HOME:
+            return
+        village.deselect(self.game)
+        self._centred(zoom=True)
+
+        def read_bank() -> Loot | None:
+            screen = self.game.refresh()
+            mask = accounts.name_mask(screen)
+            if mask is None or accounts.likeness(mask, self._account_mask) < accounts.SAME:
+                return None
+            return search.own_resources(self.game, cfg.regions)
+
+        for kind, floor in targets:
+            if village.remove_home_obstacle(self.game, kind, read_bank, floor, self.checkpoint):
+                self._left_selected = True
+                return
 
     def _extra_off(self, name: str) -> bool:
         """True while the extra ``name`` is left alone after failing."""

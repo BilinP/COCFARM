@@ -1055,7 +1055,21 @@
       "searching": "Procurando",
       "builder_base": "a Base do Construtor",
       "you_have_gold_gold_elixir": "Você tem  ouro {gold}  ·  elixir {elixir}  ·  negro {dark}",
-      "closed_until_until_windows_opens": "Fechado até {until}: o Windows abre o COCFARM para a próxima melhoria"
+      "closed_until_until_windows_opens": "Fechado até {until}: o Windows abre o COCFARM para a próxima melhoria",
+      "removes_only_ordinary_obstacles_and": "Remove apenas obstáculos comuns e caixas de gemas. As decorações sazonais são sempre preservadas.",
+      "uses_elixir_above_the_configured": "Usa o elixir acima da reserva configurada para muros.",
+      "remove_obstacles": "Remover obstáculos",
+      "choose_obstacle_types": "Escolher tipos de obstáculos",
+      "reserve_add_local_obstacle_pictures": "{reserve} Adicione imagens locais de obstáculos em Avançado → Imagens.",
+      "trees": "Árvores",
+      "bushes": "Arbustos",
+      "trunks": "Troncos",
+      "mushrooms": "Cogumelos",
+      "uses_100_elixir_above_the": "Usa 100 de elixir acima da reserva configurada para muros.",
+      "stones": "Pedras",
+      "uses_gold_above_the_configured": "Usa o ouro acima da reserva configurada para buscar adversários.",
+      "gem_boxes": "Caixas de gemas",
+      "uses_1_000_elixir_above": "Usa 1.000 de elixir acima da reserva configurada para muros."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Nada está configurado",

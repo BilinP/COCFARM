@@ -1055,7 +1055,21 @@
       "searching": "Đang tìm",
       "builder_base": "Căn cứ Thợ xây",
       "you_have_gold_gold_elixir": "Bạn có  vàng {gold}  ·  dầu {elixir}  ·  dầu đen {dark}",
-      "closed_until_until_windows_opens": "Đóng đến {until}: Windows mở COCFARM cho nâng cấp kế tiếp"
+      "closed_until_until_windows_opens": "Đóng đến {until}: Windows mở COCFARM cho nâng cấp kế tiếp",
+      "removes_only_ordinary_obstacles_and": "Chỉ dọn chướng ngại vật thường và Hộp Ngọc. Vật trang trí theo mùa luôn được giữ lại.",
+      "uses_elixir_above_the_configured": "Dùng Tiên Dược vượt mức dự trữ đã đặt cho tường.",
+      "remove_obstacles": "Dọn chướng ngại vật",
+      "choose_obstacle_types": "Chọn loại chướng ngại vật",
+      "reserve_add_local_obstacle_pictures": "{reserve} Thêm ảnh chướng ngại vật trên máy trong Nâng cao → Hình ảnh.",
+      "trees": "Cây",
+      "bushes": "Bụi cây",
+      "trunks": "Thân cây",
+      "mushrooms": "Nấm",
+      "uses_100_elixir_above_the": "Dùng 100 Tiên Dược vượt mức dự trữ đã đặt cho tường.",
+      "stones": "Đá",
+      "uses_gold_above_the_configured": "Dùng Vàng vượt mức dự trữ đã đặt cho việc tìm đối thủ.",
+      "gem_boxes": "Hộp Ngọc",
+      "uses_1_000_elixir_above": "Dùng 1.000 Tiên Dược vượt mức dự trữ đã đặt cho tường."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Chưa thiết lập gì",

@@ -1055,7 +1055,21 @@
       "searching": "Szukanie",
       "builder_base": "Bazy Budowniczego",
       "you_have_gold_gold_elixir": "Masz  złoto {gold}  ·  eliksir {elixir}  ·  czarny {dark}",
-      "closed_until_until_windows_opens": "Zamknięte do {until}: Windows otworzy COCFARM na następne ulepszenie"
+      "closed_until_until_windows_opens": "Zamknięte do {until}: Windows otworzy COCFARM na następne ulepszenie",
+      "removes_only_ordinary_obstacles_and": "Usuwa tylko zwykłe przeszkody i skrzynki z klejnotami. Dekoracje sezonowe są zawsze zachowywane.",
+      "uses_elixir_above_the_configured": "Zużywa eliksir powyżej ustawionej rezerwy na mury.",
+      "remove_obstacles": "Usuwaj przeszkody",
+      "choose_obstacle_types": "Wybierz rodzaje przeszkód",
+      "reserve_add_local_obstacle_pictures": "{reserve} Dodaj lokalne obrazy przeszkód w sekcji Zaawansowane → Obrazy.",
+      "trees": "Drzewa",
+      "bushes": "Krzewy",
+      "trunks": "Pnie",
+      "mushrooms": "Grzyby",
+      "uses_100_elixir_above_the": "Zużywa 100 eliksiru powyżej ustawionej rezerwy na mury.",
+      "stones": "Kamienie",
+      "uses_gold_above_the_configured": "Zużywa złoto powyżej ustawionej rezerwy na wyszukiwanie przeciwników.",
+      "gem_boxes": "Skrzynki z klejnotami",
+      "uses_1_000_elixir_above": "Zużywa 1000 eliksiru powyżej ustawionej rezerwy na mury."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Nic nie jest ustawione",

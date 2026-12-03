@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (QAbstractButton, QApplication, QFileDialog, QFile
 # exe would write to farmbot.log: load it with printing switched off.
 with contextlib.redirect_stdout(io.StringIO()):
     import qfluentwidgets  # noqa: F401
-from qfluentwidgets import (BodyLabel, CaptionLabel, ComboBox, EditableComboBox, ElevatedCardWidget, ExpandSettingCard,
+from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, EditableComboBox, ElevatedCardWidget, ExpandSettingCard,
                             Action, FluentIcon as FIF, FluentWindow, InfoBadge, InfoBadgePosition, InfoBar, InfoBarIcon, InfoBarPosition, LineEdit, ListWidget, MessageBox, MessageBoxBase,
                             NavigationAvatarWidget, NavigationDisplayMode, NavigationItemPosition, PlainTextEdit, PrimaryDropDownPushButton, PrimaryPushButton, ProgressBar, PushButton,
                             FlowLayout, IconWidget, RoundMenu, SegmentedWidget,
@@ -5362,6 +5362,30 @@ class FarmbotWindow(FluentWindow):
                     "Uses every item marked Use in the box left of Build.")
         self.switch(village, "bot.clear_gravestones", FIF.BROOM, "Clear gravestones",
                     "After someone attacks you, taps a gravestone once: that clears them all.")
+        obstacle_help = "Removes only ordinary obstacles and Gem Boxes. Seasonal decorations are never removed."
+        obstacles = FoldCard(FIF.BROOM, "Remove obstacles", obstacle_help)
+        master = SwitchButton()
+        master.setAccessibleName(tr("Remove obstacles"))
+        master.setToolTip(obstacle_help)
+        self._bind("bot.remove_obstacles", bind_switch(master))
+        obstacles.addWidget(master)
+        obstacles.card.expandButton.setAccessibleName(tr("Choose obstacle types"))
+        choices = QGridLayout()
+        choices.setContentsMargins(24, 8, 24, 12)
+        elixir = "Uses elixir above the configured wall reserve."
+        for index, (kind, label, reserve) in enumerate((
+            ("trees", "Trees", elixir), ("bushes", "Bushes", elixir), ("trunks", "Trunks", elixir),
+            ("mushrooms", "Mushrooms", "Uses 100 elixir above the configured wall reserve."),
+            ("stones", "Stones", "Uses gold above the configured matchmaking reserve."),
+            ("gem_boxes", "Gem Boxes", "Uses 1,000 elixir above the configured wall reserve."),
+        )):
+            box = CheckBox(label)
+            reserve = tr(reserve)
+            box.setToolTip(f"{reserve} Add local obstacle pictures in Advanced → Pictures.")
+            self._bind(f"bot.remove_{kind}", Binding(box.isChecked, box.setChecked, box.toggled.connect, [box]))
+            choices.addWidget(box, index // 3, index % 3)
+        obstacles.viewLayout.addLayout(choices)
+        _add_expanding(village, obstacles)
         self.switch(village, "bot.collect_treasury", Glyph.CASTLE, "Collect the Clan Castle treasury",
                     "Collects the Clan Castle's treasury every few hours, unless the storages are full.")
         self._storage_group(page, "home")

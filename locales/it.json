@@ -1055,7 +1055,21 @@
       "searching": "Ricerca",
       "builder_base": "la Base del Costruttore",
       "you_have_gold_gold_elixir": "Hai  oro {gold}  ·  elisir {elixir}  ·  nero {dark}",
-      "closed_until_until_windows_opens": "Chiuso fino a {until}: Windows apre COCFARM per il prossimo potenziamento"
+      "closed_until_until_windows_opens": "Chiuso fino a {until}: Windows apre COCFARM per il prossimo potenziamento",
+      "removes_only_ordinary_obstacles_and": "Rimuove solo gli ostacoli comuni e le scatole di gemme. Le decorazioni stagionali vengono sempre conservate.",
+      "uses_elixir_above_the_configured": "Usa l’elisir oltre la riserva impostata per le mura.",
+      "remove_obstacles": "Rimuovi ostacoli",
+      "choose_obstacle_types": "Scegli i tipi di ostacoli",
+      "reserve_add_local_obstacle_pictures": "{reserve} Aggiungi immagini locali degli ostacoli in Avanzate → Immagini.",
+      "trees": "Alberi",
+      "bushes": "Cespugli",
+      "trunks": "Tronchi",
+      "mushrooms": "Funghi",
+      "uses_100_elixir_above_the": "Usa 100 unità di elisir oltre la riserva impostata per le mura.",
+      "stones": "Pietre",
+      "uses_gold_above_the_configured": "Usa l’oro oltre la riserva impostata per cercare avversari.",
+      "gem_boxes": "Scatole di gemme",
+      "uses_1_000_elixir_above": "Usa 1.000 unità di elisir oltre la riserva impostata per le mura."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Niente è configurato",
