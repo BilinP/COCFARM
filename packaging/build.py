@@ -160,7 +160,7 @@ def main() -> int:
     prune(APP / "_internal")
     # Pictures stay as plain files next to the exe so new ones can be added.
     # (Not the builder's own pictures, kept out of git too: their Clan Castle, their air troop cards.)
-    own = {ROOT / "templates": ["redact", "obstacles"]}
+    own = {ROOT / "templates": ["redact"]}
     shutil.copytree(ROOT / "templates", APP / "templates", ignore=lambda folder, names: own.get(Path(folder), []))
     shutil.copy(ROOT / "farmbot.example.toml", APP / "farmbot.example.toml")
     add_licenses(APP)

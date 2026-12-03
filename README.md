@@ -165,8 +165,9 @@ emulator view that COCFARM normalizes to 1177 × 920.
    Home round, keeping the configured matchmaking gold and wall elixir reserves.
    Seasonal decorations are skipped.
 
-The obstacle pictures come from your local game. They are kept in
-`templates/obstacles/` and are excluded from Git and Windows packages.
+Obstacle pictures go in `templates/obstacles/`. Templates in that folder can
+be tracked in Git and are included in Windows builds when present. Use
+**Advanced → Pictures** to add any missing pictures.
 
 ## Something went wrong?
 
