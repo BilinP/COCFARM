@@ -1050,7 +1050,6 @@
       "attacking_builder_base_base": "Атака (база строителя): база",
       "storage_full_switching_to_the": "Хранилище полно: переходим на",
       "stopped_storage_full": "Остановлено: хранилище полно",
-      "close_describe_to_free_its": "Закройте {describe}, чтобы освободить место эмулятора. Место остаётся занятым до подтверждения закрытия.",
       "queued_waiting_for_a_free": "В очереди: ждёт свободного места для эмулятора",
       "paused_by_you": "Пауза по вашему запросу",
       "searching": "Поиск",

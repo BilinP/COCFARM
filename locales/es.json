@@ -1050,7 +1050,6 @@
       "attacking_builder_base_base": "Atacando (Base del constructor): base",
       "storage_full_switching_to_the": "Almacén lleno: cambiando a",
       "stopped_storage_full": "Detenido: almacén lleno",
-      "close_describe_to_free_its": "Cierra {describe} para liberar su espacio de emulador. El espacio queda ocupado hasta que se confirme el cierre.",
       "queued_waiting_for_a_free": "En cola: esperando un hueco libre de emulador",
       "paused_by_you": "Pausado por ti",
       "searching": "Buscando",

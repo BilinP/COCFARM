@@ -8372,20 +8372,20 @@ class FarmbotWindow(FluentWindow):
         def end_turn() -> None:
             """Close the emulator and free the slot (kept if it couldn't be closed)."""
             nonlocal holding
-            if holding:
-                try:
-                    close_emulator(device_cfg, only_instance=True)
-                except Exception as exc:  # a failed close cannot release a BlueStacks slot
-                    if device_cfg.mode != "bluestacks":
-                        raise
-                    message = (f"Close {instances.describe(device_cfg)} to free its emulator slot. "
-                               "The slot is held until exit is confirmed.")
-                    log.warning("%s (%s)", message, exc)
-                    self.events.put(("status", message))
-                    while not emulator_closed(device_cfg):
-                        time.sleep(1)
-                holding = False
-                farms.release(self.farm)
+            if not holding:
+                return
+            try:
+                close_emulator(device_cfg, only_instance=True)
+            except Exception as exc:
+                if device_cfg.mode != "bluestacks":
+                    raise
+                emulator = instances.describe(device_cfg)
+                log.warning("Emulator slot held until exit is confirmed: %s (%s)", emulator, exc)
+                self.events.put(("status", " ".join((tr("Close"), emulator))))
+                while not emulator_closed(device_cfg):
+                    time.sleep(1)
+            holding = False
+            farms.release(self.farm)
 
         def hand_off(bot, seconds: float) -> bool:
             if farms is None or not farms.limit or not holding or (not seconds and not farms.should_yield(self.farm)):

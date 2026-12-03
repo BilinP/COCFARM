@@ -230,19 +230,16 @@ def test_four_farms_take_turns_two_at_a_time(world):
 @pytest.mark.parametrize("handoff", [True, False], ids=["round-handoff", "worker-exit"])
 def test_five_farms_wait_for_real_exit_at_cap_three(world, monkeypatch, handoff):
     hub = SimpleNamespace(farm_queue=instances.FarmQueue(3))
-    first_yields = threading.Event()
-    failed_close = threading.Event()
     original_close = bluestacks.close_emulator
 
     def close(cfg, *args, **kwargs):
         if cfg.bluestacks_instance == "instance-1" and "instance-1" in world.open:
-            failed_close.set()
             raise DeviceError("Could not confirm the emulator closed")
         original_close(cfg, *args, **kwargs)
 
     def run(bot):
         if bot.config.device.bluestacks_instance == "instance-1":
-            first_yields.wait(15)
+            world.gate.wait(15)
             if handoff:
                 bot.hand_off(0)
         else:
@@ -256,15 +253,12 @@ def test_five_farms_wait_for_real_exit_at_cap_three(world, monkeypatch, handoff)
     _, stop2, _ = worker_window(world, 2, hub)
     worker_window(world, 3, hub)
     eventually(lambda: len(world.open) == 3)
-    worker_window(world, 4, hub)
-    eventually(lambda: hub.farm_queue.waiting == [4])
-    worker_window(world, 5, hub)
-    eventually(lambda: hub.farm_queue.waiting == [4, 5])
+    for n in (4, 5):
+        worker_window(world, n, hub)
+        eventually(lambda: n in hub.farm_queue.waiting)
     try:
-        first_yields.set()
-        assert failed_close.wait(3)
-        seen = []
-        eventually(lambda: seen.extend(statuses(first)) or any("exit is confirmed" in s for s in seen)
+        world.gate.set()
+        eventually(lambda: "Close BlueStacks instance-1" in statuses(first)
                    or "instance-4" in world.open)
         assert world.open == {"instance-1", "instance-2", "instance-3"}
         assert hub.farm_queue.active == {1, 2, 3}

@@ -1050,7 +1050,6 @@
       "attacking_builder_base_base": "Angriff (Bauarbeiterbasis): Basis",
       "storage_full_switching_to_the": "Lager voll: Wechsel zu",
       "stopped_storage_full": "Gestoppt: Lager voll",
-      "close_describe_to_free_its": "Schließe {describe}, um den Emulatorplatz freizugeben. Der Platz bleibt belegt, bis das Schließen bestätigt ist.",
       "queued_waiting_for_a_free": "In der Warteschlange: wartet auf einen freien Emulator-Platz",
       "paused_by_you": "Von dir pausiert",
       "searching": "Suche",

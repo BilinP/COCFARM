@@ -42,8 +42,7 @@ _LINE = re.compile(r'^\s*([\w.\-]+)\s*=\s*"(.*)"\s*$')
 # BlueStacks keeps the port written in its settings, so it's the one moved
 # off theirs (farmbot.portmap). None: nothing's checked.
 other_ports: Callable[[DeviceConfig], set[int]] | None = None
-# Keep the Windows process handle. A process listing can omit the command
-# line, and looking up the same PID later could find a different process.
+# Retain handles because Windows can hide command lines or reuse PIDs.
 _owned_players: dict[str, subprocess.Popen] = {}
 
 
@@ -147,28 +146,27 @@ def find_install(registry: Callable[[str], tuple[Path, Path] | None] = _registry
     return None
 
 
-def _player_listing() -> str | None:
-    """Read the Windows inventory, keeping a failed query distinct from an empty one."""
-    if sys.platform != "win32":
-        return ""
-    command = (f"Get-CimInstance Win32_Process -Filter \"Name='{PLAYER_EXE}'\" -ErrorAction Stop | "
-               "ForEach-Object { \"$($_.ProcessId)`t$($_.CommandLine)\" }")
-    try:
-        result = subprocess.run(["powershell", "-NoProfile", "-Command", command], capture_output=True,
-                                text=True, **CONSOLE_TEXT, timeout=30, check=False, creationflags=NO_WINDOW)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if result.returncode or any(not line.split("\t", 1)[0].strip().isdigit()
-                                for line in result.stdout.splitlines() if line.strip()):
-        return None
-    return result.stdout
-
-
-def players(listing: str | None = None) -> list[tuple[int, str]]:
-    """The BlueStacks windows open: (process id, the instance it shows).
-    An empty instance can mean the main instance or an unreadable command line."""
+def players(listing: str | None = None, *, strict: bool = False) -> list[tuple[int, str]]:
+    """Open players as (PID, instance). Strict queries reject an unreadable inventory."""
     if listing is None:
-        listing = _player_listing() or ""
+        if sys.platform != "win32":
+            return []
+        command = (f"Get-CimInstance Win32_Process -Filter \"Name='{PLAYER_EXE}'\" -ErrorAction Stop | "
+                   "ForEach-Object { \"$($_.ProcessId)`t$($_.CommandLine)\" }")
+        try:
+            result = subprocess.run(["powershell", "-NoProfile", "-Command", command], capture_output=True,
+                                    text=True, **CONSOLE_TEXT, timeout=30, check=False, creationflags=NO_WINDOW)
+        except (OSError, subprocess.SubprocessError):
+            result = None
+        if result is None or result.returncode:
+            if strict:
+                raise DeviceError("Could not read the BlueStacks player inventory")
+            return []
+        listing = result.stdout
+        if any(not line.partition("\t")[0].strip().isdigit() for line in listing.splitlines() if line.strip()):
+            if strict:
+                raise DeviceError("Could not read the BlueStacks player inventory")
+            return []
     found = []
     for line in listing.splitlines():
         pid, _, command_line = line.strip().partition("\t")
@@ -187,12 +185,13 @@ def _player_closed(instance: str) -> bool:
     owned = _owned_players.copy()
     if name in owned and owned[name].poll() is None:
         return False
-    listing = _player_listing()
-    if listing is None:
+    try:
+        live = players(strict=True)
+    except DeviceError:
         return False
     other_owned = {process.pid for key, process in owned.items() if key != name and process.poll() is None}
     # An unidentified, unowned player may still be this instance or its replacement.
-    return all(shown.lower() != name and (shown or pid in other_owned) for pid, shown in players(listing))
+    return all(shown.lower() != name and (shown or pid in other_owned) for pid, shown in live)
 
 
 def emulator_closed(cfg: DeviceConfig) -> bool:
@@ -396,10 +395,8 @@ def _write_conf(install: Install, instance: Instance, wanted: dict[str, int]) ->
 
 def launch(install: Install, instance: Instance) -> None:
     log.info("Starting BlueStacks (%s)", instance.display_name)
-    _owned_players[instance.name.lower()] = subprocess.Popen(
-        [str(install.player_exe), "--instance", instance.name],
-        creationflags=getattr(subprocess, "DETACHED_PROCESS", 0),
-    )
+    args = [str(install.player_exe), "--instance", instance.name]
+    _owned_players[instance.name.lower()] = subprocess.Popen(args, creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
 
 
 def adb_program(cfg: DeviceConfig, install: Install | None) -> str:

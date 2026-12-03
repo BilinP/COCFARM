@@ -1050,7 +1050,6 @@
       "attacking_builder_base_base": "Attacking (builder base): base",
       "storage_full_switching_to_the": "Storage full: switching to the ",
       "stopped_storage_full": "Stopped: storage full",
-      "close_describe_to_free_its": "Close {describe} to free its emulator slot. The slot is held until exit is confirmed.",
       "queued_waiting_for_a_free": "Queued: waiting for a free emulator slot",
       "paused_by_you": "Paused by you",
       "searching": "Searching",

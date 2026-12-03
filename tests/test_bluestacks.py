@@ -34,20 +34,27 @@ def test_parse_conf_adb_switched_off():
     assert not enabled
 
 
-def test_scoped_close_uses_the_launched_player_when_command_lines_are_hidden(monkeypatch, tmp_path):
+@pytest.fixture
+def scoped_player(monkeypatch, tmp_path):
     inst = bluestacks.Instance("TestInstance", "Example Farm", 5565)
     other = bluestacks.Instance("OtherInstance", "Other Farm", 5575)
     install = bluestacks.Install(tmp_path, tmp_path, True, [other, inst])
+    monkeypatch.setattr(bluestacks.sys, "platform", "win32")
+    monkeypatch.setattr(bluestacks, "_owned_players", {})
+    monkeypatch.setattr(bluestacks, "find_install", lambda: install)
+    return install, inst
+
+
+def test_scoped_close_uses_the_launched_player_when_command_lines_are_hidden(monkeypatch, scoped_player):
+    install, inst = scoped_player
+    other = install.instances[0]
     live = {101, 102}
     targets = []
 
     def spawn(args, **kwargs):
         pid = 101 if args[-1] == inst.name else 102
-
-        def terminate():
-            targets.append(pid)
-
-        return SimpleNamespace(pid=pid, poll=lambda: None if pid in live else 0, terminate=terminate)
+        return SimpleNamespace(pid=pid, poll=lambda: None if pid in live else 0,
+                               terminate=lambda: targets.append(pid))
 
     def run(args, **kwargs):
         assert args[0] == "powershell", "a scoped close must never guess a taskkill target"
@@ -57,9 +64,6 @@ def test_scoped_close_uses_the_launched_player_when_command_lines_are_hidden(mon
         if seconds == 1:
             live.remove(101)
 
-    monkeypatch.setattr(bluestacks.sys, "platform", "win32")
-    monkeypatch.setattr(bluestacks, "_owned_players", {}, raising=False)
-    monkeypatch.setattr(bluestacks, "find_install", lambda: install)
     monkeypatch.setattr(bluestacks.subprocess, "Popen", spawn)
     monkeypatch.setattr(bluestacks.subprocess, "run", run)
     bluestacks.launch(install, inst)
@@ -75,18 +79,13 @@ def test_scoped_close_uses_the_launched_player_when_command_lines_are_hidden(mon
     ("101\tHD-Player.exe --instance TestInstance", 0),
     ("", 1),
 ])
-def test_scoped_close_rejects_ambiguous_or_unavailable_inventory(monkeypatch, tmp_path, output, returncode):
-    inst = bluestacks.Instance("TestInstance", "Example Farm", 5565)
-    main = bluestacks.Instance("MainInstance", "Main Farm", 5555)
-    install = bluestacks.Install(tmp_path, tmp_path, True, [main, inst])
+def test_scoped_close_rejects_ambiguous_or_unavailable_inventory(monkeypatch, scoped_player, output, returncode):
+    _, inst = scoped_player
 
     def run(args, **kwargs):
-        assert args[0] in ("powershell", "tasklist"), "an unowned emulator must not be targeted"
-        return SimpleNamespace(returncode=returncode, stdout=output if args[0] == "powershell" else "")
+        assert args[0] == "powershell", "an unowned emulator must not be targeted"
+        return SimpleNamespace(returncode=returncode, stdout=output)
 
-    monkeypatch.setattr(bluestacks.sys, "platform", "win32")
-    monkeypatch.setattr(bluestacks, "_owned_players", {}, raising=False)
-    monkeypatch.setattr(bluestacks, "find_install", lambda: install)
     monkeypatch.setattr(bluestacks.subprocess, "run", run)
     with pytest.raises(DeviceError, match="confirm.*closed"):
         bluestacks.close_emulator(DeviceConfig(bluestacks_instance=inst.name), sleep=lambda _: None, only_instance=True)

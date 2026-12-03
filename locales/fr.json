@@ -1050,7 +1050,6 @@
       "attacking_builder_base_base": "Attaque (Base des ouvriers) : base",
       "storage_full_switching_to_the": "Réservoir plein : passage à",
       "stopped_storage_full": "Arrêté : réservoir plein",
-      "close_describe_to_free_its": "Fermez {describe} pour libérer son emplacement d’émulateur. L’emplacement reste occupé jusqu’à confirmation de la fermeture.",
       "queued_waiting_for_a_free": "En file : attend une place d'émulateur libre",
       "paused_by_you": "En pause par vous",
       "searching": "Recherche",

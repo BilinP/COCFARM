@@ -1050,7 +1050,6 @@
       "attacking_builder_base_base": "Menyerang (Markas Tukang): markas",
       "storage_full_switching_to_the": "Gudang penuh: beralih ke",
       "stopped_storage_full": "Berhenti: gudang penuh",
-      "close_describe_to_free_its": "Tutup {describe} untuk mengosongkan slot emulatornya. Slot tetap terpakai sampai emulator dipastikan tertutup.",
       "queued_waiting_for_a_free": "Antre: menunggu slot emulator kosong",
       "paused_by_you": "Dijeda olehmu",
       "searching": "Mencari",

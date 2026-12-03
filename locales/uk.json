@@ -1050,7 +1050,6 @@
       "attacking_builder_base_base": "Атака (база будівельника): база",
       "storage_full_switching_to_the": "Сховище повне: перемикаємося на",
       "stopped_storage_full": "Зупинено: сховище повне",
-      "close_describe_to_free_its": "Закрийте {describe}, щоб звільнити місце емулятора. Місце залишається зайнятим, доки закриття не буде підтверджено.",
       "queued_waiting_for_a_free": "У черзі: чекаємо вільного місця для емулятора",
       "paused_by_you": "Призупинено вами",
       "searching": "Пошук",

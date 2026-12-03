@@ -1050,7 +1050,6 @@
       "attacking_builder_base_base": "Attacco (Base del Costruttore): base",
       "storage_full_switching_to_the": "Deposito pieno: cambio verso",
       "stopped_storage_full": "Fermo: deposito pieno",
-      "close_describe_to_free_its": "Chiudi {describe} per liberare il suo slot dell’emulatore. Lo slot resta occupato finché la chiusura non è confermata.",
       "queued_waiting_for_a_free": "In coda: in attesa di un posto libero nell'emulatore",
       "paused_by_you": "In pausa da te",
       "searching": "Ricerca",

@@ -1050,7 +1050,6 @@
       "attacking_builder_base_base": "Đang tấn công (Căn cứ Thợ xây): căn cứ",
       "storage_full_switching_to_the": "Kho đầy: chuyển sang",
       "stopped_storage_full": "Đã dừng: kho đầy",
-      "close_describe_to_free_its": "Hãy đóng {describe} để giải phóng vị trí trình giả lập. Vị trí vẫn được giữ cho đến khi xác nhận trình giả lập đã đóng.",
       "queued_waiting_for_a_free": "Đang xếp hàng: chờ một suất trình giả lập trống",
       "paused_by_you": "Bạn đã tạm dừng",
       "searching": "Đang tìm",

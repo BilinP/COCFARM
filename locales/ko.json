@@ -1050,7 +1050,6 @@
       "attacking_builder_base_base": "공격 중 (장인 기지): 기지",
       "storage_full_switching_to_the": "저장소 가득 참, 다음은",
       "stopped_storage_full": "중지: 저장소 가득 참",
-      "close_describe_to_free_its": "{describe}을(를) 닫아 에뮬레이터 슬롯을 비우세요. 종료가 확인될 때까지 해당 슬롯은 사용 중으로 유지됩니다.",
       "queued_waiting_for_a_free": "대기: 빈 에뮬레이터 자리를 기다리는 중",
       "paused_by_you": "사용자가 일시정지함",
       "searching": "검색 중",
