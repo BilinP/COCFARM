@@ -236,6 +236,19 @@ def test_legacy_obstacle_settings_keep_only_previously_enabled_kinds(tmp_path, o
     assert saved.remove_trees is old_tree and not saved.remove_gem_boxes
 
 
+@pytest.mark.parametrize("flag,contents", [
+    ("remove_obstacles", 'remove_obstacles = "false"'),
+    ("remove_gem_boxes", 'remove_obstacles = true\nremove_gem_boxes = "false"'),
+    ("remove_trees", 'remove_trees = "true"'),
+    ("remove_stones", "remove_stones = 1"),
+])
+def test_obstacle_settings_reject_nonbooleans_on_load(tmp_path, flag, contents):
+    path = tmp_path / "farmbot.toml"
+    path.write_text(f"[bot]\n{contents}\n")
+    with pytest.raises(ValueError, match=rf"bot\.{flag} must be true or false"):
+        load_config(path)
+
+
 def test_adb_payment_tap_does_not_retry():
     device = AdbDevice.__new__(AdbDevice)
     device.adb_path, device.serial, device._server = "adb", "example", []

@@ -1159,10 +1159,14 @@ OBSTACLE_KINDS = ("remove_trees", "remove_bushes", "remove_trunks", "remove_mush
 
 
 def _merge(obj: Any, data: dict[str, Any], path: str) -> None:
-    if path == "bot." and "remove_obstacles" not in data and any(key in data for key in OBSTACLE_KINDS):
-        # Missing kinds in the old format were off. Carry over only its explicit opt-ins.
-        selected = {key: data.get(key) is True for key in OBSTACLE_KINDS}
-        data = {**data, **selected, "remove_obstacles": any(selected.values())}
+    if path == "bot.":
+        for key in ("remove_obstacles", *OBSTACLE_KINDS):
+            if key in data and not isinstance(data[key], bool):
+                raise ValueError(f"bot.{key} must be true or false")
+        if "remove_obstacles" not in data and any(key in data for key in OBSTACLE_KINDS):
+            # Missing kinds in the old format were off. Carry over only its explicit opt-ins.
+            selected = {key: data.get(key, False) for key in OBSTACLE_KINDS}
+            data = {**data, **selected, "remove_obstacles": any(selected.values())}
     known = {f.name for f in fields(obj)}
     for key, value in data.items():
         if f"{path}{key}" == "schedule.daily_attack_limit":  # one number, from before the range
