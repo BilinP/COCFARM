@@ -52,31 +52,27 @@ APPRENTICE = "Putting the Builder's Apprentice to work"
 LAB_ASSISTANT = "Putting the Lab Assistant to work"
 TREASURY = "Collecting the Clan Castle treasury"
 
+
+def _ordinary_obstacle_pictures(kind: str, label: str, plural: str) -> tuple[Picture, Picture]:
+    feature = f"Removing ordinary {plural}"
+    return (
+        Picture(f"obstacles/map/{kind}", f"Ordinary Home {label}",
+                f"On the Home map, crop an ordinary {label}.", feature, folder=True),
+        Picture(f"obstacles/title/{kind}", f"Selected {label} title",
+                f"Select an ordinary {label} and crop its full title.", feature),
+    )
+
+
 PICTURES: list[Picture] = [
     Picture("obstacles/map/gem_box", "Home Gem Box", "On the Home map, crop the Gem Box.", "Removing Gem Boxes",
             folder=True),
     Picture("obstacles/title/gem_box", "Selected Gem Box title", "Select a Gem Box and crop its title.",
             "Removing Gem Boxes"),
-    Picture("obstacles/map/stone", "Ordinary Home Stone", "On the Home map, crop an ordinary Stone.",
-            "Removing ordinary Stones", folder=True),
-    Picture("obstacles/title/stone", "Selected Stone title", "Select an ordinary Stone and crop its full title.",
-            "Removing ordinary Stones"),
-    Picture("obstacles/map/tree", "Ordinary Home Tree", "On the Home map, crop an ordinary Tree.",
-            "Removing ordinary Trees", folder=True),
-    Picture("obstacles/title/tree", "Selected Tree title", "Select an ordinary Tree and crop its full title.",
-            "Removing ordinary Trees"),
-    Picture("obstacles/map/bush", "Ordinary Home Bush", "On the Home map, crop an ordinary Bush.",
-            "Removing ordinary Bushes", folder=True),
-    Picture("obstacles/title/bush", "Selected Bush title", "Select an ordinary Bush and crop its full title.",
-            "Removing ordinary Bushes"),
-    Picture("obstacles/map/trunk", "Ordinary Home Trunk", "On the Home map, crop an ordinary Trunk.",
-            "Removing ordinary Trunks", folder=True),
-    Picture("obstacles/title/trunk", "Selected Trunk title", "Select an ordinary Trunk and crop its full title.",
-            "Removing ordinary Trunks"),
-    Picture("obstacles/map/mushroom", "Ordinary Home Mushroom", "On the Home map, crop an ordinary Mushroom.",
-            "Removing ordinary Mushrooms", folder=True),
-    Picture("obstacles/title/mushroom", "Selected Mushroom title", "Select an ordinary Mushroom and crop its full title.",
-            "Removing ordinary Mushrooms"),
+    *_ordinary_obstacle_pictures("stone", "Stone", "Stones"),
+    *_ordinary_obstacle_pictures("tree", "Tree", "Trees"),
+    *_ordinary_obstacle_pictures("bush", "Bush", "Bushes"),
+    *_ordinary_obstacle_pictures("trunk", "Trunk", "Trunks"),
+    *_ordinary_obstacle_pictures("mushroom", "Mushroom", "Mushrooms"),
     Picture("obstacles/remove", "Remove button", "Crop the Remove button on the selected obstacle panel.",
             "Removing obstacles"),
     Picture("obstacles/elixir", "Elixir removal cost icon", "Crop the elixir icon beneath the removal price.",

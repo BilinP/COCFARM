@@ -992,6 +992,20 @@ def _obstacle_view_offset(before: np.ndarray, after: np.ndarray) -> tuple[int, i
     return shift
 
 
+def _obstacle_title_line(image: np.ndarray, zoom: float) -> tuple[Rect, str] | None:
+    lines = redact.read_text(image, zoom)
+    if lines and len(lines) == 1:
+        box, text = lines[0]
+        return box, text.strip().casefold()
+    return None
+
+
+def _same_title_bounds(box: Rect, other: Rect) -> bool:
+    return max(abs(other.x - box.x), abs(other.y - box.y),
+               abs(other.x + other.w - box.x - box.w),
+               abs(other.y + other.h - box.y - box.h)) <= 4
+
+
 def _obstacle_bright_title(band: np.ndarray, light: np.ndarray, box: Rect, label: str) -> bool:
     """Read the whole ordinary obstacle title when the first mask confuses its letters."""
     # Inspect the middle of the title line for additional letters. The map
@@ -1014,16 +1028,11 @@ def _obstacle_bright_title(band: np.ndarray, light: np.ndarray, box: Rect, label
 
     hsv = cv2.cvtColor(band, cv2.COLOR_BGR2HSV)
     zoom = 2.5 if label == "Tree" else 1.5
+    expected = label.casefold()
     for minimum_value in ((210, 200) if label == "Tree" else (210,)):
         bright = np.where((hsv[..., 2] > minimum_value) & (hsv[..., 1] < 120), 0, 255).astype(np.uint8)
-        lines = redact.read_text(cv2.cvtColor(bright, cv2.COLOR_GRAY2BGR), zoom)
-        if not lines or len(lines) != 1:
-            continue
-        other, text = lines[0]
-        if (text.strip().casefold() == label.casefold()
-                and max(abs(other.x - box.x), abs(other.y - box.y),
-                        abs(other.x + other.w - box.x - box.w),
-                        abs(other.y + other.h - box.y - box.h)) <= 4):
+        title = _obstacle_title_line(cv2.cvtColor(bright, cv2.COLOR_GRAY2BGR), zoom)
+        if title is not None and title[1] == expected and _same_title_bounds(box, title[0]):
             return True
     return False
 
@@ -1047,16 +1056,17 @@ def _obstacle_payment(game: Game, title_key: str, label: str, currency: str) -> 
     r = OBSTACLE_TITLE
     band = game.screen[r.y:r.y + r.h, r.x:r.x + r.w]
     light = redact.light_text(band)
-    lines = redact.read_text(light, 2.0)
-    if not lines or len(lines) != 1:
+    title = _obstacle_title_line(light, 2.0)
+    if title is None:
         return None
-    box, text = lines[0]
+    box, text = title
     if abs(box.x + box.w / 2 - r.w / 2) > 6:
         return None
-    if (label in ("Stone", "Tree", "Trunk") and text.strip().casefold() != label.casefold()
-            and _obstacle_bright_title(band, light, box, label)):
-        text = label
-    if text.strip().casefold() != label.casefold() and label in ("Stone", "Tree"):
+    expected = label.casefold()
+    if text != expected and not (
+            label in ("Stone", "Tree", "Trunk") and _obstacle_bright_title(band, light, box, label)):
+        if label not in ("Stone", "Tree"):
+            return None
         # A short match can sit inside a longer seasonal title. The fallback
         # must cover the same band, with no pale glyphs outside the first OCR box.
         pale = light[:, :, 0] == 0
@@ -1064,24 +1074,15 @@ def _obstacle_payment(game: Game, title_key: str, label: str, currency: str) -> 
         if not pale.any() or pale.sum() != line.sum():
             return None
         gray = cv2.cvtColor(band, cv2.COLOR_BGR2GRAY)
-        # Gray OCR reads the same whole line on the retained vegetation panels,
-        # and can read the ordinary Stone title with a zero.
-        lines = redact.read_text(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR), 2.0)
-        gray_title = "st0ne" if label == "Stone" else label.casefold()
-        if not lines or len(lines) != 1 or lines[0][1].strip().casefold() != gray_title:
-            if label != "Stone":
-                return None
+        # Gray OCR can read the same whole line, with a zero on an ordinary Stone.
+        title = _obstacle_title_line(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR), 2.0)
+        gray_title = "st0ne" if label == "Stone" else expected
+        if label == "Stone" and (title is None or title[1] != gray_title):
             raised = cv2.createCLAHE(clipLimit=6, tileGridSize=(16, 16)).apply(gray)
-            lines = redact.read_text(cv2.cvtColor(raised, cv2.COLOR_GRAY2BGR), 2.5)
-            if not lines or len(lines) != 1 or lines[0][1].strip().casefold() != "stone":
-                return None
-        other, _ = lines[0]
-        if max(abs(other.x - box.x), abs(other.y - box.y),
-               abs(other.x + other.w - box.x - box.w), abs(other.y + other.h - box.y - box.h)) > 4:
+            title = _obstacle_title_line(cv2.cvtColor(raised, cv2.COLOR_GRAY2BGR), 2.5)
+            gray_title = expected
+        if title is None or title[1] != gray_title or not _same_title_bounds(box, title[0]):
             return None
-        text = label
-    if text.strip().casefold() != label.casefold():
-        return None
     _, icon = icons[0]
     price_line = Rect(icon.x - 49, icon.y - 43, 98, 26)
     if label == "Mushroom":
