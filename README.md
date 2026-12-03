@@ -163,7 +163,8 @@ emulator view that COCFARM normalizes to 1177 × 920.
 3. Expand **Remove obstacles**, choose the types you want, and turn it on.
    A type with missing pictures is skipped. The bot removes at most one per
    Home round, keeping the configured matchmaking gold and wall elixir reserves.
-   Seasonal decorations are skipped.
+   The detector is designed for ordinary obstacles. Seasonal decorations can
+   look similar and are outside the supported set.
 
 Obstacle pictures go in `templates/obstacles/`. Templates in that folder can
 be tracked in Git and are included in Windows builds when present. Use

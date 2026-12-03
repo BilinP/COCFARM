@@ -1056,7 +1056,7 @@
       "builder_base": "建筑大师基地",
       "you_have_gold_gold_elixir": "你拥有  金币 {gold}  ·  圣水 {elixir}  ·  暗黑重油 {dark}",
       "closed_until_until_windows_opens": "关闭至 {until}：Windows 会为下一个升级打开 COCFARM",
-      "removes_only_ordinary_obstacles_and": "只清除普通障碍物和宝石箱。季节装饰始终保留。",
+      "targets_ordinary_obstacles_and_gem": "适用于普通障碍物和宝石箱。暂不支持季节装饰。",
       "uses_elixir_above_the_configured": "使用超出城墙预留量的圣水。",
       "remove_obstacles": "清除障碍物",
       "choose_obstacle_types": "选择障碍物类型",

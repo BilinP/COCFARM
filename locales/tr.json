@@ -1056,7 +1056,7 @@
       "builder_base": "İnşaatçı Üssü",
       "you_have_gold_gold_elixir": "Elindeki  altın {gold}  ·  iksir {elixir}  ·  kara {dark}",
       "closed_until_until_windows_opens": "{until} saatine kadar kapalı: Windows sonraki geliştirme için COCFARM'ı açar",
-      "removes_only_ordinary_obstacles_and": "Yalnızca sıradan engelleri ve mücevher kutularını kaldırır. Sezonluk süslemeler hiçbir zaman kaldırılmaz.",
+      "targets_ordinary_obstacles_and_gem": "Sıradan engelleri ve mücevher kutularını hedefler. Sezonluk süslemeler desteklenmez.",
       "uses_elixir_above_the_configured": "Duvarlar için ayarlanan yedeğin üzerindeki iksiri kullanır.",
       "remove_obstacles": "Engelleri kaldır",
       "choose_obstacle_types": "Engel türlerini seç",

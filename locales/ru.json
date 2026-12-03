@@ -1056,7 +1056,7 @@
       "builder_base": "базу строителя",
       "you_have_gold_gold_elixir": "У вас  золото {gold}  ·  эликсир {elixir}  ·  тёмный {dark}",
       "closed_until_until_windows_opens": "Закрыто до {until}: Windows откроет COCFARM для следующего улучшения",
-      "removes_only_ordinary_obstacles_and": "Удаляет только обычные препятствия и ящики с кристаллами. Сезонные украшения всегда сохраняются.",
+      "targets_ordinary_obstacles_and_gem": "Предназначено для обычных препятствий и ящиков с кристаллами. Сезонные украшения не поддерживаются.",
       "uses_elixir_above_the_configured": "Расходует эликсир сверх заданного запаса для стен.",
       "remove_obstacles": "Удалять препятствия",
       "choose_obstacle_types": "Выбрать виды препятствий",

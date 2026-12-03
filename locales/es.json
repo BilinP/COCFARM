@@ -1056,7 +1056,7 @@
       "builder_base": "la Base del constructor",
       "you_have_gold_gold_elixir": "Tienes  oro {gold}  ·  elixir {elixir}  ·  oscuro {dark}",
       "closed_until_until_windows_opens": "Cerrado hasta {until}: Windows abre COCFARM para la siguiente mejora",
-      "removes_only_ordinary_obstacles_and": "Solo quita obstáculos normales y cajas de gemas. Nunca quita decoraciones de temporada.",
+      "targets_ordinary_obstacles_and_gem": "Se centra en los obstáculos normales y las cajas de gemas. Las decoraciones de temporada no son compatibles.",
       "uses_elixir_above_the_configured": "Usa el elixir que supere la reserva configurada para muros.",
       "remove_obstacles": "Quitar obstáculos",
       "choose_obstacle_types": "Elegir tipos de obstáculos",

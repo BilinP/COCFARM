@@ -5362,7 +5362,7 @@ class FarmbotWindow(FluentWindow):
                     "Uses every item marked Use in the box left of Build.")
         self.switch(village, "bot.clear_gravestones", FIF.BROOM, "Clear gravestones",
                     "After someone attacks you, taps a gravestone once: that clears them all.")
-        obstacle_help = "Removes only ordinary obstacles and Gem Boxes. Seasonal decorations are never removed."
+        obstacle_help = "Targets ordinary obstacles and Gem Boxes. Seasonal decorations are unsupported."
         obstacles = FoldCard(FIF.BROOM, "Remove obstacles", obstacle_help)
         master = SwitchButton()
         master.setAccessibleName(tr("Remove obstacles"))

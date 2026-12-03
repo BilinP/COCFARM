@@ -1056,7 +1056,7 @@
       "builder_base": "Bazy Budowniczego",
       "you_have_gold_gold_elixir": "Masz  złoto {gold}  ·  eliksir {elixir}  ·  czarny {dark}",
       "closed_until_until_windows_opens": "Zamknięte do {until}: Windows otworzy COCFARM na następne ulepszenie",
-      "removes_only_ordinary_obstacles_and": "Usuwa tylko zwykłe przeszkody i skrzynki z klejnotami. Dekoracje sezonowe są zawsze zachowywane.",
+      "targets_ordinary_obstacles_and_gem": "Obejmuje zwykłe przeszkody i skrzynki z klejnotami. Dekoracje sezonowe nie są obsługiwane.",
       "uses_elixir_above_the_configured": "Zużywa eliksir powyżej ustawionej rezerwy na mury.",
       "remove_obstacles": "Usuwaj przeszkody",
       "choose_obstacle_types": "Wybierz rodzaje przeszkód",

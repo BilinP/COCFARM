@@ -1056,7 +1056,7 @@
       "builder_base": "la Base des ouvriers",
       "you_have_gold_gold_elixir": "Vous avez  or {gold}  ·  élixir {elixir}  ·  noir {dark}",
       "closed_until_until_windows_opens": "Fermé jusqu'à {until} : Windows ouvre COCFARM pour la prochaine amélioration",
-      "removes_only_ordinary_obstacles_and": "Supprime uniquement les obstacles ordinaires et les boîtes de gemmes. Les décorations saisonnières sont toujours conservées.",
+      "targets_ordinary_obstacles_and_gem": "Cible les obstacles ordinaires et les boîtes de gemmes. Les décorations saisonnières ne sont pas prises en charge.",
       "uses_elixir_above_the_configured": "Utilise l’élixir au-delà de la réserve définie pour les remparts.",
       "remove_obstacles": "Supprimer les obstacles",
       "choose_obstacle_types": "Choisir les types d’obstacles",

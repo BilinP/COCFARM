@@ -1056,7 +1056,7 @@
       "builder_base": "Căn cứ Thợ xây",
       "you_have_gold_gold_elixir": "Bạn có  vàng {gold}  ·  dầu {elixir}  ·  dầu đen {dark}",
       "closed_until_until_windows_opens": "Đóng đến {until}: Windows mở COCFARM cho nâng cấp kế tiếp",
-      "removes_only_ordinary_obstacles_and": "Chỉ dọn chướng ngại vật thường và Hộp Ngọc. Vật trang trí theo mùa luôn được giữ lại.",
+      "targets_ordinary_obstacles_and_gem": "Nhắm đến chướng ngại vật thường và Hộp Ngọc. Vật trang trí theo mùa không được hỗ trợ.",
       "uses_elixir_above_the_configured": "Dùng Tiên Dược vượt mức dự trữ đã đặt cho tường.",
       "remove_obstacles": "Dọn chướng ngại vật",
       "choose_obstacle_types": "Chọn loại chướng ngại vật",

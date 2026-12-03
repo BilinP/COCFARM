@@ -1056,7 +1056,7 @@
       "builder_base": "ナイトモード",
       "you_have_gold_gold_elixir": "所持  ゴールド {gold}  ·  エリクサー {elixir}  ·  ダーク {dark}",
       "closed_until_until_windows_opens": "{until} まで終了中：次のアップグレードのために Windows が COCFARM を開きます",
-      "removes_only_ordinary_obstacles_and": "通常の障害物とエメラルドの箱だけを取り除きます。季節限定の飾りは取り除きません。",
+      "targets_ordinary_obstacles_and_gem": "通常の障害物とエメラルドの箱が対象です。季節限定の飾りには対応していません。",
       "uses_elixir_above_the_configured": "設定した壁用の確保量を超えるエリクサーを使います。",
       "remove_obstacles": "障害物を取り除く",
       "choose_obstacle_types": "障害物の種類を選ぶ",

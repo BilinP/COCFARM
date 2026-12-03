@@ -92,7 +92,7 @@ def test_obstacle_fold_preserves_choices_when_master_is_toggled(app, tmp_path):
     stones = window.bindings["bot.remove_stones"].widgets[0]
     fold = next(card for card in window.findChildren(FoldCard) if card.card.titleLabel.text() == "Remove obstacles")
     assert not fold.isExpand and not master.isChecked()
-    assert "Seasonal decorations are never removed." in fold.card.contentLabel.text()
+    assert "Seasonal decorations are unsupported." in fold.card.contentLabel.text()
     QTest.mouseClick(fold.card.expandButton, Qt.LeftButton)
     assert fold.isExpand and gem.isChecked() and stones.isChecked()
     stones.click()

@@ -93,7 +93,7 @@
       "elixir_only": "Elixir only",
       "dark_elixir_only": "Dark elixir only",
       "last_7_days": " (last 7 days)",
-      "removes_only_ordinary_obstacles_and": "Removes only ordinary obstacles and Gem Boxes. Seasonal decorations are never removed.",
+      "targets_ordinary_obstacles_and_gem": "Targets ordinary obstacles and Gem Boxes. Seasonal decorations are unsupported.",
       "uses_elixir_above_the_configured": "Uses elixir above the configured wall reserve.",
       "save_the_picks_above_as": "Save the picks above as a Town Hall level's plan. It's used while your village is at that level.",
       "the_first_goes_first_drag": "The first goes first. Drag to change it.",

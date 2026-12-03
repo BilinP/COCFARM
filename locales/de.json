@@ -1056,7 +1056,7 @@
       "builder_base": "Bauarbeiterbasis",
       "you_have_gold_gold_elixir": "Du hast  Gold {gold}  ·  Elixier {elixir}  ·  Dunkel {dark}",
       "closed_until_until_windows_opens": "Geschlossen bis {until}: Windows öffnet COCFARM für die nächste Verbesserung",
-      "removes_only_ordinary_obstacles_and": "Entfernt nur gewöhnliche Hindernisse und Juwelenkisten. Saisonale Dekorationen werden nie entfernt.",
+      "targets_ordinary_obstacles_and_gem": "Zielt auf gewöhnliche Hindernisse und Juwelenkisten ab. Saisonale Dekorationen werden nicht unterstützt.",
       "uses_elixir_above_the_configured": "Verwendet Elixier oberhalb der eingestellten Mauerreserve.",
       "remove_obstacles": "Hindernisse entfernen",
       "choose_obstacle_types": "Hindernisarten auswählen",
