@@ -190,6 +190,10 @@ def build(old: dict | None = None) -> dict:
     return tree
 
 
+def english_endings(english: str) -> list[str]:
+    return sorted(i18n.english_endings(english))
+
+
 def check(folder: Path = ROOT / "locales", code: bool = True) -> list[str]:
     """What's wrong with the language files (nothing: []).
 
@@ -214,6 +218,9 @@ def check(folder: Path = ROOT / "locales", code: bool = True) -> list[str]:
                                 f"translate the new text, then delete this one")
             elif not i18n.same_placeholders(english[key], text):
                 problems.append(f"{path.name}: {key} has other placeholders than the English")
+            elif path.stem != "en" and any(f"{{{name}}}" in text for name in english_endings(english[key])):
+                problems.append(f"{path.name}: {key} keeps an English plural ending (it shows as an 's'): "
+                                f"take out {', '.join(english_endings(english[key]))}")
         for key, text in english.items():
             if path.stem != "en" and not texts.get(key):
                 problems.append(f"{path.name}: {key} needs a translation: {text!r}")

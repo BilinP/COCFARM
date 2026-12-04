@@ -24,6 +24,9 @@ log = logging.getLogger(__name__)
 LOCALES = Path(__file__).resolve().parent.parent / "locales"
 ENGLISH = "en"
 PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+RIGHT_TO_LEFT = {"ar", "fa", "he", "ur"}  # languages written right to left: the window is mirrored for them
+RLM = "\u200f"  # the right-to-left mark (invisible): what follows starts a right-to-left text
+LATIN_START = re.compile(r"\s*[A-Za-z]")  # a text starting with an English word or name
 TEMPLATE_LETTERS = 4  # a text with placeholders needs this many letters besides them to be matched by its shape
 
 
@@ -53,13 +56,14 @@ def read(code: str, folder: Path | None = None) -> dict:
         return {}
 
 
-def available(folder: Path | None = None) -> list[tuple[str, str, str]]:
-    """Every language with a file: (code, English name, own name), English first."""
+def available(folder: Path | None = None, first: str = "") -> list[tuple[str, str, str]]:
+    """Every language with a file: (code, English name, own name), ``first``
+    first (the language Windows is in), then English, then by English name."""
     found = []
     for path in sorted((folder or LOCALES).glob("*.json")):
         meta = read(path.stem, folder).get("meta", {})
         found.append((meta.get("code", path.stem), meta.get("name", path.stem), meta.get("native_name", path.stem)))
-    return sorted(found, key=lambda lang: (lang[0] != ENGLISH, lang[1]))
+    return sorted(found, key=lambda lang: (lang[0] != first, lang[0] != ENGLISH, lang[1]))
 
 
 def match(tags, codes) -> str:
@@ -67,8 +71,10 @@ def match(tags, codes) -> str:
     wanted first ("de-DE", "pt-PT", "zh-Hant-TW"), among the ``codes`` with a
     file. The first tag with a file of its own wins, English included (a
     German speaker whose Windows is in English first gets English): its
-    exact code, else its language's (pt-PT -> pt-BR; Chinese of either
-    script -> zh-CN, the Chinese there is). English when none has one."""
+    exact code, else its language's (pt-PT -> pt-BR). Chinese goes by its
+    script: Traditional (zh-Hant, zh-TW, zh-HK, zh-MO) -> zh-TW, else zh-CN,
+    and either takes the other when only the other has a file. Tagalog
+    (tl) is Filipino (fil). English when none has one."""
     by_code = {c.lower(): c for c in codes}
     by_language: dict[str, str] = {}
     for code in codes:
@@ -77,11 +83,36 @@ def match(tags, codes) -> str:
         tag = str(tag).replace("_", "-").strip()
         if not tag:
             continue
-        exact = by_code.get(tag.lower())
+        exact = by_code.get(_meant(tag))
         found = exact or by_language.get(tag.split("-")[0].lower())
         if found:
             return found
     return ENGLISH
+
+
+def _meant(tag: str) -> str:
+    """The code a Windows language tag means, in lower case: Chinese by its
+    script ("zh-Hant-TW" -> "zh-tw"), Tagalog as Filipino."""
+    parts = tag.lower().split("-")
+    if parts[0] == "zh":
+        return "zh-tw" if any(p in ("hant", "tw", "hk", "mo") for p in parts[1:]) else "zh-cn"
+    if parts[0] == "tl":
+        return "fil"
+    return tag.lower()
+
+
+def right_to_left(code: str) -> bool:
+    """``code``'s language is written right to left (Arabic, Persian)."""
+    return code.split("-")[0].lower() in RIGHT_TO_LEFT
+
+
+def english_endings(english: str) -> set[str]:
+    """The placeholders that only make an English plural: ``{attacks2}``
+    right after a word ("attack{attacks2}" -> "attack" or "attacks"). A
+    second value of the same name elsewhere ("{amount} gold and {amount2}
+    elixir") is a value of its own."""
+    names = PLACEHOLDER.findall(english)
+    return {m.group(1) for m in re.finditer(r"[^\W\d_]\{([A-Za-z_]\w*2)\}", english) if m.group(1)[:-1] in names}
 
 
 def same_placeholders(english: str, translated: str) -> bool:
@@ -90,8 +121,7 @@ def same_placeholders(english: str, translated: str) -> bool:
     (``{attacks2}`` beside ``{attacks}``: "attack{attacks2}" -> "attack" or
     "attacks"), which only English needs."""
     want, have = set(PLACEHOLDER.findall(english)), set(PLACEHOLDER.findall(translated))
-    endings = {n for n in want if n.endswith("2") and n[:-1] in want}
-    return have <= want and want - have <= endings
+    return have <= want and want - have <= english_endings(english)
 
 
 def _shape(english: str) -> tuple[re.Pattern, list[str]] | None:
@@ -99,7 +129,7 @@ def _shape(english: str) -> tuple[re.Pattern, list[str]] | None:
     names = PLACEHOLDER.findall(english)
     if not names or len(re.findall(r"[^\W\d_]", PLACEHOLDER.sub("", english))) < TEMPLATE_LETTERS:
         return None
-    endings = {n for n in names if n.endswith("2") and n[:-1] in names}
+    endings = english_endings(english)
     parts, at, seen = [], 0, set()
     for m in PLACEHOLDER.finditer(english):
         parts.append(re.escape(english[at:m.start()]))
@@ -119,6 +149,7 @@ class Catalog:
 
     def __init__(self, code: str = ENGLISH, folder: Path | None = None):
         self.code = code
+        self.rtl = right_to_left(code)
         english = flatten(read(ENGLISH, folder))
         own = flatten(read(code, folder)) if code != ENGLISH else {}
         self.texts: dict[str, str] = {}
@@ -144,6 +175,14 @@ class Catalog:
                        for _, pattern, done in sorted(shapes, key=lambda s: -s[0])]
 
     def tr(self, text: str) -> str:
+        done = self._tr(text)
+        if self.rtl and done != text and LATIN_START.match(done):
+            # Arabic or Persian that starts with an English word ("COCFARM نفسه: ...", "ADB والصوت"):
+            # Qt takes a text's direction from its first letter, which ran the sentence left to right.
+            return RLM + done
+        return done
+
+    def _tr(self, text: str) -> str:
         if not self.texts or not text:
             return text
         done = self.texts.get(text)
@@ -163,7 +202,7 @@ class Catalog:
             m = pattern.fullmatch(text) or (any_case.fullmatch(text) if capitals else None)
             if m:
                 # What went in may be a text of its own ("Gold" in "{name} gained").
-                values = {k: self.tr(v) for k, v in m.groupdict().items()}
+                values = {k: self._tr(v) for k, v in m.groupdict().items()}
                 out = PLACEHOLDER.sub(lambda p: values.get(p.group(1), p.group(0)), done)
                 return out.upper() if capitals else out
         return text

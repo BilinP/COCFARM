@@ -80,6 +80,33 @@ def test_a_translation_may_leave_out_an_english_plural_ending(tmp_path):
     assert i18n.tr("Start farming") == "Start farming"  # (an ending is "s" or "es", not "ing")
 
 
+def test_arabic_starting_with_an_english_word_still_reads_right_to_left(tmp_path):
+    texts = {"adb": "ADB and sound", "start": "Start", "name": "{name} (instance {int})"}
+    folder = _pair(tmp_path, texts, {})
+    for code, own in (("ar", {"adb": "ADB والصوت", "start": "ابدأ", "name": "{name} (النسخة {int})"}),
+                      ("de", {"adb": "ADB und Ton"})):
+        data = {"meta": {"code": code, "name": code.upper(), "native_name": code}, "gui": {"page": own}}
+        (folder / f"{code}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    assert i18n.use("ar", folder) == "ar"
+    assert i18n.tr("ADB and sound") == "‏ADB والصوت"  # (Qt went by the first letter: left to right)
+    assert i18n.tr("MuMu (instance 1)") == "‏MuMu (النسخة 1)"
+    assert i18n.tr("Start") == "ابدأ"  # (starts in Arabic: nothing needed)
+    assert i18n.tr(i18n.tr("ADB and sound")) == "‏ADB والصوت"  # shown again: marked once
+    assert i18n.tr("Not translated") == "Not translated"  # English stays as it is
+    i18n.use("de", folder)
+    assert i18n.tr("ADB and sound") == "ADB und Ton"
+
+
+def test_a_second_value_of_the_same_name_is_a_value_not_a_plural_ending(tmp_path):
+    # f"{amount:,} gold and {amount:,} elixir" gives {amount} and {amount2}: two amounts.
+    folder = _pair(tmp_path, {"both": "Town Hall {town_hall}: {amount} gold and {amount2} elixir. "},
+                   {"both": "Rathaus {town_hall}: {amount} Gold und {amount2} Elixier."})
+    i18n.use("xx", folder)
+    assert i18n.tr("Town Hall 15: 1,200,000 gold and 1,200,000 elixir. ") == \
+        "Rathaus 15: 1,200,000 Gold und 1,200,000 Elixier. "
+    assert not i18n.same_placeholders("{amount} gold and {amount2} elixir", "{amount} Gold")
+
+
 def test_a_label_shown_in_capitals_is_translated_in_capitals(tmp_path):
     folder = _pair(tmp_path, {"seen": "Bases seen", "last": "Town Hall {level} next"},
                    {"seen": "Villages vus", "last": "Hôtel de ville {level} ensuite"})
@@ -109,6 +136,19 @@ def test_the_languages_list_their_own_names_english_first(tmp_path):
     assert [code for code, _name, _own in i18n.available(folder)] == ["en", "de", "uk"]
 
 
+def test_a_language_s_own_name_is_plain_and_the_english_says_which_kind():
+    # As "简体中文 · Chinese (Simplified)": the details in the English name only, nothing said twice.
+    for code, name, own in i18n.available():
+        assert "(" not in own, f"{code}: {own}"
+    assert ("pt-BR", "Portuguese", "Português") in i18n.available()
+
+
+def test_the_language_windows_is_in_comes_first_then_english(tmp_path):
+    folder = _folder(tmp_path, uk={"theme": "Тема"}, de={"theme": "Design"}, fr={"theme": "Thème"})
+    assert [code for code, _name, _own in i18n.available(folder, first="uk")] == ["uk", "en", "de", "fr"]
+    assert [code for code, _name, _own in i18n.available(folder, first="en")] == ["en", "de", "fr", "uk"]
+
+
 @pytest.mark.parametrize("tags, shown", [
     (["de-DE", "en-US"], "de"),
     (["en-US", "de-DE"], "en"),  # English first in Windows: English, though German is there too
@@ -123,6 +163,45 @@ def test_the_languages_list_their_own_names_english_first(tmp_path):
 def test_the_language_windows_is_in_picks_the_window_s(tags, shown):
     codes = ["en", "de", "fr", "pt-BR", "zh-CN", "uk"]
     assert i18n.match(tags, codes) == shown
+
+
+@pytest.mark.parametrize("tags, shown", [
+    (["zh-Hant-TW"], "zh-TW"),
+    (["zh-HK"], "zh-TW"),
+    (["zh-Hans-CN"], "zh-CN"),
+    (["zh-SG"], "zh-CN"),
+    (["zh"], "zh-CN"),
+    (["tl-PH"], "fil"),
+    (["fil-PH"], "fil"),
+])
+def test_chinese_goes_by_its_script_and_tagalog_is_filipino(tags, shown):
+    assert i18n.match(tags, ["en", "zh-CN", "zh-TW", "fil"]) == shown
+    assert i18n.match(["zh-Hans-CN"], ["en", "zh-TW"]) == "zh-TW"  # the only Chinese there is
+
+
+def test_arabic_and_persian_mirror_the_window(tmp_path):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+
+    from farmbot import gui_lang
+
+    app = QApplication.instance() or QApplication([])
+    folder = _folder(tmp_path, ar={"theme": "السمة"}, de={"theme": "Design"})
+    try:
+        gui_lang.install(app, "ar", folder)
+        assert app.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        gui_lang.install(app, "de", folder)
+        assert app.layoutDirection() == Qt.LayoutDirection.LeftToRight
+        gui_lang.install(app, "ar", folder)
+        gui_lang.install(app, "en", folder)
+        assert app.layoutDirection() == Qt.LayoutDirection.LeftToRight
+        gui_lang.install(app, "ar", folder)
+        fw = pytest.importorskip("qfluentwidgets")
+        assert getattr(fw.ComboBox.paintEvent, "_mirrored", False)  # the drop-down's arrow at the free end
+    finally:
+        gui_lang.uninstall(app)
+    assert not getattr(fw.ComboBox.paintEvent, "_mirrored", False)
+    assert i18n.right_to_left("fa") and not i18n.right_to_left("fil")
 
 
 def test_every_language_file_matches_english():
@@ -159,6 +238,17 @@ def test_a_changed_english_text_is_reported_until_every_language_translates_it_a
     assert any("spends_full_storages is no longer in en.json" in p for p in problems)
     i18n.use("fr", tmp_path)  # meanwhile the window shows the new English, never the old wording's translation
     assert i18n.tr(i18n.flatten(changed)[key]) == i18n.flatten(changed)[key]
+
+
+def test_a_translation_keeping_an_english_plural_ending_is_reported(tmp_path):
+    english = {"meta": {"code": "en", "name": "English", "native_name": "English"},
+               "gui": {"a": "{n} attack{n2}", "b": "{amount} gold and {amount2} elixir"}}
+    kept = {"meta": {"code": "xx", "name": "Xx", "native_name": "Xx"},
+            "gui": {"a": "{n} hajum{n2}", "b": "{amount} zahab, {amount2} iksir"}}
+    (tmp_path / "en.json").write_text(json.dumps(english), encoding="utf-8")
+    (tmp_path / "xx.json").write_text(json.dumps(kept), encoding="utf-8")
+    problems = locale_tool.check(tmp_path, code=False)
+    assert len(problems) == 1 and "xx.json: gui.a keeps an English plural ending" in problems[0]  # not b: a second amount
 
 
 def test_an_f_string_becomes_a_text_with_named_placeholders():
@@ -202,6 +292,51 @@ def test_the_window_shows_the_language_and_still_works(tmp_path):
     finally:
         gui_lang.uninstall(app)
     assert i18n.current() == "en"
+
+
+@pytest.mark.skipif(not os.environ.get("QT_QPA_PLATFORM") and sys.platform != "win32", reason="needs Qt")
+def test_a_mirrored_window_keeps_the_map_and_the_slider_s_ends_where_they_are(tmp_path):
+    pytest.importorskip("qfluentwidgets")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QAbstractButton, QLabel
+
+    from farmbot import gui_lang
+    from farmbot.gui import FarmbotWindow, create_app
+
+    app = create_app()
+    (tmp_path / "locales").mkdir()
+    folder = _folder(tmp_path / "locales", ar={"theme": "السمة"})  # (the rest stays English: found by its words)
+    assert gui_lang.install(app, "ar", folder) == "ar"
+    try:
+        w = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+        try:
+            w.resize(1280, 860)
+            w.show()
+            w.build_page("Home village")
+            w.show_page("Home village", "attacking")
+            app.processEvents()
+
+            def x(widget):
+                return widget.mapTo(w, widget.rect().center()).x()
+
+            sides = {b.text(): b for b in w.cards["attack.sides"].findChildren(QAbstractButton)}
+            assert x(sides["Top left"]) < x(sides["Top right"])  # laid out like the map, not mirrored
+            assert x(sides["Bottom left"]) < x(sides["Bottom right"])
+            for b in sides.values():  # its full height: Arabic's dots below the line show
+                assert b.height() >= b.sizeHint().height()
+            ends = {label.text(): label for label in w.cards["attack.troop_speed"].findChildren(QLabel)}
+            assert x(ends["Slow"]) < x(ends["Fast"])  # the slider's slow end is its left in any language
+            w.build_page("Builder base")
+            w.show_page("Builder base", "attacking")
+            app.processEvents()
+            corner = {b.text(): b for b in w.cards["builder.corner"].findChildren(QAbstractButton)}
+            assert x(corner["Left"]) < x(corner["Top"]) < x(corner["Right"])
+            from qfluentwidgets import FluentIcon
+            assert gui_lang.onward(FluentIcon.RIGHT_ARROW) is not FluentIcon.RIGHT_ARROW  # Next points left
+        finally:
+            w.close()
+    finally:
+        gui_lang.uninstall(app)
 
 
 def test_a_text_can_be_told_in_a_language_not_in_use_and_is_kept_so(tmp_path):

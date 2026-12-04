@@ -17,7 +17,7 @@ from __future__ import annotations
 import functools
 import logging
 
-from PySide6.QtCore import QEvent, QObject
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QLabel, QLineEdit, QPlainTextEdit,
                                QTableWidget, QTextEdit, QWidget)
 
@@ -111,6 +111,41 @@ def _fluent_setters() -> None:
         _wrap(cls, "setPlaceholderText", 0)
 
 
+def _combo_arrow() -> None:
+    """Fluent's drop-down paints its arrow at the right end in any
+    direction; mirrored, its text sits at the right and the room for the
+    arrow at the left, so the arrow went over the text's end. It goes to the
+    left there."""
+    import qfluentwidgets as fw
+    from PySide6.QtCore import QRectF
+    from PySide6.QtGui import QPainter
+    from PySide6.QtWidgets import QPushButton
+    original = fw.ComboBox.__dict__.get("paintEvent")
+    if original is None or getattr(original, "_mirrored", False):
+        return
+
+    @functools.wraps(original)
+    def painting(self, event):
+        if not self.isRightToLeft():
+            return original(self, event)
+        QPushButton.paintEvent(self, event)  # (as Fluent's own, the arrow at the other end)
+        painter = QPainter(self)
+        painter.setRenderHints(QPainter.Antialiasing)
+        if self.isHover:
+            painter.setOpacity(0.8)
+        elif self.isPressed:
+            painter.setOpacity(0.7)
+        rect = QRectF(12, self.height() / 2 - 5 + self.arrowAni.y, 10, 10)
+        if fw.isDarkTheme():
+            fw.FluentIcon.ARROW_DOWN.render(painter, rect)
+        else:
+            fw.FluentIcon.ARROW_DOWN.render(painter, rect, fill="#646464")
+
+    painting._mirrored = True
+    fw.ComboBox.paintEvent = painting
+    _installed.append((fw.ComboBox, "paintEvent", original))
+
+
 def translate(widget: QWidget) -> None:
     """``widget``'s own text, as it is now, in the language in use."""
     tip = widget.toolTip()
@@ -151,13 +186,63 @@ def _translate_fluent(widget: QWidget) -> None:
             widget.setText(text)
 
 
+def onward(icon):
+    """A Fluent icon that points along a line (Next's arrow, Back's, a
+    folded row's chevron), mirrored when the window is (Arabic, Persian):
+    Next points the way the window reads."""
+    if QApplication.layoutDirection() != Qt.LayoutDirection.RightToLeft:
+        return icon
+    from PySide6.QtCore import QRectF
+    from PySide6.QtGui import QIcon, QTransform
+    from qfluentwidgets import FluentIconBase, Theme
+
+    class Mirrored(FluentIconBase):
+        def path(self, theme=Theme.AUTO) -> str:
+            return icon.path(theme)
+
+        def render(self, painter, rect, theme=Theme.AUTO, indexes=None, **attributes):  # (how buttons draw it)
+            r = QRectF(rect)
+            painter.save()
+            painter.translate(2 * r.x() + r.width(), 0)
+            painter.scale(-1, 1)
+            icon.render(painter, rect, theme, indexes, **attributes)
+            painter.restore()
+
+        def icon(self, theme=Theme.AUTO, color=None) -> QIcon:
+            return QIcon(icon.icon(theme, color).pixmap(64, 64).transformed(QTransform().scale(-1, 1)))
+
+    return Mirrored()
+
+
+def mirror(label: QLabel) -> None:
+    """In a right-to-left window (Arabic, Persian) ``label`` starts at the
+    right whatever its text: Qt lines a label up by its text's own
+    direction, so a number, a dash or an English word went to the left
+    under an Arabic heading on the right. One set to the right goes to the
+    left; a centred one stays. (Its text is left as it is: the window reads
+    some back.)"""
+    align = label.alignment()
+    if align & Qt.AlignmentFlag.AlignAbsolute:
+        return  # (lined up already, or meant to be on that side whatever the direction)
+    side = align & Qt.AlignmentFlag.AlignHorizontal_Mask
+    if side == Qt.AlignmentFlag.AlignLeft:
+        side = Qt.AlignmentFlag.AlignRight
+    elif side == Qt.AlignmentFlag.AlignRight:
+        side = Qt.AlignmentFlag.AlignLeft
+    else:
+        return
+    label.setAlignment((align & Qt.AlignmentFlag.AlignVertical_Mask) | side | Qt.AlignmentFlag.AlignAbsolute)
+
+
 class _OnShow(QObject):
-    """Translates each widget as it shows."""
+    """Translates each widget as it shows (and, right to left, lines its labels up)."""
 
     def eventFilter(self, obj, event):  # noqa: N802 (Qt's name)
         if event.type() == QEvent.Show and isinstance(obj, QWidget):
             try:
                 translate(obj)
+                if isinstance(obj, QLabel) and QApplication.layoutDirection() == Qt.LayoutDirection.RightToLeft:
+                    mirror(obj)
             except Exception:  # never stop the window over its text
                 log.debug("Couldn't translate a %s", type(obj).__name__, exc_info=True)
         return False
@@ -186,11 +271,15 @@ def install(app: QApplication, code: str, folder=None) -> str:
     has no file, or ``code`` is English). Returns the language in use."""
     global _filter
     used = i18n.use(code or i18n.ENGLISH, folder)
+    # Arabic and Persian read right to left: the whole window is mirrored.
+    app.setLayoutDirection(Qt.LayoutDirection.RightToLeft if i18n.right_to_left(used)
+                           else Qt.LayoutDirection.LeftToRight)
     if used == i18n.ENGLISH:
         uninstall(app)
         return used
     _qt_setters()
     _fluent_setters()
+    _combo_arrow()
     if _filter is None:
         _filter = _OnShow(app)
         app.installEventFilter(_filter)

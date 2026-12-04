@@ -30,7 +30,8 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 import numpy as np
-from PySide6.QtCore import QEasingCurve, QEvent, QFileInfo, QObject, QPoint, QPropertyAnimation, QRect, QSize, Qt, QTimer
+from PySide6.QtCore import (QAbstractAnimation, QEasingCurve, QEvent, QFileInfo, QObject, QPoint, QPropertyAnimation, QRect,
+                            QSize, Qt, QTimer, QVariantAnimation)
 from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QFileDialog, QFileIconProvider, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QFrame, QListWidgetItem, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
@@ -52,7 +53,7 @@ from farmbot import (__version__, accounts, catalog, diag, gamedata, icons, inst
                      upgradable, wakeup)
 from farmbot.config import EMULATORS, Config, DeviceConfig, ensure_config, load_config, save_config, unreachable_minimums, unreachable_note
 from farmbot.form import BY_PATH, apply_form, form_values, parse_amount, plan_summary, validate
-from farmbot import i18n
+from farmbot import gui_lang, i18n
 from farmbot.i18n import tr
 from farmbot.friendly import Problem, Status, describe_status, explain, in_sentence
 from farmbot.geometry import Rect
@@ -1129,12 +1130,73 @@ def badged(group: SettingCardGroup, badge: str = "Beta") -> SettingCardGroup:
     return group
 
 
+WHEEL_LINE_PX = 33  # one of Windows' "lines to scroll" per wheel notch (3 by default: about 100 px)
+WHEEL_SETTLE_MS = 180  # a notch's glide: done well before the next turn of the wheel
+
+
+class WheelScroll(QObject):
+    """How a page follows the mouse wheel and touchpad, the same in every
+    scrolling part of the window (pages, the tour, What's new). Fluent's own
+    glided 120 px over half a second a notch, and went on from where it last
+    aimed, not where the page was: after the window moved a page itself (a
+    card scrolled into view, Tab, the battle view), the next notch jumped
+    back. Here a notch goes Windows' lines-per-notch from where the page is,
+    and settles quickly; a touchpad's small steps are followed as they come."""
+
+    def __init__(self, area):
+        super().__init__(area)
+        self.bar = area.verticalScrollBar()
+        self.target = 0
+        self.placed = None  # the value the glide last set (anything else: the page was moved meanwhile)
+        self.glide = QVariantAnimation(self)
+        self.glide.setEasingCurve(QEasingCurve.OutCubic)
+        self.glide.setDuration(WHEEL_SETTLE_MS)
+        self.glide.valueChanged.connect(self._place)
+        area.viewport().installEventFilter(self)  # (after Fluent's own: this one sees the wheel first)
+
+    def _place(self, value) -> None:
+        self.placed = round(value)
+        self.bar.setValue(self.placed)
+
+    @staticmethod
+    def notch(page_step: int) -> float:
+        """How far one notch scrolls: Windows' "lines to scroll at a time", or a
+        screenful when it's set to "one screen at a time"."""
+        lines = QApplication.wheelScrollLines()
+        return page_step if lines <= 0 or lines >= 100 else lines * WHEEL_LINE_PX
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 (Qt's name)
+        if event.type() != QEvent.Wheel or event.modifiers() & (Qt.ControlModifier | Qt.ShiftModifier):
+            return False
+        turned, pixels = event.angleDelta().y(), event.pixelDelta().y()
+        if not turned and not pixels:
+            return False  # (sideways)
+        bar = self.bar
+        if ((turned or pixels) < 0 and bar.value() >= bar.maximum()) or \
+                ((turned or pixels) > 0 and bar.value() <= bar.minimum()):
+            return False  # at its end: what's around it scrolls instead
+        gliding = self.glide.state() == QAbstractAnimation.Running and bar.value() == self.placed
+        if pixels or turned % 120:  # a touchpad (or a free-spinning wheel): followed step by step
+            self.glide.stop()
+            bar.setValue(bar.value() - (pixels or round(turned / 120 * self.notch(bar.pageStep()))))
+        else:
+            start = self.target if gliding else bar.value()
+            self.target = max(bar.minimum(), min(bar.maximum(), round(start - turned / 120 * self.notch(bar.pageStep()))))
+            self.glide.stop()
+            self.glide.setStartValue(bar.value())
+            self.glide.setEndValue(self.target)
+            self.glide.start()
+        event.accept()
+        return True
+
+
 class Page(SmoothScrollArea):
     """A scrolling page of setting groups. Without a title it's the body of
     a tab (the tabbed page above it shows the title)."""
 
     def __init__(self, name: str, title: str = "", subtitle: str = "", badge: str = ""):
         super().__init__()
+        WheelScroll(self)
         self.setObjectName(name)
         self.setWidgetResizable(True)
         self.setStyleSheet("QScrollArea { border: none; background: transparent; }")
@@ -1518,6 +1580,7 @@ class Card(SettingCard):
         for w in self.controls:  # a wrapping label used as the control (e.g. what was found)
             if isinstance(w, QLabel) and w.wordWrap() and w.width() > 0:
                 needed = max(needed, w.heightForWidth(w.width()) + 24)
+            needed = max(needed, w.minimumHeight() + 24)  # a control that may not be squeezed (Deploy from)
         if needed != self.height():
             self.setFixedHeight(needed)
             self.hBoxLayout.setGeometry(self.rect())
@@ -2309,6 +2372,7 @@ class VillageDialog(BelowTitleBar, MessageBoxBase):
                     lines.addLayout(row)
                     lines.addSpacing(4)
             scroll = SmoothScrollArea()
+            WheelScroll(scroll)
             scroll.setWidgetResizable(True)
             scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
             scroll.setStyleSheet("QScrollArea { border: none; background: transparent; }")
@@ -2394,6 +2458,7 @@ class WhatsNewDialog(BelowTitleBar, MessageBoxBase):
                         tint(text, MUTED)
                         lines.addWidget(text)
         scroll = SmoothScrollArea()
+        WheelScroll(scroll)
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setStyleSheet("QScrollArea { border: none; background: transparent; }")
@@ -2519,7 +2584,7 @@ class AccountsPanel(QWidget):
         body.setVisible(not folded)
         fold = header.findChild(TransparentToolButton, "fold")
         if fold is not None:
-            fold.setIcon(FIF.CHEVRON_RIGHT_MED if folded else FIF.CHEVRON_DOWN_MED)
+            fold.setIcon(gui_lang.onward(FIF.CHEVRON_RIGHT_MED) if folded else FIF.CHEVRON_DOWN_MED)
             fold.clicked.connect(lambda _=False, k=key, b=body, f=fold: self._fold(k, b, f))
         group.body = body
         self.groups[key] = group
@@ -2529,7 +2594,7 @@ class AccountsPanel(QWidget):
         folded = not body.isHidden()  # (isVisible: also whether the page is on screen)
         body.setVisible(not folded)
         (self.folded.add if folded else self.folded.discard)(key)
-        button.setIcon(FIF.CHEVRON_RIGHT_MED if folded else FIF.CHEVRON_DOWN_MED)
+        button.setIcon(gui_lang.onward(FIF.CHEVRON_RIGHT_MED) if folded else FIF.CHEVRON_DOWN_MED)
         button.setToolTip("Show its farms" if folded else "Fold its farms away")
 
     def _fold_button(self) -> TransparentToolButton:
@@ -3750,7 +3815,16 @@ class FarmbotWindow(FluentWindow):
         slider.valueChanged.connect(lambda v: value.setText(str(v)))
         slow, fast = _muted(CaptionLabel("Slow")), _muted(CaptionLabel("Fast"))
         self._bind(path, Binding(slider.value, lambda v: slider.setValue(int(v)), slider.valueChanged.connect, [slider]))
-        return self._card(group, path, icon, title, help_text, slow, slider, fast, value)
+        # The slider runs left to right in every language (Fluent's draws it so): its
+        # words stay at their ends when the window is mirrored (Arabic, Persian).
+        ends = QWidget()
+        ends.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        row = QHBoxLayout(ends)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        for w in (slow, slider, fast):
+            row.addWidget(w)
+        return self._card(group, path, icon, title, help_text, ends, value)
 
     def stars(self, group, path: str, icon, title: str, help_text: str) -> Card:
         """A 0-3 slider for a number of stars, with the number beside it."""
@@ -5201,6 +5275,7 @@ class FarmbotWindow(FluentWindow):
         self._show_setups()
         deploy = page.add(SettingCardGroup("Deploying"))
         grid = QWidget()
+        grid.setLayoutDirection(Qt.LayoutDirection.LeftToRight)  # laid out like the map, in any language
         g = QGridLayout(grid)
         g.setContentsMargins(0, 6, 0, 6)
         g.setSpacing(6)
@@ -5211,10 +5286,10 @@ class FarmbotWindow(FluentWindow):
             b.setFixedWidth(128)
             g.addWidget(b, r, c)
             buttons[side] = b
+        grid.setMinimumHeight(g.sizeHint().height())  # not squeezed: Arabic's dots below the line need it
         self._bind("attack.sides", bind_toggles(buttons))
-        card = self._card(deploy, "attack.sides", FIF.MOVE, "Deploy from",
-                          "Laid out like the map. Troops spread over the sides you turn on.", grid)
-        card.setFixedHeight(110)
+        self._card(deploy, "attack.sides", FIF.MOVE, "Deploy from",
+                   "Laid out like the map. Troops spread over the sides you turn on.", grid)
         self.segments(deploy, "attack.placement", FIF.MARKET,
                       "Troops go",
                       "Spread: all round. Toward the loot: next to the biggest loot. By the base: picked "
@@ -5477,7 +5552,8 @@ class FarmbotWindow(FluentWindow):
             now = village.town_hall if village is not None else None
             lines = [f"TH {lv}{' (now)' if now and int(lv) == now else ''}: {thplans.describe(plan)}"
                      for lv, plan in plans.items()]
-            card.help_text = intro + ("\n" + "\n".join(lines) if lines else "\nNo plans yet.")
+            # Each part in the window's language: the joined text is none the catalog has.
+            card.help_text = tr(intro) + ("\n" + "\n".join(lines) if lines else tr("\nNo plans yet."))
             card.setContent(card.help_text)
             remove.setEnabled(str(chosen()) in plans)
 
@@ -6221,9 +6297,10 @@ class FarmbotWindow(FluentWindow):
 
     def _builder_attack_tab(self, page: Page) -> None:
         deploy = page.add(SettingCardGroup("Deploying"))
-        self.segments(deploy, "builder.corner", FIF.MOVE, "Go in from",
-                      "Auto picks the map corner farthest from the enemy buildings.",
-                      {"auto": "Auto", "left": "Left", "top": "Top", "right": "Right"}, width=80)
+        corner = self.segments(deploy, "builder.corner", FIF.MOVE, "Go in from",
+                               "Auto picks the map corner farthest from the enemy buildings.",
+                               {"auto": "Auto", "left": "Left", "top": "Top", "right": "Right"}, width=80)
+        corner.controls[0].setLayoutDirection(Qt.LayoutDirection.LeftToRight)  # Left, Top, Right as on the map
         self.switch(deploy, "builder.use_hero", Glyph.CROWN, "Hero goes first", "Off: troops only.")
         self.segments(deploy, "builder.first_hero", Glyph.CROWN, "First hero",
                       "The hero for the first base. Keep: whichever is set in the game.",
@@ -7064,8 +7141,9 @@ class FarmbotWindow(FluentWindow):
         else:
             amount = town_hall_minimums(village.town_hall)["gold"]
             amounts = f"Town Hall {village.town_hall}: {amount:,} gold and {amount:,} elixir. "
-        card.help_text = amounts + ("Off: the amounts above are yours and stay as you set them." if by_hand else
-                                    "They follow your Town Hall as it goes up. Typing your own turns this off.")
+        # Each part in the window's language: the joined text is none the catalog has.
+        card.help_text = tr(amounts) + tr("Off: the amounts above are yours and stay as you set them." if by_hand else
+                                          "They follow your Town Hall as it goes up. Typing your own turns this off.")
         card.show_error(None)
 
     def _fit_search_minimums(self, storage: dict[str, int] | None = None) -> None:
@@ -7188,10 +7266,14 @@ class FarmbotWindow(FluentWindow):
         look = tab.add(SettingCardGroup("Appearance"))
         self.segments(look, "bot.theme", FIF.PALETTE, "Theme", "Light or dark window. Follow Windows uses your "
                       "Windows setting.", THEMES, width=120)
+        from farmbot import gui_lang
+
         languages = ComboBox()
         self._bind("bot.language", bind_choice(languages, {
-            code: own if own == name else f"{own} · {name}" for code, name, own in i18n.available()}))
+            code: own if own == name else f"{own} · {name}"  # the language Windows is in first
+            for code, name, own in i18n.available(first=gui_lang.system_language())}))
         languages.setMinimumWidth(220)
+        languages.setMaxVisibleItems(10)  # (30 languages: the list scrolls rather than fill the screen)
         self._card(look, "bot.language", FIF.LANGUAGE, "Language", "The window's language. It changes when "
                    "COCFARM opens again.", languages)
 

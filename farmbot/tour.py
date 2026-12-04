@@ -14,9 +14,9 @@ from qfluentwidgets import (BodyLabel, CaptionLabel, ComboBox, IconWidget, LineE
                             isDarkTheme)
 from qfluentwidgets import FluentIcon as FIF
 
-from farmbot import i18n, icons, instances, onboarding
+from farmbot import gui_lang, i18n, icons, instances, onboarding
 from farmbot.gui import (ACCENT, BAD, GOOD, LINE, MUTED, ON_ACCENT, TEXT, WARN, BelowTitleBar,
-                         tint)
+                         WheelScroll, tint)
 
 if TYPE_CHECKING:
     from farmbot.gui import FarmbotWindow
@@ -149,7 +149,10 @@ class _LanguageTile(QFrame):
         column = QVBoxLayout(self)
         column.setContentsMargins(16, 10, 16, 10)
         column.setSpacing(0)
-        column.addWidget(StrongBodyLabel(own))
+        # Its own name starts where the others do, even written right to left
+        # (Arabic in an English window): a mark sets which side that is.
+        mark = "\u200f" if QApplication.layoutDirection() == Qt.RightToLeft else "\u200e"
+        column.addWidget(StrongBodyLabel(mark + own))
         column.addWidget(tint(CaptionLabel(name if name != own else " "), MUTED))
         self.show_picked(False)
 
@@ -219,6 +222,7 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
             build(column)
             column.addStretch(1)
             scroll = ScrollArea()  # each step on its own: a small window scrolls it, the buttons stay
+            WheelScroll(scroll)
             scroll.setFrameShape(ScrollArea.NoFrame)
             scroll.setWidget(page)
             scroll.setWidgetResizable(True)
@@ -228,7 +232,7 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
 
         self.skip_button = TransparentPushButton("Skip the tour")
         self.skip_button.clicked.connect(self.skip)
-        self.back_button = PushButton(FIF.LEFT_ARROW, "Back")
+        self.back_button = PushButton(gui_lang.onward(FIF.LEFT_ARROW), "Back")
         self.back_button.clicked.connect(lambda: self.go(self.stack.currentIndex() - 1))
         self.next_button = PrimaryPushButton("Next")
         self.next_button.clicked.connect(self._next)
@@ -320,11 +324,13 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
 
     # ------------------------------------------------------------ steps
     def _language(self, column: QVBoxLayout) -> None:
+        from farmbot import gui_lang
+
         self._language_picked = i18n.current()
         grid = QGridLayout()
         grid.setSpacing(10)
         self.language_tiles: dict[str, _LanguageTile] = {}
-        for n, (code, name, own) in enumerate(i18n.available()):
+        for n, (code, name, own) in enumerate(i18n.available(first=gui_lang.system_language())):  # Windows' first
             tile = _LanguageTile(code, name, own, self.pick_language)
             self.language_tiles[code] = tile
             grid.addWidget(tile, n // 3, n % 3)
@@ -577,7 +583,7 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
         self.back_button.setVisible(index > 0)
         last = index == len(STEPS) - 1
         self.next_button.setText("Finish" if last else "Next")
-        self.next_button.setIcon(FIF.ACCEPT if last else FIF.RIGHT_ARROW)
+        self.next_button.setIcon(FIF.ACCEPT if last else gui_lang.onward(FIF.RIGHT_ARROW))
         if index == LANGUAGE:
             self.show_languages()
         elif index == EMULATOR:
