@@ -536,3 +536,22 @@ def test_pause_during_a_long_wait_says_paused_and_stop_frees_the_slot(world, mon
     stop.set()
     thread.join(3)
     assert not thread.is_alive() and not world.open and world.opened == ["instance-1"]
+
+
+def test_stop_while_a_close_is_unconfirmed_still_ends_the_farm(world, monkeypatch):
+    """A player that can't be confirmed closed (another BlueStacks window
+    whose command line Windows hides) keeps the slot, but Stop still ends
+    the farm instead of leaving its worker waiting for ever."""
+    hub = SimpleNamespace(farm_queue=instances.FarmQueue(1))
+
+    def close(cfg, *args, **kwargs):
+        raise DeviceError("Could not confirm BlueStacks instance closed")
+
+    monkeypatch.setattr(bluestacks, "close_emulator", close)
+    monkeypatch.setattr(bluestacks, "emulator_closed", lambda cfg: False, raising=False)
+    window, stop, thread = worker_window(world, 1, hub)
+    eventually(lambda: "instance-1" in world.open)
+    stop.set()
+    thread.join(5)
+    assert not thread.is_alive()
+    assert not hub.farm_queue.active

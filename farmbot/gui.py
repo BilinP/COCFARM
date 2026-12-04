@@ -8405,7 +8405,8 @@ class FarmbotWindow(FluentWindow):
                 log.warning("Emulator slot held until exit is confirmed: %s (%s)", emulator, exc)
                 self.events.put(("status", " ".join((tr("Close"), emulator))))
                 while not emulator_closed(device_cfg):
-                    time.sleep(1)
+                    if stop_event.wait(1):  # Stop ends the farm: its slot is freed as it finishes
+                        raise Stopped()
             holding = False
             farms.release(self.farm)
 
