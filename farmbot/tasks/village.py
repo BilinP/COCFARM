@@ -961,16 +961,29 @@ def deselect(game: Game) -> None:
 
 
 OBSTACLE_VIEW = (1177, 920)
-OBSTACLE_MAP = Rect(123, 55, 897, 582)
-# Include the full pictures of stones and tall trees on the southern grass.
-OBSTACLE_STONE_MAP = replace(OBSTACLE_MAP, h=617)
-OBSTACLE_TREE_MAP = replace(OBSTACLE_MAP, h=651)
-OBSTACLE_MUSHROOM_MAP = replace(OBSTACLE_MAP, w=907, h=702)
+# The whole zoomed-out village, down to its southern tip. The map pictures
+# are cut out of the ground (see-through around the obstacle), so the
+# scenery's grass doesn't count; its trees and rocks outside the village
+# are left out by the village's own diamond.
+OBSTACLE_MAP = Rect(100, 55, 977, 790)
+# The game doesn't put the loaded village in quite the same place on every
+# emulator (one had it some 60 px higher than another), so the diamond has
+# that much room all round; the boat and the airship beyond it stay out.
+OBSTACLE_VILLAGE = np.array([(588, 14), (1185, 468), (588, 922), (-9, 468)], np.int32)
+OBSTACLE_HUD = (Rect(0, 395, 130, 230), Rect(1050, 395, 127, 130), Rect(0, 760, 160, 160),
+                Rect(270, 820, 240, 100), Rect(800, 820, 377, 100))
 OBSTACLE_TITLE = Rect(445, 646, 288, 46)
-OBSTACLE_ACTION = Rect(545, 750, 90, 50)
-OBSTACLE_CURRENCY = Rect(557, 703, 59, 66)
+# Remove sits in the middle of the panel, or on its left when a Move
+# button (with an obstacle-moving Magic Item) is beside it.
+OBSTACLE_ACTION = Rect(460, 750, 175, 50)
+OBSTACLE_CURRENCY = Rect(480, 703, 136, 66)
 OBSTACLE_CONFIDENCE = .90
 GEM_BOX_MAP_CONFIDENCE = .80  # The selected title and payment controls still use the stricter check.
+# A Bush is a plain round blob: grass in sunny sceneries came to .88 of it
+# (a real one .94 to 1; a Tree's crown, .90, is told apart by the Tree's picture).
+OBSTACLE_MAP_CONFIDENCE = {"gem_box": GEM_BOX_MAP_CONFIDENCE, "bush": .92}
+MAP_KINDS = ("gem_box", "stone", "tree", "bush", "trunk", "mushroom")
+OBSTACLE_TRIES = 3  # obstacles selected in turn when one can't be paid for (its price red: too dear)
 OBSTACLE_REMOVE = "obstacles/remove"
 OBSTACLE_PRICES = {"Gem Box": (1_000,), "Stone": (500, 10_000, 20_000),
                    "Tree": (2_000, 7_500, 10_000), "Bush": (250,), "Trunk": (1_000,), "Mushroom": (100,)}
@@ -1056,23 +1069,67 @@ def _obstacle_payment(game: Game, title_key: str, label: str, currency: str) -> 
     r = OBSTACLE_TITLE
     band = game.screen[r.y:r.y + r.h, r.x:r.x + r.w]
     light = redact.light_text(band)
-    title = _obstacle_title_line(light, 2.0)
-    if title is None:
+    if _title_alone(light, titles[0]):
+        title = None  # the title picture is the whole line: no reading needed
+    else:
+        title = _obstacle_title_line(light, 2.0)
+        if title is None:
+            return None
+    if title is not None and not _ocr_title_ok(band, light, title, label):
         return None
+    return _obstacle_price(game, action, icons[0][1], label)
+
+
+TITLE_SURE = .97  # a cut-out title this sure is the word itself
+
+
+def _title_alone(light: np.ndarray, title: Match) -> bool:
+    """Whether the selected obstacle's title is just the word its picture
+    shows: the picture all but certain, centred, its letters filling it,
+    and no other letter-sized pale mark beside it on the line (a seasonal
+    name has another word there). Reading the letters can fail on a short
+    word (Bush reads "busy", or nothing); labels and glowing buildings
+    further off on the map don't count."""
+    r = OBSTACLE_TITLE
+    if title.score < TITLE_SURE or abs(title.x - (r.x + r.w / 2)) > 6:
+        return False
+    x0, x1 = title.x - title.w // 2 - r.x, title.x + (title.w + 1) // 2 - r.x
+    y0, y1 = title.y - title.h // 2 - r.y, title.y + (title.h + 1) // 2 - r.y
+    ink = (light[:, :, 0] == 0).astype(np.uint8)
+    _, _, marks, _ = cv2.connectedComponentsWithStats(ink)
+    inside, beside = [], []
+    for left, top, width, height, _ in marks[1:]:
+        if height < .5 * title.h or top < y0 - 4 or abs(top + height - y1) > 4:
+            continue  # not a letter on the title's line (its letters share the baseline)
+        if left >= x0 - 5 and left + width <= x1 + 5:
+            inside.append((left, left + width))
+        elif left + width > x0 - TITLE_WORD_GAP and left < x1 + TITLE_WORD_GAP:
+            beside.append((left, left + width))
+    if beside or not inside:
+        return False
+    return abs(min(a for a, _ in inside) - x0) <= 5 and abs(max(b for _, b in inside) - x1) <= 5
+
+
+TITLE_WORD_GAP = 30  # px: another word of the same title starts this close
+
+
+def _ocr_title_ok(band: np.ndarray, light: np.ndarray, title: tuple[Rect, str], label: str) -> bool:
+    """The read title line is the whole, plain ``label``."""
+    r = OBSTACLE_TITLE
     box, text = title
     if abs(box.x + box.w / 2 - r.w / 2) > 6:
-        return None
+        return False
     expected = label.casefold()
     if text != expected and not (
             label in ("Stone", "Tree", "Trunk") and _obstacle_bright_title(band, light, box, label)):
         if label not in ("Stone", "Tree"):
-            return None
+            return False
         # A short match can sit inside a longer seasonal title. The fallback
         # must cover the same band, with no pale glyphs outside the first OCR box.
         pale = light[:, :, 0] == 0
         line = pale[max(0, box.y - 4):box.y + box.h + 4, max(0, box.x - 4):box.x + box.w + 4]
         if not pale.any() or pale.sum() != line.sum():
-            return None
+            return False
         gray = cv2.cvtColor(band, cv2.COLOR_BGR2GRAY)
         # Gray OCR can read the same whole line, with a zero on an ordinary Stone.
         title = _obstacle_title_line(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR), 2.0)
@@ -1082,8 +1139,12 @@ def _obstacle_payment(game: Game, title_key: str, label: str, currency: str) -> 
             title = _obstacle_title_line(cv2.cvtColor(raised, cv2.COLOR_GRAY2BGR), 2.5)
             gray_title = expected
         if title is None or title[1] != gray_title or not _same_title_bounds(box, title[0]):
-            return None
-    _, icon = icons[0]
+            return False
+    return True
+
+
+def _obstacle_price(game: Game, action: Match, icon: Match, label: str) -> tuple[Match, int] | None:
+    """The Remove button and its quoted price, if the price is one ``label`` costs."""
     price_line = Rect(icon.x - 49, icon.y - 43, 98, 26)
     if label == "Mushroom":
         # The price is white. Ignore colored panel detail beside the digits.
@@ -1095,6 +1156,30 @@ def _obstacle_payment(game: Game, title_key: str, label: str, currency: str) -> 
             price = game.read_number(price_line, T.LOOT_FONT)
     expected_prices = OBSTACLE_PRICES.get(label, ())
     return (action, price) if price is not None and price in expected_prices else None
+
+
+def _in_village(match: Match) -> bool:
+    """On the village (not the scenery round it), and not under a button."""
+    if cv2.pointPolygonTest(OBSTACLE_VILLAGE, (float(match.x), float(match.y)), False) < 0:
+        return False
+    return not any(r.x <= match.x < r.x + r.w and r.y <= match.y < r.y + r.h for r in OBSTACLE_HUD)
+
+
+def obstacles_on_map(game: Game, kind: str) -> list[Match]:
+    """``kind``'s obstacles on the zoomed-out Home village, best first. A
+    spot another kind's picture matches better is that other kind (a
+    Bush's round blob also fits inside a Tree's crown)."""
+    confidence = OBSTACLE_MAP_CONFIDENCE.get(kind, OBSTACLE_CONFIDENCE)
+    found = [m for m in game.find_all(f"obstacles/map/{kind}", confidence, OBSTACLE_MAP) if _in_village(m)]
+    others = [other for other in MAP_KINDS if other != kind and game.has(f"obstacles/map/{other}")]
+    kept = []
+    for match in found:
+        around = Rect(match.x - match.w // 2 - 12, match.y - match.h // 2 - 12, match.w + 24, match.h + 24)
+        if not any(other_match.score > match.score
+                   for other in others
+                   for other_match in game.find_all(f"obstacles/map/{other}", match.score, around)):
+            kept.append(match)
+    return kept
 
 
 def remove_home_obstacle(game: Game, kind: str, read_bank: Callable[[], Loot | None],
@@ -1109,31 +1194,31 @@ def remove_home_obstacle(game: Game, kind: str, read_bank: Callable[[], Loot | N
     gem_box = kind == "gem_box"
     label = "Gem Box" if gem_box else kind.capitalize()
     currency = "gold" if kind == "stone" else "elixir"
-    confidence = GEM_BOX_MAP_CONFIDENCE if gem_box else OBSTACLE_CONFIDENCE
-    region = {"stone": OBSTACLE_STONE_MAP, "tree": OBSTACLE_TREE_MAP,
-              "mushroom": OBSTACLE_MUSHROOM_MAP}.get(kind, OBSTACLE_MAP)
-    candidates = game.find_all(f"obstacles/map/{kind}", confidence, region)
+    candidates = obstacles_on_map(game, kind)
     if not candidates or (gem_box and len(candidates) != 1):
         return False
-    # The map chooses where to look. The selected panel decides whether it is payable.
-    target = min(candidates, key=lambda match: (-match.score, match.y, match.x))
+    # The map chooses where to look. The selected panel decides whether it is
+    # payable: one that isn't (a big Tree's price too dear) leaves the next.
     reference = game.screen.copy()
-    game.tap_match(target)
-    game.wait(0.5)
-    checkpoint()
-    before = read_bank()
-    if screens.identify(game, refresh=False) is not screens.Screen.HOME:
-        raise screens.StuckError(f"Could not verify Home after selecting {label}")
-    quote = None if before is None else _obstacle_payment(game, f"obstacles/title/{kind}", label, currency)
-    if before is None or quote is None or _obstacle_view_offset(reference, game.screen) is None:
+    for target in sorted(candidates, key=lambda match: (-match.score, match.y, match.x))[:OBSTACLE_TRIES]:
+        game.tap_match(target)
+        game.wait(0.5)
+        checkpoint()
+        before = read_bank()
+        if screens.identify(game, refresh=False) is not screens.Screen.HOME:
+            raise screens.StuckError(f"Could not verify Home after selecting {label}")
+        quote = None if before is None else _obstacle_payment(game, f"obstacles/title/{kind}", label, currency)
+        if before is None or _obstacle_view_offset(reference, game.screen) is None:
+            deselect(game)
+            return False  # the bank unread, or the view moved: the other spots are stale
+        if quote is not None and getattr(before, currency) - quote[1] >= keep:
+            break
         deselect(game)
+    else:
         return False
     action, price = quote
     balance = getattr(before, currency)
     remaining = balance - price
-    if remaining < keep:
-        deselect(game)
-        return False
 
     # Stop this run on uncertainty. The normal ADB tap can retry during reconnect.
     expected = replace(before, **{currency: remaining})

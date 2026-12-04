@@ -99,12 +99,14 @@ def test_obstacle_checkout_in_normal_home(monkeypatch, kind, price, case):
     second = Match(target.name, 600, 350, .97, 22, 30)
 
     def find_all(name, threshold=None, region=None):
-        assert name != "obstacles/map/stone" or case != "other enabled"
+        # (Stones are looked for only beside the Gem Box: is it a Stone instead?)
+        assert name != "obstacles/map/stone" or case != "other enabled" or region != village.OBSTACLE_MAP
         if name == target.name:
-            assert threshold == (.80 if kind == "gem_box" else .90)
-            assert region == Rect(123, 55, 907 if kind == "mushroom" else 897,
-                                  {"stone": 617, "tree": 651, "mushroom": 702}.get(kind, 582))
+            assert threshold == {"gem_box": .80, "bush": .92}.get(kind, .90)
+            assert region == village.OBSTACLE_MAP
             return [target, second] if case in {"ambiguous", "crowded"} else [target]
+        if name.startswith("obstacles/map/"):
+            return []  # no other kind's picture fits there better
         if not panel or case == "building":
             return []
         assert threshold == .90
@@ -278,3 +280,179 @@ def test_obstacle_pictures_can_be_added_through_the_catalog(tmp_path, kind):
         catalog.save_crop(tmp_path, picture, np.zeros((20, 30, 3), np.uint8),
                           "variant" if picture.folder else "")
     assert village.obstacle_pictures(game, kind)
+
+
+def _blob(size=24):
+    """A shaded round object (like a bush): bright at the top left."""
+    yy, xx = np.mgrid[:size, :size]
+    inside = (yy - size / 2) ** 2 + (xx - size / 2) ** 2 < (size / 2 - 1) ** 2
+    shade = (200 - 3 * (xx + yy)).clip(40, 255).astype(np.uint8)
+    picture = np.dstack([shade // 4, shade, shade // 2])
+    return picture, inside
+
+
+def test_a_cut_out_picture_is_found_on_any_ground(tmp_path):
+    from farmbot import imagefile
+    from farmbot.vision import TemplateLibrary, Vision
+
+    picture, inside = _blob()
+    rng = np.random.default_rng(1)
+    cut = np.dstack([np.where(inside[..., None], picture, rng.integers(0, 255, picture.shape)),
+                     np.where(inside, 255, 0)]).astype(np.uint8)
+    imagefile.write(tmp_path / "thing.png", cut)
+    library = TemplateLibrary(tmp_path)
+    assert library.mask("thing") is not None
+    vision = Vision(library)
+    for ground in ((30, 90, 60), (120, 200, 200), (20, 20, 20)):  # teal, pale, dark sceneries
+        screen = np.zeros((200, 300, 3), np.uint8)
+        screen[:] = ground
+        screen += rng.integers(0, 12, screen.shape, dtype=np.uint8)
+        area = screen[80:104, 140:164]
+        area[inside] = picture[inside]
+        found = vision.find_all(screen, "thing", .9)
+        assert [(m.x, m.y) for m in found] == [(152, 92)]
+
+
+def test_a_plain_picture_has_no_mask(tmp_path):
+    from farmbot import imagefile
+    from farmbot.vision import TemplateLibrary
+
+    imagefile.write(tmp_path / "plain.png", np.full((10, 10, 3), 90, np.uint8))
+    imagefile.write(tmp_path / "opaque.png", np.full((10, 10, 4), 255, np.uint8))
+    library = TemplateLibrary(tmp_path)
+    assert library.mask("plain") is None and library.mask("opaque") is None
+    assert library.get("opaque")[0][1].shape == (10, 10, 3)
+
+
+def _title_line(*words):
+    """``light_text``-style band (letters 0, the rest 255) with letter-sized
+    marks at ``(left, top, width, height)``."""
+    r = village.OBSTACLE_TITLE
+    light = np.full((r.h, r.w, 3), 255, np.uint8)
+    for left, top, width, height in words:
+        light[top:top + height, left:left + width] = 0
+    return light
+
+
+def _title_match(x0=103, x1=187, top=10, bottom=34, score=.99):
+    r = village.OBSTACLE_TITLE
+    return Match("obstacles/title/bush", r.x + (x0 + x1) // 2, r.y + (top + bottom) // 2, score,
+                 x1 - x0, bottom - top)
+
+
+def test_a_short_title_needs_no_reading_when_its_picture_fills_the_line():
+    letters = [(104, 10, 22, 24), (129, 16, 18, 18), (150, 14, 16, 20), (168, 14, 19, 20)]
+    assert village._title_alone(_title_line(*letters), _title_match())
+    # A label and a glowing building elsewhere on the map are not part of the title.
+    others = [(5, 4, 60, 8), (75, 22, 20, 20), (227, 21, 21, 16)]  # (the middle one hangs below the line)
+    assert village._title_alone(_title_line(*letters, *others), _title_match())
+
+
+@pytest.mark.parametrize("extra", [(60, 12, 30, 22), (195, 12, 30, 22)])
+def test_a_longer_title_is_not_taken_for_the_short_one(extra):
+    """A seasonal name: another word on the same line, before or after."""
+    letters = [(104, 10, 22, 24), (129, 16, 18, 18), (150, 14, 16, 20), (168, 14, 19, 20)]
+    assert not village._title_alone(_title_line(*letters, extra), _title_match())
+
+
+def test_an_unsure_title_picture_is_read_instead():
+    letters = [(104, 10, 22, 24), (129, 16, 18, 18), (150, 14, 16, 20), (168, 14, 19, 20)]
+    assert not village._title_alone(_title_line(*letters), _title_match(score=.95))
+
+
+def test_remove_is_looked_for_beside_a_move_button():
+    """With an obstacle-moving Magic Item the panel shows Remove on the left."""
+    for x in (527, 589):  # with Move, and without
+        assert village.OBSTACLE_ACTION.x <= x < village.OBSTACLE_ACTION.x + village.OBSTACLE_ACTION.w
+        icon = village.OBSTACLE_CURRENCY
+        assert icon.x <= x - 3 < icon.x + icon.w
+
+
+def test_obstacles_off_the_village_or_better_another_kind_are_left():
+    bush = Match("obstacles/map/bush/bush", 685, 760, .96, 20, 19)
+    crown = Match("obstacles/map/bush/bush", 290, 590, .94, 20, 19)  # a Tree's crown
+    scenery = Match("obstacles/map/bush/bush", 176, 760, .97, 20, 19)  # round the village
+    hud = Match("obstacles/map/bush/bush", 60, 470, .97, 20, 19)  # under a button
+    tree = Match("obstacles/map/tree/round", 290, 592, .99, 31, 34)
+
+    def find_all(name, threshold=None, region=None):
+        if name == "obstacles/map/bush":
+            return [scenery, hud, bush, crown]
+        if name == "obstacles/map/tree" and region is not None and region.x < tree.x < region.x + region.w \
+                and tree.score >= threshold:
+            return [tree]
+        return []
+
+    game = SimpleNamespace(find_all=find_all, has=lambda _: True)
+    assert village.obstacles_on_map(game, "bush") == [bush]
+
+
+def test_obstacle_map_pictures_are_cut_out_of_the_ground():
+    """Every ordinary map picture is see-through round the obstacle, so the
+    scenery's grass doesn't decide a match (Mushrooms are mostly grass; a
+    Gem Box is too small to cut out: it draws differently as the view moves)."""
+    from pathlib import Path
+
+    from farmbot.vision import TemplateLibrary
+
+    library = TemplateLibrary(Path(__file__).resolve().parents[1] / "templates")
+    for kind in ("stone", "tree", "bush", "trunk"):
+        names = [n for n, _ in library.get(f"obstacles/map/{kind}")]
+        assert names and all(library.mask(n) is not None for n in names), kind
+    for kind in KINDS:
+        assert library.mask(library.get(f"obstacles/title/{kind}")[0][0]) is not None, kind
+
+
+def test_a_picture_named_with_a_dot_is_still_found(tmp_path):
+    """A look saved through the catalog may be named "mumu.4"."""
+    from farmbot import imagefile
+    from farmbot.vision import TemplateLibrary, Vision
+
+    (tmp_path / "button").mkdir()
+    imagefile.write(tmp_path / "button" / "mumu.4.png", np.full((12, 12, 3), 200, np.uint8))
+    library = TemplateLibrary(tmp_path)
+    assert library.mask("button/mumu.4") is None
+    screen = np.zeros((60, 60, 3), np.uint8)
+    screen[20:32, 20:32] = 200
+    screen[24, 24] = 90
+    assert Vision(library).find_all(screen, "button", .5)
+
+
+def test_the_village_has_room_for_a_view_the_game_put_higher():
+    """One emulator loads the village some 60 px higher than another: the
+    obstacles along its top edges are still on it; the boat and the airship
+    round it are not."""
+    on = [Match("obstacles/map/tree/round", x, y, .98, 31, 34) for x, y in ((494, 90), (246, 309), (364, 203))]
+    off = [Match("obstacles/map/stone/big", x, y, .97, 40, 30) for x, y in ((205, 690), (315, 780))]
+    assert all(village._in_village(m) for m in on)
+    assert not any(village._in_village(m) for m in off)
+
+
+def _removal(monkeypatch, spots, payable):
+    """remove_home_obstacle with ``spots`` on the map, where only the spots
+    in ``payable`` show a price that can be paid; the selections it made and
+    whether it paid."""
+    selected, paid = [], []
+    wallet = search.Loot(30_000, 30_000, 9)
+    game = SimpleNamespace(size=village.OBSTACLE_VIEW, screen=np.zeros((920, 1177, 3), np.uint8),
+                           find_all=lambda *_: [], tap_match=selected.append, wait=lambda *_, **__: None,
+                           clock=lambda: len(paid) * 100, tap_once=lambda x, y: paid.append((x, y)))
+    monkeypatch.setattr(screens, "identify", lambda *_, **__: screens.Screen.HOME)
+    monkeypatch.setattr(village, "obstacles_on_map", lambda *_: spots)
+    monkeypatch.setattr(village, "_obstacle_view_offset", lambda *_: (0, 0))
+    monkeypatch.setattr(village, "deselect", Mock())
+    action = Match("obstacles/remove", 589, 774, .99, 35, 15)
+    monkeypatch.setattr(village, "_obstacle_payment",
+                        lambda *_: (action, 2_000) if selected[-1] in payable else None)
+    done = village.remove_home_obstacle(game, "tree", lambda: replace(wallet, elixir=wallet.elixir - 2_000 * len(paid)),
+                                        5_000, lambda: None)
+    return selected, done
+
+
+def test_an_obstacle_too_dear_leaves_the_next_one(monkeypatch):
+    big, small, far = (Match("obstacles/map/tree/round", x, 300, s, 31, 34) for x, s in ((500, .99), (600, .97), (700, .95)))
+    selected, done = _removal(monkeypatch, [small, big, far], [small])
+    assert done and selected == [big, small]
+    others = [Match("obstacles/map/tree/round", 300 + 50 * i, 300, .99 - i / 100, 31, 34) for i in range(5)]
+    selected, done = _removal(monkeypatch, others, [])
+    assert not done and selected == others[:village.OBSTACLE_TRIES]
