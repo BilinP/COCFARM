@@ -1055,7 +1055,21 @@
       "searching": "در حال جستجو",
       "builder_base": "پایگاه سازنده",
       "you_have_gold_gold_elixir": "دارایی شما  طلا {gold}  ·  اکسیر {elixir}  ·  سیاه {dark}",
-      "closed_until_until_windows_opens": "بسته تا {until}: Windows برای ارتقای بعدی COCFARM را باز می‌کند"
+      "closed_until_until_windows_opens": "بسته تا {until}: Windows برای ارتقای بعدی COCFARM را باز می‌کند",
+      "targets_ordinary_obstacles_and_gem": "موانع معمولی و جعبه‌های جواهر را هدف می‌گیرد. تزئینات فصلی پشتیبانی نمی‌شوند.",
+      "uses_elixir_above_the_configured": "اکسیرِ بیش از ذخیرهٔ تعیین‌شده برای دیوارها را خرج می‌کند.",
+      "remove_obstacles": "برداشتن موانع",
+      "choose_obstacle_types": "انواع موانع را انتخاب کنید",
+      "reserve_add_local_obstacle_pictures": "{reserve} تصاویر موانع خودتان را در پیشرفته ← تصاویر اضافه کنید.",
+      "trees": "درختان",
+      "bushes": "بوته‌ها",
+      "trunks": "کنده‌ها",
+      "mushrooms": "قارچ‌ها",
+      "uses_100_elixir_above_the": "از اکسیرِ بیش از ذخیرهٔ تعیین‌شده برای دیوارها 100 خرج می‌کند.",
+      "stones": "سنگ‌ها",
+      "uses_gold_above_the_configured": "طلای بیش از ذخیرهٔ تعیین‌شده برای جستجوی حریف را خرج می‌کند.",
+      "gem_boxes": "جعبه‌های جواهر",
+      "uses_1_000_elixir_above": "از اکسیرِ بیش از ذخیرهٔ تعیین‌شده برای دیوارها 1000 خرج می‌کند."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ چیزی تنظیم نشده",

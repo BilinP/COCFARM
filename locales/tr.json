@@ -1055,7 +1055,21 @@
       "searching": "Aranıyor",
       "builder_base": "İnşaatçı Üssü",
       "you_have_gold_gold_elixir": "Elindeki  altın {gold}  ·  iksir {elixir}  ·  kara {dark}",
-      "closed_until_until_windows_opens": "{until} saatine kadar kapalı: Windows sonraki geliştirme için COCFARM'ı açar"
+      "closed_until_until_windows_opens": "{until} saatine kadar kapalı: Windows sonraki geliştirme için COCFARM'ı açar",
+      "targets_ordinary_obstacles_and_gem": "Sıradan engelleri ve mücevher kutularını hedefler. Sezonluk süslemeler desteklenmez.",
+      "uses_elixir_above_the_configured": "Duvarlar için ayarlanan yedeğin üzerindeki iksiri kullanır.",
+      "remove_obstacles": "Engelleri kaldır",
+      "choose_obstacle_types": "Engel türlerini seç",
+      "reserve_add_local_obstacle_pictures": "{reserve} Gelişmiş → Görseller bölümünden yerel engel görselleri ekleyin.",
+      "trees": "Ağaçlar",
+      "bushes": "Çalılar",
+      "trunks": "Kütükler",
+      "mushrooms": "Mantarlar",
+      "uses_100_elixir_above_the": "Duvarlar için ayarlanan yedeğin üzerindeki iksirden 100 kullanır.",
+      "stones": "Taşlar",
+      "uses_gold_above_the_configured": "Rakip arama için ayarlanan yedeğin üzerindeki altını kullanır.",
+      "gem_boxes": "Mücevher kutuları",
+      "uses_1_000_elixir_above": "Duvarlar için ayarlanan yedeğin üzerindeki iksirden 1.000 kullanır."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Hiçbir şey ayarlı değil",

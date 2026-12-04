@@ -1055,7 +1055,21 @@
       "searching": "Söker",
       "builder_base": "byggarbasen",
       "you_have_gold_gold_elixir": "Du har  guld {gold}  ·  elixir {elixir}  ·  mörkt {dark}",
-      "closed_until_until_windows_opens": "Stängd till {until}: Windows öppnar COCFARM för nästa uppgradering"
+      "closed_until_until_windows_opens": "Stängd till {until}: Windows öppnar COCFARM för nästa uppgradering",
+      "targets_ordinary_obstacles_and_gem": "Riktar in sig på vanliga hinder och Ädelstenslådor. Säsongsdekorationer stöds inte.",
+      "uses_elixir_above_the_configured": "Använder elixir över den inställda reserven för murar.",
+      "remove_obstacles": "Ta bort hinder",
+      "choose_obstacle_types": "Välj typer av hinder",
+      "reserve_add_local_obstacle_pictures": "{reserve} Lägg till egna hinderbilder under Avancerat → Bilder.",
+      "trees": "Träd",
+      "bushes": "Buskar",
+      "trunks": "Stubbar",
+      "mushrooms": "Svampar",
+      "uses_100_elixir_above_the": "Använder 100 elixir över den inställda reserven för murar.",
+      "stones": "Stenar",
+      "uses_gold_above_the_configured": "Använder guld över den inställda reserven för motståndarsökning.",
+      "gem_boxes": "Ädelstenslådor",
+      "uses_1_000_elixir_above": "Använder 1 000 elixir över den inställda reserven för murar."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Inget är inställt",

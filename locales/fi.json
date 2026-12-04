@@ -1055,7 +1055,21 @@
       "searching": "Etsitään",
       "builder_base": "rakentajan tukikohta",
       "you_have_gold_gold_elixir": "Sinulla on  kulta {gold}  ·  eliksiiri {elixir}  ·  tumma {dark}",
-      "closed_until_until_windows_opens": "Suljettu {until} asti: Windows avaa COCFARMin seuraavaa päivitystä varten"
+      "closed_until_until_windows_opens": "Suljettu {until} asti: Windows avaa COCFARMin seuraavaa päivitystä varten",
+      "targets_ordinary_obstacles_and_gem": "Kohdistuu tavallisiin esteisiin ja jalokivilaatikoihin. Kausikoristeita ei tueta.",
+      "uses_elixir_above_the_configured": "Käyttää asetetun muurivarannon ylittävää eliksiiriä.",
+      "remove_obstacles": "Poista esteet",
+      "choose_obstacle_types": "Valitse estetyypit",
+      "reserve_add_local_obstacle_pictures": "{reserve} Lisää omia estekuvia kohdassa Lisäasetukset → Kuvat.",
+      "trees": "Puut",
+      "bushes": "Pensaat",
+      "trunks": "Kannot",
+      "mushrooms": "Sienet",
+      "uses_100_elixir_above_the": "Käyttää 100 eliksiiriä asetetun muurivarannon ylittävästä osasta.",
+      "stones": "Kivet",
+      "uses_gold_above_the_configured": "Käyttää asetetun vastustajahaun varannon ylittävää kultaa.",
+      "gem_boxes": "Jalokivilaatikot",
+      "uses_1_000_elixir_above": "Käyttää 1 000 eliksiiriä asetetun muurivarannon ylittävästä osasta."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Mitään ei ole otettu käyttöön",

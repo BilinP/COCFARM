@@ -220,6 +220,11 @@ class AdbDevice:
         """One tap, with ``input tap``."""
         self.shell("input", "tap", str(int(x)), str(int(y)))
 
+    def tap_once(self, x: int, y: int) -> None:
+        """Send one payment tap without reconnecting and retrying it."""
+        args = ("shell", "input", "tap", str(int(x)), str(int(y)))
+        self._call([self.adb_path, *self._server, "-s", self.serial, *args], args)
+
     def press(self, x: int, y: int, hold_ms: int) -> None:
         """A tap held down ``hold_ms`` (a swipe that doesn't move: every
         Android has it, and the game takes it as a tap)."""

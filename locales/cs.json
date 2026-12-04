@@ -1055,7 +1055,21 @@
       "searching": "Hledám",
       "builder_base": "Builder Base",
       "you_have_gold_gold_elixir": "Máš  zlato {gold}  ·  elixír {elixir}  ·  temný {dark}",
-      "closed_until_until_windows_opens": "Zavřeno do {until}: Windows otevře COCFARM pro další vylepšení"
+      "closed_until_until_windows_opens": "Zavřeno do {until}: Windows otevře COCFARM pro další vylepšení",
+      "targets_ordinary_obstacles_and_gem": "Cílí na běžné překážky a truhly s drahokamy. Sezónní dekorace nejsou podporovány.",
+      "uses_elixir_above_the_configured": "Používá elixír nad nastavenou rezervou na zdi.",
+      "remove_obstacles": "Odstraňovat překážky",
+      "choose_obstacle_types": "Vyberte druhy překážek",
+      "reserve_add_local_obstacle_pictures": "{reserve} Vlastní obrázky překážek přidáte v Pokročilé → Obrázky.",
+      "trees": "Stromy",
+      "bushes": "Keře",
+      "trunks": "Pařezy",
+      "mushrooms": "Houby",
+      "uses_100_elixir_above_the": "Používá 100 elixíru nad nastavenou rezervou na zdi.",
+      "stones": "Kameny",
+      "uses_gold_above_the_configured": "Používá zlato nad nastavenou rezervou pro hledání soupeře.",
+      "gem_boxes": "Truhly s drahokamy",
+      "uses_1_000_elixir_above": "Používá 1 000 elixíru nad nastavenou rezervou na zdi."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Nic není nastaveno",

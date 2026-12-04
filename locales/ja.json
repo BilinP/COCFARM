@@ -1055,7 +1055,21 @@
       "searching": "検索中",
       "builder_base": "ナイトモード",
       "you_have_gold_gold_elixir": "所持  ゴールド {gold}  ·  エリクサー {elixir}  ·  ダーク {dark}",
-      "closed_until_until_windows_opens": "{until} まで終了中：次のアップグレードのために Windows が COCFARM を開きます"
+      "closed_until_until_windows_opens": "{until} まで終了中：次のアップグレードのために Windows が COCFARM を開きます",
+      "targets_ordinary_obstacles_and_gem": "通常の障害物とエメラルドの箱が対象です。季節限定の飾りには対応していません。",
+      "uses_elixir_above_the_configured": "設定した壁用の確保量を超えるエリクサーを使います。",
+      "remove_obstacles": "障害物を取り除く",
+      "choose_obstacle_types": "障害物の種類を選ぶ",
+      "reserve_add_local_obstacle_pictures": "{reserve} 「詳細設定 → 画像」でローカルの障害物画像を追加します。",
+      "trees": "木",
+      "bushes": "茂み",
+      "trunks": "丸太",
+      "mushrooms": "キノコ",
+      "uses_100_elixir_above_the": "設定した壁用の確保量を超える分からエリクサーを100使います。",
+      "stones": "石",
+      "uses_gold_above_the_configured": "設定した対戦相手検索用の確保量を超えるゴールドを使います。",
+      "gem_boxes": "エメラルドの箱",
+      "uses_1_000_elixir_above": "設定した壁用の確保量を超える分からエリクサーを1,000使います。"
     },
     "notify_result": {
       "nothing_is_set_up": "✗ 何も設定されていません",

@@ -1055,7 +1055,21 @@
       "searching": "Naghahanap",
       "builder_base": "builder base",
       "you_have_gold_gold_elixir": "Mayroon ka  gold {gold}  ·  elixir {elixir}  ·  dark {dark}",
-      "closed_until_until_windows_opens": "Sarado hanggang {until}: bubuksan ng Windows ang COCFARM para sa susunod na upgrade"
+      "closed_until_until_windows_opens": "Sarado hanggang {until}: bubuksan ng Windows ang COCFARM para sa susunod na upgrade",
+      "targets_ordinary_obstacles_and_gem": "Tinatarget ang mga karaniwang obstacle at Gem Box. Hindi suportado ang mga seasonal na dekorasyon.",
+      "uses_elixir_above_the_configured": "Gumagamit ng Elixir na lampas sa itinakdang reserba para sa Walls.",
+      "remove_obstacles": "Alisin ang mga obstacle",
+      "choose_obstacle_types": "Piliin ang mga uri ng obstacle",
+      "reserve_add_local_obstacle_pictures": "{reserve} Magdagdag ng sariling larawan ng obstacle sa Advanced → Pictures.",
+      "trees": "Mga puno",
+      "bushes": "Mga palumpong",
+      "trunks": "Mga troso",
+      "mushrooms": "Mga kabute",
+      "uses_100_elixir_above_the": "Gumagamit ng 100 Elixir mula sa lampas sa itinakdang reserba para sa Walls.",
+      "stones": "Mga bato",
+      "uses_gold_above_the_configured": "Gumagamit ng Gold na lampas sa itinakdang reserba para sa matchmaking.",
+      "gem_boxes": "Mga Gem Box",
+      "uses_1_000_elixir_above": "Gumagamit ng 1,000 Elixir mula sa lampas sa itinakdang reserba para sa Walls."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Walang naka-set up",

@@ -1055,7 +1055,21 @@
       "searching": "กำลังค้นหา",
       "builder_base": "ฐานช่างก่อสร้าง",
       "you_have_gold_gold_elixir": "คุณมี  ทอง {gold}  ·  น้ำยา {elixir}  ·  น้ำยามืด {dark}",
-      "closed_until_until_windows_opens": "ปิดจนถึง {until}: Windows จะเปิด COCFARM สำหรับการอัปเกรดถัดไป"
+      "closed_until_until_windows_opens": "ปิดจนถึง {until}: Windows จะเปิด COCFARM สำหรับการอัปเกรดถัดไป",
+      "targets_ordinary_obstacles_and_gem": "มุ่งเป้าที่สิ่งกีดขวางทั่วไปและกล่องอัญมณี ไม่รองรับของตกแต่งตามเทศกาล",
+      "uses_elixir_above_the_configured": "ใช้น้ำยาส่วนที่เกินเงินสำรองสำหรับกำแพงที่ตั้งไว้",
+      "remove_obstacles": "นำสิ่งกีดขวางออก",
+      "choose_obstacle_types": "เลือกประเภทสิ่งกีดขวาง",
+      "reserve_add_local_obstacle_pictures": "{reserve} เพิ่มรูปสิ่งกีดขวางของคุณเองได้ที่ ขั้นสูง → รูปภาพ",
+      "trees": "ต้นไม้",
+      "bushes": "พุ่มไม้",
+      "trunks": "ตอไม้",
+      "mushrooms": "เห็ด",
+      "uses_100_elixir_above_the": "ใช้น้ำยา 100 หน่วยจากส่วนที่เกินเงินสำรองสำหรับกำแพงที่ตั้งไว้",
+      "stones": "หิน",
+      "uses_gold_above_the_configured": "ใช้ทองส่วนที่เกินเงินสำรองสำหรับการค้นหาคู่ต่อสู้ที่ตั้งไว้",
+      "gem_boxes": "กล่องอัญมณี",
+      "uses_1_000_elixir_above": "ใช้น้ำยา 1,000 หน่วยจากส่วนที่เกินเงินสำรองสำหรับกำแพงที่ตั้งไว้"
     },
     "notify_result": {
       "nothing_is_set_up": "✗ ยังไม่ได้ตั้งค่าอะไร",

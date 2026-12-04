@@ -722,6 +722,13 @@ class BotConfig:
     collect_after_break: bool = True  # ...and the first after a break or a pause of the schedule
     collect_loot_cart: bool = True  # loot left over from defences, shown as a cart
     clear_gravestones: bool = True  # left by attackers' troops; tapping one clears them all
+    remove_obstacles: bool = False
+    remove_trees: bool = True
+    remove_bushes: bool = True
+    remove_trunks: bool = True
+    remove_mushrooms: bool = True
+    remove_stones: bool = True
+    remove_gem_boxes: bool = True
     # Snacks and potions waiting in the box left of Build: each green "Use"
     # one is used (farmbot/tasks/snacks.py). Off by default: they're spent.
     use_snacks: bool = False
@@ -1147,8 +1154,19 @@ REMOVED_SETTINGS = {"redline.reveal_tap",  # never used: inside a base, grass by
 # One unit each to donate became lists: older files' choices carry over.
 DONATE_MOVED = {"clan.donate_troop": "donate_main", "clan.donate_spell": "donate_spells"}
 
+OBSTACLE_KINDS = ("remove_trees", "remove_bushes", "remove_trunks", "remove_mushrooms",
+                  "remove_stones", "remove_gem_boxes")
+
 
 def _merge(obj: Any, data: dict[str, Any], path: str) -> None:
+    if path == "bot.":
+        for key in ("remove_obstacles", *OBSTACLE_KINDS):
+            if key in data and not isinstance(data[key], bool):
+                raise ValueError(f"bot.{key} must be true or false")
+        if "remove_obstacles" not in data and any(key in data for key in OBSTACLE_KINDS):
+            # Missing kinds in the old format were off. Carry over only its explicit opt-ins.
+            selected = {key: data.get(key, False) for key in OBSTACLE_KINDS}
+            data = {**data, **selected, "remove_obstacles": any(selected.values())}
     known = {f.name for f in fields(obj)}
     for key, value in data.items():
         if f"{path}{key}" == "schedule.daily_attack_limit":  # one number, from before the range
@@ -1372,6 +1390,12 @@ def _updated_toml(text: str, saved: Config, config: Config) -> str | None:
     if set(before) - set(after):
         return None  # an entry was removed from a table such as picture_scales
     changes = {k: v for k, v in after.items() if before.get(k) != v}
+    obstacle_paths = [("bot", key) for key in ("remove_obstacles", *OBSTACLE_KINDS)]
+    if any(path in changes for path in obstacle_paths):
+        bot = tomllib.loads(text).get("bot", {})
+        if "remove_obstacles" not in bot:
+            # Save the master with the full selection when first editing an older file.
+            changes.update({path: after[path] for path in obstacle_paths if path[1] not in bot})
     lines = text.splitlines()
     for path, value in changes.items():
         _set_line(lines, path[:-1], path[-1], value)

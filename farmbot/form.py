@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from farmbot.human import HABITS
-from farmbot.config import RANGES, RESOURCES, SIDES, Config, unreachable_minimums, unreachable_note
+from farmbot.config import OBSTACLE_KINDS, RANGES, RESOURCES, SIDES, Config, unreachable_minimums, unreachable_note
 from farmbot.i18n import tr
 
 SIDE_LABELS = {"nw": "Top-left (NW)", "ne": "Top-right (NE)", "sw": "Bottom-left (SW)", "se": "Bottom-right (SE)"}
@@ -92,6 +92,8 @@ FIELDS = [
     Field("bot.collect_after_break", "bool"),
     Field("bot.collect_loot_cart", "bool"),
     Field("bot.clear_gravestones", "bool"),
+    Field("bot.remove_obstacles", "bool"),
+    *(Field(f"bot.{name}", "bool") for name in OBSTACLE_KINDS),
     Field("bot.use_snacks", "bool"),
     Field("bot.collect_treasury", "bool"),
     Field("bot.read_village", "bool"),

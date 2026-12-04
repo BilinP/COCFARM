@@ -52,6 +52,17 @@ APPRENTICE = "Putting the Builder's Apprentice to work"
 LAB_ASSISTANT = "Putting the Lab Assistant to work"
 TREASURY = "Collecting the Clan Castle treasury"
 
+
+def _ordinary_obstacle_pictures(kind: str, label: str, plural: str) -> tuple[Picture, Picture]:
+    feature = f"Removing ordinary {plural}"
+    return (
+        Picture(f"obstacles/map/{kind}", f"Ordinary Home {label}",
+                f"On the Home map, crop an ordinary {label}.", feature, folder=True),
+        Picture(f"obstacles/title/{kind}", f"Selected {label} title",
+                f"Select an ordinary {label} and crop its full title.", feature),
+    )
+
+
 PICTURES: list[Picture] = [
     # Attacking: without these the bot cannot get into or out of a battle.
     Picture(T.BATTLE, "Battle", "Home village, bottom left: the word \"Battle\".", "Attacking", True, folder=True),
@@ -415,6 +426,22 @@ PICTURES: list[Picture] = [
             "dialog.", "Closing the rate-the-game dialog"),
     Picture(T.MAINTENANCE, "Maintenance break", "The yellow \"Maintenance break\" banner at the top of the "
             "news screen the game shows during a maintenance break.", "Stopping during a maintenance break"),
+    # Removing Home obstacles (each kind turned on in its setting).
+    Picture("obstacles/map/gem_box", "Home Gem Box", "On the Home map, crop the Gem Box.", "Removing Gem Boxes",
+            folder=True),
+    Picture("obstacles/title/gem_box", "Selected Gem Box title", "Select a Gem Box and crop its title.",
+            "Removing Gem Boxes"),
+    *_ordinary_obstacle_pictures("stone", "Stone", "Stones"),
+    *_ordinary_obstacle_pictures("tree", "Tree", "Trees"),
+    *_ordinary_obstacle_pictures("bush", "Bush", "Bushes"),
+    *_ordinary_obstacle_pictures("trunk", "Trunk", "Trunks"),
+    *_ordinary_obstacle_pictures("mushroom", "Mushroom", "Mushrooms"),
+    Picture("obstacles/remove", "Remove button", "Crop the Remove button on the selected obstacle panel.",
+            "Removing obstacles"),
+    Picture("obstacles/elixir", "Elixir removal cost icon", "Crop the elixir icon beneath the removal price.",
+            "Removing obstacles"),
+    Picture("obstacles/gold", "Gold removal cost icon", "Crop the gold icon beneath an obstacle removal price.",
+            "Removing obstacles"),
 ]
 BY_NAME = {p.name: p for p in PICTURES}
 

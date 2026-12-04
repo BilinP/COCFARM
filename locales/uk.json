@@ -1055,7 +1055,21 @@
       "searching": "Пошук",
       "builder_base": "база будівельника",
       "you_have_gold_gold_elixir": "У вас  золото {gold}  ·  еліксир {elixir}  ·  чорний {dark}",
-      "closed_until_until_windows_opens": "Закрито до {until}: Windows відкриє COCFARM для наступного покращення"
+      "closed_until_until_windows_opens": "Закрито до {until}: Windows відкриє COCFARM для наступного покращення",
+      "targets_ordinary_obstacles_and_gem": "Призначено для звичайних перешкод і скриньок з кристалами. Сезонні прикраси не підтримуються.",
+      "uses_elixir_above_the_configured": "Витрачає еліксир понад заданий запас для мурів.",
+      "remove_obstacles": "Прибирати перешкоди",
+      "choose_obstacle_types": "Вибрати типи перешкод",
+      "reserve_add_local_obstacle_pictures": "{reserve} Додайте локальні зображення перешкод у розділі «Додатково → Зображення».",
+      "trees": "Дерева",
+      "bushes": "Кущі",
+      "trunks": "Колоди",
+      "mushrooms": "Гриби",
+      "uses_100_elixir_above_the": "Витрачає 100 еліксиру понад заданий запас для мурів.",
+      "stones": "Камені",
+      "uses_gold_above_the_configured": "Витрачає золото понад заданий запас для пошуку суперників.",
+      "gem_boxes": "Скриньки з кристалами",
+      "uses_1_000_elixir_above": "Витрачає 1000 еліксиру понад заданий запас для мурів."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Нічого не налаштовано",

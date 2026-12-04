@@ -1055,7 +1055,21 @@
       "searching": "खोज रहा है",
       "builder_base": "Builder Base",
       "you_have_gold_gold_elixir": "आपके पास  गोल्ड {gold}  ·  एलिक्सिर {elixir}  ·  डार्क {dark}",
-      "closed_until_until_windows_opens": "{until} तक बंद: अगले अपग्रेड के लिए Windows COCFARM खोलेगा"
+      "closed_until_until_windows_opens": "{until} तक बंद: अगले अपग्रेड के लिए Windows COCFARM खोलेगा",
+      "targets_ordinary_obstacles_and_gem": "साधारण बाधाओं और जेम बॉक्स को निशाना बनाता है। मौसमी सजावट समर्थित नहीं है।",
+      "uses_elixir_above_the_configured": "तय दीवार रिज़र्व से ऊपर का एलिक्सिर खर्च करता है।",
+      "remove_obstacles": "बाधाएँ हटाएँ",
+      "choose_obstacle_types": "बाधाओं के प्रकार चुनें",
+      "reserve_add_local_obstacle_pictures": "{reserve} अपनी बाधा तस्वीरें एडवांस्ड → तस्वीरें में जोड़ें।",
+      "trees": "पेड़",
+      "bushes": "झाड़ियाँ",
+      "trunks": "तने",
+      "mushrooms": "मशरूम",
+      "uses_100_elixir_above_the": "तय दीवार रिज़र्व से ऊपर के एलिक्सिर में से 100 खर्च करता है।",
+      "stones": "पत्थर",
+      "uses_gold_above_the_configured": "तय मैचमेकिंग रिज़र्व से ऊपर का गोल्ड खर्च करता है।",
+      "gem_boxes": "जेम बॉक्स",
+      "uses_1_000_elixir_above": "तय दीवार रिज़र्व से ऊपर के एलिक्सिर में से 1,000 खर्च करता है।"
     },
     "notify_result": {
       "nothing_is_set_up": "✗ कुछ भी सेट नहीं है",

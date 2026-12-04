@@ -1055,7 +1055,21 @@
       "searching": "Mencari",
       "builder_base": "Pangkalan Pembina",
       "you_have_gold_gold_elixir": "Anda ada  emas {gold}  ·  eliksir {elixir}  ·  gelap {dark}",
-      "closed_until_until_windows_opens": "Ditutup sehingga {until}: Windows membuka COCFARM untuk naik taraf seterusnya"
+      "closed_until_until_windows_opens": "Ditutup sehingga {until}: Windows membuka COCFARM untuk naik taraf seterusnya",
+      "targets_ordinary_obstacles_and_gem": "Menyasarkan halangan biasa dan Kotak Permata. Hiasan bermusim tidak disokong.",
+      "uses_elixir_above_the_configured": "Menggunakan eliksir melebihi rizab tembok yang ditetapkan.",
+      "remove_obstacles": "Buang halangan",
+      "choose_obstacle_types": "Pilih jenis halangan",
+      "reserve_add_local_obstacle_pictures": "{reserve} Tambah gambar halangan sendiri di Lanjutan → Gambar.",
+      "trees": "Pokok",
+      "bushes": "Semak",
+      "trunks": "Tunggul",
+      "mushrooms": "Cendawan",
+      "uses_100_elixir_above_the": "Menggunakan 100 eliksir daripada lebihan rizab tembok yang ditetapkan.",
+      "stones": "Batu",
+      "uses_gold_above_the_configured": "Menggunakan emas melebihi rizab carian lawan yang ditetapkan.",
+      "gem_boxes": "Kotak Permata",
+      "uses_1_000_elixir_above": "Menggunakan 1,000 eliksir daripada lebihan rizab tembok yang ditetapkan."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Tiada yang disediakan",

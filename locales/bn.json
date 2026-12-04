@@ -1055,7 +1055,21 @@
       "searching": "খোঁজা হচ্ছে",
       "builder_base": "বিল্ডার বেস",
       "you_have_gold_gold_elixir": "আপনার আছে  গোল্ড {gold}  ·  এলিক্সির {elixir}  ·  ডার্ক {dark}",
-      "closed_until_until_windows_opens": "{until} পর্যন্ত বন্ধ: পরের আপগ্রেডের জন্য Windows COCFARM খুলবে"
+      "closed_until_until_windows_opens": "{until} পর্যন্ত বন্ধ: পরের আপগ্রেডের জন্য Windows COCFARM খুলবে",
+      "targets_ordinary_obstacles_and_gem": "সাধারণ বাধা আর জেম বক্স লক্ষ্য করে। মৌসুমি সাজসজ্জা সমর্থিত নয়।",
+      "uses_elixir_above_the_configured": "নির্ধারিত ওয়াল রিজার্ভের বেশি এলিক্সির খরচ করে।",
+      "remove_obstacles": "বাধা সরান",
+      "choose_obstacle_types": "বাধার ধরন বেছে নিন",
+      "reserve_add_local_obstacle_pictures": "{reserve} অ্যাডভান্সড → ছবি-তে নিজের বাধার ছবি যোগ করুন।",
+      "trees": "গাছ",
+      "bushes": "ঝোপ",
+      "trunks": "গাছের গুঁড়ি",
+      "mushrooms": "মাশরুম",
+      "uses_100_elixir_above_the": "নির্ধারিত ওয়াল রিজার্ভের বেশি অংশ থেকে 100 এলিক্সির খরচ করে।",
+      "stones": "পাথর",
+      "uses_gold_above_the_configured": "নির্ধারিত ম্যাচমেকিং রিজার্ভের বেশি গোল্ড খরচ করে।",
+      "gem_boxes": "জেম বক্স",
+      "uses_1_000_elixir_above": "নির্ধারিত ওয়াল রিজার্ভের বেশি অংশ থেকে 1,000 এলিক্সির খরচ করে।"
     },
     "notify_result": {
       "nothing_is_set_up": "✗ কিছুই সেট করা নেই",

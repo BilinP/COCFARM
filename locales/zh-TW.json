@@ -1055,7 +1055,21 @@
       "searching": "搜尋中",
       "builder_base": "建築大師基地",
       "you_have_gold_gold_elixir": "你擁有  金幣 {gold}  ·  聖水 {elixir}  ·  暗黑重油 {dark}",
-      "closed_until_until_windows_opens": "關閉至 {until}：Windows 會為下一項升級開啟 COCFARM"
+      "closed_until_until_windows_opens": "關閉至 {until}：Windows 會為下一項升級開啟 COCFARM",
+      "targets_ordinary_obstacles_and_gem": "適用於一般障礙物和寶石箱。不支援季節性裝飾。",
+      "uses_elixir_above_the_configured": "使用超出所設城牆保留量的聖水。",
+      "remove_obstacles": "移除障礙物",
+      "choose_obstacle_types": "選擇障礙物類型",
+      "reserve_add_local_obstacle_pictures": "{reserve} 可在「進階 → 圖片」中加入自己的障礙物圖片。",
+      "trees": "樹木",
+      "bushes": "灌木",
+      "trunks": "樹幹",
+      "mushrooms": "蘑菇",
+      "uses_100_elixir_above_the": "從超出所設城牆保留量的聖水中使用 100。",
+      "stones": "石頭",
+      "uses_gold_above_the_configured": "使用超出所設搜尋對手保留量的金幣。",
+      "gem_boxes": "寶石箱",
+      "uses_1_000_elixir_above": "從超出所設城牆保留量的聖水中使用 1,000。"
     },
     "notify_result": {
       "nothing_is_set_up": "✗ 尚未設定任何管道",

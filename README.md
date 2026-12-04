@@ -146,6 +146,30 @@ needs about 2 CPU cores and 4 GB of memory.
   **What the bot sees** under **Advanced**.
 - **Keyboard shortcuts:** F5 starts, Esc pauses, and Ctrl+1 to Ctrl+8 switch pages.
 
+### Removing Home village obstacles
+
+Start with **Remove obstacles** off under **Home village → Village → Collecting**.
+The current detector needs English game titles and the standard 860 × 672
+emulator view that COCFARM normalizes to 1177 × 920.
+
+1. With the bot stopped, zoom out on the Home map. In **Advanced → Pictures**,
+   select the map entry for an ordinary obstacle, press **Take screenshot**,
+   draw a tight crop around the object, enter a variant name, and press **Save picture**.
+   Add a variant for each appearance you want the bot to recognize.
+2. Select an ordinary obstacle in the game without pressing Remove. Save its
+   full selected title in the matching title entry. Also save the shared
+   **Remove button**, **Gold removal cost icon**, and **Elixir removal cost icon**
+   from their selected panels. Use just the button or icon in each crop.
+3. Expand **Remove obstacles**, choose the types you want, and turn it on.
+   A type with missing pictures is skipped. The bot removes at most one per
+   Home round, keeping the configured matchmaking gold and wall elixir reserves.
+   The detector is designed for ordinary obstacles. Seasonal decorations can
+   look similar and are outside the supported set.
+
+Obstacle pictures go in `templates/obstacles/`. Templates in that folder can
+be tracked in Git and are included in Windows builds when present. Use
+**Advanced → Pictures** to add any missing pictures.
+
 ## Something went wrong?
 
 The Dashboard tells you what happened in plain words, with a button to fix it.

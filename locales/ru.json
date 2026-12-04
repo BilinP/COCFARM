@@ -1055,7 +1055,21 @@
       "searching": "Поиск",
       "builder_base": "базу строителя",
       "you_have_gold_gold_elixir": "У вас  золото {gold}  ·  эликсир {elixir}  ·  тёмный {dark}",
-      "closed_until_until_windows_opens": "Закрыто до {until}: Windows откроет COCFARM для следующего улучшения"
+      "closed_until_until_windows_opens": "Закрыто до {until}: Windows откроет COCFARM для следующего улучшения",
+      "targets_ordinary_obstacles_and_gem": "Предназначено для обычных препятствий и ящиков с кристаллами. Сезонные украшения не поддерживаются.",
+      "uses_elixir_above_the_configured": "Расходует эликсир сверх заданного запаса для стен.",
+      "remove_obstacles": "Удалять препятствия",
+      "choose_obstacle_types": "Выбрать виды препятствий",
+      "reserve_add_local_obstacle_pictures": "{reserve} Добавьте локальные изображения препятствий в разделе «Дополнительно → Изображения».",
+      "trees": "Деревья",
+      "bushes": "Кусты",
+      "trunks": "Брёвна",
+      "mushrooms": "Грибы",
+      "uses_100_elixir_above_the": "Расходует 100 эликсира сверх заданного запаса для стен.",
+      "stones": "Камни",
+      "uses_gold_above_the_configured": "Расходует золото сверх заданного запаса для поиска соперников.",
+      "gem_boxes": "Ящики с кристаллами",
+      "uses_1_000_elixir_above": "Расходует 1000 эликсира сверх заданного запаса для стен."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Ничего не настроено",

@@ -1055,7 +1055,21 @@
       "searching": "Ψάχνει",
       "builder_base": "βάση χτίστη",
       "you_have_gold_gold_elixir": "Έχεις  χρυσό {gold}  ·  ελιξίριο {elixir}  ·  σκοτεινό {dark}",
-      "closed_until_until_windows_opens": "Κλειστό μέχρι {until}: τα Windows ανοίγουν το COCFARM για την επόμενη αναβάθμιση"
+      "closed_until_until_windows_opens": "Κλειστό μέχρι {until}: τα Windows ανοίγουν το COCFARM για την επόμενη αναβάθμιση",
+      "targets_ordinary_obstacles_and_gem": "Στοχεύει σε συνηθισμένα εμπόδια και Κουτιά πολύτιμων λίθων. Οι εποχιακές διακοσμήσεις δεν υποστηρίζονται.",
+      "uses_elixir_above_the_configured": "Χρησιμοποιεί ελιξίριο πάνω από το ορισμένο απόθεμα για τείχη.",
+      "remove_obstacles": "Αφαίρεση εμποδίων",
+      "choose_obstacle_types": "Επιλέξτε είδη εμποδίων",
+      "reserve_add_local_obstacle_pictures": "{reserve} Προσθέστε δικές σας εικόνες εμποδίων στο Για προχωρημένους → Εικόνες.",
+      "trees": "Δέντρα",
+      "bushes": "Θάμνοι",
+      "trunks": "Κορμοί",
+      "mushrooms": "Μανιτάρια",
+      "uses_100_elixir_above_the": "Χρησιμοποιεί 100 ελιξίριο πάνω από το ορισμένο απόθεμα για τείχη.",
+      "stones": "Πέτρες",
+      "uses_gold_above_the_configured": "Χρησιμοποιεί χρυσό πάνω από το ορισμένο απόθεμα για την αναζήτηση αντιπάλου.",
+      "gem_boxes": "Κουτιά πολύτιμων λίθων",
+      "uses_1_000_elixir_above": "Χρησιμοποιεί 1.000 ελιξίριο πάνω από το ορισμένο απόθεμα για τείχη."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Τίποτα δεν είναι ρυθμισμένο",

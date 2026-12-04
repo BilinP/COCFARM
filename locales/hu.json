@@ -1055,7 +1055,21 @@
       "searching": "Keresés",
       "builder_base": "építőbázis",
       "you_have_gold_gold_elixir": "Készleted:  arany {gold}  ·  elixír {elixir}  ·  sötét {dark}",
-      "closed_until_until_windows_opens": "Bezárva eddig: {until}: a Windows a következő fejlesztéshez megnyitja a COCFARM-ot"
+      "closed_until_until_windows_opens": "Bezárva eddig: {until}: a Windows a következő fejlesztéshez megnyitja a COCFARM-ot",
+      "targets_ordinary_obstacles_and_gem": "Hétköznapi akadályokat és drágakőládákat céloz. A szezonális díszek nem támogatottak.",
+      "uses_elixir_above_the_configured": "Elixírt használ a falakra beállított tartalék felett.",
+      "remove_obstacles": "Akadályok eltávolítása",
+      "choose_obstacle_types": "Akadálytípusok kiválasztása",
+      "reserve_add_local_obstacle_pictures": "{reserve} Saját akadályképeket a Haladó → Képek alatt adhatsz hozzá.",
+      "trees": "Fák",
+      "bushes": "Bokrok",
+      "trunks": "Fatönkök",
+      "mushrooms": "Gombák",
+      "uses_100_elixir_above_the": "100 elixírt használ a falakra beállított tartalék felett.",
+      "stones": "Kövek",
+      "uses_gold_above_the_configured": "Aranyat használ az ellenfélkereséshez beállított tartalék felett.",
+      "gem_boxes": "Drágakőládák",
+      "uses_1_000_elixir_above": "1 000 elixírt használ a falakra beállított tartalék felett."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Semmi nincs beállítva",

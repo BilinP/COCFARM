@@ -1055,7 +1055,21 @@
       "searching": "Caută",
       "builder_base": "Builder Base",
       "you_have_gold_gold_elixir": "Ai  aur {gold}  ·  elixir {elixir}  ·  negru {dark}",
-      "closed_until_until_windows_opens": "Închis până la {until}: Windows deschide COCFARM pentru următoarea îmbunătățire"
+      "closed_until_until_windows_opens": "Închis până la {until}: Windows deschide COCFARM pentru următoarea îmbunătățire",
+      "targets_ordinary_obstacles_and_gem": "Vizează obstacolele obișnuite și Cutiile cu nestemate. Decorațiunile de sezon nu sunt acceptate.",
+      "uses_elixir_above_the_configured": "Folosește elixirul de peste rezerva setată pentru ziduri.",
+      "remove_obstacles": "Elimină obstacolele",
+      "choose_obstacle_types": "Alege tipurile de obstacole",
+      "reserve_add_local_obstacle_pictures": "{reserve} Adaugă poze proprii cu obstacole în Avansat → Poze.",
+      "trees": "Copaci",
+      "bushes": "Tufișuri",
+      "trunks": "Trunchiuri",
+      "mushrooms": "Ciuperci",
+      "uses_100_elixir_above_the": "Folosește 100 de elixir peste rezerva setată pentru ziduri.",
+      "stones": "Pietre",
+      "uses_gold_above_the_configured": "Folosește aurul de peste rezerva setată pentru căutarea adversarului.",
+      "gem_boxes": "Cutii cu nestemate",
+      "uses_1_000_elixir_above": "Folosește 1.000 de elixir peste rezerva setată pentru ziduri."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Nimic nu e configurat",

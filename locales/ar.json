@@ -1055,7 +1055,21 @@
       "searching": "جارٍ البحث",
       "builder_base": "قاعدة البنّاء",
       "you_have_gold_gold_elixir": "لديك  ذهب {gold}  ·  إكسير {elixir}  ·  أسود {dark}",
-      "closed_until_until_windows_opens": "مغلق حتى {until}: يفتح Windows برنامج COCFARM للترقية التالية"
+      "closed_until_until_windows_opens": "مغلق حتى {until}: يفتح Windows برنامج COCFARM للترقية التالية",
+      "targets_ordinary_obstacles_and_gem": "يستهدف العقبات العادية وصناديق الجواهر. الزينة الموسمية غير مدعومة.",
+      "uses_elixir_above_the_configured": "يستخدم الإكسير الزائد عن احتياطي الأسوار المحدد.",
+      "remove_obstacles": "إزالة العقبات",
+      "choose_obstacle_types": "اختر أنواع العقبات",
+      "reserve_add_local_obstacle_pictures": "{reserve} أضف صور العقبات المحلية في متقدم ← الصور.",
+      "trees": "الأشجار",
+      "bushes": "الشجيرات",
+      "trunks": "جذوع الأشجار",
+      "mushrooms": "الفطر",
+      "uses_100_elixir_above_the": "يستخدم 100 إكسير من الزائد عن احتياطي الأسوار المحدد.",
+      "stones": "الصخور",
+      "uses_gold_above_the_configured": "يستخدم الذهب الزائد عن احتياطي البحث عن خصم المحدد.",
+      "gem_boxes": "صناديق الجواهر",
+      "uses_1_000_elixir_above": "يستخدم 1000 إكسير من الزائد عن احتياطي الأسوار المحدد."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ لا شيء مضبوط",

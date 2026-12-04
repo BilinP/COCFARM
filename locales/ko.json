@@ -1055,7 +1055,21 @@
       "searching": "검색 중",
       "builder_base": "장인 기지",
       "you_have_gold_gold_elixir": "보유  골드 {gold}  ·  엘릭서 {elixir}  ·  다크 {dark}",
-      "closed_until_until_windows_opens": "{until}까지 닫힘: 다음 업그레이드를 위해 Windows가 COCFARM을 엽니다"
+      "closed_until_until_windows_opens": "{until}까지 닫힘: 다음 업그레이드를 위해 Windows가 COCFARM을 엽니다",
+      "targets_ordinary_obstacles_and_gem": "일반 장애물과 보석 상자를 대상으로 합니다. 시즌 장식은 지원하지 않습니다.",
+      "uses_elixir_above_the_configured": "설정한 장벽용 예비량을 초과하는 엘릭서를 사용합니다.",
+      "remove_obstacles": "장애물 제거",
+      "choose_obstacle_types": "장애물 종류 선택",
+      "reserve_add_local_obstacle_pictures": "{reserve} 고급 → 이미지에서 로컬 장애물 이미지를 추가하세요.",
+      "trees": "나무",
+      "bushes": "덤불",
+      "trunks": "통나무",
+      "mushrooms": "버섯",
+      "uses_100_elixir_above_the": "설정한 장벽용 예비량을 초과하는 엘릭서 중 100을 사용합니다.",
+      "stones": "돌",
+      "uses_gold_above_the_configured": "설정한 상대 찾기용 예비량을 초과하는 골드를 사용합니다.",
+      "gem_boxes": "보석 상자",
+      "uses_1_000_elixir_above": "설정한 장벽용 예비량을 초과하는 엘릭서 중 1,000을 사용합니다."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ 설정된 것이 없음",

@@ -1055,7 +1055,21 @@
       "searching": "搜索中",
       "builder_base": "建筑大师基地",
       "you_have_gold_gold_elixir": "你拥有  金币 {gold}  ·  圣水 {elixir}  ·  暗黑重油 {dark}",
-      "closed_until_until_windows_opens": "关闭至 {until}：Windows 会为下一个升级打开 COCFARM"
+      "closed_until_until_windows_opens": "关闭至 {until}：Windows 会为下一个升级打开 COCFARM",
+      "targets_ordinary_obstacles_and_gem": "适用于普通障碍物和宝石箱。暂不支持季节装饰。",
+      "uses_elixir_above_the_configured": "使用超出城墙预留量的圣水。",
+      "remove_obstacles": "清除障碍物",
+      "choose_obstacle_types": "选择障碍物类型",
+      "reserve_add_local_obstacle_pictures": "{reserve} 在「高级 → 图片」中添加本地障碍物图片。",
+      "trees": "树木",
+      "bushes": "灌木",
+      "trunks": "树干",
+      "mushrooms": "蘑菇",
+      "uses_100_elixir_above_the": "从超出城墙预留量的圣水中使用100点。",
+      "stones": "石头",
+      "uses_gold_above_the_configured": "使用超出搜索对手预留量的金币。",
+      "gem_boxes": "宝石箱",
+      "uses_1_000_elixir_above": "从超出城墙预留量的圣水中使用1,000点。"
     },
     "notify_result": {
       "nothing_is_set_up": "✗ 尚未设置任何渠道",

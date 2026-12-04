@@ -1055,7 +1055,21 @@
       "searching": "Zoeken",
       "builder_base": "bouwmeesterbasis",
       "you_have_gold_gold_elixir": "Je hebt  goud {gold}  ·  elixer {elixir}  ·  donker {dark}",
-      "closed_until_until_windows_opens": "Gesloten tot {until}: Windows opent COCFARM voor de volgende upgrade"
+      "closed_until_until_windows_opens": "Gesloten tot {until}: Windows opent COCFARM voor de volgende upgrade",
+      "targets_ordinary_obstacles_and_gem": "Richt zich op gewone obstakels en Edelsteenkisten. Seizoensdecoraties worden niet ondersteund.",
+      "uses_elixir_above_the_configured": "Gebruikt elixer boven de ingestelde reserve voor muren.",
+      "remove_obstacles": "Obstakels verwijderen",
+      "choose_obstacle_types": "Kies soorten obstakels",
+      "reserve_add_local_obstacle_pictures": "{reserve} Voeg eigen obstakelafbeeldingen toe via Geavanceerd → Afbeeldingen.",
+      "trees": "Bomen",
+      "bushes": "Struiken",
+      "trunks": "Stronken",
+      "mushrooms": "Paddenstoelen",
+      "uses_100_elixir_above_the": "Gebruikt 100 elixer boven de ingestelde reserve voor muren.",
+      "stones": "Stenen",
+      "uses_gold_above_the_configured": "Gebruikt goud boven de ingestelde reserve voor het zoeken naar tegenstanders.",
+      "gem_boxes": "Edelsteenkisten",
+      "uses_1_000_elixir_above": "Gebruikt 1.000 elixer boven de ingestelde reserve voor muren."
     },
     "notify_result": {
       "nothing_is_set_up": "✗ Niets ingesteld",
