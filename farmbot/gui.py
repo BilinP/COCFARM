@@ -25,6 +25,7 @@ import sys
 import threading
 import time
 from datetime import datetime
+from functools import partial
 from html import escape
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -8432,7 +8433,8 @@ class FarmbotWindow(FluentWindow):
 
     def _run_bot(self, stop_event: threading.Event) -> None:
         from farmbot.bot import Bot
-        from farmbot.bluestacks import close_emulator, restart_emulator
+        from farmbot.bluestacks import (close_emulator, emulator_closed, no_unowned_players,
+                                       open_device_retrying, restart_emulator)
         from farmbot.platform import open_device
         from farmbot.game import Game
         from farmbot.vision import TemplateLibrary, Vision
@@ -8442,12 +8444,14 @@ class FarmbotWindow(FluentWindow):
         from farmbot import claims
         from farmbot.device import DeviceError
 
-        instances.active[self.farm] = self.config.device  # other farms leave its emulator alone
-        instance = claims.instance_name(self.config.device)
+        device_cfg = self.config.device
+        if device_cfg.mode == "bluestacks":
+            device_cfg = copy.copy(device_cfg)  # keep the claimed binding until this worker exits
+        instances.active[self.farm] = device_cfg  # other farms leave its emulator alone
+        instance = claims.instance_name(device_cfg)
         instances.hooks[self.farm] = {"status": lambda s: self.events.put(("status", s)),
                                       "moved": lambda was, now: self.events.put(("moved", (was, now))),
                                       "stopped": stop_event.is_set}
-        device_cfg = self.config.device
         # Close between upgrades: COCFARM's own farm only (Windows opens COCFARM with it), and with the
         # emulator opened by COCFARM (else it'd wake to no emulator); otherwise it waits with COCFARM open.
         wakes = (self.farm == 1 and not self.separate
@@ -8461,9 +8465,26 @@ class FarmbotWindow(FluentWindow):
         farms = ((self.hub or self).farm_queue
                  if device_cfg.mode in EMULATORS and device_cfg.launch_emulator else None)
         holding = False  # a slot: this farm's emulator is (or may be) open
+        close_instance = partial(close_emulator, only_instance=True)
+
+        def capped_bluestacks() -> bool:
+            return device_cfg.mode == "bluestacks" and farms is not None and bool(farms.limit)
+
+        def connect(restart: bool = False):
+            if capped_bluestacks():
+                if restart:
+                    close_instance(device_cfg)
+                return open_device_retrying(device_cfg, closer=close_instance)
+            if restart:
+                return restart_emulator(device_cfg)
+            return open_device(device_cfg, retry=True)
 
         def say_paused() -> None:  # (what Stop waits to hear before switching the farm off)
             self.events.put(("status", "Paused by you: press Resume to carry on"))
+
+        def say_startup_hold() -> None:
+            log.warning("Waiting for a verified BlueStacks inventory with no unowned players")
+            self.events.put(("status", " ".join((tr("Close"), "BlueStacks"))))
 
         def take_turn() -> None:
             nonlocal holding
@@ -8471,17 +8492,29 @@ class FarmbotWindow(FluentWindow):
                 return
             if not farms.acquire(self.farm, stop_event, self.pause_event,
                                  lambda: self.events.put(("status", "Queued: waiting for a free emulator slot")),
-                                 say_paused):
+                                 say_paused, on_startup_hold=say_startup_hold,
+                                 startup_ready=no_unowned_players if device_cfg.mode == "bluestacks" else None):
                 raise Stopped()
             holding = True
 
         def end_turn() -> None:
             """Close the emulator and free the slot (kept if it couldn't be closed)."""
             nonlocal holding
-            if holding:
-                close_emulator(self.config.device, only_instance=True)
-                holding = False
-                farms.release(self.farm)
+            if not holding:
+                return
+            try:
+                close_instance(device_cfg)
+            except Exception as exc:
+                if device_cfg.mode != "bluestacks":
+                    raise
+                emulator = instances.describe(device_cfg)
+                log.warning("Emulator slot held until exit is confirmed: %s (%s)", emulator, exc)
+                self.events.put(("status", " ".join((tr("Close"), emulator))))
+                while not emulator_closed(device_cfg):
+                    if stop_event.wait(1):  # Stop ends the farm: its slot is freed as it finishes
+                        raise Stopped()
+            holding = False
+            farms.release(self.farm)
 
         def hand_off(bot, seconds: float) -> bool:
             if farms is None or not farms.limit or not holding or (not seconds and not farms.should_yield(self.farm)):
@@ -8499,14 +8532,14 @@ class FarmbotWindow(FluentWindow):
                     raise Stopped()
             take_turn()
             self.events.put(("status", "Connecting to the device…"))
-            bot.use_device(open_device(self.config.device, retry=True))
+            bot.use_device(connect())
             bot.ensure_game_running()
             return True
 
         def attempt() -> None:
             take_turn()
             self.events.put(("status", "Connecting to the device…"))
-            device = open_device(self.config.device, retry=True)
+            device = connect()
             instances.connected.add(self.farm)
             vision = Vision(TemplateLibrary(self.config.bot.templates), self.config.bot.threshold)
             game = Game(device, vision, stop_event=stop_event, ui_scale=self.config.device.ui_scale,
@@ -8524,8 +8557,7 @@ class FarmbotWindow(FluentWindow):
                       on_village=lambda name, v: self.events.put(("village", (name, v))),
                       village_path=self.village_file,
                       pause_event=self.pause_event,
-                      reopen_device=(lambda: restart_emulator(self.config.device))
-                      if self.config.device.mode in EMULATORS else None,
+                      reopen_device=(lambda: connect(restart=True)) if device_cfg.mode in EMULATORS else None,
                       schedule_wake=wakeup.schedule if wakes else None,
                       hand_off=lambda seconds: hand_off(bot, seconds))
             bot.run()
@@ -8536,7 +8568,7 @@ class FarmbotWindow(FluentWindow):
         try:
             elsewhere = claims.claim(instance, self.farm)
             if elsewhere is not None:  # another COCFARM program's farm plays it (two would fight over it)
-                raise DeviceError(f"{instances.describe(self.config.device)} is played by farm {elsewhere} in another "
+                raise DeviceError(f"{instances.describe(device_cfg)} is played by farm {elsewhere} in another "
                                   "COCFARM window: stop it there first, or give this farm another instance")
             while True:
                 try:
@@ -8561,8 +8593,9 @@ class FarmbotWindow(FluentWindow):
                         break
                     restarts.append(time.monotonic())
                     log.warning("Starting the farm again (%d of %d)", len(restarts), RESTARTS_MOST)
-                    device_cfg = self.config.device
-                    if device_cfg.mode in EMULATORS and device_cfg.launch_emulator:  # (else it's yours)
+                    if capped_bluestacks():
+                        end_turn()  # no-op if the slot was already released before waiting
+                    elif device_cfg.mode in EMULATORS and device_cfg.launch_emulator:
                         try:
                             close_emulator(device_cfg)  # (a fresh start: it may be what went wrong)
                         except Exception as close:  # noqa: BLE001 - opening it again tries anyway

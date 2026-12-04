@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 
 from farmbot import bluestacks
@@ -30,6 +32,63 @@ def test_parse_conf_lists_instances_main_first():
 def test_parse_conf_adb_switched_off():
     enabled, _ = bluestacks.parse_conf('bst.enable_adb_access="0"\n')
     assert not enabled
+
+
+@pytest.fixture
+def scoped_player(monkeypatch, tmp_path):
+    inst = bluestacks.Instance("TestInstance", "Example Farm", 5565)
+    other = bluestacks.Instance("OtherInstance", "Other Farm", 5575)
+    install = bluestacks.Install(tmp_path, tmp_path, True, [other, inst])
+    monkeypatch.setattr(bluestacks.sys, "platform", "win32")
+    monkeypatch.setattr(bluestacks, "_owned_players", {})
+    monkeypatch.setattr(bluestacks, "find_install", lambda: install)
+    return install, inst
+
+
+def test_scoped_close_uses_the_launched_player_when_command_lines_are_hidden(monkeypatch, scoped_player):
+    install, inst = scoped_player
+    other = install.instances[0]
+    live = {101, 102}
+    targets = []
+
+    def spawn(args, **kwargs):
+        pid = 101 if args[-1] == inst.name else 102
+        return SimpleNamespace(pid=pid, poll=lambda: None if pid in live else 0,
+                               terminate=lambda: targets.append(pid))
+
+    def run(args, **kwargs):
+        assert args[0] == "powershell", "a scoped close must never guess a taskkill target"
+        return SimpleNamespace(returncode=0, stdout="\n".join(f"{pid}\t" for pid in sorted(live)))
+
+    def sleep(seconds):
+        if seconds == 1:
+            live.remove(101)
+
+    monkeypatch.setattr(bluestacks.subprocess, "Popen", spawn)
+    monkeypatch.setattr(bluestacks.subprocess, "run", run)
+    bluestacks.launch(install, inst)
+    bluestacks.launch(install, other)
+    assert bluestacks.is_running(inst.name, other.name)
+    bluestacks.close_emulator(DeviceConfig(bluestacks_instance=inst.name), sleep=sleep, only_instance=True)
+    assert targets == [101]
+    assert live == {102}
+
+
+@pytest.mark.parametrize("output, returncode", [
+    ("101\t", 0),
+    ("101\tHD-Player.exe --instance TestInstance", 0),
+    ("", 1),
+])
+def test_scoped_close_rejects_ambiguous_or_unavailable_inventory(monkeypatch, scoped_player, output, returncode):
+    _, inst = scoped_player
+
+    def run(args, **kwargs):
+        assert args[0] == "powershell", "an unowned emulator must not be targeted"
+        return SimpleNamespace(returncode=returncode, stdout=output)
+
+    monkeypatch.setattr(bluestacks.subprocess, "run", run)
+    with pytest.raises(DeviceError, match="confirm.*closed"):
+        bluestacks.close_emulator(DeviceConfig(bluestacks_instance=inst.name), sleep=lambda _: None, only_instance=True)
 
 
 def make_install(tmp_path, conf=CONF):
@@ -72,6 +131,25 @@ class Clock:
 
     def sleep(self, s):
         self.now += s
+
+
+def test_settings_wait_for_the_instance_after_the_owned_player_exits(monkeypatch, tmp_path):
+    instance = bluestacks.Instance("Pie64", "Main", 5555)
+    install = bluestacks.Install(tmp_path, tmp_path, True, [instance])
+    owned = SimpleNamespace(code=None)
+    owned.poll = lambda: owned.code
+    owned.terminate = lambda: setattr(owned, "code", 0)
+    monkeypatch.setitem(bluestacks._owned_players, instance.name.lower(), owned)
+    writes = []
+    monkeypatch.setattr(bluestacks, "_write_conf", lambda *args: writes.append(args))
+    monkeypatch.setattr(bluestacks, "_not_kept", lambda *args: {})
+
+    with pytest.raises(DeviceError, match="did not close"):
+        bluestacks.apply_settings(install, instance, {"dpi": 240}, sleep=lambda _: None,
+                                  running=lambda: True)  # a successor of the same instance remains
+
+    assert owned.poll() == 0
+    assert not writes
 
 
 def test_auto_connects_with_bluestacks_adb(tmp_path):

@@ -1,5 +1,6 @@
 """The limit on open emulators (BlueStacks, LDPlayer and MuMu together): the queue, the bot's hand-off hook,
 and the farm worker with stand-in emulators (nothing native is started)."""
+import json
 import queue
 import threading
 import time
@@ -10,7 +11,10 @@ import pytest
 
 from farmbot import bluestacks, claims, gui, instances
 from farmbot import bot as botmodule
+from farmbot.bluestacks import open_device_retrying
+from farmbot.claims import claim, release
 from farmbot.config import Config
+from farmbot.device import DeviceError, NoAnswer
 
 
 def eventually(check, seconds=3.0):
@@ -158,6 +162,7 @@ def world(monkeypatch):
 
     monkeypatch.setattr(bluestacks, "open_device_retrying", open_device)
     monkeypatch.setattr(bluestacks, "close_emulator", close)
+    monkeypatch.setattr(bluestacks, "players", lambda **kwargs: [])
     monkeypatch.setattr(claims, "claim", lambda *a: None)
     monkeypatch.setattr(claims, "release", lambda *a: None)
     monkeypatch.setattr("farmbot.vision.TemplateLibrary", lambda *a: None)
@@ -171,13 +176,14 @@ def world(monkeypatch):
     class Bot:
         """Two rounds, a hand-off after the first (as Bot.run does)."""
         def __init__(self, game, config, hand_off=None, **k):
-            self.game, self.hand_off = game, hand_off
+            self.game, self.config, self.hand_off = game, config, hand_off
             self.rounds = 0
             self.left_until = None
 
         def _check_display(self): pass
         def ensure_game_running(self): pass
         def pause_reason(self): return None
+        def use_device(self, device): self.game.device = device
 
         def run(self):
             while not w.gate.is_set() and not self.game.stop_event.is_set():
@@ -212,7 +218,14 @@ def worker(world, n, hub, mode="bluestacks", launch=True):
     return thread
 
 
-def test_four_farms_take_turns_two_at_a_time(world):
+def test_four_farms_take_turns_two_at_a_time(world, monkeypatch):
+    checks = []
+
+    def players(*, strict):
+        checks.append(strict)
+        return []
+
+    monkeypatch.setattr(bluestacks, "players", players)
     hub = SimpleNamespace(farm_queue=instances.FarmQueue(2))
     threads = [worker(world, n, hub) for n in range(1, 5)]
     eventually(lambda: len(hub.farm_queue.waiting) == 2 and len(world.open) == 2)
@@ -223,9 +236,206 @@ def test_four_farms_take_turns_two_at_a_time(world):
     assert world.most == 2
     assert not world.open and not hub.farm_queue.active
     assert sorted(set(world.opened)) == [f"instance-{n}" for n in range(1, 5)]
+    assert checks == [True]  # a clean reopen does not rescan during each handoff
 
 
-def test_no_limit_leaves_the_emulator_open_as_before(world):
+@pytest.mark.parametrize("handoff", [True, False], ids=["round-handoff", "worker-exit"])
+def test_five_farms_wait_for_real_exit_at_cap_three(world, monkeypatch, handoff):
+    hub = SimpleNamespace(farm_queue=instances.FarmQueue(3))
+    original_close = bluestacks.close_emulator
+
+    def close(cfg, *args, **kwargs):
+        if cfg.bluestacks_instance == "instance-1" and "instance-1" in world.open:
+            raise DeviceError("Could not confirm the emulator closed")
+        original_close(cfg, *args, **kwargs)
+
+    def run(bot):
+        if bot.config.device.bluestacks_instance == "instance-1":
+            world.gate.wait(15)
+            if handoff:
+                bot.hand_off(0)
+        else:
+            bot.game.stop_event.wait(15)
+
+    monkeypatch.setattr(bluestacks, "close_emulator", close)
+    monkeypatch.setattr(bluestacks, "emulator_closed", lambda cfg: cfg.bluestacks_instance not in world.open,
+                        raising=False)
+    monkeypatch.setattr("farmbot.bot.Bot.run", run)
+    first, _, _ = worker_window(world, 1, hub)
+    _, stop2, _ = worker_window(world, 2, hub)
+    worker_window(world, 3, hub)
+    eventually(lambda: len(world.open) == 3)
+    for n in (4, 5):
+        worker_window(world, n, hub)
+        eventually(lambda: n in hub.farm_queue.waiting)
+    try:
+        world.gate.set()
+        eventually(lambda: "Close BlueStacks instance-1" in statuses(first)
+                   or "instance-4" in world.open)
+        assert world.open == {"instance-1", "instance-2", "instance-3"}
+        assert hub.farm_queue.active == {1, 2, 3}
+        world.open.remove("instance-1")
+        eventually(lambda: "instance-4" in world.open)
+        assert "instance-5" not in world.open
+        stop2.set()
+        eventually(lambda: "instance-5" in world.open)
+        assert world.most == 3
+    finally:
+        world.open.discard("instance-1")
+
+
+def test_reopened_controller_waits_for_unowned_bluestacks_players(world, monkeypatch, tmp_path):
+    monkeypatch.setattr(claims, "FOLDER", tmp_path)
+    monkeypatch.setattr(claims, "_alive", lambda pid: False)
+    monkeypatch.setattr(claims, "_started", lambda pid: None)
+    monkeypatch.setattr(claims, "claim", claim)
+    monkeypatch.setattr(claims, "release", release)
+    monkeypatch.setattr(bluestacks, "_owned_players", {})
+    name = claims.account_name("ExampleFarm")
+    assert claim(name, 1, pid=12345) is None
+    stale = next(tmp_path.glob("*.json"))
+    assert json.loads(stale.read_text())["pid"] == 12345
+    assert not claims._holder(json.loads(stale.read_text()), 56789)
+
+    survivors = [(200, "instance-1"), (201, "")]
+    seen = []
+    unavailable = threading.Event()
+
+    def players(*, strict):
+        assert strict
+        snapshot = survivors.copy()
+        failed = unavailable.is_set()
+        seen.append((tuple(snapshot), failed))
+        if failed:
+            raise DeviceError("Could not read the BlueStacks player inventory")
+        return snapshot
+
+    monkeypatch.setattr(bluestacks, "players", players)
+    hub = SimpleNamespace(farm_queue=instances.FarmQueue(3))
+    workers = [worker_window(world, 1, hub)]
+    eventually(lambda: hub.farm_queue.waiting or world.open)
+    workers.extend(worker_window(world, n, hub) for n in range(2, 6))
+    notices = []
+    first, _, _ = workers[0]
+    eventually(lambda: notices.extend(statuses(first)) or "Close BlueStacks" in notices or world.open)
+    assert world.open == set()
+    assert hub.farm_queue.active == set()
+    assert "Close BlueStacks" in notices
+    assert not world.closed and json.loads(stale.read_text())["pid"] == 12345
+
+    del survivors[1:]
+    eventually(lambda: (((200, "instance-1"),), False) in seen)
+    assert not world.open and not world.closed
+    unavailable.set()
+    survivors.clear()
+    eventually(lambda: ((), True) in seen)
+    assert not world.open and not world.closed
+    unavailable.clear()
+    eventually(lambda: len(world.open) == 3 and len(hub.farm_queue.waiting) == 2)
+    world.gate.set()
+    for _, _, thread in workers:
+        thread.join(5)
+        assert not thread.is_alive()
+    assert set(world.opened) == {f"instance-{n}" for n in range(1, 6)}
+    assert world.most == 3 and not world.open and not hub.farm_queue.active
+
+
+def test_stop_during_restart_reconciliation_never_opens_a_player(world, monkeypatch):
+    probing, finish_probe = threading.Event(), threading.Event()
+
+    def players(*, strict):
+        probing.set()
+        assert finish_probe.wait(3)
+        return []
+
+    monkeypatch.setattr(bluestacks, "players", players)
+    hub = SimpleNamespace(farm_queue=instances.FarmQueue(3))
+    _, stop, thread = worker_window(world, 1, hub)
+    change_limit = threading.Thread(target=hub.farm_queue.set_limit, args=(2,))
+    try:
+        assert probing.wait(3)
+        stop.set()
+        change_limit.start()
+        change_limit.join(1)
+        assert not change_limit.is_alive()
+    finally:
+        finish_probe.set()
+    thread.join(3)
+    assert not thread.is_alive()
+    assert not world.opened and not world.closed and not hub.farm_queue.active
+
+
+def test_editing_the_binding_does_not_move_a_running_turn(world, monkeypatch):
+    hub = SimpleNamespace(farm_queue=instances.FarmQueue(1))
+    acquired, released = [], []
+    monkeypatch.setattr(claims, "claim", lambda name, farm: acquired.append((farm, name)))
+    monkeypatch.setattr(claims, "release", released.append)
+    first, _, first_thread = worker_window(world, 1, hub)
+    eventually(lambda: "instance-1" in world.open)
+    second = worker(world, 2, hub)
+    eventually(lambda: 2 in hub.farm_queue.waiting)
+
+    first.config.device.bluestacks_instance = "idle-instance"
+    world.gate.set()
+    for thread in (first_thread, second):
+        thread.join(3)
+        assert not thread.is_alive()
+
+    assert world.closed[0] == "instance-1"
+    assert world.opened.count("instance-1") == 2
+    assert set(world.opened) == {"instance-1", "instance-2"}
+    assert world.most == 1 and not world.open
+    first_claim = acquired[0][1]
+    assert first_claim.endswith("instance-1") and first_claim in released
+
+
+@pytest.mark.parametrize("startup_timeout", [True, False], ids=["startup-retry", "watchdog"])
+def test_capped_bluestacks_recovery_requires_verified_close(world, monkeypatch, startup_timeout):
+    hub = SimpleNamespace(farm_queue=instances.FarmQueue(1))
+    opened, close_modes = [], []
+    original_close = bluestacks.close_emulator
+    original_init = botmodule.Bot.__init__
+
+    def open_device(cfg, *, sleep):
+        opened.append(cfg.bluestacks_instance)
+        if startup_timeout and len(opened) == 1:
+            raise NoAnswer("The emulator has not answered")
+        return object()
+
+    def close(cfg, *args, only_instance=False):
+        close_modes.append(only_instance)
+        if len(close_modes) == 1:
+            if only_instance:
+                raise DeviceError("Could not confirm BlueStacks exited")
+            return
+        original_close(cfg, *args, only_instance=only_instance)
+
+    def retry(cfg, *args, closer=close):
+        return open_device_retrying(cfg, lambda _: None, opener=open_device, closer=closer)
+
+    def init(bot, *args, reopen_device, **kwargs):
+        original_init(bot, *args, **kwargs)
+        bot.reopen_device = reopen_device
+
+    monkeypatch.setattr(bluestacks, "open_device_retrying", retry)
+    monkeypatch.setattr(bluestacks, "close_emulator", close)
+    monkeypatch.setattr(bluestacks, "mute", lambda device: None)
+    monkeypatch.setattr(botmodule.Bot, "__init__", init)
+    monkeypatch.setattr(botmodule.Bot, "run", lambda bot: bot.reopen_device() if not startup_timeout else None)
+
+    thread = worker(world, 1, hub)
+    thread.join(3)
+    assert not thread.is_alive()
+    assert close_modes == [True, True]
+    assert opened == ["instance-1"]
+    assert not hub.farm_queue.active
+
+
+def test_no_limit_leaves_the_emulator_open_as_before(world, monkeypatch):
+    def unavailable(**kwargs):
+        pytest.fail("An uncapped worker must skip the startup inventory")
+
+    monkeypatch.setattr(bluestacks, "players", unavailable)
     hub = SimpleNamespace(farm_queue=instances.FarmQueue(0))
     world.gate.set()
     worker(world, 1, hub).join(3)
@@ -243,6 +453,25 @@ def test_mixed_emulators_share_the_limit(world):
         assert not t.is_alive()
     assert world.most == 2 and not world.open
     assert sorted(set(world.opened)) == [f"instance-{n}" for n in range(1, 5)]
+
+
+def test_non_bluestacks_queue_does_not_need_bluestacks_inventory(world, monkeypatch):
+    checks = []
+
+    def unavailable(*, strict):
+        checks.append(strict)
+        raise DeviceError("Could not read the BlueStacks player inventory")
+
+    monkeypatch.setattr(bluestacks, "players", unavailable)
+    hub = SimpleNamespace(farm_queue=instances.FarmQueue(1))
+    threads = [worker(world, n, hub, mode) for n, mode in enumerate(("ldplayer", "mumu"), 1)]
+    eventually(lambda: len(world.open) == 1 and len(hub.farm_queue.waiting) == 1)
+    world.gate.set()
+    for thread in threads:
+        thread.join(3)
+        assert not thread.is_alive()
+    assert not checks and world.most == 1 and not world.open
+    assert set(world.opened) == {"instance-1", "instance-2"}
 
 
 def test_farms_the_limit_cant_close_are_not_queued(world):
@@ -307,3 +536,22 @@ def test_pause_during_a_long_wait_says_paused_and_stop_frees_the_slot(world, mon
     stop.set()
     thread.join(3)
     assert not thread.is_alive() and not world.open and world.opened == ["instance-1"]
+
+
+def test_stop_while_a_close_is_unconfirmed_still_ends_the_farm(world, monkeypatch):
+    """A player that can't be confirmed closed (another BlueStacks window
+    whose command line Windows hides) keeps the slot, but Stop still ends
+    the farm instead of leaving its worker waiting for ever."""
+    hub = SimpleNamespace(farm_queue=instances.FarmQueue(1))
+
+    def close(cfg, *args, **kwargs):
+        raise DeviceError("Could not confirm BlueStacks instance closed")
+
+    monkeypatch.setattr(bluestacks, "close_emulator", close)
+    monkeypatch.setattr(bluestacks, "emulator_closed", lambda cfg: False, raising=False)
+    window, stop, thread = worker_window(world, 1, hub)
+    eventually(lambda: "instance-1" in world.open)
+    stop.set()
+    thread.join(5)
+    assert not thread.is_alive()
+    assert not hub.farm_queue.active
