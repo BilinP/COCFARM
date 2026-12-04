@@ -1,8 +1,10 @@
 """Snacks and potions from the box left of Build (Max's, 16 Nov 2026)."""
 
+import numpy as np
 import pytest
 
-from farmbot.game import Game
+from farmbot.game import Game, T
+from farmbot.vision import Match
 from farmbot.tasks import snacks
 
 from conftest import fixture
@@ -131,3 +133,61 @@ def test_the_same_number_is_told_from_a_new_one(real_vision):
     assert not snacks.same_badge(four[0], three)
     assert not snacks.same_badge(three, one) and not snacks.same_badge(four[0], one)
     assert snacks.same_badge(one, one) and not snacks.same_badge(one, None)
+
+
+class _Asked:
+    """A snack whose Use has the game ask again, or leaves some other window
+    open: what shows, what was pressed, and how often the strip was looked along."""
+
+    def __init__(self, after_use):
+        self.after_use, self.showing, self.pressed, self.looks = after_use, set(), [], 0
+        self.size, self.screen = (1177, 920), None
+
+    def has(self, name):
+        return True
+
+    def find(self, name, *a, **k):
+        return object() if name in self.showing else None
+
+    def click(self, name, *a, **k):
+        if name not in self.showing:
+            return False
+        self.pressed.append(name)
+        self.showing.clear()  # (each closes what it's on)
+        return True
+
+    def click_when_visible(self, name, timeout, *a, **k):
+        assert name == T.SNACK_USE_WINDOW
+        self.pressed.append(name)
+        self.showing = set(self.after_use)
+        return True
+
+    def refresh(self): return self.screen
+    def wait(self, *a, **k): pass
+    def tap(self, x, y): pass
+
+
+@pytest.mark.parametrize("after_use, used, pressed", [
+    ((), 1, [T.SNACK_USE_WINDOW]),  # an ordinary snack
+    ({T.SNACK_CONFIRM_TITLE, T.SNACK_CONFIRM_USE, T.CLOSE}, 1,  # a Star Bonus waits: "Use Magic Snack?"
+     [T.SNACK_USE_WINDOW, T.SNACK_CONFIRM_USE]),
+    ({T.CLOSE}, 0, [T.SNACK_USE_WINDOW, T.CLOSE]),  # some other window: closed, the rest left
+])
+def test_a_window_after_use_is_answered_or_closed_never_swiped_under(monkeypatch, after_use, used, pressed):
+    # A user's Star Bonus Snack (4 Dec 2026): its Use opened "Use Magic Snack?",
+    # and the strip was swiped along under it, over and over.
+    game = _Asked(after_use)
+    ribbon = Match("buttons/snack_use", 500, 600, .95, 60, 20)
+
+    def find_green(g, box, band):
+        assert not game.showing, "looked along the strip under an open window"
+        game.looks += 1
+        return ribbon if game.looks == 1 else None
+
+    monkeypatch.setattr(snacks, "_box", lambda g: Match("buttons/snack_box", 860, 880, .95, 60, 60))
+    monkeypatch.setattr(snacks, "badge", lambda g, box: np.zeros((2, 2), np.uint8))
+    monkeypatch.setattr(snacks, "_find_green", find_green)
+    monkeypatch.setattr(snacks, "_strip_open", lambda g, box: False)
+    assert snacks.use_snacks(game) == used
+    assert game.pressed == pressed and not game.showing
+    assert game.looks == (2 if used else 1)

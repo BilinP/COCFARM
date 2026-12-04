@@ -155,6 +155,10 @@ PICTURES: list[Picture] = [
             "snack that can be used.", SNACKS, folder=True),
     Picture(T.SNACK_USE_WINDOW, "Snack window Use", "After tapping a snack with a green ribbon: the word "
             "\"Use\" on the big green button in its window.", SNACKS, folder=True),
+    Picture(T.SNACK_CONFIRM_TITLE, "Use Magic Snack?", "After a snack window's Use, when the game asks again "
+            "(a Star Bonus Snack with a Star Bonus to collect): the title \"Use Magic Snack?\".", SNACKS, folder=True),
+    Picture(T.SNACK_CONFIRM_USE, "Use Magic Snack? Use", "The \"Use Magic Snack?\" question: the word \"Use\" "
+            "on its green button, beside Cancel.", SNACKS, folder=True),
     Picture(T.CASTLE_LABEL, "Clan Castle label", "Home village, nothing selected: the white word \"Full!\" or "
             "\"Request\" over your Clan Castle, tight around the word. The castle is found by it, in any clan.",
             TREASURY, folder=True),

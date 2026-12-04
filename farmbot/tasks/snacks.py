@@ -9,6 +9,12 @@ potion while what it fills is full). A tap on a green one opens its window
 it the strip goes back to its start. A second tap on the box closes the
 strip. A snack not used works by itself when it expires.
 
+A Star Bonus Snack used while a Star Bonus waits to be collected has the
+game ask again ("Use Magic Snack?": claim the bonus, and the snack makes
+it available again), with Cancel and Use: its Use is pressed. Any window
+still open after Use is closed and the rest left for another round: the
+strip is never swiped under a window (a user's, 4 Dec 2026, looped so).
+
 Only the green "Use" ribbons are tapped (``buttons/snack_use``), and only the
 window's own Use button (``buttons/snack_use_window``) is pressed: the blue
 and grey ones, and anything else that opens, are left alone. Looked for in
@@ -201,9 +207,15 @@ def use_snacks(game: Game) -> int:
                     game.click(T.CLOSE)
                     game.wait(CLOSE_WAIT)
                 return used
-            used += 1
             game.wait(STRIP_OPEN_WAIT)
             game.refresh()
+            if _asked_again(game):
+                game.wait(STRIP_OPEN_WAIT)
+                game.refresh()
+            if _window_left_open(game):
+                log.info("Snacks: a window stayed open after Use; closed it and left the rest")
+                return used
+            used += 1
     finally:
         game.refresh()
         again = _box(game)
@@ -213,6 +225,26 @@ def use_snacks(game: Game) -> int:
     if used:
         log.info("Snacks: used %d", used)
     return used
+
+
+def _asked_again(game: Game) -> bool:
+    """Press Use on "Use Magic Snack?", the game asking again after a snack's
+    Use (a Star Bonus waiting to be collected). True if it was pressed."""
+    if not (game.has(T.SNACK_CONFIRM_TITLE) and game.has(T.SNACK_CONFIRM_USE)):
+        return False
+    if game.find(T.SNACK_CONFIRM_TITLE) is None or not game.click(T.SNACK_CONFIRM_USE):
+        return False
+    log.info("Snacks: the game asked again (\"Use Magic Snack?\"): pressed Use")
+    return True
+
+
+def _window_left_open(game: Game) -> bool:
+    """Close a window still open over the strip (its red X). True if one was."""
+    if not game.has(T.CLOSE) or game.find(T.CLOSE) is None:
+        return False
+    game.click(T.CLOSE)
+    game.wait(CLOSE_WAIT)
+    return True
 
 
 def _strip_open(game: Game, box) -> bool:
