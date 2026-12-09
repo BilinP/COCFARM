@@ -29,7 +29,7 @@ log = logging.getLogger(__name__)
 
 # Buttons that dismiss interruptions, in the order they are tried.
 POPUP_BUTTONS = (T.TRY_AGAIN, T.RELOAD, T.RETURN_HOME, T.BB_RETURN_HOME, T.BB_OKAY, T.CONTINUE, T.STAR_BONUS_CLAIM,
-                 T.OKAY, T.CLOSE)
+                 T.OKAY, T.CLOSE, T.SWITCH_CLOSE)  # (the last: the Switch ID list left open)
 
 # The chest sits this far below the chest room's window picture (the top
 # half of the window: a chest's glow covers the rest), in the picture's own heights. It opens after about four taps; tapping on once the
@@ -113,6 +113,16 @@ def chest_room(game: Game, refresh: bool = False) -> tuple[Match, bool] | None:
     return None
 
 
+DISCONNECTS = (T.RELOAD, T.TRY_AGAIN)  # the windows that cover a game that lost its connection
+
+
+def disconnected(game: Game) -> bool:
+    """A "Reload Game" or "Try Again" window on the current screen: the game
+    was idle too long, or lost its connection. Nothing under it takes taps
+    (a chest room under it would be tapped for minutes)."""
+    return any(game.has(name) and game.find(name) for name in DISCONNECTS)
+
+
 def in_chest_room(game: Game, refresh: bool = False) -> bool:
     """Whether a chest room shows (:func:`chest_room`)."""
     return chest_room(game, refresh) is not None
@@ -123,6 +133,8 @@ def open_event_chests(game: Game, limit: int = 3) -> int:
     game opens): tap it until the reward shows, then press Continue. If no
     reward shows, Skip. Returns how many were opened."""
     if not game.has(T.CONTINUE) or not any(game.has(n) for n in (T.EVENT_CHEST, T.CHEST_SKIP, T.CHEST_TAP)):
+        return 0
+    if disconnected(game):  # (its Reload Game first: see clear_popups)
         return 0
     opened = 0
     for _ in range(limit):
@@ -334,7 +346,7 @@ def clear_popups(game: Game, rounds: int = 5) -> int:
         if close_rate_dialog(game):
             pressed += 1
             continue
-        if in_chest_room(game):
+        if in_chest_room(game) and not disconnected(game):
             pressed += open_event_chests(game)
             continue
         from farmbot.tasks.search import refresh_for_new_content

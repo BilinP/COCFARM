@@ -123,10 +123,13 @@ def army_kind(screen: np.ndarray, troops: list, air: list, ground: list,
               same: Callable[[np.ndarray, Card, str], bool]) -> str | None:
     """"air" or "ground": what most of the ``troops`` cards are, by the
     ``air`` and ``ground`` card pictures (``same(screen, card, picture)``
-    tells a card by a picture); None if no card is known or it's even."""
+    tells a card by a picture); None if no card is known or it's even.
+    Air takes most of all the troop cards, not just more than the ground
+    pictures found: few ground troops have pictures, so a farming army with
+    one Minion or Balloon card among its walkers isn't an air army."""
     def count(pictures):
         return sum(1 for card in troops if any(same(screen, card, p) for p in pictures))
     on_air, on_ground = count(air), count(ground)
-    if on_air == on_ground:
-        return None
-    return "air" if on_air > on_ground else "ground"
+    if on_air * 2 > len(troops):
+        return "air"
+    return "ground" if on_ground > on_air else None

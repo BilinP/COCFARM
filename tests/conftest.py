@@ -18,6 +18,15 @@ from farmbot.geometry import Rect
 from farmbot.vision import TemplateLibrary, Vision
 
 @pytest.fixture(autouse=True)
+def _army_on(monkeypatch):
+    """The army feature (farmbot.army.ENABLED) is off until the next release; its tests
+    run with it on. A test of the switched-off release sets it back off itself."""
+    from farmbot import army
+
+    monkeypatch.setattr(army, "ENABLED", True)
+
+
+@pytest.fixture(autouse=True)
 def _own_claims(tmp_path, monkeypatch):
     """Claims (farmbot.claims) go in the test's own folder, never the PC's."""
     from farmbot import claims

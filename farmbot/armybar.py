@@ -294,6 +294,17 @@ def hero_health(screen: np.ndarray, card: Card) -> float | None:
     return read[0] if read else None
 
 
+def hero_down(screen: np.ndarray, card: Card, cfg: BarConfig) -> bool:
+    """A placed hero has fallen: the card has greyed out and shows no health
+    bar. (Its ability greys it too, but with the bar still on it.) Read off
+    one screen: no need to have seen the hero's bar before. A card not on
+    the screen isn't read as down."""
+    h, w = screen.shape[:2]
+    if card.bottom > h or card.right > w or card.left < 0 or card.top < 0:
+        return False
+    return is_spent(screen, card, cfg) and hero_bar(screen, card) is None
+
+
 def hero_bar(screen: np.ndarray, card: Card) -> tuple[float, int] | None:
     """A placed hero's health and its bar's colour (OpenCV hue; the bar
     over the hero's head on the field is the same), or ``None``."""

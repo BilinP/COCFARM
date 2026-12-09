@@ -53,3 +53,12 @@ def test_nothing_of_this_folders_own_is_replaced(tmp_path):
     (here / "profiles" / "Other.toml").write_text("", encoding="utf-8")
     copied = carry.bring(old, here)
     assert "profiles" not in copied and not (here / "profiles" / "Main.toml").exists()
+
+
+def test_saved_setups_and_armies_are_brought_over(tmp_path):
+    old, here = old_copy(tmp_path), new_copy(tmp_path)
+    (old / "attack_setups.json").write_text("{}", encoding="utf-8")
+    (old / "armies.json").write_text("{}", encoding="utf-8")
+    copied = carry.bring(old, here)
+    assert "attack_setups.json" in copied and "armies.json" in copied
+    assert (here / "attack_setups.json").is_file() and (here / "armies.json").is_file()

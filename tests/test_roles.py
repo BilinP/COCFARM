@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 import pytest
 
-from farmbot import armybar, redline, roles
+from farmbot import armybar, plan, redline, roles
 from farmbot.armybar import Card
 from farmbot.config import Config
 from farmbot.tasks import attack
@@ -58,6 +58,39 @@ def test_a_card_two_pictures_match_about_as_well_is_left_unknown():
     assert roles.identify(screen, cards, {"healing_spell": [picture], "jump_spell": [near]}) == {
         cards[0]: "healing_spell"}
     assert roles.identify(screen, cards, {"healing_spell": [near]}) == {}  # (not alike enough: unknown)
+
+
+def test_the_lightning_card_is_told_apart_whichever_way_its_bolts_are():
+    """The Lightning card's bolts move: live (7 Dec), one frame matched the first picture at only
+    0.77 and the card was played the old way. Its second look (lightning_spell/) names it."""
+    from conftest import fixture
+    from farmbot.vision import TemplateLibrary
+    from test_plan import _bar_860
+    screen = fixture("lightning_other_frame_bar.png")
+    known = roles.pictures(TemplateLibrary("templates"))
+    spells = [c for c in armybar.find_cards(screen, _bar_860()) if c.kind == "spell"]
+    found = roles.identify(screen, spells, known)
+    assert [found.get(c) for c in spells] == ["earthquake_spell", "healing_spell", "ice_block_spell",
+                                              "lightning_spell", "freeze_spell"]
+    first = known["lightning_spell"][0]  # (the one look alone: not told apart)
+    assert roles.identify(screen, spells, {**known, "lightning_spell": [first]}).get(spells[3]) is None
+
+
+def test_a_spell_card_not_told_apart_logs_its_closest_pictures(caplog):
+    """Live (6 and 7 Dec): a Lightning card came out "spell x1", played the old way, with nothing to
+    say why; the closest pictures and their scores tell next time."""
+    screen, cards = _bar([_pattern(1)], ["spell"])
+    picture = armybar.card_art(screen, cards[0])
+    near = picture.copy()
+    near[:len(near) // 2] = 255 - near[:len(near) // 2]
+    with caplog.at_level("INFO", logger="farmbot.roles"):
+        assert roles.identify(screen, cards, {"lightning_spell": [near], "ice_block_spell": [near[::-1]]}) == {}
+    line = next(r.getMessage() for r in caplog.records if "isn't told apart" in r.getMessage())
+    assert f"x={cards[0].left}" in line and "lightning_spell" in line and "ice_block_spell" in line
+    caplog.clear()
+    with caplog.at_level("INFO", logger="farmbot.roles"):
+        roles.identify(screen, cards, {"lightning_spell": [picture]})  # told apart: nothing to say
+    assert not any("isn't told apart" in r.getMessage() for r in caplog.records)
 
 
 def test_another_look_of_a_unit_counts_too():
@@ -109,7 +142,7 @@ def _results_elsewhere(monkeypatch, tmp_path):
     monkeypatch.setattr(attack, "RESULT_SCREENS", tmp_path / "results")
 
 
-def battle(make_game, monkeypatch, cards, names, for_stars=False, on=True):
+def battle(make_game, monkeypatch, cards, names, for_stars=False, on=True, spells="all", asked=None, kept=()):
     """A battle with ``cards`` ((kind, count) each), the bar's troop and
     spell cards being ``names`` (None: no picture matches it)."""
     sim = CountingBattle(cards)
@@ -125,12 +158,15 @@ def battle(make_game, monkeypatch, cards, names, for_stars=False, on=True):
 
     def identify(screen, bar, known):
         units = sorted((c for c in bar if c.kind in ("troop", "spell")), key=lambda c: c.left)
-        return {c: n for c, n in zip(units, names) if n}
+        if asked is not None:
+            asked.extend(c.kind for c in units)
+        kinds = {c.kind for c in units}  # (the names of the kinds asked about, in the bar's order)
+        return {c: n for c, n in zip(units, [n for (k, _), n in zip(cards, names) if k in kinds]) if n}
 
     def screen(device):
         # The battle is over (its result showing) once the whole bar is out.
         shown = screen_with(sim)
-        if all(c["count"] == 0 for c in sim.cards):
+        if all(c["count"] == 0 for i, c in enumerate(sim.cards) if i not in kept):  # (kept: left in the bar)
             draw_button(shown, "buttons/return_home", 1400, 300)
         return shown
 
@@ -143,7 +179,7 @@ def battle(make_game, monkeypatch, cards, names, for_stars=False, on=True):
     game, _ = make_game(screen, on_tap=tap)
     holder["game"] = game
     cfg = Config()
-    cfg.attack.spells, cfg.attack.unit_roles, cfg.attack.waves = "all", on, 1
+    cfg.attack.spells, cfg.attack.unit_roles, cfg.attack.waves = spells, on, 1
     cfg.human.enabled = False
     attack.attack(game, cfg, for_stars=for_stars)
     return drops, line
@@ -186,6 +222,31 @@ def test_off_or_with_no_card_told_apart_the_bar_plays_as_before(make_game, monke
     assert plays([None] * 6, on=True) == before
 
 
+def test_auto_spells_play_each_spell_its_way_and_leave_the_troops_be(make_game, monkeypatch):
+    asked = []
+    drops, _ = battle(make_game, monkeypatch, ARMY, NAMES, on=False, spells="auto", asked=asked)
+    assert asked and set(asked) == {"spell"}  # only the spell cards looked at
+    order = [card for card, _, _ in drops]
+    assert order[:8] == [0] * 8 and order.index(1) < order.index(2)  # the troops in the bar's order
+    rage_t = min(t for card, _, t in drops if card == 3)
+    (heal_t,) = [t for card, _, t in drops if card == 4]
+    (poison_t,) = [t for card, _, t in drops if card == 5]
+    assert heal_t - rage_t == pytest.approx(roles.LATER[roles.HEAL], abs=2.5)  # the spells by what they are
+    assert poison_t - rage_t == pytest.approx(roles.LATER[roles.POISON], abs=2.5)
+
+
+def test_auto_casts_every_spell_but_invisibility(monkeypatch):
+    cards = [_card(100, "spell"), _card(200, "spell"), _card(300, "spell")]
+    monkeypatch.setattr(attack, "_cards_like", lambda game, spells, name: [cards[2]]
+                        if name == attack.T.INVISIBILITY_SPELL_CARD else [])
+    cfg = Config()
+    cfg.attack.spells = "auto"
+    assert attack.spells_to_cast(SimpleNamespace(), cards, cfg) == cards[:2]
+    cfg.attack.spells = "bat"
+    assert attack.spells_to_cast(SimpleNamespace(vision=SimpleNamespace(library=SimpleNamespace(
+        has=lambda name: True))), cards, cfg) == []
+
+
 def test_a_star_battle_jumps_the_walls_in_its_way_first(make_game, monkeypatch):
     cards = [("troop", 10), ("spell", 1), ("spell", 2)]
     drops, line = battle(make_game, monkeypatch, cards, ["archer", "jump_spell", "freeze_spell"], for_stars=True)
@@ -214,3 +275,271 @@ def test_a_heal_goes_as_soon_as_a_hero_is_hurt(monkeypatch):
     attack.cast_due(game, Config())
     assert cast == [heal] and game.later_spells == []
 
+
+
+def test_every_spell_with_a_picture_has_a_way_to_go():
+    named = {name for name in roles.names(__import__("farmbot.vision", fromlist=["TemplateLibrary"])
+                                          .TemplateLibrary("templates")) if name.endswith("_spell")}
+    left_to_the_spot = {"bat_spell", "earthquake_spell", "totem_spell", "invisibility_spell"}  # (their own code)
+    assert named - left_to_the_spot <= set(roles.SPELL_ROLES)
+    assert {"lightning_spell", "clone_spell", "skeleton_spell", "overgrowth_spell", "ice_block_spell",
+            "revive_spell", "recall_spell", "angry_spell", "heroic_spell"} <= named
+
+
+def test_the_new_spells_go_their_ways(make_game, monkeypatch):
+    cards = [("troop", 10), ("spell", 2), ("spell", 1), ("spell", 1), ("spell", 1)]
+    names = ["archer", "clone_spell", "lightning_spell", "recall_spell", "skeleton_spell"]
+    drops, _ = battle(make_game, monkeypatch, cards, names, on=False, spells="auto", kept=(3,))
+    order = [card for card, _, _ in drops]
+    assert 3 not in order  # the Recall stays in the bar
+    clone_t = min(t for card, _, t in drops if card == 1)
+    skeleton_t = min(t for card, _, t in drops if card == 4)
+    (zap_t,) = [t for card, _, t in drops if card == 2]
+    assert abs(skeleton_t - clone_t) < 3  # both with the troops
+    assert zap_t - clone_t == pytest.approx(roles.LATER[roles.ZAP], abs=2.5)  # the Lightning a while later
+
+
+def test_a_star_battle_clones_its_troops_and_sends_skeletons_ahead(make_game, monkeypatch):
+    cards = [("troop", 10), ("spell", 1), ("spell", 1)]
+    drops, line = battle(make_game, monkeypatch, cards, ["archer", "clone_spell", "skeleton_spell"],
+                         for_stars=True, spells="auto")
+    side = one_side([p for card, p, _ in drops if card == 0], line)
+    (clone,) = [p for card, p, _ in drops if card == 1]
+    (skeleton,) = [p for card, p, _ in drops if card == 2]
+    assert side and facing(clone, line) == side and facing(skeleton, line) == side
+    assert diamond_distance(skeleton) < diamond_distance(clone)  # the Skeletons further in, ahead of the troops
+
+
+def test_a_star_battle_spaces_a_heal_cards_spells_along_the_push(make_game, monkeypatch):
+    cards = [("troop", 10), ("spell", 3)]
+    drops, line = battle(make_game, monkeypatch, cards, ["archer", "healing_spell"], for_stars=True, spells="auto")
+    side = one_side([p for card, p, _ in drops if card == 0], line)
+    heals = [(p, t) for card, p, t in drops if card == 1]
+    assert len(heals) == 3 and all(facing(p, line) == side for p, _ in heals)
+    times = [t for _, t in heals]
+    assert all(b - a >= attack.HEAL_GAP - 1 for a, b in zip(times, times[1:]))  # one at a time
+    depths = [diamond_distance(p) for p, _ in heals]
+    assert depths[0] > depths[1] > depths[2]  # each further in, following the troops
+
+
+def test_a_hurt_hero_brings_the_next_heal_sooner_but_not_all_of_them(monkeypatch):
+    hero, heal = _card(100, "single"), _card(300, "spell")
+    cast = []
+    monkeypatch.setattr(attack, "cast_one", lambda game, card, spot, cfg: cast.append((spot, clock["now"])))
+    monkeypatch.setattr(armybar, "hero_health", lambda screen, card: 0.4)  # hurt the whole time
+    clock = {"now": 10.0}
+    game = SimpleNamespace(clock=lambda: clock["now"], screen=np.zeros((4, 4, 3), np.uint8))
+    game.later_spells = [attack.LaterSpell(heal, roles.HEAL, due, spot, 1, heroes=[hero], one=True)
+                         for due, spot in attack.heal_plan(3, 18.0, {"ne": [(1000, 200)]}, (600, 400), ["ne"], 0.5)]
+    for now in (10.0, 11.0, 12.0):
+        clock["now"] = now
+        attack.cast_due(game, Config())
+    assert [t for _, t in cast] == [10.0]  # the first straight away; the next waits for it to run out
+    clock["now"] = 10.0 + attack.HEAL_GAP
+    attack.cast_due(game, Config())
+    assert len(cast) == 2 and len(game.later_spells) == 1
+
+
+def test_heal_plan_goes_further_in_one_at_a_time():
+    edges = {"ne": [(1000, 200), (1100, 260)], "sw": [(300, 600)]}
+    steps = attack.heal_plan(3, 20.0, edges, (600, 400), ["ne"], 0.5)
+    assert [t for t, _ in steps] == [20.0, 20.0 + attack.HEAL_GAP, 20.0 + 2 * attack.HEAL_GAP]
+    spots = [p for _, p in steps]
+    assert spots[0] == plan.push_spot(edges, (600, 400), ["ne"], 0.5)
+    assert math.dist(spots[2], (600, 400)) < math.dist(spots[1], (600, 400)) < math.dist(spots[0], (600, 400))
+    assert len(attack.heal_plan(None, 20.0, edges, (600, 400), ["ne"], 0.5)) == 1
+
+
+def test_a_heroic_waits_for_a_hurt_hero(monkeypatch):
+    hero, heroic = _card(100, "single"), _card(300, "spell")
+    cast = []
+    monkeypatch.setattr(attack, "cast_at", lambda game, card, *a: cast.append(card))
+    health = {"now": 0.9}
+    monkeypatch.setattr(armybar, "hero_health", lambda screen, card: health["now"])
+    game = SimpleNamespace(clock=lambda: 10.0, screen=np.zeros((4, 4, 3), np.uint8))
+    game.later_spells = [attack.LaterSpell(heroic, roles.HEROIC, 22.0, None, 1, heroes=[hero])]
+    attack.cast_due(game, Config())
+    assert cast == []  # healthy, and not its time yet
+    health["now"] = 0.5
+    attack.cast_due(game, Config())
+    assert cast == [heroic] and roles.spell_role(heroic, {heroic: "heroic_spell"}) == roles.HEROIC
+
+
+def test_a_lightning_with_an_air_army_goes_on_the_nearest_air_defense():
+    edges = {"ne": [(1000, 200), (1100, 260)], "sw": [(300, 600), (400, 660)]}
+    near, far = (950, 300), (450, 520)
+    air = attack.BaseRead("air", air_defenses=[far, near])
+    assert attack.nearest_air_defense(air, edges, ["ne"]) == near
+    assert attack.nearest_air_defense(air, edges, ["sw"]) == far
+    assert attack.nearest_air_defense(attack.BaseRead("ground", air_defenses=[near]), edges, ["ne"]) is None
+    assert attack.nearest_air_defense(attack.BaseRead("air"), edges, ["ne"]) is None  # none found: the castle
+
+
+def test_a_lightning_goes_on_the_clan_castle():
+    castle = (500, 300)
+    assert attack.role_spot(roles.ZAP, None, {}, {}, (600, 400), [], castle, Config()) == castle
+
+
+def test_an_ice_block_never_follows_a_hurt_hero_and_a_revive_goes_once_one_falls(monkeypatch):
+    """An Ice Block freezes whatever it lands on, the army's own troops too: a
+    hurt hero doesn't bring it (it would land where the hero is fighting)."""
+    hero, ice, revive = _card(100, "single"), _card(300, "spell"), _card(400, "spell")
+    cast = []
+    monkeypatch.setattr(attack, "cast_at", lambda game, card, *a: cast.append(card))
+    health = {"now": 0.9}
+    monkeypatch.setattr(armybar, "hero_health", lambda screen, card: health["now"])
+    game = SimpleNamespace(clock=lambda: 10.0, screen=np.zeros((4, 4, 3), np.uint8))
+    game.later_spells = [attack.LaterSpell(ice, roles.ICE, 18.0, (900, 300), 1, heroes=[hero]),
+                         attack.LaterSpell(revive, roles.REVIVE, 55.0, None, 1, heroes=[hero])]
+    attack.cast_due(game, Config())
+    health["now"] = 0.3
+    attack.cast_due(game, Config())
+    assert cast == []  # hurt: still no Ice Block before its time
+    health["now"] = None
+    attack.cast_due(game, Config())
+    assert cast == [revive]  # seen, then gone: fallen
+
+
+def test_a_freeze_and_an_ice_block_go_on_the_base_ahead_of_the_troops_never_on_them():
+    troop_edges = {"ne": [(1000, 200), (1100, 260)], "sw": [(300, 600)]}
+    center = (600, 400)
+    cfg = Config()
+    push = plan.push_spot(troop_edges, center, ["ne"], cfg.attack.star_spell_depth)  # where the troops are
+    for role in (roles.FREEZE, roles.ICE):
+        at = attack.role_spot(role, ["ne"], troop_edges, troop_edges, center, ["ne"], None, cfg)
+        ahead = plan.push_spot(troop_edges, center, ["ne"], cfg.attack.star_spell_depth + roles.AHEAD)  # Skeletons
+        assert math.dist(at, center) < math.dist(ahead, center) < math.dist(push, center)
+        # Farming (troops all round the outside): the middle, not round the rim with them
+        assert attack.role_spot(role, None, troop_edges, troop_edges, center, [], None, cfg) == center
+    assert roles.ICE not in roles.HURT and roles.ICE not in roles.WATCH_HEROES
+
+
+def test_an_ice_block_follows_the_freeze_once_it_has_run_out_further_in(monkeypatch):
+    """Live (7 Dec, 3 battles): the Freeze and the Ice Block landed on the same spot 3 s apart, one
+    stretch frozen twice over. The Ice Block now freezes the next stretch, once the Freeze has run out."""
+    freeze, ice = _card(300, "spell"), _card(400, "spell")
+    cast = []
+    monkeypatch.setattr(attack, "cast_at", lambda game, card, *a: cast.append((card, clock["now"])))
+    clock = {"now": 13.0}
+    game = SimpleNamespace(clock=lambda: clock["now"], screen=None)
+    game.later_spells = [attack.LaterSpell(freeze, roles.FREEZE, 13.0, (700, 300), 1),
+                         attack.LaterSpell(ice, roles.ICE, 16.0, (650, 340), 1)]
+    for now in (13.0, 16.0, 17.0):
+        clock["now"] = now
+        attack.cast_due(game, Config())
+    assert cast == [(freeze, 13.0)]  # the Ice Block's time came while the Freeze still held
+    clock["now"] = 13.0 + roles.FROZEN_GAP
+    attack.cast_due(game, Config())
+    assert cast == [(freeze, 13.0), (ice, 13.0 + roles.FROZEN_GAP)]
+    troop_edges = {"ne": [(1000, 200), (1100, 260)], "sw": [(300, 600)]}
+    center, cfg = (600, 400), Config()
+    at = {role: attack.role_spot(role, ["ne"], troop_edges, troop_edges, center, ["ne"], None, cfg)
+          for role in (roles.FREEZE, roles.ICE)}
+    assert math.dist(at[roles.ICE], center) < math.dist(at[roles.FREEZE], center)  # the next stretch in
+
+
+def test_a_revive_waits_for_a_hero_it_has_seen(monkeypatch):
+    hero, revive = _card(100, "single"), _card(400, "spell")
+    cast = []
+    monkeypatch.setattr(attack, "cast_at", lambda game, card, *a: cast.append(card))
+    monkeypatch.setattr(armybar, "hero_health", lambda screen, card: None)  # (no bar read yet: not fallen)
+    game = SimpleNamespace(clock=lambda: 10.0, screen=np.zeros((4, 4, 3), np.uint8))
+    game.later_spells = [attack.LaterSpell(revive, roles.REVIVE, 55.0, None, 1, heroes=[hero])]
+    attack.cast_due(game, Config())
+    assert cast == [] and len(game.later_spells) == 1
+
+
+def test_a_later_spell_on_a_bar_that_scrolls_is_found_again_when_due(monkeypatch):
+    old, new = _card(300, "spell"), _card(700, "spell")
+    cast, asked = [], []
+    monkeypatch.setattr(attack, "cast_at", lambda game, card, *a: cast.append(card))
+
+    def refind(game, cfg, spell, scroll=True):
+        asked.append(scroll)
+        return new if scroll else None
+
+    monkeypatch.setattr(attack, "refind_card", refind)
+    game = SimpleNamespace(clock=lambda: 20.0, screen=None, abilities_waiting=True)
+    game.later_spells = [attack.LaterSpell(old, roles.ZAP, 18.0, None, 1, name="lightning_spell")]
+    attack.cast_due(game, Config())
+    assert cast == [] and len(game.later_spells) == 1  # abilities to come: the bar isn't scrolled yet
+    game.abilities_waiting = False
+    attack.cast_due(game, Config())
+    assert cast == [new] and asked == [False, True] and game.later_spells == []
+
+
+def test_a_spell_on_two_screenfuls_of_the_bar_waits_once():
+    # (a spell is one card: where the screenfuls overlap, it shows on both)
+    game = SimpleNamespace(later_spells=[attack.LaterSpell(_card(700, "spell"), roles.ZAP, 30.0, None, 1,
+                                                           name="lightning_spell")])
+    assert attack.waits_already(game, "lightning_spell")
+    assert not attack.waits_already(game, "ice_block_spell")
+    assert not attack.waits_already(SimpleNamespace(later_spells=[]), "lightning_spell")
+
+
+def test_a_later_spell_seen_further_on_is_looked_for_that_way_first(monkeypatch):
+    # The bar went back a screenful for the heroes' abilities; the Heal was seen on the last one:
+    # one swipe on finds it, not one back toward the start first.
+    spell_card = _card(500, "spell")
+    pages = {"at": 0, "swipes": []}
+    monkeypatch.setattr(armybar, "find_cards", lambda screen, bar: [spell_card] if pages["at"] == 1 else [])
+    monkeypatch.setattr(roles, "identify", lambda screen, cards, known: {spell_card: "healing_spell"})
+
+    def scroll(game, cfg, forward=True):
+        pages["swipes"].append(forward)
+        to = pages["at"] + (1 if forward else -1)
+        if not 0 <= to <= 1:
+            return False
+        pages["at"] = to
+        game.bar_page = to
+        return True
+
+    monkeypatch.setattr(attack, "scroll_bar", scroll)
+    monkeypatch.setattr(attack, "_placed_on_show", lambda game, cfg: [])
+    later = attack.LaterSpell(_card(900, "spell"), roles.HEAL, 0.0, None, 1, name="healing_spell", page=1)
+    game = SimpleNamespace(refresh=lambda: None, unit_pictures={"healing_spell": []}, later_spells=[later],
+                           bar_page=0)
+    assert attack.refind_card(game, Config(), later) is spell_card
+    assert pages["swipes"] == [True]
+
+
+def test_a_later_spell_whose_card_is_still_selected_is_found_where_it_was(monkeypatch):
+    # BOB, 7 Dec: one Heal of two cast, its card stays selected (a white frame, raised): the bar's
+    # cards are found by their frames, so it wasn't one, and the second Heal was never cast.
+    heal = _card(955, "spell")
+    swipes = []
+    monkeypatch.setattr(armybar, "find_cards", lambda screen, bar: [])  # (the selected card isn't found)
+    monkeypatch.setattr(roles, "identify", lambda screen, cards, known:
+                        {c: "healing_spell" for c in cards if c is heal})
+    monkeypatch.setattr(attack, "scroll_bar", lambda game, cfg, forward=True: swipes.append(forward) or False)
+    later = attack.LaterSpell(heal, roles.HEAL, 0.0, (500, 300), 1, name="healing_spell", one=True, page=1)
+    game = SimpleNamespace(refresh=lambda: None, unit_pictures={"healing_spell": []}, later_spells=[later],
+                           bar_page=1)
+    assert attack.refind_card(game, Config(), later) is heal
+    assert swipes == []
+    game.bar_page = 0  # (the bar moved since: what's there now is another card)
+    assert attack.refind_card(game, Config(), later, scroll=False) is None
+
+
+def test_refind_card_scrolls_back_and_finds_the_heroes_again(monkeypatch):
+    spell_card, hero = _card(500, "spell"), _card(200, "single")
+    pages = {"at": 1}  # the bar ends on its second screen; the Lightning is on the first
+    monkeypatch.setattr(armybar, "find_cards", lambda screen, bar: [spell_card])
+    monkeypatch.setattr(roles, "identify", lambda screen, cards, known:
+                        {spell_card: "lightning_spell" if pages["at"] == 0 else "ice_block_spell"})
+
+    def scroll(game, cfg, forward=True):
+        to = pages["at"] + (1 if forward else -1)
+        if not 0 <= to <= 1:
+            return False
+        pages["at"] = to
+        return True
+
+    monkeypatch.setattr(attack, "scroll_bar", scroll)
+    monkeypatch.setattr(attack, "_placed_on_show", lambda game, cfg: [hero])
+    later = attack.LaterSpell(_card(900, "spell"), roles.ZAP, 0.0, None, 1, name="lightning_spell",
+                              seen={_card(1, "single")})
+    game = SimpleNamespace(refresh=lambda: None, unit_pictures={"lightning_spell": []}, later_spells=[later])
+    assert attack.refind_card(game, Config(), later, scroll=False) is None  # not on show, not scrolled
+    assert attack.refind_card(game, Config(), later) is spell_card and pages["at"] == 0
+    assert later.heroes == [hero] and later.seen == set()

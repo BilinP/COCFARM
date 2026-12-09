@@ -79,3 +79,9 @@ def test_the_window_saves_and_loads_a_setup(tmp_path):
     finally:
         instances.emulators, instances.choices = instances_emulators, instances_choices
         FarmbotWindow.LAZY_PAGES = lazy
+
+
+@pytest.mark.parametrize("old", ["earthquake", "all"])
+def test_a_setup_saved_with_a_spell_choice_since_dropped_loads_as_auto(old):
+    assert setups.attack_of({"spells": old}).spells == "auto"
+    assert setups.attack_of({"spells": "bat"}).spells == "bat"

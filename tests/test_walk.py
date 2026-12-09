@@ -815,3 +815,25 @@ def test_a_red_bar_seen_under_her_spell_with_her_health_holding_sends_no_other(m
     done = walk.Walk(hero, "nw", (100, 300), 0.0, seen=(400, 300), found=True, invisibility=[spell])
     walk._watch(game, cfg, done, {id(spell): 5}, "Royal Champion")
     assert len([t for p, t in tapped if p == spell.center]) == spells
+
+
+@pytest.mark.parametrize("name, revived", [
+    ("walk_champion_fox_alive_bob.webp", False),  # on the field, her bar on her card
+    ("walk_champion_ability_grey_bob.webp", False),  # grey from her ability, her bar still on it
+    ("walk_champion_fallen_bob.webp", True),  # grey, no bar: down
+])
+def test_a_revive_goes_on_a_hero_down_it_never_saw_alive(monkeypatch, name, revived):
+    # BOB, 6 Dec: the bar scrolled to find another later spell's card, the heroes were looked for anew
+    # (none "seen" yet), one went down meanwhile: the Revive waited for its 45 s fallback.
+    from types import SimpleNamespace
+    from farmbot import roles
+    hero = _champion(fixture("walk_champion_fox_alive_bob.webp"))
+    revive = armybar.Card(900, 990, 790, 900, "spell", 150.0)
+    cast = []
+    monkeypatch.setattr(attack, "cast_at", lambda game, card, *a: cast.append(card))
+    cfg = Config()
+    cfg.bar = _bar()
+    game = SimpleNamespace(clock=lambda: 10.0, screen=fixture(name))
+    game.later_spells = [attack.LaterSpell(revive, roles.REVIVE, 55.0, None, 1, heroes=[hero])]
+    attack.cast_due(game, cfg)
+    assert (cast == [revive]) == revived

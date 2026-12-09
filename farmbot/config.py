@@ -210,8 +210,44 @@ class SearchConfig:
                        min_dark=int(self.min_dark * share), min_loot_reach=self.min_loot_reach * share)
 
 
+RECIPE_NAME_MAX = 40  # characters in attack.recipe (the game's names are shorter)
+ARMY_MAX_ENTRIES = 60  # different units in attack.army
+ARMY_MAX_COUNT = 400  # of one unit in attack.army
+
+
+def clean_army(entries: list) -> list[dict[str, int]]:
+    """attack.army as the bot will use it: entries naming a unit the game
+    doesn't have, or a count outside 1..ARMY_MAX_COUNT, are left out; repeats
+    of a unit add up (first-seen order, ARMY_MAX_COUNT at most); the first
+    ARMY_MAX_ENTRIES units are kept."""
+    from .army import kind_of  # army.py reads the game's data; config.py stays light
+
+    totals: dict[int, int] = {}
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        unit, count = entry.get("id"), entry.get("count")
+        if type(unit) is not int or type(count) is not int or not 1 <= count <= ARMY_MAX_COUNT:
+            continue
+        if kind_of(unit) is None:
+            continue
+        totals[unit] = min(totals.get(unit, 0) + count, ARMY_MAX_COUNT)
+    return [{"id": unit, "count": count} for unit, count in list(totals.items())[:ARMY_MAX_ENTRIES]]
+
+
 @dataclass
 class AttackConfig:
+    # The army: one of the game's saved recipes (Battle, Edit Army, Saved
+    # Recipes) by its name, made the army at the bot's next visit home when it
+    # changes ("": the army is left as it is). Saved with each attack setup.
+    recipe: str = ""
+    # An army by the game's ids (units, spells, siege machines, heroes) and
+    # counts, shared in codes and saved with each attack setup: made the army
+    # at the bot's next visit home, the recipe above not used (empty: the army
+    # is left as it is). Cleaned in validate (clean_army).
+    army: list[dict[str, int]] = field(default_factory=list)
+    # The name the army above is saved under in the army list (farmbot/armylist.py): "" if none.
+    army_name: str = ""
     sides: list[str] = field(default_factory=lambda: ["nw", "ne", "sw", "se"])
     # Farming: of ``sides``, only the pair facing each other across the base (nw and se,
     # or ne and sw) whose edge was found widest, picked per base (rounds 21, 30: two
@@ -272,6 +308,11 @@ class AttackConfig:
     no_loot_seconds: float = 15.0
     # End once this share of the base's reported loot is taken (0 = off).
     end_at_loot_share: float = 0.9
+    # End once the Overall Damage reaches this share (0 = off), or once this
+    # many stars are earned (0 = off): what's earned is kept, the rest of the
+    # battle isn't waited for. (Not in battles fought for stars.)
+    end_at_damage: float = 0.0
+    end_at_stars: int = 0
     # End once what's taken fills the storages (bot.stop_when_full's, or all of
     # them): the rest of the battle couldn't bring any more in.
     end_when_full: bool = True
@@ -283,10 +324,15 @@ class AttackConfig:
     # towards the edge (0-1).
     spell_placement: str = "together"
     spell_reach: float = 0.45
-    # Which spells to cast: "bat" (Bat Spells only; needs
-    # templates/cards/bat_spell.png), "earthquake" (Bat Spells and Earthquake
-    # Spells; needs templates/cards/earthquake_spell.png too) or "all".
-    spells: str = "bat"
+    # Which spells to cast: "auto" (every spell in the bar, each told apart
+    # by its picture and played its own way, as unit_roles plays spells:
+    # Earthquakes on the walls, Rage with the troops, a Heal when a hero is
+    # hurt...; a spell no picture matches goes with the others; the troops
+    # keep the bar's order unless unit_roles is on), "bat" (Bat Spells only;
+    # needs templates/cards/bat_spell.png). The window offers only those two;
+    # "earthquake" (Bat and Earthquake Spells) and "all" are still played
+    # (the tests use them) but a file holding them loads as "auto".
+    spells: str = "auto"
     # Tell the troop and spell cards apart by their pictures
     # (templates/cards/units/) and play each for what it's for: tanks first,
     # Wall Breakers in groups, ranged troops last; a Jump on the way in,
@@ -742,6 +788,9 @@ class BotConfig:
     read_village: bool = True
     # Stop farming once all of these storages are full ("gold", "elixir", "dark").
     stop_when_full: list[str] = field(default_factory=list)
+    # ...or, on, only stop attacking: donating, collecting and upgrades go on,
+    # and attacks start again once a storage has room (spent on upgrades).
+    keep_on_when_full: bool = False
     # Stop once these amounts are held (0: not a target): every one set must be reached.
     stop_at_gold: int = 0
     stop_at_elixir: int = 0
@@ -857,7 +906,8 @@ BUILDER_CORNERS = ("auto", "left", "top", "right")
 BUILDER_HEROES = ("any", "machine", "copter")
 SPELL_PLACEMENTS = ("together", "spread")
 TROOP_PLACEMENTS = ("spread", "loot", "layout")
-SPELL_CHOICES = ("bat", "earthquake", "all")
+SPELL_CHOICES = ("auto", "bat", "earthquake", "all")
+QUAKE_SPELLS = ("auto", "earthquake", "all")  # the choices that cast Earthquakes
 SPELL_SPOTS = ("middle", "random")
 HERO_WALKS = ("off", "queen", "champion")
 WALK_FOXES = {"off": 0.0, "1-4": 3.0, "5-9": 3.5, "10": 4.0}  # the Spirit Fox's level: s it hides her each time
@@ -897,6 +947,11 @@ class BuilderConfig:
     # End Battle there (off: about a minute saved; its extra stars given up).
     second_base: bool = True
     stage_delay: float = 2.0  # wait for the second base to settle before deploying
+    # End the battle once the Overall Damage reaches this (both bases together:
+    # up to 2.0, 200%; 0 = off), or once this many stars are earned (up to 6,
+    # 3 a base; 0 = off). What's earned is kept.
+    end_at_damage: float = 0.0
+    end_at_stars: int = 0
     speed_up: bool = True  # press the 1x button so the battle plays at 4x
     collect_resources: bool = True  # empty the builder base gold mines, elixir collectors and gem mine
     # (no longer used: collecting goes by time, collect_minutes; kept so older
@@ -999,6 +1054,10 @@ class ProfilesConfig:
 
     active: str = ""  # the profile in use; "" = this file's own settings (before any account was seen)
     default: str = ""  # starred: new accounts' profiles start from its settings ("": from the ones in use)
+    # The accounts the game's Switch ID list (Settings, Supercell ID) showed
+    # last on this farm's emulator: their villages' names, in its order. Two
+    # or more: it can switch accounts when full (instances.switching()).
+    switch_list: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -1034,6 +1093,10 @@ class Config:
             raise ValueError(f"unknown attack side(s) {bad}; use {SIDES}")
         if not self.attack.sides:
             raise ValueError("attack.sides needs at least one side")
+        if len(self.attack.recipe) > RECIPE_NAME_MAX:
+            raise ValueError(f"attack.recipe is a recipe's name: {RECIPE_NAME_MAX} characters at most")
+        self.attack.army = clean_army(self.attack.army)
+        self.attack.army_name = " ".join(self.attack.army_name.split())[:RECIPE_NAME_MAX]
         if self.search.settle_reads < 2:
             raise ValueError("search.settle_reads needs at least 2 (two readings must agree)")
         if self.device.mode not in EMULATORS + ("manual",):
@@ -1128,6 +1191,7 @@ class Config:
 # dead-base search is out for now; Clan Castle troops come with the siege machine): older farmbot.toml files may still have
 # them, so they're skipped quietly.
 REMOVED_SETTINGS = {"redline.reveal_tap",  # never used: inside a base, grass by buildings can take a troop
+                    "profiles.switch_when_full",  # one switch for every farm now: instances.switching()
                     # Every emulator is set to farmbot.standard: the display, cores and memory aren't choices.
                     "device.set_display", "device.display_width", "device.display_height", "device.display_dpi",
                     "device.set_resources", "device.cpus", "device.memory",
@@ -1274,6 +1338,13 @@ def _upgrade_orders(config: Config) -> None:
             setattr(obj, name, "none")
 
 
+def _two_spell_choices(attack: AttackConfig) -> None:
+    """The window offers only Auto and Bat Spells only: settings (or a share
+    code) still holding "Bats + quakes" or "All spells" cast them by Auto."""
+    if attack.spells in ("earthquake", "all"):
+        attack.spells = "auto"
+
+
 def load_config(path: str | Path | None) -> Config:
     """The settings in ``path`` over the defaults (only the defaults for
     None), with older settings carried over to their new keys. Raises
@@ -1292,6 +1363,7 @@ def load_config(path: str | Path | None) -> Config:
     _widen_own_regions(config.regions)
     _count_font(config.bar)
     _closer_offsets(config)
+    _two_spell_choices(config.attack)
     config.validate()
     return config
 
@@ -1305,6 +1377,8 @@ def _toml_value(value: Any) -> str:
         return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
     if isinstance(value, list):
         return "[" + ", ".join(_toml_value(v) for v in value) + "]"
+    if isinstance(value, dict):  # an inline table (attack.army's entries)
+        return "{" + ", ".join(f"{_toml_key(str(k))} = {_toml_value(v)}" for k, v in value.items()) + "}"
     raise TypeError(f"cannot write {type(value).__name__} to TOML")
 
 

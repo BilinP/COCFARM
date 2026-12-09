@@ -454,7 +454,9 @@ class AdbDevice:
             if "mCurrentFocus" in line or "mFocusedApp" in line:
                 for token in line.replace("}", " ").split():
                     if "/" in token:
-                        return token.split("/")[0]
+                        # (an app's own panel shows as "Panel:<package>/...": the game's Switch ID
+                        # list is one; a package name has no colon)
+                        return token.split("/")[0].rsplit(":", 1)[-1]
         return ""
 
     def screen_size(self) -> tuple[int, int]:

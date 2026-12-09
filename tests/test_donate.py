@@ -329,3 +329,22 @@ def test_a_request_naming_a_spell_gets_it_too(real_vision):
     low = fixture("donate_low.webp")
     dy = real_vision.find(low, T.DONATE_WINDOW).y - D.TITLE_Y
     assert not D.names_units(D.read_cards(low, D.TROOP_ROWS, pictures, dy), D.read_cards(low, D.SPELL_ROWS, pictures, dy))
+
+def test_a_request_full_of_troops_still_gets_its_siege_machine(real_vision, monkeypatch):
+    """Discord, 4 Dec: siege machines weren't always given. A tap the game
+    turned down (the troops' room full) ended the whole request, so the
+    siege step never came: troops, siege machines and spells each have
+    their own room."""
+    request = _Request(space=10)
+    cfg = ClanConfig(donate=True, donate_main=["Archer"], donate_siege=["Wall Wrecker"], donate_fill=False)
+    kinds = []
+
+    def give(game, rows, main, fill, pictures, limit, counts=None, to_end=False, asked=False):
+        kinds.append("siege" if to_end else "troops")
+        if not to_end:
+            raise D.Refused(2)  # two troops in, then the room was full
+        return 1
+
+    monkeypatch.setattr(D, "_give", give)
+    assert _donate(request, cfg, real_vision) == 3
+    assert kinds == ["troops", "siege"]

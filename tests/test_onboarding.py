@@ -460,3 +460,25 @@ def test_the_check_shows_in_the_onboarding_with_its_fix(app, tmp_path):
         assert not dialog.fix_button.isVisibleTo(dialog) and window.check_passed
     finally:
         window.close()
+
+
+def test_the_tour_points_to_discord_for_help(app, tmp_path, monkeypatch):
+    from PySide6.QtGui import QDesktopServices
+    from qfluentwidgets import PrimaryPushButton, TransparentPushButton
+
+    from farmbot.gui import DISCORD_URL, FarmbotWindow
+
+    opened = []
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toString()))
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        _pump(app, 0.6)
+        dialog = window.onboarding_dialog
+        joins = [b for b in dialog.findChildren(PrimaryPushButton) if b.text() == "Join the Discord"]
+        links = [b for b in dialog.findChildren(TransparentPushButton) if b.text() == "Help on Discord"]
+        assert len(joins) == 1 and len(links) == 1  # on the Welcome step, and below the steps on every one
+        joins[0].click()
+        links[0].click()
+        assert opened == [DISCORD_URL, DISCORD_URL]
+    finally:
+        window.close()

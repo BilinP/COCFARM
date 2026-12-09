@@ -15,8 +15,9 @@ from qfluentwidgets import (BodyLabel, CaptionLabel, ComboBox, IconWidget, LineE
 from qfluentwidgets import FluentIcon as FIF
 
 from farmbot import gui_lang, i18n, icons, instances, onboarding
-from farmbot.gui import (ACCENT, BAD, GOOD, LINE, MUTED, ON_ACCENT, TEXT, WARN, BelowTitleBar,
-                         WheelScroll, tint)
+from farmbot.glyphs import Glyph
+from farmbot.gui import (ACCENT, BAD, DISCORD_BLURPLE, DISCORD_URL, GOOD, LINE, MUTED, ON_ACCENT, TEXT, WARN,
+                         BelowTitleBar, WheelScroll, tint)
 
 if TYPE_CHECKING:
     from farmbot.gui import FarmbotWindow
@@ -261,7 +262,7 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
         rail.setFixedWidth(self.RAIL)
         rail.setStyleSheet(f"#rail {{ background: transparent; border-right: 1px solid {LINE}; }}")
         column = QVBoxLayout(rail)
-        column.setContentsMargins(22, 32, 18, 28)
+        column.setContentsMargins(22, 32, 18, 20)  # (Help on Discord level with the Next button)
         column.setSpacing(0)
         brand = QVBoxLayout()
         brand.setContentsMargins(6, 0, 0, 0)
@@ -304,6 +305,11 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
                                        "the window, and farming starts from there.")), MUTED)
         foot.setContentsMargins(6, 0, 0, 0)
         column.addWidget(foot)
+        help_link = TransparentPushButton(Glyph.DISCORD.icon(color=DISCORD_BLURPLE), "Help on Discord")
+        help_link.setToolTip("Get help, report a bug or suggest a new feature")
+        help_link.clicked.connect(self.open_discord)
+        column.addSpacing(18)
+        column.addWidget(help_link, 0, Qt.AlignHCenter)
         return rail
 
     def _show_rail(self, index: int) -> None:
@@ -377,7 +383,7 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
         grid.setSpacing(12)
         for n, (icon, title, text) in enumerate(FEATURES):
             card, inner = _card(6)
-            inner.setContentsMargins(20, 18, 20, 18)
+            inner.setContentsMargins(20, 14, 20, 14)
             inner.addLayout(_row(_icon(icon, 22), StrongBodyLabel(title), stretch_at=-1))
             inner.addWidget(tint(_wrap(CaptionLabel(text)), MUTED))
             grid.addWidget(card, n // 2, n % 2)
@@ -389,6 +395,24 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
                      "Clash of Clans installed in it, and signed in to your account.",
                      "A couple of minutes for this tour."):
             inner.addLayout(_row(_icon(FIF.ACCEPT, 14), _wrap(BodyLabel(line)), stretch_at=-1))
+        column.addWidget(card)
+        card, inner = _card(6)
+        inner.setContentsMargins(18, 12, 18, 12)
+        logo = IconWidget(Glyph.DISCORD.icon(color=DISCORD_BLURPLE))
+        logo.setFixedSize(32, 32)
+        words = QVBoxLayout()
+        words.setSpacing(2)
+        words.addWidget(StrongBodyLabel("Join the COCFARM community on Discord"))
+        words.addWidget(tint(_wrap(CaptionLabel("Get help, report a bug or suggest a new feature, and meet other "
+                                                "farmers. Opens in your browser.")), MUTED))
+        join = PrimaryPushButton(Glyph.DISCORD, "Join the Discord")
+        join.clicked.connect(self.open_discord)
+        row = QHBoxLayout()
+        row.setSpacing(14)
+        row.addWidget(logo)
+        row.addLayout(words, 1)
+        row.addWidget(join, 0, Qt.AlignVCenter)
+        inner.addLayout(row)
         column.addWidget(card)
 
     def _emulator(self, column: QVBoxLayout) -> None:
@@ -719,6 +743,10 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
             if path.endswith("_index"):
                 value = str(value + 1)  # shown from 1, as the form does
             self._set(path, value)
+
+    def open_discord(self) -> None:
+        """The COCFARM Discord, in the browser: help, bug reports and ideas."""
+        QDesktopServices.openUrl(QUrl(DISCORD_URL))
 
     def download(self, url: str) -> None:
         """The browser downloads the installer (a direct link)."""

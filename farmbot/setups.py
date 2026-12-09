@@ -13,7 +13,7 @@ import logging
 from dataclasses import asdict, fields
 from pathlib import Path
 
-from farmbot.config import AttackConfig, _merge
+from farmbot.config import AttackConfig, _merge, _two_spell_choices
 
 log = logging.getLogger(__name__)
 
@@ -74,6 +74,7 @@ def attack_of(data: dict) -> AttackConfig:
     attack = AttackConfig()
     known = {f.name for f in fields(AttackConfig)}
     _merge(attack, {k: v for k, v in data.items() if k in known}, "attack.")
+    _two_spell_choices(attack)  # (saved with "Bats + quakes" or "All spells": now Auto)
     return attack
 
 

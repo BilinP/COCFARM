@@ -228,6 +228,88 @@ def test_earthquakes_round_the_middle_still_go_after_the_troops(make_game, monke
     assert sides_of([p for k, p in battle.deployed if k == "troop"], line) == set(ALL)  # spread round, as before
 
 
+class ScrollingBattle(CountingBattle):
+    """A bar too long for the screen: a swipe moves it along (or back) as
+    far as it goes, and only the cards wholly on show are drawn and tapped."""
+
+    def __init__(self, cards, width: int):
+        super().__init__(cards)
+        for i, card in enumerate(self.cards):
+            card["at"] = 20 + i * 104
+        self.width, self.offset, self.swipes = width, 0, 0
+        self.most = max(0, self.cards[-1]["at"] + CARD_W - (width - 10))
+        self._place()
+
+    def _place(self):
+        for card in self.cards:
+            left = card["at"] - self.offset
+            card["left"] = left if 0 <= left and left + CARD_W <= self.width else -10_000  # (off the screen)
+
+    def swipe(self, x1, y1, x2, y2, *rest):
+        self.swipes += 1
+        self.offset = min(self.most, self.offset + (x1 - x2)) if x1 > x2 else max(0, self.offset - (x2 - x1))
+        self._place()
+
+    def draw(self, screen):
+        on_show = [c for c in self.cards if c["left"] >= 0]
+        off = [c for c in self.cards if c["left"] < 0]
+        self.cards = on_show
+        try:
+            super().draw(screen)
+        finally:
+            self.cards = sorted(on_show + off, key=lambda c: c["at"])
+
+
+def test_earthquakes_on_the_last_screen_of_a_bar_that_scrolls_still_go_first(make_game, monkeypatch):
+    # A big army: the Earthquakes are past the screen's edge at the start.
+    _quakes_are_the_spells(monkeypatch)
+    cards = [("troop", 2)] * 19 + [("spell", 8)]
+    holder = {}
+    battle = ScrollingBattle(cards, 2000)
+    line = redline.detect(battle_on(base_screen(), CountingBattle(cards[:2])), Config().redline)
+    game, device = make_game(lambda d: battle_on(base_screen(), battle), on_tap=battle.tap)
+    device.swipe = battle.swipe
+    cfg = Config()
+    cfg.attack.star_focus = "side"
+    cfg.attack.spells = "earthquake"
+    cfg.attack.quake_aim = "path"
+    attack.attack(game, cfg, for_stars=True)
+    kinds = [k for k, _ in battle.deployed]
+    quakes = [p for k, p in battle.deployed if k == "spell"]
+    troops = [p for k, p in battle.deployed if k == "troop"]
+    assert len(quakes) == 8 and len(troops) == 38  # every card used, the Earthquakes too
+    assert kinds.index("troop") > max(i for i, k in enumerate(kinds) if k == "spell")  # every quake first
+    side = one_side(troops, line)
+    assert side, "the army didn't go in from one side"
+    assert all(facing(p, line) == side for p in quakes)  # on the army's way in, not random spots
+
+
+def test_the_bar_goes_back_to_its_start_without_a_swipe_that_goes_nowhere(make_game, monkeypatch):
+    # Each swipe back is counted: as many as went on, never one more to see that it stopped.
+    _quakes_are_the_spells(monkeypatch)
+    cards = [("troop", 2)] * 19 + [("spell", 8)]
+    battle = ScrollingBattle(cards, 2000)
+    moves = []
+    real = attack.scroll_bar
+
+    def scroll(game, cfg, forward=True):
+        moved = real(game, cfg, forward)
+        moves.append((forward, moved))
+        return moved
+
+    monkeypatch.setattr(attack, "scroll_bar", scroll)
+    game, device = make_game(lambda d: battle_on(base_screen(), battle), on_tap=battle.tap)
+    device.swipe = battle.swipe
+    cfg = Config()
+    cfg.attack.star_focus = "side"
+    cfg.attack.spells = "earthquake"
+    cfg.attack.quake_aim = "path"
+    attack.attack(game, cfg, for_stars=True)
+    back = [moved for forward, moved in moves if not forward]
+    assert back and all(back), f"a swipe back went nowhere: {moves}"
+    assert len([k for k, _ in battle.deployed if k == "spell"]) == 8
+
+
 def test_too_few_earthquakes_leave_the_army_as_it_was(make_game, monkeypatch):
     _quakes_are_the_spells(monkeypatch)
     monkeypatch.setattr(attack, "read_count", lambda game, card, cfg: 2 if card.kind == "spell" else None)
@@ -343,6 +425,72 @@ def test_the_army_kind_goes_by_most_cards():
     assert plan.army_kind(None, ["edrag", "barb", "giant"], ["edrag"], ["barb", "giant"], same) == "ground"
     assert plan.army_kind(None, ["edrag", "barb"], ["edrag"], ["barb"], same) is None  # even: not known
     assert plan.army_kind(None, ["edrag"], [], [], same) is None  # no pictures
+    # One Minion among walkers (no ground pictures) is no air army; most cards flying is
+    assert plan.army_kind(None, ["minion", "barb", "giant"], ["minion"], [], same) is None
+    assert plan.army_kind(None, ["edrag", "loon", "barb"], ["edrag", "loon"], [], same) == "air"
+
+
+def _bar_860():
+    """The troop bar as an 860x672 player's profile sets it."""
+    import dataclasses
+    return dataclasses.replace(Config().bar, band=[0, -130, 0, 110], card_width=90, edge_contrast=15)
+
+
+AIR_TROOPS = ["dragon", "baby_dragon", "electro_dragon", "balloon", "minion", "lava_hound", "dragon_rider"]
+
+
+def test_each_air_troop_card_is_known_by_its_own_picture_only():
+    """An army of one of each air troop: each card matches its own picture
+    and no other troop's."""
+    from farmbot.armybar import card_is, find_cards
+    screen = fixture("air_army_bar.png")
+    pictures = {name: cv2.imread(f"templates/cards/air/{name}.png") for name in AIR_TROOPS}
+    troops = [c for c in find_cards(screen, _bar_860()) if c.kind == "troop"]
+    assert [[n for n, p in pictures.items() if card_is(screen, c, p)] for c in troops] == [[n] for n in AIR_TROOPS]
+
+
+GROUND_TROOPS = {"ground_army_bar_1.png": ["barbarian", "giant", "wall_breaker", "wizard", "archer", "goblin",
+                                           "pekka", "miner", "yeti", "electro_titan", "valkyrie"],
+                 "ground_army_bar_2.png": ["witch", "bowler", "headhunter", "apprentice_warden", "hog_rider",
+                                           "golem", "ice_golem", "druid"]}
+
+
+def test_each_ground_troop_card_is_known_by_its_own_picture_only():
+    """One of each ground troop (the bar in two screenfuls): each card matches
+    its own picture and no other troop's, air or ground."""
+    import glob
+    import os
+    from farmbot.armybar import card_is, find_cards
+    pictures = {os.path.basename(p)[:-4]: cv2.imread(p)
+                for p in glob.glob("templates/cards/ground/*.png") + glob.glob("templates/cards/air/*.png")}
+    for name, names in GROUND_TROOPS.items():
+        screen = fixture(name)
+        troops = [c for c in find_cards(screen, _bar_860()) if c.kind == "troop"]
+        assert [[n for n, p in pictures.items() if card_is(screen, c, p)] for c in troops] == [[n] for n in names]
+
+
+def test_with_both_kinds_of_pictures_each_army_is_told_apart():
+    import glob
+    from farmbot.armybar import card_is, find_cards
+    air = [cv2.imread(p) for p in glob.glob("templates/cards/air/*.png")]
+    ground = [cv2.imread(p) for p in glob.glob("templates/cards/ground/*.png")]
+    for name, kind in (("air_army_bar.png", "air"), ("ground_army_bar_1.png", "ground"),
+                       ("ground_army_bar_2.png", "ground"), ("bar_scroll_0.webp", "ground"),
+                       ("mumu_bar_counts.png", "ground")):
+        screen = fixture(name)
+        troops = [c for c in find_cards(screen, _bar_860()) if c.kind == "troop"]
+        assert plan.army_kind(screen, troops, air, ground, card_is) == kind, name
+
+
+def test_an_air_army_is_air_and_a_farming_army_with_a_few_fliers_is_not():
+    import glob
+    from farmbot.armybar import card_is, find_cards
+    air = [cv2.imread(p) for p in glob.glob("templates/cards/air/*.png")]
+    for name, kind in (("air_army_bar.png", "air"), ("bar_scroll_0.webp", None), ("mumu_bar_counts.png", None),
+                       ("bar_barch_bob.webp", None)):
+        screen = fixture(name)
+        troops = [c for c in find_cards(screen, _bar_860()) if c.kind == "troop"]
+        assert plan.army_kind(screen, troops, air, [], card_is) == kind, name
 
 
 def test_the_electro_dragon_card_is_known_on_another_base():

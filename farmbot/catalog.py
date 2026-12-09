@@ -51,6 +51,7 @@ WAR = "Clan war attacks"
 APPRENTICE = "Putting the Builder's Apprentice to work"
 LAB_ASSISTANT = "Putting the Lab Assistant to work"
 TREASURY = "Collecting the Clan Castle treasury"
+ARMY_SHARING = "Sharing and building armies"
 
 
 def _ordinary_obstacle_pictures(kind: str, label: str, plural: str) -> tuple[Picture, Picture]:
@@ -224,6 +225,10 @@ PICTURES: list[Picture] = [
             "in JSON format\".", "Reading the village data"),
     Picture(T.EXPORT_COPY, "Copy (Data Export)", "The same row: the word \"Copy\" on its green button.",
             "Reading the village data"),
+    Picture(T.SWITCH_ACCOUNT, "Switch account", "The Settings tab: the blue button with two round arrows, "
+            "beside Supercell ID's \"Open\".", "Switching accounts when full"),
+    Picture(T.SWITCH_CLOSE, "Close (Switch ID)", "The list of accounts that button opens: the white X at its "
+            "top left.", "Switching accounts when full"),
     Picture(T.BB_BATTLE_STARTS, "Battle starts in", "Builder battle, top: \"Battle starts in:\".", "Builder base"),
     Picture(T.BB_BATTLE_ENDS, "Battle ends in", "Builder battle, top: \"Battle ends in:\".", "Builder base"),
     Picture(T.BB_RETURN_HOME, "Return Home (builder)", "Builder battle result: the words \"Return Home\".",
@@ -346,6 +351,13 @@ PICTURES: list[Picture] = [
             "castle with the \"+\" bubble on the green button.", "Emptying the Clan Castle"),
     Picture(T.REMOVE_TROOPS, "Remove troops?", "After tapping that bin: the title \"Remove troops?\".",
             "Emptying the Clan Castle"),
+    Picture(T.ARMY_CARDS, "Army cards", "Edit Army window: a unit's card in the troop, spell or siege picker "
+            "(tap a row's empty part), or a hero's card at the top of its Select Hero window (tap the hero): "
+            "the middle of the card's picture, without the count, level, housing space or \"i\". Save it under "
+            "the unit's name, e.g. barch_squad or totem_spell.", ARMY_SHARING, folder=True),
+    Picture(T.ARMY_BIN, "Army row bin", "Edit Army window, with troops, spells or siege machines in the army: the "
+            "bin at the right end of that row's \"n/m\" line (not the Clan Castle's, under them).", ARMY_SHARING,
+            folder=True),
     Picture(T.CAPITAL_BADGE, "Raid badge", "Home village, over the capital airship: the sword on the red badge "
             "(raids left; a gold sword for the bonus raid).", CAPITAL, folder=True),
     Picture(T.CAPITAL_COLLAPSE, "Fold event buttons", "Home village, bottom: the \"<\" at the end of the event "

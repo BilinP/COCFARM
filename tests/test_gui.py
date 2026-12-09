@@ -393,6 +393,39 @@ def test_a_problem_shows_plain_words_and_a_fix(app, tmp_path):
         assert window.big_headline.text() == "Can't connect to BlueStacks"
         assert window.big_primary.text() == "Try again" and window.big_secondary.text() == "Show the log"
         assert "127.0.0.1" not in window.big_headline.text() + window.big_detail.text()  # details kept apart
+        assert not window.big_primary.isHidden() and not window.big_secondary.isHidden()  # the fix, on the Dashboard
+    finally:
+        window.close()
+
+
+def test_the_dashboard_leaves_start_to_the_title_bar_and_lists_the_plan(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        assert window.status_now.state == "ready" and window.big_primary.text() == "Start"
+        assert window.big_primary.isHidden() and window.big_secondary.isHidden()  # Start is in the title bar
+        assert window.big_state.isHidden()  # (the state's word too)
+        left, right = window.big_detail.text().splitlines(), window.big_detail2.text().splitlines()
+        assert left[0] == "Plays the home village." and right  # the plan fills two columns
+        assert len(left) - len(right) in (0, 1)
+        assert window.big_hint.text() == "Press Start (F5)." and "Press Start" not in "".join(left + right)
+    finally:
+        window.close()
+
+
+def test_the_builder_dashboard_shows_loot_from_the_first_battle(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+    from farmbot.tasks.search import Loot
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        assert not window.bb_empty.isHidden() and window.bb_loot.isHidden() and window.bb_last.isHidden()
+        window._bb_show({"stages": 2, "seconds": 125, "gained": Loot(120_000, 95_000, 0), "walls": 1})
+        assert window.bb_empty.isHidden() and not window.bb_loot.isHidden() and not window.bb_last.isHidden()
+        assert window.bb_value["gold"].text() == "120k" and window.bb_value["elixir"].text() == "95k"
+        assert window.bb_value["battles"].text() == "1" and window.bb_value["walls"].text() == "1"
+        assert window.bb_value["last"].text().startswith("Both bases")
     finally:
         window.close()
 
@@ -509,8 +542,8 @@ MAPPING = {
     "Home village/attacking": ["attack.sides", "attack.placement", "attack.waves", "attack.troop_speed", "attack.wave_speed",
                                "attack.speed_up", "attack.league_bonus", "attack.league_bonus_damage", "attack.star_bonus",
                                "attack.end_when_no_loot", "attack.no_loot_seconds",
-                               "attack.end_at_loot_share", "redline.enabled", "zone.enabled"],
-    "Home village/army": ["attack.spell_placement", "attack.spells", "attack.unit_roles", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead", "attack.spell_spot", "attack.use_siege",
+                               "attack.end_at_loot_share", "attack.end_at_damage", "attack.end_at_stars", "redline.enabled", "zone.enabled"],
+    "Home village/army": ["attack.recipe", "attack.spell_placement", "attack.spells", "attack.unit_roles", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead", "attack.spell_spot", "attack.use_siege",
                           "attack.super_troops", "attack.hero_abilities", "attack.hero_ability_delay",
                           "attack.ability_health", "attack.ability_max_wait", "attack.hero_walk",
                           "attack.walk_time", "attack.walk_invisibility_health", "attack.walk_fox",
@@ -542,7 +575,8 @@ MAPPING = {
     "Builder base/attacking": ["builder.corner", "builder.use_hero", "builder.troop_delay", "builder.troop_speed", "builder.first_hero",
                                "builder.switch_hero", "builder.switch_below", "builder.hero_ability",
                                "builder.hero_ability_after", "builder.troop_abilities", "builder.ability_delay",
-                               "builder.speed_up", "builder.return_home_after", "builder.second_base", "builder.stage_delay", "builder.ability_batch"],
+                               "builder.speed_up", "builder.second_base", "builder.stage_delay", "builder.ability_batch",
+                               "builder.end_at_damage", "builder.end_at_stars"],
     "Builder base/village": ["builder.collect_resources", "builder.collect_minutes", "builder.collect_cart", "builder.cart_every_min",
                              "builder.cart_every_max", "storage.builder_gold", "storage.builder_elixir",
                              "storage.builder_read"],
@@ -552,9 +586,9 @@ MAPPING = {
     "When to play": ["schedule.enabled", "schedule.active_hours", "schedule.breaks", "schedule.break_by",
                      "schedule.break_every_min", "schedule.break_every_max", "schedule.break_play_min",
                      "schedule.break_play_max", "schedule.break_minutes_min", "schedule.break_minutes_max",
-                     "schedule.day_off_every", "bot.stop_when_full", "bot.stop_at_gold", "bot.stop_at_elixir",
+                     "schedule.day_off_every", "bot.stop_when_full", "bot.keep_on_when_full", "bot.stop_at_gold", "bot.stop_at_elixir",
                      "bot.stop_at_dark", "schedule.daily_attacks_min",
-                     "schedule.daily_attacks_max"],
+                     "schedule.daily_attacks_max", "builder.return_home_after"],
     "Like a person/person": ["human.enabled"],
     "Like a person/touch": ["human.tap_spread", "human.tap_hold", "human.waits", "human.swipes",
                                 "human.curved_swipes", "human.fatigue"],
@@ -875,8 +909,8 @@ def test_the_farms_page_stars_copies_renames_and_deletes_profiles(tmp_path, monk
     copied = load_config(profiles.path("Alt"))
     assert copied.builder.collect_every == 3 and copied.storage.gold == 8_000_000
 
-    assert window.farms_page.rows[1].title.text() == "Farm 1"  # each farm keeps to its account:
-    assert window.farms_page.rows[1].parent() is panel.groups["Rex"].body  # listed under it
+    assert window.farms_page.rows[1].title.text() == "Farm 1"  # each farm with its account:
+    assert panel.groups[1].accounts == ["Rex"] and panel.groups[panel.OTHER].accounts == ["Alt"]  # listed under it
     window._use_profile("Alt")
     assert window.config.profiles.active == "Alt" and window.config.builder.collect_every == 3
 
@@ -920,7 +954,7 @@ def test_farms_switch_on_and_off_and_a_closed_farm_window_switches_off(app, tmp_
     window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
     window.scan_emulators(background=False)  # in the app, on a worker thread
     page = window.farms_page
-    window.profile_nav.click()  # the account at the bottom left opens the Farms page
+    window.show_page("Farms")  # (the account at the bottom left lists the accounts, and Farms)
     assert window.stackedWidget.currentWidget() is page
     assert list(page.rows) == [1] and [c.key for c in page._choices] == ["1"]  # instance 0 is farm 1's
     assert [spare.title.text() for spare in page.spares] == ["LDPlayer-1 (instance 2)"]  # listed: not a farm yet
@@ -1265,10 +1299,11 @@ def test_file_only_log_lines_stay_out_of_the_window():
     assert len(shown) == 1 and shown[0].endswith("Searching")
 
 
-def test_farms_are_listed_by_account(app, tmp_path, monkeypatch):
-    """A group per account with the farms that play it; farms with no known
-    account and the instances that aren't farms under Not assigned. A copy
-    of a farm's instance starts under that farm's account."""
+def test_farms_are_listed_with_their_accounts(app, tmp_path, monkeypatch):
+    """A group per farm with the accounts it plays under it (switching: its
+    Switch ID list's too); accounts no farm plays under Other accounts; the
+    instances that aren't farms last. A copy of a farm's instance plays that
+    farm's account."""
     from farmbot import accounts, gui, instances
     from farmbot.config import Config, load_config, save_config
 
@@ -1288,30 +1323,59 @@ def test_farms_are_listed_by_account(app, tmp_path, monkeypatch):
     window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
     window.scan_emulators(background=False)
     page, panel = window.farms_page, window.farms_page.accounts
-    # The played ones first; the instances that aren't farms in a section of their own, last.
-    assert list(panel.groups) == ["Bob", "Alt", panel.SPARE]
-    assert page.rows[1].parent() is panel.groups["Bob"].body
+    assert list(panel.groups) == [1, panel.OTHER, panel.SPARE]
+    assert page.rows[1].parent() is panel.groups[1]
+    assert panel.groups[1].accounts == ["Bob"] and panel.groups[panel.OTHER].accounts == ["Alt"]
     assert page.spares and all(spare.parent() is panel.groups[panel.SPARE].body for spare in page.spares)
 
-    page.spares[0].switch.setChecked(True)  # a farm now, its account not known yet: Not assigned
-    assert list(page.rows) == [1, 2] and page.rows[2].parent() is panel.groups[panel.UNASSIGNED].body
-    assert list(panel.groups) == ["Bob", "Alt", panel.UNASSIGNED, panel.SPARE]
+    page.spares[0].switch.setChecked(True)  # a farm now, its account not known yet
+    assert list(page.rows) == [1, 2] and list(panel.groups) == [1, 2, panel.OTHER, panel.SPARE]
+    assert panel.groups[2].accounts == []
 
     window.edit_farm(2, lambda c: setattr(c.profiles, "active", "Alt"))  # it saw Alt's name in the game
     page.refresh()
-    assert page.rows[2].parent() is panel.groups["Alt"].body
+    assert panel.groups[2].accounts == ["Alt"] and panel.OTHER not in panel.groups
 
-    fold = panel.groups["Alt"].findChild(gui.TransparentToolButton, "fold")
-    fold.click()  # folded away, and still folded after the list is made again
-    assert panel.groups["Alt"].body.isHidden()
-    page.rebuild()
-    assert panel.groups["Alt"].body.isHidden() and not panel.groups["Bob"].body.isHidden()
+    assert panel.groups[1].accounts == ["Bob"]
+    window._switch_list_seen(["Bob", "alt", "Kit"], whole=True)  # the bot read farm 1's Switch ID list
+    assert window.config.profiles.switch_list == ["Bob", "alt", "Kit"]
+    assert load_config(tmp_path / "farmbot.toml").profiles.switch_list == ["Bob", "alt", "Kit"]  # (the farm's file)
+    page.refresh()
+    assert panel.groups[1].accounts == ["Bob", "Alt", "Kit"]  # Kit: not played yet, no profile
+    words = lambda: [w.text() for w in panel.groups[1].findChildren(gui.QLabel)]  # noqa: E731
+    assert any(w.startswith("Can switch between 3 accounts (") for w in words())  # (the main switch is off)
+    page.switching.setChecked(True)  # the main switch: every farm's
+    assert instances.switching() and any(w == "Can switch between 3 accounts" for w in words())
+    window._switch_list_seen(["Kit", "Zed"])  # further down the list: the others kept after
+    assert window.config.profiles.switch_list == ["Kit", "Zed", "Bob", "alt"]
+    window._switch_list_seen(["Bob", "Kit"], whole=True, full={"Bob"})  # the whole list read: it's the one kept
+    assert window.config.profiles.switch_list == ["Bob", "Kit"]
+    page.refresh()
+    assert "Full" in words() and "Last played" in words() and "Playing now" not in words()  # (farm 1 isn't running)
+    monkeypatch.setattr(window, "_running", lambda: True)
+    page.refresh()
+    assert "Playing now" in words()
+    monkeypatch.setattr(window, "_running", lambda: False)
+    window._switch_list_seen(["Bob"], whole=True)
+    page.refresh()
+    assert panel.groups[1].accounts == ["Bob"] and "One account on this emulator: it can't switch" in words()
+    again = [b for b in panel.groups[1].findChildren(gui.TransparentPushButton) if b.text() == "Read again"]
+    again[0].click()  # (an account added to the game since)
+    assert window.config.profiles.switch_list == [] and not window.reread_switch_list.is_set()  # (not running)
+    page.refresh()
+    assert "Its accounts are read the next time it starts" in words()
+    assert not [b for b in panel.groups[1].findChildren(gui.TransparentPushButton) if b.text() == "Read again"]
+    window._switch_list_seen(["Bob"], whole=True)
+    monkeypatch.setattr(window, "_running", lambda: True)
+    window.read_switch_list_again(1)
+    assert window.reread_switch_list.is_set()  # its bot reads the list at its next Home
+    monkeypatch.setattr(window, "_running", lambda: False)
 
     made = load_config(tmp_path / "farmbot.toml").device
     made.ldplayer_index = 2
     window._created(instances.Emulator("ldplayer", "LDPlayer 9", ""), made, account="Bob")  # a copy of farm 1's
     assert load_config(tmp_path / "instances" / "3" / "farmbot.toml").profiles.active == "Bob"
-    assert page.rows[3].parent() is panel.groups["Bob"].body
+    assert panel.groups[3].accounts == ["Bob"]
 
 
 def test_settings_sharing_a_row_each_keep_their_own_value(app, tmp_path):
@@ -2247,16 +2311,17 @@ def test_the_farms_page_marks_the_open_farm_and_its_account(app, tmp_path, monke
     window.scan_emulators(background=False)
     page, panel = window.farms_page, window.farms_page.accounts
 
-    def marks(account):
-        return [w for w in panel.groups[account].findChildren(gui.QLabel, "emulator_open") if not w.isHidden()]
+    def marks(group):
+        return [w for w in panel.groups[group].findChildren(gui.QLabel, "emulator_open") if not w.isHidden()]
 
-    assert marks("Bob") == [] and page.rows[1].open_label.isHidden()
+    assert panel.groups[1].accounts == ["Bob"]
+    assert marks(1) == [] and page.rows[1].open_label.isHidden()
     window._looked_for_open([Choice("0", "LDPlayer", "ldplayer", "LDPlayer 9", 5555)])  # its window opened
     assert window.open_farms == {1}
     assert not page.rows[1].open_label.isHidden()
-    assert len(marks("Bob")) == 2 and marks("Alt") == []  # the account's header and its farm's row
+    assert len(marks(1)) == 1 and marks(panel.OTHER) == []  # the farm's row (its accounts are under it)
     window._looked_for_open([])  # closed again
-    assert window.open_farms == set() and marks("Bob") == []
+    assert window.open_farms == set() and marks(1) == []
     window._looked_for_open(None)  # a look that failed: what was known stays
     assert window.open_farms == set()
 
@@ -2495,5 +2560,547 @@ def test_settings_changed_in_words_are_previewed_then_applied(app, tmp_path):
         assert "no effect" not in window.ai_proposal.text() and "Off → On" in window.ai_proposal.text()
         window._show_ai_proposal(None, "Ollama isn't answering")
         assert "Ollama isn't answering" in window.ai_proposal.text()
+    finally:
+        window.close()
+
+
+def test_a_share_code_copied_from_the_window_loads_back_into_it(app, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QApplication
+
+    from farmbot import gui
+    from farmbot.config import Config, load_config, save_config
+
+    mine = Config()
+    mine.attack.waves, mine.search.min_gold = 3, 444_000
+    lines = dict(mine.attack.deploy_lines, nw=[1, 2, 3, 4])
+    mine.attack.deploy_lines = lines  # (not on the window: kept in the file)
+    mine.device.serial = "127.0.0.1:5555"
+    save_config(mine, tmp_path / "farmbot.toml")
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    window.share_part.setCurrentIndex(1)  # all settings
+    window._copy_share_code()
+    code = QApplication.clipboard().text()
+    assert code.startswith("COCFARM1:") and "5555" not in code
+
+    window._set_value("attack.waves", 1)
+    window._set_value("search.min_gold", 9)
+    window.config.attack.deploy_lines = Config().attack.deploy_lines
+    window._set_value("device.serial", "127.0.0.1:16384")
+    window._autosave()
+    monkeypatch.setattr(gui.MessageBox, "exec", lambda self: True)  # "load it?" yes
+    window._paste_share_code()
+    window._autosave()
+    saved = load_config(tmp_path / "farmbot.toml")
+    for cfg in (window.config, saved):
+        assert (cfg.attack.waves, cfg.search.min_gold) == (3, 444_000)
+        assert cfg.attack.deploy_lines == lines
+        assert cfg.device.serial == "127.0.0.1:16384"  # this PC's own stays
+
+    QApplication.clipboard().setText("COCFARM1:not a code")
+    window._paste_share_code()  # (said it can't: nothing changes)
+    window._autosave()
+    assert (window.config.attack.waves, window.config.search.min_gold) == (3, 444_000)
+
+
+
+def test_settings_that_mean_nothing_now_are_hidden_not_greyed(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("Home village", "attacking")
+        cards = window.cards
+        window.bindings["attack.league_bonus"].set(True)
+        window._changed(save=False)
+        assert cards["attack.end_at_damage"].isHidden() and cards["attack.end_at_stars"].isHidden()
+        assert not cards["attack.league_bonus_damage"].isHidden()  # (its own damage instead)
+        window.bindings["attack.league_bonus"].set(False)
+        window._changed(save=False)
+        assert not cards["attack.end_at_damage"].isHidden() and cards["attack.league_bonus_damage"].isHidden()
+        window.show_page("Home village", "army")
+        window.bindings["attack.spells"].set("bat")
+        window._changed(save=False)
+        assert cards["attack.quakes_per_spot"].isHidden() and cards["attack.push_lead"].isHidden()
+        window.bindings["attack.spells"].set("auto")
+        window._changed(save=False)
+        assert not cards["attack.quakes_per_spot"].isHidden()
+        window.show_page("When to play")
+        window.bindings["schedule.break_by"].set("minutes")
+        window._changed(save=False)
+        assert cards["schedule.break_every_min"].isHidden() and not cards["schedule.break_play_min"].isHidden()
+    finally:
+        window.close()
+
+
+def test_resting_between_upgrades_is_one_choice(app, tmp_path, monkeypatch):
+    from farmbot import wakeup
+    from farmbot.gui import FarmbotWindow
+
+    monkeypatch.setattr(wakeup, "cancel", lambda *a, **k: False)
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("Home village", "upgrades")
+        pause, wake = window.bindings["upgrade.pause_when_idle"], window.bindings["upgrade.wake_up"]
+        assert not pause.get() and not wake.get()  # Keep farming
+        pause.set(True)
+        assert pause.get() and not wake.get()
+        wake.set(True)  # one or the other, never both
+        assert wake.get() and not pause.get()
+        pause.set(False)  # (not the one picked: nothing changes)
+        assert wake.get()
+        wake.set(False)
+        assert not pause.get() and not wake.get()
+        assert window.cards["upgrade.wake_up"] is window.cards["upgrade.pause_when_idle"]
+    finally:
+        window.close()
+
+
+def test_discord_is_under_help_not_in_the_side_bar(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        assert "discord" not in window.navigationInterface.panel.items
+        window.show_page("Advanced", "report")
+        help_tab = window.pages["Advanced"].tab_pages["report"]
+        assert any(c.titleLabel.text() == "COCFARM on Discord" for c in help_tab.findChildren(type(window.cards["bot.theme"])))
+        assert help_tab.isAncestorOf(window.see_button)  # the vision check, with the other troubleshooting
+    finally:
+        window.close()
+
+
+def test_discord_sits_beside_the_title(app, tmp_path, monkeypatch):
+    import webbrowser
+
+    from farmbot.gui import DISCORD_URL, FarmbotWindow
+
+    opened = []
+    monkeypatch.setattr(webbrowser, "open", opened.append)
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        layout = window.titleBar.hBoxLayout
+        assert layout.indexOf(window.discord_button) == layout.indexOf(window.titleBar.titleLabel) + 1
+        window.discord_button.click()
+        assert opened == [DISCORD_URL]
+    finally:
+        window.close()
+
+
+def _log_links() -> list[tuple[str, str]]:
+    """Every (title, target) given to diag.links in the bot's code, and the
+    end-of-battle reasons' (built when the battle ends)."""
+    import ast
+    from pathlib import Path
+
+    from farmbot.config import Config
+    from farmbot.tasks.attack import end_reason
+
+    found = []
+    for path in Path(__file__).parent.parent.joinpath("farmbot").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and getattr(node.func, "attr", None) == "links":
+                for pair in node.args:
+                    if isinstance(pair, ast.Tuple) and isinstance(pair.elts[0], ast.Constant):
+                        target = pair.elts[1]
+                        if isinstance(target, ast.Call):  # diag.page("Advanced", "pictures")
+                            target = ast.Constant("page:" + "/".join(a.value for a in target.args))
+                        found.append((pair.elts[0].value, target.value))
+    acfg = Config().attack
+    for kw in ({"bonus": True, "damage": 70}, {"at_end_damage": True, "damage": 50}, {"at_stars": True, "stars": 2},
+               {"full": True}, {"enough": True}, {"stalled": True}):
+        found += end_reason(acfg, **kw)[1]
+    assert len(found) > 15
+    return found
+
+
+def test_a_setting_named_in_the_log_is_a_link_that_opens_it(app, tmp_path):
+    """slaying_beyond, 5 Dec: battles ended a few seconds in, and the log
+    didn't say which setting did it. Now its title is a link to it."""
+    import logging
+
+    from farmbot.config import Config
+    from farmbot.gui import FarmbotWindow, _folded_in, linked_log_line
+    from farmbot.tasks.attack import end_reason
+
+    why, links = end_reason(Config().attack, stalled=True, no_loot=15)
+    html = linked_log_line("10:00:00  Ending battle: " + why, links)
+    assert html.count('href="setting:') == 2 and 'href="setting:attack.no_loot_seconds">' not in html
+    assert '<a href="setting:attack.no_loot_seconds" style=' in html and ">No loot for</a>" in html
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window._append_log(logging.INFO, "10:00:00  Ending battle: " + why, links)
+        doc = window.log_view.document().toHtml()
+        assert "setting:attack.end_when_no_loot" in doc and "setting:attack.no_loot_seconds" in doc
+        window.go_to_setting("attack.no_loot_seconds")
+        card = window.cards["attack.no_loot_seconds"]
+        page, tab = window._place_of(card)
+        assert window.current_page() == page and _folded_in(card) is None
+        window.build_all_pages()
+        for title, target in _log_links():  # each link opens what the window has, under the title it's linked by
+            if target.startswith("page:"):
+                name, _, tab = target[len("page:"):].partition("/")
+                assert name in window.pages and (not tab or tab in window.pages[name].tab_pages), target
+                window.go_to_setting(target)
+                assert window.current_page() == name, target
+                continue
+            assert target in window.cards, target
+            assert title in window.cards[target].titleLabel.text(), (title, target)
+    finally:
+        window.close()
+
+
+def test_any_account_can_be_picked_to_change_its_settings(app, tmp_path, monkeypatch):
+    from farmbot import accounts, gui
+    from farmbot.config import Config, load_config
+
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        for name, attacks in (("Ava", 5), ("Max", 9)):
+            cfg = Config()
+            cfg.bot.max_attacks = attacks
+            window.profiles.create(name, cfg)
+        shown = {}
+        monkeypatch.setattr(gui.RoundMenu, "exec", lambda menu, *a, **k: shown.update(
+            {a.text(): a.isEnabled() for a in menu.menuActions()}))
+        window._profile_menu()
+        assert shown == {"Ava": True, "Max": True, "Farms and accounts": True}
+        window._pick_profile("Max")
+        assert window.config.profiles.active == "Max" and window.config.bot.max_attacks == 9
+        assert load_config(tmp_path / "farmbot.toml").profiles.active == "Max"  # (kept)
+        assert accounts.load_active(tmp_path / "farmbot.toml").bot.max_attacks == 9
+        window._profile_menu()
+        assert shown["Max"] is False and shown["Ava"] is True  # (the one shown now)
+        monkeypatch.setattr(window, "_running", lambda: True)  # a farm playing: the game's account rules
+        window._profile_menu()
+        assert shown["Ava"] is False and "Stop the farm to change another account's settings" in shown
+        window._pick_profile("Ava")
+        assert window.config.profiles.active == "Max"
+    finally:
+        window._closing = True
+        window.close()
+
+
+def _export(path, ids):
+    import json
+
+    path.write_text(json.dumps({"read_on": "2026-12-07", "export": {
+        "units": [{"data": i, "lvl": 1} for i in ids], "spells": [], "siege_machines": [], "heroes": []}}),
+        encoding="utf-8")
+
+
+def test_loading_a_code_lists_what_the_account_lacks(app, tmp_path, monkeypatch):
+    from datetime import date
+
+    from PySide6.QtWidgets import QApplication
+
+    from farmbot import armydata, gui, sharing
+    from farmbot.config import Config
+
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    _export(window.village_file(None), [4000000, 4000001])
+    armydata.save(window.army_file(None), space={"troop": 300, "spell": 11, "siege": 3}, today=date(2026, 12, 7))
+    asked = []
+
+    class Asked:
+        def __init__(self, title, text, parent):
+            asked.append(text)
+
+        def exec(self):
+            return False  # Cancel
+
+    monkeypatch.setattr(gui, "Confirm", Asked)
+    theirs = Config()
+    theirs.attack.army = [{"id": 4000059, "count": 2}, {"id": 4000000, "count": 10}]
+    QApplication.clipboard().setText(sharing.make_code(theirs, "attack"))
+    window._paste_share_code()
+    assert "\n\nThis account can't take the whole army:\n  • No Electro Dragon (troop)\nContinue anyway?" in asked[0]
+    assert window.config.attack.army == []  # cancelled: nothing loaded
+
+    theirs.attack.army = [{"id": 4000000, "count": 10}]  # one it can take: nothing added
+    QApplication.clipboard().setText(sharing.make_code(theirs, "attack"))
+    window._paste_share_code()
+    assert "army" not in asked[1]
+    monkeypatch.setattr(gui, "Confirm", type("Yes", (Asked,), {"exec": lambda self: True}))
+    window._paste_share_code()
+    assert window.config.attack.army == [{"id": 4000000, "count": 10}]
+    assert "10 Barbarian" in window.army_card.contentLabel.text()
+
+
+def test_the_read_army_fills_the_setting(app, tmp_path):
+    import os
+    from datetime import date
+
+    from farmbot import armydata, gui
+    from farmbot.army import describe
+    from farmbot.config import load_config
+
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    assert window.army_card.contentLabel.text().startswith("None: the army is left as it is")
+    path = window.army_file(None)
+    read = [{"id": 4000000, "count": 20}, {"id": 4000001, "count": 5}]
+    armydata.save(path, army=read, space={"troop": 300}, today=date(2026, 12, 7))
+    window._tick()
+    assert window.config.attack.army == read
+    assert describe(read) in window.army_card.contentLabel.text()
+
+    window._clear_army()
+    window._tick()
+    assert window.config.attack.army == []  # Clear holds: the file's army is old news
+    armydata.save(path, space={"troop": 310}, today=date(2026, 12, 7))  # (a build kept the space)
+    later = path.stat().st_mtime_ns + 10_000_000
+    os.utime(path, ns=(later, later))
+    window._tick()
+    assert window.config.attack.army == []
+    window._autosave()
+    assert load_config(tmp_path / "farmbot.toml").attack.army == []
+
+
+def test_read_my_army_never_starts_anything(app, tmp_path, monkeypatch):
+    from farmbot import gui, screens
+    from farmbot.tasks import army as army_read, clan
+
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    said = []
+    monkeypatch.setattr(gui, "notice", lambda icon, title, text, **k: said.append(text))
+    monkeypatch.setattr(window, "_spawn", lambda target, *a: target(*a))
+    monkeypatch.setattr(window, "_army_device", lambda: None)  # not open, or not answering
+    window._read_my_army()
+    window._poll()
+    assert said[-1] == "Start the game on this account first"
+
+    game, done = object(), []
+    monkeypatch.setattr(window, "_army_game", lambda: game)
+    monkeypatch.setattr(screens, "identify", lambda g, refresh=True: screens.Screen.UNKNOWN)
+    monkeypatch.setattr(clan, "_open_army", lambda g: pytest.fail("tapped off the village"))
+    window._read_my_army()
+    window._poll()
+    assert said[-1] == "Start the game on this account first"
+
+    read = [{"id": 4000001, "count": 7}]
+    monkeypatch.setattr(screens, "identify", lambda g, refresh=True: screens.Screen.HOME)
+    monkeypatch.setattr(clan, "_open_army", lambda g: done.append("open") or object())
+    monkeypatch.setattr(clan, "_close_army", lambda g: done.append("close"))
+    monkeypatch.setattr(army_read, "read_army", lambda g: (read, {"troop": 300}))
+    window._read_my_army()
+    window._poll()
+    assert done == ["open", "close"] and window.config.attack.army == read
+    assert said[-1] == "Read: share codes carry it now" and window.read_army_button.isEnabled()
+
+    monkeypatch.setattr(window, "_running", lambda: True)  # a farm playing: its bot reads it
+    window._read_my_army()
+    assert window.read_army == {""} and said[-1] == "The bot reads it on its next visit home"
+
+
+def test_read_my_army_only_connects_to_an_emulator_already_open(app, tmp_path, monkeypatch):
+    from farmbot import bluestacks, device, gui, ldplayer, mumu, open_now, platform
+    from farmbot.bot import _army_file
+    from farmbot.device import DeviceError
+    from farmbot.instances import Choice
+
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    for profile in (None, "Ava"):
+        assert window.army_file(profile) == _army_file(window.village_file(profile))
+    window.config.device.mode, window.config.device.bluestacks_instance = "bluestacks", ""
+    window.config.device.launch_emulator = True
+    for module, name in ((platform, "open_device"), (bluestacks, "open_device"), (bluestacks, "open_device_retrying"),
+                         (bluestacks, "launch"), (bluestacks, "stop_player"), (bluestacks, "apply_settings"),
+                         (bluestacks, "turn_on_adb"), (ldplayer, "open_device"), (mumu, "open_device")):
+        monkeypatch.setattr(module, name, lambda *a, n=name, **k: pytest.fail(f"{n}: the setup or start path"))
+    monkeypatch.setattr(bluestacks, "find_install", lambda: None)
+    monkeypatch.setattr(open_now, "open_choices", lambda: [])
+    assert window._army_game() is None  # not open: nothing else is done
+
+    made, answers = [], [True]
+
+    class Adb:
+        def __init__(self, serial, adb_path="adb", **k):
+            made.append((serial, adb_path))
+
+        def connect(self, afresh=False):
+            if not answers[-1]:
+                raise DeviceError("no answer")
+
+        def shell(self, *args):
+            return "ok"
+
+        def screenshot(self):
+            return np.zeros((672, 860, 3), np.uint8)
+
+    monkeypatch.setattr(device, "AdbDevice", Adb)
+    monkeypatch.setattr(open_now, "open_choices", lambda: [Choice("Nougat64", "BlueStacks", "bluestacks", "", 5555)])
+    game = window._army_game()
+    assert game is not None and [serial for serial, _ in made] == ["127.0.0.1:5555"]
+    assert game.package == window.config.device.package
+    answers.append(False)  # open, but its ADB doesn't answer
+    assert window._army_game() is None
+
+
+def test_read_my_army_checks_the_account_by_its_name_picture(app, tmp_path, monkeypatch):
+    from farmbot import accounts, gui, screens
+    from farmbot.tasks import army as army_read, clan
+
+    monkeypatch.setattr(screens, "identify", lambda g, refresh=True: screens.Screen.HOME)
+    done = []
+    monkeypatch.setattr(clan, "_open_army", lambda g: done.append("open") or object())
+    monkeypatch.setattr(clan, "_close_army", lambda g: done.append("close"))
+    monkeypatch.setattr(army_read, "read_army", lambda g: ([{"id": 4000001, "count": 7}], {"troop": 300}))
+    game = type("Game", (), {"screen": np.zeros((672, 860, 3), np.uint8)})()
+    ava, kit = np.full((10, 40), 255, np.uint8), np.zeros((10, 40), np.uint8)
+    monkeypatch.setattr(accounts, "name_mask", lambda screen: kit)  # the game is on Kit's account
+    monkeypatch.setattr(accounts, "likeness", lambda a, b: 1.0 if a is b else 0.1)
+    path = tmp_path / "Ava.army.json"
+    said = gui.FarmbotWindow._read_army_in(game, path, "Ava", ava)
+    assert said == "The game is on another account: switch it to Ava first" and done == [] and not path.exists()
+    monkeypatch.setattr(accounts, "name_mask", lambda screen: ava)
+    assert gui.FarmbotWindow._read_army_in(game, path, "Ava", ava) is None and done == ["open", "close"]
+
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))  # a profile with no name picture: read, and said
+    window.config.profiles.active = "Ava"
+    shown = []
+    monkeypatch.setattr(gui, "notice", lambda icon, title, text, **k: shown.append(text))
+    monkeypatch.setattr(window, "_spawn", lambda target, *a: target(*a))
+    monkeypatch.setattr(window.profiles, "mask", lambda name: None)
+    monkeypatch.setattr(window, "_army_game", lambda: game)
+    window._read_my_army()
+    window._poll()
+    assert "Read and kept for profile Ava" in shown[-1]
+    assert window.config.attack.army == [{"id": 4000001, "count": 7}]
+
+
+def test_a_running_farm_reads_the_army_for_the_profile_that_asked(app, tmp_path, monkeypatch):
+    from farmbot import gui
+
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    monkeypatch.setattr(gui, "notice", lambda *a, **k: None)
+    monkeypatch.setattr(window, "_running", lambda: True)
+    window.config.profiles.active = "Max"
+    window._read_my_army()
+    window.config.profiles.active = "Kit"
+    window._read_my_army()
+    assert window.read_army == {"Max", "Kit"}  # (each read at its own account's visit home)
+
+
+def test_the_army_warning_lines_are_translated(app):
+    from farmbot import gui, i18n
+
+    before = i18n.current()
+    try:
+        i18n.use("de")
+        assert gui._army_problem("No Electro Dragon (troop)") == "Kein Electro Dragon (Truppe)"
+        assert gui._army_problem("The army needs 340 troop space; this account's camps hold 300") == (
+            "Die Armee braucht 340 Truppenplatz; die Lager dieses Kontos fassen 300")
+        assert gui._army_problem("Something new") == "Something new"
+    finally:
+        i18n.use(before)
+
+
+def test_start_waits_while_the_army_is_read(app, tmp_path, monkeypatch):
+    from farmbot import gui
+
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    said = []
+    monkeypatch.setattr(gui, "notice", lambda icon, title, text, **k: said.append(text))
+    monkeypatch.setattr(window, "_spawn", lambda target, *a: None)  # the read still going
+    window._read_my_army()
+    window.start()
+    assert window.thread is None and not window._running()  # the farm didn't start
+    assert said[-1] == "Your army is being read from the game: press Start again once it's done."
+    window._army_read(window.army_file(None), "", True, "Start the game on this account first")
+    assert not window._army_reading and window.read_army_button.isEnabled()
+
+
+def test_why_a_read_of_the_army_failed_goes_in_the_log(app, tmp_path, monkeypatch, caplog):
+    """The window's notice is gone in seconds: the log keeps why."""
+    import logging
+
+    from farmbot import gui
+
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    monkeypatch.setattr(gui, "notice", lambda *a, **k: None)
+    with caplog.at_level(logging.WARNING, logger="farmbot.gui"):
+        window._army_read(window.army_file(None), "Ava", True, "Couldn't read the army: the troop row reads 296 "
+                          "used, its label says 246")
+    assert "Read my army (profile Ava): Couldn't read the army: the troop row reads 296 used" in caplog.text
+
+
+def test_a_setup_keeps_its_army(app, tmp_path):
+    from farmbot import gui, setups
+
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    window.config.attack.army = [{"id": 4000000, "count": 20}]
+    setups.save(window._setups_file(), "Kit", window.config.attack)
+    window._clear_army()
+    window.setup_name.setText("Kit")
+    window._load_setup()
+    assert window.config.attack.army == [{"id": 4000000, "count": 20}]
+    assert "20 Barbarian" in window.army_card.contentLabel.text()
+
+
+def test_loading_a_code_lists_what_the_bot_cant_pick(app, tmp_path, monkeypatch):
+    from datetime import date
+
+    from PySide6.QtWidgets import QApplication
+
+    from farmbot import armydata, gui, sharing
+    from farmbot.config import Config
+
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    _export(window.village_file(None), [4000000, 4000030])
+    armydata.save(window.army_file(None), space={"troop": 300, "spell": 11, "siege": 3}, today=date(2026, 12, 7))
+    asked = []
+
+    class Asked:
+        def __init__(self, title, text, parent):
+            asked.append(text)
+
+        def exec(self):
+            return False
+
+    monkeypatch.setattr(gui, "Confirm", Asked)
+    theirs = Config()
+    theirs.attack.army = [{"id": 4000030, "count": 2}, {"id": 4000000, "count": 10}]  # Ice Wizard: no picture
+    QApplication.clipboard().setText(sharing.make_code(theirs, "attack"))
+    window._paste_share_code()
+    assert ("This account can't take the whole army:\n  • Ice Wizard: the bot can't pick it yet (add its picture "
+            "under Advanced → Pictures)\nContinue anyway?") in asked[0]
+
+
+def test_a_read_the_running_bot_couldnt_do_is_said(app, tmp_path, monkeypatch):
+    from datetime import date
+
+    from farmbot import armydata, gui
+
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    said = []
+    monkeypatch.setattr(gui, "notice", lambda icon, title, text, **k: said.append(text))
+    monkeypatch.setattr(window, "_running", lambda: True)
+    window._read_my_army()
+    window._tick()
+    assert said == ["The bot reads it on its next visit home"]  # (still to be read)
+    window.read_army.discard("")  # the bot gave up: nothing written
+    window._tick()
+    assert said[-1] == "The bot couldn't read your army: the log says why"
+    window._tick()
+    assert len(said) == 2  # (said once)
+
+    window._read_my_army()  # asked again, then read while the farm is stopped: nothing to warn of
+    path = window.army_file(None)
+    armydata.save(path, army=[{"id": 4000001, "count": 7}], space={"troop": 300}, today=date(2026, 12, 7))
+    window._army_read(path, "", True, None)
+    window._tick()
+    assert said[-1] == "Read: share codes carry it now"  # (and no warning after it)
+    assert window.config.attack.army == [{"id": 4000001, "count": 7}]
+
+
+def test_while_the_army_is_switched_off_the_army_tab_has_no_army_card(app, tmp_path, monkeypatch):
+    from farmbot import army, gui
+
+    monkeypatch.setattr(army, "ENABLED", False)
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("Home village", "army")
+        assert getattr(window, "army_card", None) is None
+        assert "attack.recipe" in window.bindings  # (the saved recipe by its name stays)
+        window._tick()  # (no army file watched)
     finally:
         window.close()

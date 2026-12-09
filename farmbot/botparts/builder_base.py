@@ -23,6 +23,12 @@ class BuilderBaseMixin:
         self._wake_visit = None  # (full: no more loot to farm here)
         other = "builder" if village == "home" else "home"
         names = {"home": "home village", "builder": "builder base"}
+        if other in self.full_villages and self._switch_when_full():
+            return True  # (another account now: its own villages)
+        if other in self.full_villages and self.config.bot.keep_on_when_full:
+            self.auto_village = "home"  # (resting there: donating, collecting, upgrades)
+            self.rest_full("both villages")
+            return True
         if other in self.full_villages:
             self.storage_full = True
             log.info("Storage full in both villages: stopping")

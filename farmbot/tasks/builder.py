@@ -28,7 +28,7 @@ from typing import Callable
 import cv2
 import numpy as np
 
-from farmbot import human, text
+from farmbot import diag, human, result, text
 from farmbot.config import BuilderConfig
 from farmbot.geometry import Rect
 from farmbot.tasks.search import Loot
@@ -1557,6 +1557,28 @@ def _settle_home(game: Game) -> None:
         before = after
 
 
+END_READS = 2  # readings in a row at the damage or stars set before the battle is ended (one misread doesn't)
+
+
+def end_reached(screen: np.ndarray, cfg: BuilderConfig, font: text.Font | None) -> str | None:
+    """Why the battle should end now, by ``end_at_damage`` or ``end_at_stars``
+    (the Overall Damage, both bases together, and the stars so far, bottom
+    right); None while neither is reached or can be read."""
+    wanted = round(cfg.end_at_damage * 100)
+    if wanted and font is not None:
+        damage = result.overall_damage(screen, font, most=200)
+        if damage is not None and damage >= wanted:
+            return "%d%% damage reached (Builder base → Attacking → Battle → End at this damage: %d%%; 0 turns it " \
+                   "off)" % (damage, wanted)
+    if cfg.end_at_stars:
+        lit = result.battle_stars(screen)
+        stars = None if lit is None else result.stars_earned(lit, builder=True)
+        if stars is not None and stars >= cfg.end_at_stars:
+            return "%d star%s earned (Builder base → Attacking → Battle → End at this many stars: %d; 0 turns it " \
+                   "off)" % (stars, "" if stars == 1 else "s", cfg.end_at_stars)
+    return None
+
+
 def attack(game: Game, cfg: BuilderConfig, on_stage: Callable[[int], None] | None = None,
            on_deployment_error: Callable[[], None] | None = None) -> BattleResult:
     """One builder battle, every stage, back to the builder base.
@@ -1564,6 +1586,15 @@ def attack(game: Game, cfg: BuilderConfig, on_stage: Callable[[int], None] | Non
     start_battle(game)
     stages = 0
     started = game.clock()
+    font = None
+    if cfg.end_at_damage:
+        from farmbot.tasks.attack import DAMAGE_FONT, damage_font
+
+        font = damage_font(game)
+        if font is None:
+            log.warning("End at this damage: the Overall Damage can't be read (no %s font)", DAMAGE_FONT,
+                        extra=diag.links(("End at this damage", "builder.end_at_damage")))
+    at_end = 0  # readings in a row at the damage or stars set
     while stages < MAX_STAGES:
         if on_stage:
             on_stage(stages + 1)
@@ -1602,15 +1633,25 @@ def attack(game: Game, cfg: BuilderConfig, on_stage: Callable[[int], None] | Non
                     game.tap(cfg.hero_x, cfg.card_y)
                     hero_uses += 1
                     hero_next = now + HERO_ABILITY_GAP
-                    log.info("Hero ability (%s)", f"{charges} bars charged" if charges_seen else "after the time set")
+                    log.info("Hero ability (%s)", f"{charges} bars charged" if charges_seen else "after the time set",
+                             extra=diag.links(("Hero ability", "builder.hero_ability")))
             if cfg.speed_up and game.has(T.BB_SPEED) and game.click(T.BB_SPEED):
                 log.info("Battle speed: 4x")
             if game.find(T.BB_RETURN_HOME):
                 log.info("Builder battle over after %d stage(s)", stages)
                 return _finish(game, stages)
+            if cfg.end_at_damage or cfg.end_at_stars:
+                why = end_reached(screen, cfg, font)
+                at_end = at_end + 1 if why else 0
+                if at_end >= END_READS and end_battle(game):
+                    log.info("Ending the builder battle: %s", why, extra=diag.links(
+                        ("End at this damage", "builder.end_at_damage"), ("End at this many stars", "builder.end_at_stars")))
+                    return _finish(game, stages)
             if now - landed > 5 and stage_reset(game):
                 if not cfg.second_base and end_battle(game):
-                    log.info("First base down: ending the battle there (Attack the second base too is off)")
+                    log.info("First base down: ending the battle there (Builder base → Attacking → Battle → Attack the "
+                             "second base too is off)",
+                             extra=diag.links(("Attack the second base too", "builder.second_base")))
                     return _finish(game, stages)
                 log.info("First base down: on to the next one")
                 _rhythm_wait(game, cfg.stage_delay)

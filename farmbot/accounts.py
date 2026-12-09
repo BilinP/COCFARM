@@ -38,6 +38,13 @@ START_SLACK = 12  # the name starts at the left of the area
 WORD_GAP = 9  # wider gaps end the name (scenery further right)
 SAME = 0.85  # this alike: the same name (one letter apart in a short name is about 0.7-0.9)
 DIFFERENT = 0.7  # less alike than this: another name (in between: not sure)
+# Names one letter apart ("Ivan 1.0", "Ivan 2.0") are over 0.85 alike as a
+# whole: they're told apart letter by letter, in windows this share of the
+# name's height wide (about a narrow letter). The same name's worst window
+# stays over 0.8; one letter changed puts it under 0.55.
+LETTER_WIDTH = 0.4
+LETTERS_SAME = 0.72  # each window at least this alike: maybe the same name
+LETTERS_DIFFERENT = 0.62  # a window less alike than this: another name
 
 OCR_SCRIPT = Path(__file__).parent / "ocr.ps1"
 OCR_ZOOM = 4  # the letters are about 12 px tall: Windows reads them better bigger
@@ -97,25 +104,47 @@ def _name(screen: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
 
 def likeness(a: np.ndarray, b: np.ndarray) -> float:
     """0-1: how alike two name masks are: the letters' overlap (shared over
-    either's), at the best of a pixel's shift either way."""
+    either's), at the best of a pixel's shift either way; and no more than
+    their least alike letter allows (see ``LETTER_WIDTH``): a letter
+    plainly another puts it under DIFFERENT, one unsure under SAME."""
+    whole, letters = _compare(a, b)
+    if letters < LETTERS_DIFFERENT:
+        return min(whole, DIFFERENT * letters / LETTERS_DIFFERENT)
+    if letters < LETTERS_SAME:
+        return min(whole, (SAME + DIFFERENT) / 2)
+    return whole
+
+
+def _compare(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
+    """How alike two name masks are as a whole, and in their least alike
+    window of a letter's width (both 0-1)."""
     if abs(a.shape[1] - b.shape[1]) > max(3, 0.08 * max(a.shape[1], b.shape[1])):
-        return 0.0
+        return 0.0, 0.0
     if abs(a.shape[0] - b.shape[0]) > 2:
-        return 0.0
+        return 0.0, 0.0
     # Softened edges: a letter's outline a pixel wider (another screen
     # size's resampling) costs little.
     h, w = max(a.shape[0], b.shape[0]) + 2, max(a.shape[1], b.shape[1]) + 2
     fixed = np.zeros((h, w), np.float32)
     fixed[1:1 + a.shape[0], 1:1 + a.shape[1]] = a > 0
     fixed = cv2.GaussianBlur(fixed, (3, 3), 0)
-    best = 0.0
+    best, aligned = -1.0, fixed
     for dy in range(3):
         for dx in range(3):
             moved = np.zeros((h, w), np.float32)
             moved[dy:dy + b.shape[0], dx:dx + b.shape[1]] = b > 0
             moved = cv2.GaussianBlur(moved, (3, 3), 0)
-            best = max(best, float(np.minimum(fixed, moved).sum() / max(1e-6, np.maximum(fixed, moved).sum())))
-    return best
+            whole = float(np.minimum(fixed, moved).sum() / max(1e-6, np.maximum(fixed, moved).sum()))
+            if whole > best:
+                best, aligned = whole, moved
+    width = max(5, round(LETTER_WIDTH * h))
+    worst = 1.0
+    for x in range(0, w - width + 1, max(1, width // 3)):
+        union = np.maximum(fixed[:, x:x + width], aligned[:, x:x + width]).sum()
+        if union < 0.15 * width * h:
+            continue  # (a gap between words)
+        worst = min(worst, float(np.minimum(fixed[:, x:x + width], aligned[:, x:x + width]).sum() / union))
+    return best, worst
 
 
 def namer_for(picture: np.ndarray | None) -> Callable[[np.ndarray], str]:
@@ -140,20 +169,56 @@ def read_name(mask: np.ndarray) -> str:
     else:
         picture = 255 - cv2.resize(mask, None, fx=OCR_ZOOM, fy=OCR_ZOOM, interpolation=cv2.INTER_CUBIC)
         picture = cv2.copyMakeBorder(picture, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255)  # dark letters on white
+    out = _ocr(picture)
+    if out is None:
+        return ""
+    name = " ".join(out.split())
+    log.info("Player name read as %r", name)
+    return name
+
+
+def _ocr(picture: np.ndarray, lines: bool = False) -> str | None:
+    """What Windows' OCR reads in ``picture`` (``ocr.ps1``), or None if it
+    couldn't run."""
     with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / "name.png"
+        path = Path(folder) / "text.png"
         imagefile.write(str(path), picture)
         try:
             out = subprocess.run(
                 ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-                 str(OCR_SCRIPT), str(path)],
+                 str(OCR_SCRIPT), str(path), *(["-Lines"] if lines else [])],
                 capture_output=True, timeout=OCR_TIMEOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except (OSError, subprocess.TimeoutExpired) as exc:
-            log.info("Couldn't read the player name: %s", exc)
-            return ""
-    name = " ".join(out.stdout.decode("utf-8", "replace").split())
-    log.info("Player name read as %r", name)
-    return name if out.returncode == 0 else ""
+            log.info("Couldn't read the text: %s", exc)
+            return None
+    return out.stdout.decode("utf-8", "replace") if out.returncode == 0 else None
+
+
+def parse_lines(out: str, zoom: float = 1.0) -> list[tuple[int, int, int, int, str]]:
+    """``ocr.ps1 -Lines``'s output: each line's (x, y, w, h, text), divided
+    by ``zoom`` (the picture was read that much bigger)."""
+    found = []
+    for row in out.splitlines():
+        box, _, text = row.partition("\t")
+        numbers = box.split()
+        if len(numbers) != 4 or not text.strip():
+            continue
+        try:
+            x, y, w, h = (round(int(n) / zoom) for n in numbers)
+        except ValueError:
+            continue
+        found.append((x, y, w, h, text.strip()))
+    return found
+
+
+def read_lines(picture: np.ndarray, zoom: float = 1.0) -> list[tuple[int, int, int, int, str]]:
+    """The lines of text Windows' OCR reads in ``picture`` (read ``zoom``
+    times bigger: small letters read better), each (x, y, w, h, text) in
+    ``picture``'s pixels. [] if it read none or can't (before Windows 10)."""
+    if zoom != 1:
+        picture = cv2.resize(picture, None, fx=zoom, fy=zoom, interpolation=cv2.INTER_CUBIC)
+    out = _ocr(picture, lines=True)
+    return parse_lines(out, zoom) if out else []
 
 
 class Profiles:
@@ -188,6 +253,10 @@ class Profiles:
     def village_path(self, name: str) -> Path:
         """The account's village export (``farmbot/townhall.py``)."""
         return self.folder / f"{name}.village.json"
+
+    def army_path(self, name: str) -> Path:
+        """The account's kept army and army space (``farmbot/armydata.py``)."""
+        return self.folder / f"{name}.army.json"
 
     def mask(self, name: str) -> np.ndarray | None:
         """The profile's picture as a grey image, or None if it has none."""
@@ -261,20 +330,22 @@ class Profiles:
         log.info("Copied profile %s's settings to %s", source, target)
 
     def rename(self, old: str, new: str) -> str:
-        """Renames the profile, with its picture and village export. Returns the
+        """Renames the profile, with its picture, village export and army. Returns the
         new name; raises ValueError if it's empty or taken."""
         new = _safe(new)
         if not new or new.lower() in {n.lower() for n in self.names() if n != old}:
             raise ValueError(f"there's already a profile called {new}" if new else "give it a name")
         for path, renamed in ((self.path(old), self.path(new)), (self.picture_path(old), self.picture_path(new)),
-                              (self.village_path(old), self.village_path(new))):
+                              (self.village_path(old), self.village_path(new)),
+                              (self.army_path(old), self.army_path(new))):
             if path.exists():
                 path.rename(renamed)
         return new
 
     def delete(self, name: str) -> None:
-        """Deletes the profile, its picture and its village export."""
-        for path in (self.path(name), self.picture_path(name), self.village_path(name)):
+        """Deletes the profile, its picture, village export and army."""
+        for path in (self.path(name), self.picture_path(name), self.village_path(name),
+                     self.army_path(name)):
             path.unlink(missing_ok=True)
 
 

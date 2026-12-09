@@ -1,10 +1,12 @@
 """Built-in attack strategies: an army to train and how the bot plays it,
 one for farming and one for war in each group of Town Hall levels.
 
-COCFARM doesn't train troops (the game dropped Quick Train), so a
-strategy is the army you train, named in words, and the attack settings
-that suit it. Only those settings change: the rest of the Attack tab stays
-as you have it. They are listed among the attack setups; a war strategy
+A strategy is its army, named in words, and the attack settings that suit
+it. Saved recipes are each account's own, so none comes with it: the army
+is saved in the game as a recipe once and named under Army recipe
+(``attack.recipe``), which the bot then makes the army. Only the
+strategy's settings change: the rest of the Attack tab stays as you have
+it. They are listed among the attack setups; a war strategy
 can instead be used in war battles alone (``war.strategy``), the farming
 battles keeping the Attack tab's settings.
 
@@ -33,26 +35,27 @@ class Strategy:
     name: str
     levels: range  # the Town Hall levels it's for
     kind: str  # FARM or WAR
-    army: str  # what to train
+    army: str  # its army, in words
     how: str  # how the bot plays it
     settings: dict = field(default_factory=dict)  # [attack] settings it sets; the rest are left as they are
 
     @property
     def tip(self) -> str:
-        """The army to train and how to attack with it, for a tooltip."""
-        return f"Train: {self.army}\n{self.how}"
+        """Its army and how to attack with it, for a tooltip."""
+        return (f"Army: {self.army}\nSave it in the game as a recipe (Battle, Edit Army) and name it under Army "
+                f"recipe: the bot makes it your army.\n{self.how}")
 
 
 # Farming: Barch round the base (the collectors and storages on its edge), in two
 # waves; the loot rules end the battle.
-_FARM_BARCH = {"placement": "spread", "waves": 2, "hero_walk": "off", "funnel": "off", "spells": "all",
+_FARM_BARCH = {"placement": "spread", "waves": 2, "hero_walk": "off", "funnel": "off", "spells": "auto",
                "spell_placement": "spread", "quake_aim": "spots", "unit_roles": True}
 BARCH_HOW = ("Round the whole base in two waves, the Barbarians a step ahead of the Archers: they take the "
              "collectors and outer storages. Rage goes round the outer part with them, a Heal once a hero is "
              "hurt, and the loot rules end the battle once the loot stops coming in.")
 BARCH_SPELLS = " Rage and Heal Spells."
 # War: the whole army from one side, spells following the push in.
-_WAR_SIDE = {"star_focus": "side", "hero_walk": "off", "funnel": "off", "spells": "all", "quake_aim": "spots",
+_WAR_SIDE = {"star_focus": "side", "hero_walk": "off", "funnel": "off", "spells": "auto", "quake_aim": "spots",
              "star_spell_delay": 6.0, "star_spell_depth": 0.4, "unit_roles": True}
 
 STRATEGIES: tuple[Strategy, ...] = (

@@ -8,9 +8,10 @@ import threading
 from collections import Counter
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone  # noqa: F401
+from pathlib import Path
 from typing import Callable
 
-from farmbot import (accounts, diag, display, gamedata, history, human, imagefile, instances, language, screens,
+from farmbot import (accounts, army, armydata, diag, display, gamedata, history, human, imagefile, instances, language, screens,
                      starbonus, strategies, townhall, upgradable, wakeup)  # noqa: F401
 from farmbot.timings import Timings
 from farmbot.notify import Notifier
@@ -20,7 +21,8 @@ from farmbot.game import Game, Stopped, T
 from farmbot.history import AttackRecord
 # (capital, clan, ranked, strategies, timezone and war are used in farmbot/botparts now: kept, as
 # farmbot.bot.<name> is how tests and older code reach them)
-from farmbot.tasks import attack, browse, builder, capital, clan, clan_games, export, ranked, search, snacks, super_troops, upgrade, village, war  # noqa: F401
+from farmbot.tasks import army_build as army_task, attack, browse, builder, capital, clan, clan_games, export, ranked, recipes, search, snacks, super_troops, switch_account, upgrade, village, war  # noqa: F401
+from farmbot.tasks import army as army_reading
 from farmbot.tasks.search import Loot
 from farmbot.botparts.builder_base import BuilderBaseMixin
 from farmbot.botparts.clan import ClanMixin
@@ -50,7 +52,8 @@ EXTRA_NAMES = {"_collect": "collecting", "_loot_cart": "the loot cart", "_graves
                "_clan_check": "the clan check", "_close_chat": "closing the clan chat",
                "_remove_home_obstacles": "removing obstacles",
                "_upgrades": "upgrades", "builder": "the Builder Base", "_browse": "looking around the game",
-               "ranked_attacks": "ranked battles", "war_attacks": "clan war attacks"}
+               "ranked_attacks": "ranked battles", "war_attacks": "clan war attacks",
+               "_army": "the army", "_army_recipe": "the army recipe"}
 ERROR_SCREENS_KEPT = 200  # newest failed-round screens kept; older ones are deleted
 STORAGE_MAX_TRIES = 3  # readings a day of what a village's storages hold, until one works
 TREASURY_EVERY = timedelta(hours=6)  # between looks at the Clan Castle's treasury (it fills from wars and Star Bonuses)
@@ -80,6 +83,13 @@ BLOCKED_WAIT_MAX = 300  # ...and at most (a different wait each time)
 
 # Waits in seconds, for the steps below.
 NAME_REREAD_WAIT = 1  # before reading the account's name again
+SWITCH_LOAD_WAIT = 6  # after picking another account: the game loading it
+SWITCH_TRIES = 4  # accounts tried in a row when switching (one may lead back to a full one)
+# Every account full (resting, with bot.keep_on_when_full): the list is looked at again after this
+# long (seconds), the full marks forgotten (upgrades may have spent the loot since).
+SWITCH_AGAIN = 3600
+ARMY_TRIES = 3  # visits home attack.army is tried at when My Army couldn't be used
+RECIPE_TRIES = 3  # visits home attack.recipe's saved recipes are tried at that couldn't be looked at
 PAUSE_POLL = 0.5  # between looks while paused
 APP_START_WAIT = 5  # after starting the game, before the first look
 LOAD_POLL = 1  # between looks while the game loads
@@ -87,6 +97,7 @@ BOOT_POLL = 2  # between looks while Android boots
 STOP_APP_WAIT = 3  # after closing the game, before opening it again
 STAR_BONUS_POLL = 1  # between looks for the Star Bonus window
 HOME_POLL = 1  # between looks for the village after a battle
+HOME_CHESTS = 3  # chest rooms opened at most on the way home after a battle (each opens up to 3 chests)
 
 
 class RoundsFailed(RuntimeError):
@@ -111,6 +122,13 @@ def targets_reached(cfg: BotConfig, held: Loot | None) -> list[str]:
     if not targets or held is None or any(getattr(held, k) < v for k, v in targets.items()):
         return []
     return list(targets)
+
+
+def _army_file(village: object) -> Path:
+    """Kept beside the village export: ``x.village.json`` -> ``x.army.json``."""
+    p = Path(village)
+    return p.with_name(p.name[:-len("village.json")] + "army.json" if p.name.endswith("village.json")
+                       else p.stem + ".army.json")
 
 
 def upgrade_name(where: str, what: int | str) -> str:
@@ -143,6 +161,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         notifier: Notifier | None = None,
         on_storage_max: Callable[[str, dict[str, int]], None] | None = None,
         on_account: Callable[[object, object], str | None] | None = None,
+        on_switch_list: Callable[[list[str], bool, set[str]], None] | None = None,
+        reread_switch_list: threading.Event | None = None,
+        read_army: set[str] | None = None,
         on_village: Callable[[str | None, townhall.Village], None] | None = None,
         village_path: Callable[[str | None], object] | None = None,
         schedule_wake: Callable[[datetime], bool] | None = None,
@@ -186,8 +207,27 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         # Profiles: given the player name's picture, puts that account's
         # settings in place and returns its profile (None: not sure).
         self._on_account = on_account
+        # The accounts the game's Switch ID list showed (their villages; whether that was all of it), and
+        # the accounts found full this run.
+        self._on_switch_list = on_switch_list
+        self.reread_switch_list = reread_switch_list or threading.Event()  # set: read the list again (Farms page)
+        # Read my army from the game (Army tab): the profiles that asked ("": no profile, the main settings),
+        # shared with the window. A profile's next visit home reads My Army into its army file, building
+        # nothing that visit, and takes its name out (read, or given up on); other accounts leave it.
+        self.read_army: set[str] = read_army if read_army is not None else set()
+        self._army_read_tries: dict[str, int] = {}  # each account's visits home the army window didn't open at
         self._account: str | None = None
         self._account_mask = None  # the name seen when the profile was last picked
+        # Switch accounts when full (instances.switching()): whether this run read the emulator's
+        # Switch ID list yet; the accounts found full this run, where each card of the
+        # Switch ID list led (its key -> profile), and the cards that led nowhere new.
+        self._full_accounts: set[str] = set()
+        self._switch_led: dict[str, str | None] = {}
+        self._switch_dead: set[str] = set()
+        self._switch_none_at: float | None = None  # (game clock) when no account was left to switch to
+        self._switch_list_read = False
+        self._switch_list_tries = 0  # (the list not opening: tried once more, then left)
+        self._switch_accounts: int | None = None  # how many accounts the list held (None: not read)
         self._on_attack = on_attack
         self._on_builder = on_builder
         self._on_storage_max = on_storage_max
@@ -199,7 +239,14 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._session_start: datetime | None = None
         self._progress_at = 0  # attacks at the last progress update (notify.progress_every)
         self._pending: AttackRecord | None = None  # attack waiting for its "after" reading
+        # attack.recipe: the recipe made the army last (or looked for and not
+        # there: not looked for again until it changes), and tries that couldn't look.
+        self._recipe_done: str | None = None
+        self._recipe_tries = 0
+        self._army_done: tuple | None = None  # attack.army as last built (or given up on)
+        self._army_tries = 0
         self.storage_full = False  # set when the storages in bot.stop_when_full are all full
+        self.resting_full = False  # bot.keep_on_when_full: full, so not attacking (the rest goes on)
         # Mode "auto": the village being farmed now, and the ones whose storages are already full.
         self.auto_village: str | None = None
         self.full_villages: set[str] = set()
@@ -319,7 +366,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self.status(f"Playing with profile {name}")
         if not first:  # what the bot learnt about the last account
             self.resources = None
-            self.storage_full = False
+            self.storage_full = self.resting_full = False
             self.auto_village = None
             self.full_villages = set()
             self._no_boat = False
@@ -335,6 +382,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             self._walls_known, self._builder_walls_known = {}, {}
             self.village, self._said_locked = None, set()
             self._bb_report, self._bb_started, self._bb_sent_home, self._wake_visit = None, False, False, None
+            self._recipe_done, self._recipe_tries = None, 0  # (that account's recipes)
+            self._army_done, self._army_tries = None, 0  # (and army)
         return True
 
     def _claim(self, name: str) -> None:
@@ -1076,11 +1125,138 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         kinds = [k for k in (wanted or maxes) if k in maxes]
         return {k: max(round(maxes[k] * search.FULL_AMOUNT) - getattr(before, k), 0) for k in kinds} or None
 
+    def _army(self) -> None:
+        """attack.army: My Army made it, once each time the setting changes
+        (fitted to what this account has unlocked and its army space). With
+        none set the recipe (attack.recipe) is used, as before."""
+        if (self._account or "") in self.read_army:
+            self._read_my_army()
+            return  # (the army read goes to the setting through the window: nothing built this visit)
+        wanted = self.config.attack.army if army.ENABLED else []
+        if not wanted:
+            self._army_recipe()
+            return
+        key = tuple((e["id"], e["count"]) for e in wanted)
+        if key == self._army_done:
+            return
+        links = diag.links(("Army recipe", "attack.recipe"))
+        village = self._village_path(self._account)
+        kept_file = None if village is None else _army_file(village)
+        given_up = [list(pair) for pair in key]  # (as the army file keeps it)
+        if kept_file is not None and armydata.load(kept_file).get("given_up") == given_up:
+            log.info("Army: the shared army was given up on before on this account: not tried again until it "
+                     "changes", extra=links)
+            self._army_done, self._army_tries = key, 0
+            return
+        have = armydata.have(village, kept_file) if village is not None else army.Have(None, None)
+        root = army_reading.library_root(self.game)
+
+        def pictured(unit: int) -> bool:
+            return army_reading.has_picture(unit, root)
+
+        kept, problems = army.fit(wanted, have, pictured)
+        if problems:
+            log.warning("Army: the shared army was changed to fit this account: %s", "; ".join(problems), extra=links)
+        if not kept:
+            log.warning("Army: nothing of the shared army can be built on this account: My Army is left as it is",
+                        extra=links)
+            self._army_done, self._army_tries = key, 0
+            return
+
+        def refit(space: dict) -> list:
+            """The shared army fitted to the space My Army shows (none may have been seen before)."""
+            again, more = army.fit(wanted, replace(have, space=space), pictured)
+            new = [line for line in more if line not in problems]
+            if new:
+                log.warning("Army: the shared army was changed to fit My Army's space: %s", "; ".join(new),
+                            extra=links)
+            return again
+
+        def give_up(why: str, *args, kept_over_restarts: bool = False) -> None:
+            log.warning("Army: " + why + ": the shared army isn't tried again until it changes", *args, extra=links)
+            if kept_over_restarts and kept_file is not None:  # (a build that failed: a restart or an account switch
+                # doesn't try it again. A window that wouldn't open or a read that broke may pass later: tried after a restart)
+                armydata.save(kept_file, given_up=given_up, today=self._now().date())
+
+        try:
+            result, space = army_task.build_army(self.game, kept, fit=refit)
+        except (Stopped, screens.NotLoggedIn, screens.MaintenanceBreak, SameAccount, DeviceError, GameNotInstalled):
+            raise
+        except Exception:  # (said by _extra, which puts the village back on screen)
+            self._army_tries += 1
+            if self._army_tries >= ARMY_TRIES:
+                give_up("building it failed %d times", ARMY_TRIES)
+                self._army_done, self._army_tries = key, 0
+            raise
+        if space is not None and kept_file is not None:
+            armydata.save(kept_file, space=space, today=self._now().date())
+        if result is None:
+            self._army_tries += 1
+            if self._army_tries < ARMY_TRIES:
+                return  # (tried again at the next visit home)
+            give_up("My Army couldn't be used %d times", ARMY_TRIES)
+        elif result is False:
+            give_up("couldn't build it (%s); your own army was put back", army.describe(kept), kept_over_restarts=True)
+        elif kept_file is not None and "given_up" in armydata.load(kept_file):
+            armydata.save(kept_file, given_up=[], today=self._now().date())
+        self._army_done, self._army_tries = key, 0
+
+    def _read_my_army(self) -> None:
+        """Read my army from the game (Army tab): My Army's units and space
+        kept in the account's army file, where the window takes them from."""
+        links = diag.links(("Army recipe", "attack.recipe"))  # (the Army card sits under it)
+        village = self._village_path(self._account)
+        if village is None:
+            log.warning("Army: there's no file to keep the army read in", extra=links)
+            self.read_army.discard(self._account or "")
+            return
+        if clan._open_army(self.game) is not None:
+            try:
+                read, space = army_reading.read_army(self.game)
+            except army_reading.ArmyReadError as exc:
+                log.warning("Army: couldn't read My Army: %s", exc, extra=links)
+                read = None
+            finally:
+                clan._close_army(self.game)
+        else:
+            account = self._account or ""
+            self._army_read_tries[account] = self._army_read_tries.get(account, 0) + 1
+            if self._army_read_tries[account] < ARMY_TRIES:
+                return  # (tried again at the next visit home)
+            log.warning("Army: the army window didn't open %d times: My Army wasn't read", ARMY_TRIES, extra=links)
+            read = None
+        if read is not None:  # (kept before the name goes: the window takes the file once it has)
+            armydata.save(_army_file(village), army=read, space=space, today=self._now().date())
+            log.info("Army: read My Army: %s", army.describe(read) or "nothing in it", extra=links)
+        self.read_army.discard(self._account or "")
+        self._army_read_tries.pop(self._account or "", None)
+
+    def _army_recipe(self) -> None:
+        """attack.recipe: the saved recipe of that name made the army, once
+        each time the setting changes (an attack setup loaded, say)."""
+        name = " ".join(self.config.attack.recipe.split())
+        if not name or name == self._recipe_done:
+            return
+        done = recipes.use_recipe(self.game, name)
+        if done is None:
+            self._recipe_tries += 1
+            if self._recipe_tries < RECIPE_TRIES:
+                return  # (tried again at the next visit home)
+            log.warning("Army: the saved recipes couldn't be looked at %d times: \"%s\" isn't tried again until "
+                        "Army recipe changes", RECIPE_TRIES, name, extra=diag.links(("Army recipe", "attack.recipe")))
+        self._recipe_done, self._recipe_tries = name, 0
+
     def _settle_attack(self, after: Loot | None) -> None:
         """Log the last attack once we know what it brought in."""
         record, self._pending = self._pending, None
         if record is None:
             return
+        if after is not None and record.account != self.config.profiles.active:
+            # Its "after" wasn't read before the game switched account: this
+            # one's storages less the other's "before" would be millions
+            # "gained" (less than nothing; Discord, 6 Dec). Kept, gain unknown.
+            log.info("The last attack's gain is unknown: the account changed before it was read")
+            after = None
         record.after = after
         if record.gained:
             self.gained = history.add(self.gained, record.gained)
@@ -1127,6 +1303,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                                self.game.uses("chore_order")):
             self._extra(job)
         self._extra(self._treasury)  # (after the others: their order stays as it was)
+        self._extra(self._army)
         self._extra(self._snacks)
         self.checkpoint()
         for job in human.order(self.game.rng, [self._clan_visit, self._capital, self._clan_games],
@@ -1416,7 +1593,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             return
         library = self.game.vision.library
         if not (library.has(T.CASTLE_LABEL) or library.has(T.CASTLE_BADGE)):
-            log.info("Treasury: no picture of the Clan Castle's label or badge (Advanced → Pictures); not collecting")
+            log.info("Treasury: no picture of the Clan Castle's label or badge (Advanced → Pictures); not collecting",
+                     extra=diag.links(("Advanced → Pictures", diag.page("Advanced", "pictures"))))
             self._treasury_after = now + timedelta(days=1)
             return
         if self._all_full():
@@ -1897,6 +2075,10 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         where = screens.settle(self.game)  # deal with chests, rewards, results, popups...
         if where in (screens.Screen.HOME, screens.Screen.BUILDER) and self.check_account():
             return self.cycle()  # with that account's settings (which may farm the other village)
+        if self.reread_switch_list.is_set():
+            self._forget_switch_list()
+        if where is screens.Screen.HOME and not self._switch_list_read and self._switching():
+            self._read_switch_list()
         if where is screens.Screen.BUILDER:
             # The game can open in the builder base (it opens where it was left).
             self.status("Sailing to the home village")
@@ -1922,15 +2104,24 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         stops = cfg.bot.stop_when_full or any((cfg.bot.stop_at_gold, cfg.bot.stop_at_elixir, cfg.bot.stop_at_dark))
         if waiting and stops and not self._said_no_stops:
             self._said_no_stops = True
-            log.info("Attacking is off: full storages and resource targets don't stop the bot")
+            log.info("Attack bases is off: full storages and resource targets (When these storages are full, When "
+                     "you have this much) don't stop the bot",
+                     extra=diag.links(("Attack bases", "search.maintain_only"),
+                                      ("When these storages are full", "bot.stop_when_full"),
+                                      ("When you have this much", "bot.stop_at_gold")))
         wanted = [] if waiting else cfg.bot.stop_when_full
         if "dark" in wanted and self._not_yet("dark", "waiting for a full dark elixir storage"):
             wanted = [k for k in wanted if k != "dark"]  # (there's none to fill yet)
         if wanted and set(wanted) <= self.full_storages(loot=before):
             return self._stop_storage_full(wanted)
+        if self.resting_full:
+            self.resting_full = False
+            log.info("Room in the storages again: attacking again")
         reached = [] if waiting else targets_reached(cfg.bot, before)
         if reached:
             self._no_battle()
+            if self._switch_when_full():
+                return False
             self.storage_full = True  # (as good as full: the run ends here)
             names = {"gold": "gold", "elixir": "elixir", "dark": "dark elixir"}
             text = ", ".join(f"{getattr(before, k):,} {names[k]}" for k in reached)
@@ -2012,8 +2203,13 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         stops. False: no attack this round."""
         cfg = self.config
         self._no_battle()
-        if cfg.bot.mode == "auto" and "builder_base" not in self.locked() and not self._no_boat:  # on to the builder base
-            self._village_full("home")
+        if cfg.bot.mode == "auto" and "builder_base" not in self.locked() and not self._no_boat:
+            self._village_full("home")  # on to the builder base (both full: kept on, resting at home)
+            return False
+        if self._switch_when_full():
+            return False
+        if cfg.bot.keep_on_when_full:
+            self.rest_full(", ".join(wanted))
             return False
         self.storage_full = True
         log.info("Storage full (%s): stopping", ", ".join(wanted))
@@ -2024,6 +2220,113 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                            fields=self.session_fields())
         self.status(f"Stopped: storage full ({', '.join(wanted)})")
         return False
+
+    def _switching(self) -> bool:
+        """Switch accounts when full is on (the Farms page: every farm's), and
+        the window tells accounts apart (profiles)."""
+        return self._on_account is not None and instances.switching()
+
+    def _forget_switch_list(self) -> None:
+        """Read again (Farms page): what this run knew of the emulator's
+        accounts is dropped (an account may have been added to its game),
+        so the list is read at the next Home and switching tries anew."""
+        self.reread_switch_list.clear()
+        log.info("Switch accounts: reading this emulator's accounts again")
+        self._switch_list_read = False
+        self._switch_list_tries = 0
+        self._switch_accounts = None
+        self._switch_none_at = None
+        self._switch_dead.clear()
+
+    def _read_switch_list(self) -> None:
+        """Once a run, switching on: which accounts this emulator's game holds
+        (its Switch ID list), for the Farms page and to know if it can switch."""
+        self._switch_list_read = True
+        cards = switch_account.read_list(self.game)
+        # Not read (tried again next round, once; nothing kept): the list didn't
+        # open, or a card's names were missed. The account playing is always
+        # in it, and an account's card has three lines (names, Town Hall).
+        if not cards or any(len(c.lines) < 3 for c in cards):
+            log.info("Switch accounts: the list of accounts wasn't read%s",
+                     f" ({len(cards)} card(s), not all read)" if cards else "")
+            self._switch_list_read = self._switch_list_tries >= 1
+            self._switch_list_tries += 1
+            return
+        names = [c.village for c in cards]
+        log.info("Switch accounts: this emulator holds %d account(s)%s", len(cards),
+                 f" ({', '.join(names)})" if names else "")
+        if self._on_switch_list is not None:
+            self._on_switch_list(names, True, set(self._full_accounts))
+        self._switch_accounts = len(cards)  # (the window keeps the names: in the farm's settings)
+
+    def _switch_when_full(self) -> bool:
+        """Switch accounts when full: this account is full, so the game is
+        signed in to the next account of its Switch ID list that isn't (nor
+        played by another farm), and its profile put in place. True if it
+        now plays another account (this round ends; the next farms it)."""
+        if not self._switching():
+            return False
+        if self._switch_accounts is not None and self._switch_accounts < 2:
+            return False  # (one account on this emulator: nothing to switch to)
+        if self._switch_none_at is not None:
+            if self.game.clock() - self._switch_none_at < SWITCH_AGAIN:
+                return False  # (every account was full a moment ago: not every round)
+            self._switch_none_at = None
+            self._full_accounts.clear()
+            self._switch_dead.clear()
+        if self._account:
+            self._full_accounts.add(self._account)
+
+        def avoid(card: switch_account.Card) -> bool:
+            if card.key in self._switch_dead:
+                return True
+            led = self._switch_led.get(card.key)
+            if led is not None and led in self._full_accounts:
+                return True
+            if any(card.names(name) for name in self._full_accounts):
+                return True
+            return any(instances.account_taken(line) for line in card.lines)
+
+        first = was = self._account
+        for _ in range(SWITCH_TRIES):
+            self.status("Account full: switching accounts")
+            cards: list[switch_account.Card] = []
+            card = switch_account.switch(self.game, avoid, cards)
+            if cards and self._on_switch_list is not None:  # (a card with a line missed: its name unsure)
+                read = [c for c in cards if len(c.lines) >= 3]
+                whole = card is None and len(read) == len(cards)  # (the list read to its end, every card)
+                self._on_switch_list([c.village for c in read], whole, set(self._full_accounts))
+            if card is None:
+                break
+            self.game.wait(SWITCH_LOAD_WAIT)
+            self._home_fresh = True  # (the game loaded again)
+            screens.settle(self.game)
+            self.game.refresh()  # (the village as it is now: its name)
+            self.check_account()
+            self._switch_led[card.key] = self._account
+            if self._account != was and self._account not in self._full_accounts:
+                log.info("Account %s is full: now farming %s", first, self._account)
+                self.notifier.send("Switching accounts", f"{first}'s storages are full. Now farming {self._account}.",
+                                   "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
+                return True
+            self._switch_dead.add(card.key)  # (the same account again, or a full one)
+            was = self._account
+        log.info("Switch accounts when full: no other account to farm (every one is full or another farm's)")
+        self._switch_none_at = self.game.clock()
+        return False
+
+    def rest_full(self, what: str) -> None:
+        """bot.keep_on_when_full: the storages are full (``what``), so no
+        attacks; donating, collecting and upgrades go on. Said once."""
+        if self.resting_full:
+            return
+        self.resting_full = True
+        log.info("Storage full (%s): not attacking; donating, collecting and upgrades go on", what)
+        self.notifier.send("Storage full", f"Storage full ({what}): the bot stopped attacking and goes on "
+                           "donating, collecting and upgrading. It attacks again once there's room.",
+                           "on_storage_full", "good", attacks=self.attacks, loot=self.gained,
+                           fields=self.session_fields())
+        self.status(f"Storage full ({what}): not attacking, the rest goes on")
 
     def _ai_suggest(self) -> None:
         """Every ai.suggest_every attacks: the AI asked what to do next
@@ -2088,13 +2391,17 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
     def _home_after_battle(self, timeout: float = 20) -> bool:
         """Until the village shows after a battle, opening any event chest
         that comes up first (one can follow the result a moment after Return
-        Home). True once the village shows."""
+        Home). True once the village shows. A few chests at most: a chest room
+        that stays whatever is tapped (a window over it) is left to the next
+        round, which deals with what's on screen."""
         deadline = self.game.clock() + timeout
+        chests = 0
         while True:
             self.game.refresh()
             if self.game.find(T.BATTLE):
                 return True
-            if village.in_chest_room(self.game) and village.open_event_chests(self.game):
+            if chests < HOME_CHESTS and village.in_chest_room(self.game) and village.open_event_chests(self.game):
+                chests += 1
                 continue
             if self.game.clock() >= deadline:
                 return False

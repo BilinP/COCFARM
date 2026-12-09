@@ -57,6 +57,24 @@ def test_the_dashboard_says_what_start_will_do():
     assert plan_summary(values) == "Plays the builder base: only in its hours, stops when its gold storages are full. Press Start (F5)."
 
 
+def test_the_dashboard_lists_the_plan_a_line_each():
+    from farmbot.form import plan_summary
+
+    values, _ = validate(form_values(Config()))
+    values.update({"bot.mode": "auto", "bot.auto_first": "builder", "walls.enabled": True,
+                   "clan_games.enabled": True, "bot.stop_when_full": ["gold", "elixir"]})
+    assert plan_summary(values, lines=True).splitlines() == [
+        "Plays the builder base, then the other once its storages are full.",
+        "Attacks bases with 300k gold and 300k elixir.",
+        "Collects, walls, plays the Clan Games.",  # (only the first letter raised: "Clan Games" kept)
+        "Stops when its gold and elixir storages are full.",
+        "Press Start (F5)."]
+    values.update({"bot.mode": "builder", "bot.stop_when_full": [], "search.min_gold": 10_000_000})
+    assert plan_summary(values, lines=True).splitlines() == ["Plays the builder base.", "Press Start (F5)."]
+    values["bot.mode"] = "home"
+    assert any(line.startswith("⚠ No base offers") for line in plan_summary(values, lines=True).splitlines())
+
+
 def test_the_dashboard_warns_of_a_minimum_no_base_meets():
     from farmbot.form import plan_summary
 

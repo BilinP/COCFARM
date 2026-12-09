@@ -186,11 +186,13 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_gui(args: argparse.Namespace) -> int:
-    if args.start:
-        from farmbot.gui_wake import hand_over_start
+    from farmbot.gui_wake import bring_up_open, hand_over_start
 
+    if args.start:
         if hand_over_start():  # a COCFARM is open: it starts instead
             return 0
+    elif bring_up_open(Path(args.config or "farmbot.toml").resolve().parent):
+        return 0  # COCFARM is open on these settings already: shown instead of a second one
     from farmbot import splash  # Qt is only needed here
 
     splash.show()  # while the rest loads

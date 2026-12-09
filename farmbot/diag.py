@@ -30,6 +30,26 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 FILE_ONLY = {"file_only": True}  # (see gui._QueueLogHandler: kept out of the window)
+# A log line's settings, as (title as written in the line, config path): in the
+# window's log each title is a link that opens its setting. log.info(..., extra=links(...))
+# In place of a config path, page("Advanced", "pictures") opens a page (and tab).
+SETTING_LINKS = "setting_links"
+
+
+def links(*pairs: tuple[str, str]) -> dict:
+    """The ``extra`` of a log line naming these settings: (title, config path) each."""
+    return {SETTING_LINKS: tuple(pairs)}
+
+
+PAGE_LINK = "page:"
+
+
+def page(name: str, tab: str | None = None) -> str:
+    """A link's target that opens a page of the window (``name`` as on the
+    side bar), and one of its tabs (its key), not one setting."""
+    return f"{PAGE_LINK}{name}/{tab}" if tab else f"{PAGE_LINK}{name}"
+
+
 TRACEBACK_EVERY = 3600.0  # seconds: the same failure's traceback, at most once in this long
 CRASH_FILE = "crash.log"
 CRASH_KEEP = 200_000  # bytes: an older crash.log starts afresh past this

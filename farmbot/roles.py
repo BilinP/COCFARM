@@ -12,11 +12,27 @@ is tapped, and the battle goes by what each one is for:
   them all (each wave in that order);
 - a Jump Spell goes on the walls in the army's way before the troops go
   (when the army goes in from one side);
-- Rage and Haste go with the troops as they reach the buildings;
-- a Freeze follows them a few seconds later, a Heal once a hero on the
-  field is hurt (the troops' own health can't be read, so the heroes'
-  is taken for the army's) or a little later still, and a Poison at the
-  Clan Castle (or the middle) once its troops are out.
+- Rage, Haste and Angry go with the troops as they reach the buildings;
+- a Clone goes on the troops themselves, just inside where they went in
+  (most of the army under it), when the army goes in from one side;
+- Skeletons go ahead of the troops, deeper in than the push's spells, to
+  draw the defences' fire off them (from one side);
+- a Heroic goes with the Heal, once a hero on the field is hurt (or a
+  little later still), so the hero takes no damage for a while;
+- a Freeze and an Ice Block freeze whatever they land on, the army's own
+  troops too: they go on the base ahead of the troops, never on them (from
+  one side: further in than the Skeletons; else in the middle, where the
+  troops coming in from all round haven't got to yet), a Freeze a few
+  seconds after the push, an Ice Block once the Freeze has run out, a
+  stretch further in (the two freezing two stretches, not one twice);
+- an Overgrowth goes where a Jump does, on the way in before the army;
+- a Heal once a hero on the field is hurt (the troops' own health can't be read, so
+  the heroes' is taken for the army's) or a little later still, a Poison
+  or a Lightning at the Clan Castle (or the middle) once its troops are
+  out (a Lightning with an air army: on the Air Defense nearest the push,
+  straight away, when one was found), and a Revive as soon as a hero falls (or late in the battle);
+- a Recall stays in the bar (lifting units off to place again is a step
+  of its own), as an Invisibility does.
 
 A card with no picture, or one no picture clearly matches, is played as
 it was before: in its place in the bar, its spells with the others.
@@ -24,6 +40,7 @@ it was before: in its place in the bar, its spells with the others.
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Iterable, Iterator
 
 import cv2
@@ -35,6 +52,8 @@ from farmbot.geometry import Point
 
 if TYPE_CHECKING:
     from farmbot.vision import TemplateLibrary
+
+log = logging.getLogger(__name__)
 
 UNIT_DIR = "cards/units"  # T.UNIT_CARDS: templates/cards/units/<slug>.png (and <slug>/*.png: more looks)
 # Pictures taught before this one folder: they count too.
@@ -60,11 +79,23 @@ BREAKER_GROUP = 3  # Wall Breakers on one spot at a time: a group breaks a wall,
 
 # Spells.
 JUMP, PUSH, FREEZE, HEAL, POISON = "jump", "push", "freeze", "heal", "poison"
-SPELL_ROLES = {"jump_spell": JUMP, "rage_spell": PUSH, "haste_spell": PUSH, "freeze_spell": FREEZE,
-               "healing_spell": HEAL, "poison_spell": POISON}
-# s after the push's spells (Rage, Haste) that the later ones go.
-LATER = {FREEZE: 3.0, HEAL: 8.0, POISON: 10.0}
+ICE, ZAP, REVIVE, KEEP = "ice block", "lightning", "revive", "keep"
+CLONE, SKELETON, HEROIC = "clone", "skeleton", "heroic"
+SPELL_ROLES = {"jump_spell": JUMP, "overgrowth_spell": JUMP,
+               "rage_spell": PUSH, "haste_spell": PUSH, "angry_spell": PUSH,
+               "clone_spell": CLONE, "skeleton_spell": SKELETON, "heroic_spell": HEROIC,
+               "freeze_spell": FREEZE, "healing_spell": HEAL, "ice_block_spell": ICE,
+               "poison_spell": POISON, "lightning_spell": ZAP, "revive_spell": REVIVE, "recall_spell": KEEP}
+# s after the push's spells (Rage, Haste) that the later ones go (a Revive: if no hero has fallen by then).
+LATER = {FREEZE: 3.0, HEAL: 8.0, ICE: 8.0, HEROIC: 12.0, POISON: 10.0, ZAP: 10.0, REVIVE: 45.0}
+HURT = (HEAL, HEROIC)  # the later spells a hurt hero brings sooner
+FROZEN = (FREEZE, ICE)  # they freeze whatever they land on, the army's own troops too: on the base ahead of them
+FROZEN_GAP = 5.0  # s a Freeze holds: the next frozen spell waits that long, and goes on the next stretch in
+WATCH_HEROES = (*HURT, REVIVE)  # the later spells that go by the heroes: timed from when they're out
+AT_CASTLE = (POISON, ZAP)  # the later spells that go on the Clan Castle
 HEAL_HURT = 0.6  # a Heal goes as soon as a hero on the field is down to this share of her health
+CLONE_DEPTH = 0.25  # of the way in: a Clone on the troops, a few seconds after they went down
+AHEAD = 0.25  # Skeletons: this much further in than the push's spells, where the troops are getting to
 DEEPER = 0.15  # a later spell, in a battle fought from one side: this much further in than the push's
 LATER_ROLES = tuple(LATER)
 
@@ -113,6 +144,9 @@ def identify(screen: np.ndarray, cards: list[Card], known: dict[str, list[np.nda
         second = scores[1][0] if len(scores) > 1 else 0.0
         if best >= FLOOR and best - second >= MARGIN:
             found[card] = name
+        elif card.kind == "spell":  # (played the old way: the closest pictures tell why, next time)
+            log.info("A spell card at x=%d isn't told apart: closest %s %.2f, then %s %.2f", card.left,
+                     name, best, scores[1][1] if len(scores) > 1 else "-", second)
     return found
 
 

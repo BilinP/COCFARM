@@ -149,17 +149,16 @@ OVERALL_LABEL = (110, 166, 108, 22)
 OVERALL_LETTERS = 7
 
 
-def overall_damage(screen: np.ndarray, font: text.Font) -> int | None:
-    """The Overall Damage % during a battle, or None if it can't be read.
+def overall_damage(screen: np.ndarray, font: text.Font, most: int = 100) -> int | None:
+    """The Overall Damage % during a battle, or None if it can't be read
+    (``most``: the highest it goes, 200 on the Builder Base: both bases).
     The number is the last run of digits left of the "%" sign, the right
     end of the box."""
     s = screen.shape[1] / STANDARD_WIDTH
     h, w = screen.shape[:2]
     dx, dy, bw, bh = OVERALL_BOX
     region = Rect(w - round(dx * s), h - round(dy * s), round(bw * s), round(bh * s))
-    lx, ly, lw, lh = OVERALL_LABEL
-    label = Rect(w - round(lx * s), h - round(ly * s), round(lw * s), round(lh * s))
-    if len(text.pieces(screen, label)) < OVERALL_LETTERS:
+    if not _overall_label(screen):
         return None  # no "Overall Damage" over it: not a battle's damage
     low, high = OVERALL_HEIGHT[0] * s, OVERALL_HEIGHT[1] * s
     found = [(x, m) for x, m in text.pieces(screen, region) if low <= m.shape[0] <= high and m.shape[1] >= 3 * s]
@@ -174,4 +173,75 @@ def overall_damage(screen: np.ndarray, font: text.Font) -> int | None:
             return None
         digits += char
     value = int(digits) if digits else None
-    return value if value is not None and value <= 100 else None
+    return value if value is not None and value <= most else None
+
+
+def _overall_label(screen: np.ndarray) -> bool:
+    """The words "Overall Damage" show bottom right: a battle is on."""
+    s = screen.shape[1] / STANDARD_WIDTH
+    h, w = screen.shape[:2]
+    lx, ly, lw, lh = OVERALL_LABEL
+    label = Rect(w - round(lx * s), h - round(ly * s), round(lw * s), round(lh * s))
+    return len(text.pieces(screen, label)) >= OVERALL_LETTERS
+
+
+# The stars earned so far sit left of the damage, under the label, one
+# five-pointed star each. Home: white, none shown before the first. Builder
+# Base: three places, dark until earned; the first base's stars light bronze,
+# and each of the second base's turns one of those silver (so all six show as
+# three silver). x from the right, y from the bottom, width, height (at 860
+# wide), from left of the label to short of the damage's digits ("124%").
+BATTLE_STARS_BOX = (200, 152, 120, 30)
+BATTLE_STAR_SIZE = (14, 28)  # px a star is wide and tall (at 860 wide; 20-22 seen)
+BATTLE_STAR_LIT = 150  # brightness of an earned star (an unearned one, Builder Base's, is far darker)
+BATTLE_STAR_ALIKE = 0.65  # least overlap with a drawn star (the icons: 0.77-0.83; scenery, digits lower)
+BATTLE_STAR_INNER = 0.5  # a drawn star's inner points, from its centre (outer points 1)
+BRONZE_HUE = (5, 30)  # a bronze star's hue (OpenCV's 0-180): orange
+BRONZE_SATURATION = 120  # and at least this saturated (silver and white stars: under 90)
+
+
+def _drawn_star(width: int, height: int) -> np.ndarray:
+    """A filled five-pointed star, point up, filling ``width`` x ``height``."""
+    angles = -np.pi / 2 + np.arange(10) * np.pi / 5
+    reach = np.where(np.arange(10) % 2 == 0, 1.0, BATTLE_STAR_INNER)
+    points = np.stack([reach * np.cos(angles), reach * np.sin(angles)], axis=1)
+    points -= points.min(axis=0)
+    points *= [(width - 1) / points[:, 0].max(), (height - 1) / points[:, 1].max()]
+    star = np.zeros((height, width), np.uint8)
+    cv2.fillPoly(star, [np.round(points).astype(np.int32)], 1)
+    return star
+
+
+def battle_stars(screen: np.ndarray) -> list[str] | None:
+    """The stars lit so far during a battle, left to right, each "bronze"
+    or "silver" (Home's white ones are "silver"); None if no battle's
+    "Overall Damage" shows. See :func:`stars_earned`."""
+    if not _overall_label(screen):
+        return None
+    s = screen.shape[1] / STANDARD_WIDTH
+    h, w = screen.shape[:2]
+    dx, dy, bw, bh = BATTLE_STARS_BOX
+    x0, y0 = max(w - round(dx * s), 0), max(h - round(dy * s), 0)
+    hsv = cv2.cvtColor(screen[y0:y0 + round(bh * s), x0:x0 + round(bw * s)], cv2.COLOR_BGR2HSV)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats((hsv[..., 2] > BATTLE_STAR_LIT).astype(np.uint8))
+    low, high = BATTLE_STAR_SIZE[0] * s, BATTLE_STAR_SIZE[1] * s
+    found = []
+    for i in range(1, count):
+        x, y, sw, sh, _ = stats[i]
+        if not (low <= sw <= high and low <= sh <= high):
+            continue
+        shape = labels[y:y + sh, x:x + sw] == i
+        drawn = _drawn_star(sw, sh) > 0
+        if (shape & drawn).sum() / max((shape | drawn).sum(), 1) < BATTLE_STAR_ALIKE:
+            continue
+        hue, saturation = np.median(hsv[y:y + sh, x:x + sw][shape][:, :2], axis=0)
+        bronze = BRONZE_HUE[0] <= hue <= BRONZE_HUE[1] and saturation >= BRONZE_SATURATION
+        found.append((x, "bronze" if bronze else "silver"))
+    return [kind for _, kind in sorted(found)][:3]
+
+
+def stars_earned(lit: list[str], builder: bool = False) -> int:
+    """The stars ``lit`` (:func:`battle_stars`) as the battle's stars: one
+    each at home; on the Builder Base a silver one is a bronze one (the first
+    base's) and a second base's star on it (0-6)."""
+    return len(lit) + (lit.count("silver") if builder else 0)

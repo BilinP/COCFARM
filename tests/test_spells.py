@@ -40,9 +40,9 @@ def test_random_spot_stays_in_the_middle_half_of_the_base():
     assert len(set(spots)) > 100 and max(abs(x - 600) for x, _ in spots) > 60
 
 
-def test_bat_spells_only_is_the_default():
+def test_auto_is_the_default():
     cfg = Config()
-    assert cfg.attack.spells == "bat" and cfg.attack.spell_spot == "random"
+    assert cfg.attack.spells == "auto" and cfg.attack.spell_spot == "random"
 
 
 # Issue #22: "the same spot every single battle"; "Spread just drops all the spells a bit to the
@@ -257,15 +257,19 @@ def test_the_army_goes_in_behind_the_earthquakes_from_one_stretch():
     assert attack.quake_front(edges, edges, None, ["sw", "se"], None, fixed, None, 860)[0] == ["se"]
 
 
-def test_the_earthquake_choice_and_its_count_round_trip(tmp_path):
-    from farmbot.config import SPELL_CHOICES, save_config
+def test_the_earthquake_count_round_trips_and_old_spell_choices_become_auto(tmp_path):
+    from farmbot.config import save_config
 
-    assert "earthquake" in SPELL_CHOICES and Config().attack.quakes_per_spot == 4
+    assert Config().attack.quakes_per_spot == 4
     cfg = Config()
-    cfg.attack.spells, cfg.attack.quakes_per_spot = "earthquake", 3
+    cfg.attack.spells, cfg.attack.quakes_per_spot = "bat", 3
     save_config(cfg, tmp_path / "f.toml")
     back = load_config(tmp_path / "f.toml")
-    assert back.attack.spells == "earthquake" and back.attack.quakes_per_spot == 3
+    assert back.attack.spells == "bat" and back.attack.quakes_per_spot == 3
+    for old in ("earthquake", "all"):  # "Bats + quakes" and "All spells" are gone from the window
+        cfg.attack.spells = old
+        save_config(cfg, tmp_path / "old.toml")
+        assert load_config(tmp_path / "old.toml").attack.spells == "auto"
     (tmp_path / "bad.toml").write_text("[attack]\nquakes_per_spot = 0\n")
     try:
         load_config(tmp_path / "bad.toml")

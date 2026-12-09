@@ -305,6 +305,39 @@ def test_an_open_cocfarm_is_told_to_start():
     server.close()
 
 
+def test_opening_cocfarm_again_brings_up_the_open_one(tmp_path, monkeypatch):
+    """Discord, 4 Dec: COCFARM could be opened twice on the same settings
+    (two would play the same farms). The second shows the first and closes;
+    another COCFARM folder still opens beside it."""
+    from PySide6.QtCore import QCoreApplication
+    from PySide6.QtNetwork import QLocalServer
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.instance() or QApplication([])
+    from farmbot import cli
+    from farmbot.gui_wake import bring_up_open, show_pipe
+
+    here, other = tmp_path / "a", tmp_path / "b"
+    assert show_pipe(here) == show_pipe(here / ".." / "a") != show_pipe(other)
+    name = "cocfarm-test-show-" + str(id(object()))
+    assert not bring_up_open(here, name)  # none open
+    server = QLocalServer()
+    assert server.listen(name)
+    came = []
+    server.newConnection.connect(lambda: came.append(server.nextPendingConnection()))
+    assert bring_up_open(here, name)
+    for _ in range(50):
+        QCoreApplication.processEvents()
+        if came:
+            break
+    assert came
+    server.close()
+    # Opened again: no window built, the open one brought up.
+    monkeypatch.setattr("farmbot.gui_wake.bring_up_open", lambda folder: True)
+    monkeypatch.setattr("farmbot.splash.show", lambda: (_ for _ in ()).throw(AssertionError("a second window")))
+    assert cli.main(["-c", str(here / "farmbot.toml"), "gui"]) == 0
+
+
 def test_the_order_shows_whats_upgrading(monkeypatch):
     from PySide6.QtWidgets import QApplication
 

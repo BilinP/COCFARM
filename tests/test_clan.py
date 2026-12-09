@@ -264,7 +264,7 @@ def test_a_request_filled_by_others_meanwhile_is_left_after_one_more_try(real_vi
         given = D.donate_open_window(_open(real_vision, window), cfg)
     assert given == 2 and window.given == ["Wizard", "Wizard"]
     assert window.taps == 4  # turned down, tried once more (a missed tap?), then no more
-    assert "The request is full" in caplog.text
+    assert "No more troops for this request" in caplog.text
 
 
 def test_the_rows_are_paged_through_to_a_main_troop_further_along(real_vision):

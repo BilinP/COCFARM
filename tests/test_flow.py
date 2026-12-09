@@ -367,6 +367,40 @@ def test_gains_are_measured_from_the_resource_bar(make_game, tmp_path):
     assert row == "2026-01-01T12:00:00,40000,50000,0,10000,20000,500,35000,42000,0,,,,"  # (searches, stars, damage, account)
 
 
+def test_an_attack_left_unread_is_not_measured_on_the_next_account(make_game, tmp_path):
+    # Its gain wasn't read before the game switched to another account: that
+    # one's storages less this one's "before" would be millions "gained", less
+    # than nothing, in the window and the history.
+    from datetime import datetime
+
+    from farmbot.history import AttackRecord
+    from farmbot.tasks.search import Loot
+
+    def home(device):
+        screen = blank_screen()
+        draw_number(screen, 2_000, 1685, 26)  # (the next account's storages)
+        draw_number(screen, 3_000, 1685, 79)
+        draw_number(screen, 100, 1720, 131)
+        return screen
+
+    cfg = Config()
+    cfg.bot.history = str(tmp_path / "attacks.csv")
+    cfg.profiles.active = "Max"  # (now)
+    game, _ = make_game(home)
+    records = []
+    bot = Bot(game, cfg, on_attack=records.append)
+    bot._pending = AttackRecord(datetime(2026, 1, 1, 12), Loot(40_000, 50_000, 0), Loot(60_000, 70_000, 900),
+                                account="Ava")
+    bot.maintain_village()
+    assert bot._pending is None and records[0].gained is None and bot.gained == Loot(0, 0, 0)
+    assert records[0].account == "Ava"  # (still logged: the attack happened)
+
+    bot._pending = AttackRecord(datetime(2026, 1, 1, 13), Loot(40_000, 50_000, 0), Loot(1_000, 1_000, 100),
+                                account="Max")  # the same account: measured as ever
+    bot.maintain_village()
+    assert records[1].gained == Loot(1_000, 2_000, 0)
+
+
 # ---------------------------------------------------------------- config & GUI form
 def test_config_file_overrides(tmp_path):
     path = tmp_path / "farmbot.toml"
@@ -1149,6 +1183,41 @@ def test_auto_switch_can_start_in_the_builder_base_and_stops_when_both_are_full(
     bot.full_villages.add("home")  # the home storages fill up too
     bot._village_full("home")
     assert bot.storage_full and statuses[-1] == "Stopped: storage full in both villages"
+
+
+def test_keep_on_when_full_stops_attacking_only_and_attacks_again_with_room(make_game, monkeypatch):
+    """Discord, 4 Dec: with "stop when storages are full" the bot stopped
+    altogether, donations too. Kept on: no attacks while full (said once),
+    donating and the rest go on, and attacks start again once there's room."""
+    full = {"gold"}
+    game, _ = make_game(lambda d: _bars_screen(full))
+    cfg = _sized(Config())
+    cfg.bot.stop_when_full, cfg.bot.keep_on_when_full = ["gold"], True
+    statuses, sent, kept = [], [], []
+    bot = Bot(game, cfg, on_status=statuses.append)
+    monkeypatch.setattr(bot.notifier, "send", lambda title, text="", *a, **k: sent.append(title))
+    monkeypatch.setattr(bot, "maintain_village", lambda: kept.append(1))
+    assert bot.cycle() is False and bot.cycle() is False  # full: no attack...
+    assert not bot.storage_full and bot.resting_full  # ...and no stop
+    assert len(kept) == 2  # donating, collecting and upgrades each round
+    assert sent == ["Storage full"]  # said once
+    full.clear()  # gold spent on an upgrade
+    with pytest.raises(search.SearchError):  # room again: off to search (no battle menu drawn here)
+        bot.cycle()
+    assert not bot.resting_full
+
+
+def test_keep_on_when_full_in_auto_rests_at_home_once_both_villages_are_full(make_game, monkeypatch):
+    game, _ = make_game(lambda d: _bars_screen({"gold"}))
+    cfg = _sized(Config())
+    cfg.bot.mode, cfg.bot.stop_when_full, cfg.bot.keep_on_when_full = "auto", ["gold"], True
+    bot = Bot(game, cfg)
+    monkeypatch.setattr(bot.notifier, "send", lambda *a, **k: None)
+    bot.full_villages.add("builder")
+    bot._village_full("home")
+    assert not bot.storage_full and bot.resting_full and bot.playing() == "home"
+    assert bot.cycle() is False  # at home, full: no attack, no switch, no stop
+    assert not bot.storage_full and bot.playing() == "home"
 
 
 def test_auto_switch_needs_storages_to_watch():

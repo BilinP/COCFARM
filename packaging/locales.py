@@ -79,7 +79,8 @@ def template(node: ast.JoinedStr) -> str | None:
 
 
 def is_text(s: str) -> bool:
-    words = i18n.PLACEHOLDER.sub("", s).strip()  # (a placeholder's name is no word shown)
+    # (a placeholder's name is no word shown, nor a tag's: '<span style=...>{line}</span>' is markup only)
+    words = re.sub(r"<[^<>]*>", "", i18n.PLACEHOLDER.sub("", s)).strip()
     if not words or not WORD.search(words) or NOT_TEXT.search(s) or "\\" in s:
         return False
     if " " not in s.strip() and (words.isupper() or re.fullmatch(r"[A-Z][a-z]+[A-Z]\w*", words)):

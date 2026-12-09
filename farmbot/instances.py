@@ -124,6 +124,22 @@ def active_limit(root: Path | None = None) -> int:
     return value if type(value) is int and 0 <= value <= MOST else 0
 
 
+def switching(root: Path | None = None) -> bool:
+    """Switch accounts when full (Farms page): once an account's storages
+    are full, a farm whose emulator holds more accounts (its game's Switch
+    ID list) plays the next. One switch for every farm, kept beside them."""
+    try:
+        return json.loads(((root or ROOT) / FOLDER / "switch.json").read_text(encoding="utf-8")) is True
+    except (OSError, ValueError):
+        return False
+
+
+def save_switching(on: bool, root: Path | None = None) -> None:
+    path = (root or ROOT) / FOLDER / "switch.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(bool(on)), encoding="utf-8")
+
+
 def save_active_limit(value: int, root: Path | None = None) -> None:
     """Saves how many farms may play at once."""
     path = (root or ROOT) / FOLDER / "limit.json"
@@ -434,6 +450,19 @@ connected: set[int] = set()
 # The account each farm's game is in (its profile, as read in the game).
 accounts_playing: dict[int, str] = {}
 _accounts_lock = threading.Lock()
+
+
+def account_taken(name: str) -> bool:
+    """Another farm (of this COCFARM or another) plays account ``name``:
+    asked before switching the game to it, which would log that farm out."""
+    from farmbot import claims
+
+    me = current() or 1
+    wanted = name.lower()
+    with _accounts_lock:
+        if any(n != me and playing.lower() == wanted for n, playing in accounts_playing.items()):
+            return True
+    return claims.held_elsewhere(claims.account_name(name))
 
 
 def claim_account(name: str) -> int | None:

@@ -132,7 +132,7 @@ def test_the_window_loads_a_built_in_strategy(tmp_path):
         attack = window.config.attack
         assert attack.troop_speed == 2  # (not the strategy's: left as it was)
         assert attack.star_focus == "side" and attack.star_spell_delay == 8.0  # (not on the window: set all the same)
-        assert attack.spells == "all" and attack.hero_walk == "off"
+        assert attack.spells == "auto" and attack.hero_walk == "off"
         assert setups.load_all(window._setups_file()) == {}  # (built in: never written to the file)
         window.close()
         window.deleteLater()

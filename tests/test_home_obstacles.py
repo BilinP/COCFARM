@@ -75,6 +75,7 @@ def test_obstacle_checkout_in_normal_home(monkeypatch, kind, price, case):
     bot._left_selected = bot._home_fresh = bot._pending = False
     bot._account_mask = object()
     bot._extra_paused, bot._extra_fails = {}, Counter()
+    bot.read_army, bot._account = set(), None  # (Read my army: not asked)
     for name in ("read_storage_max", "know_village", "checkpoint", "_collect", "_loot_cart",
                  "_gravestones", "_treasury", "_snacks", "_clan_visit", "_capital",
                  "_clan_games", "_browse", "_centred", "status"):

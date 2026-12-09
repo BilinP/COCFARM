@@ -36,7 +36,8 @@ VILLAGES = (Screen.HOME, Screen.BUILDER)
 
 # Buttons that only show on a window over the village (tried in this order
 # when clearing them). Continue sits under a chest's reward.
-POPUP_BUTTONS = (T.TRY_AGAIN, T.RELOAD, T.BB_OKAY, T.CONTINUE, T.STAR_BONUS_CLAIM, T.OKAY, T.CLOSE, T.REMOVE_ADS)
+POPUP_BUTTONS = (T.TRY_AGAIN, T.RELOAD, T.BB_OKAY, T.CONTINUE, T.STAR_BONUS_CLAIM, T.OKAY, T.CLOSE, T.REMOVE_ADS,
+                 T.SWITCH_CLOSE)  # (the Switch ID list, left open by a round that failed)
 
 
 # The Clan Capital's ways home: its Return Home, the raid map's airship Map,
@@ -44,8 +45,8 @@ POPUP_BUTTONS = (T.TRY_AGAIN, T.RELOAD, T.BB_OKAY, T.CONTINUE, T.STAR_BONUS_CLAI
 CAPITAL_EXITS = (T.CAPITAL_RETURN_HOME, T.CAPITAL_LEAVE_RAID, T.CAPITAL_RESULT_MAP)
 
 # What covers a village, looked for first: anything over the village wins.
-COVERS = (T.MAINTENANCE, T.RATE_TITLE, T.PICK_REWARD, T.EVENT_CHEST, T.CHEST_SKIP, T.CHEST_TAP, T.RETURN_HOME,
-          T.BB_RETURN_HOME, T.END_BATTLE, T.BB_BATTLE_STARTS, T.BB_BATTLE_ENDS)
+COVERS = (T.MAINTENANCE, T.RATE_TITLE, T.RELOAD, T.TRY_AGAIN, T.PICK_REWARD, T.EVENT_CHEST, T.CHEST_SKIP,
+          T.CHEST_TAP, T.RETURN_HOME, T.BB_RETURN_HOME, T.END_BATTLE, T.BB_BATTLE_STARTS, T.BB_BATTLE_ENDS)
 
 
 def _seen(game: Game, name: str) -> bool:
@@ -74,6 +75,8 @@ def _identify(game: Game, refresh: bool) -> Screen:
     if _seen(game, T.MAINTENANCE):  # over everything
         return Screen.MAINTENANCE
     if _seen(game, T.RATE_TITLE):  # Google Play's, over the game
+        return Screen.POPUP
+    if any(_seen(game, name) for name in village.DISCONNECTS):  # over a chest room too: its Reload first
         return Screen.POPUP
     if _seen(game, T.PICK_REWARD):
         return Screen.REWARD

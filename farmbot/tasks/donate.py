@@ -601,14 +601,19 @@ def donate_open_window(game: Game, cfg: ClanConfig, request: np.ndarray | None =
     if spells or fill_spells:
         steps.append((SPELL_ROWS, spells, fill_spells, None if spells_picked else plan, False))
     given = 0
-    try:
-        for rows, main, fill, counts, to_end in steps:
-            if given >= limit:
-                break
+    for rows, main, fill, counts, to_end in steps:
+        if given >= limit:
+            break
+        try:
             given += _give(game, rows, main, fill, pictures, limit - given, counts, to_end, asked)
-            if _title_on(game, game.screen if game.screen is not None else game.refresh()) is None:
-                break  # it closed: full
-    except Refused as refused:
-        given += refused.given
-        log.info("The request is full (the game turned a donation down): on to the next one")
+        except Refused as refused:
+            # That kind's room is full: troops, siege machines and spells each
+            # have their own (a request full of troops can still take its
+            # siege machine; Discord, 4 Dec). Full of everything, the window
+            # closes by itself.
+            given += refused.given
+            kind = "spells" if rows == SPELL_ROWS else "siege machines" if to_end else "troops"
+            log.info("No more %s for this request (the game turned one down)", kind)
+        if _title_on(game, game.screen if game.screen is not None else game.refresh()) is None:
+            break  # it closed: full
     return given

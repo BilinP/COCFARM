@@ -12,6 +12,7 @@ from typing import Any
 
 from farmbot.human import HABITS
 from farmbot.config import OBSTACLE_KINDS, RANGES, RESOURCES, SIDES, Config, unreachable_minimums, unreachable_note
+from farmbot import i18n
 from farmbot.i18n import tr
 
 SIDE_LABELS = {"nw": "Top-left (NW)", "ne": "Top-right (NE)", "sw": "Bottom-left (SW)", "se": "Bottom-right (SE)"}
@@ -39,6 +40,7 @@ FIELDS = [
     Field("search.min_own_gold_share", "percent", 0, 100),
     Field("search.maintain_only", "bool"),
     # Attack
+    Field("attack.recipe", "text"),
     Field("attack.sides", "sides"),
     Field("attack.placement", "text"),
     Field("attack.waves", "int", 1, 3),
@@ -72,6 +74,8 @@ FIELDS = [
     Field("attack.end_when_no_loot", "bool"),
     Field("attack.no_loot_seconds", "float", 3, 180),
     Field("attack.end_at_loot_share", "percent", 0, 100),
+    Field("attack.end_at_damage", "percent", 0, 100),
+    Field("attack.end_at_stars", "int", 0, 2),
     Field("ranked.enabled", "bool"),
     Field("war.enabled", "bool"),
     Field("war.target", "text"),
@@ -98,6 +102,7 @@ FIELDS = [
     Field("bot.collect_treasury", "bool"),
     Field("bot.read_village", "bool"),
     Field("bot.stop_when_full", "resources"),
+    Field("bot.keep_on_when_full", "bool"),
     Field("bot.stop_at_gold", "amount"),
     Field("bot.stop_at_elixir", "amount"),
     Field("bot.stop_at_dark", "amount"),
@@ -117,6 +122,8 @@ FIELDS = [
     Field("builder.ability_delay", "float", 0, 60),
     Field("builder.second_base", "bool"),
     Field("builder.stage_delay", "float", 0, 30),
+    Field("builder.end_at_damage", "percent", 0, 200),
+    Field("builder.end_at_stars", "int", 0, 6),
     Field("builder.first_hero", "text"),
     Field("builder.switch_hero", "bool"),
     Field("builder.switch_below", "percent", 1, 100),
@@ -460,9 +467,10 @@ def apply_form(config: Config, form: dict[str, Any]) -> None:
     config.validate()
 
 
-def plan_summary(values: dict[str, Any]) -> str:
+def plan_summary(values: dict[str, Any], lines: bool = False) -> str:
     """One line on what the bot will do with these (validated) settings,
-    for the Dashboard before Start."""
+    for the Dashboard before Start. With ``lines``: the same, a short line
+    each (the village, the bases it attacks, its chores, when it stops)."""
     def short(amount: int) -> str:
         return f"{amount / 1_000_000:g}M" if amount >= 1_000_000 else f"{amount // 1_000}k" if amount >= 1_000 \
             else str(amount)
@@ -473,7 +481,9 @@ def plan_summary(values: dict[str, Any]) -> str:
         first = tr("builder base") if values.get("bot.auto_first") == "builder" else tr("home village")
         village = tr(f"the {first}, then the other once its storages are full")
     parts = []
+    attacking = 0  # how many of parts are about attacking (a line of their own)
     if values.get("bot.mode") != "builder":
+        attacking = 1
         if values.get("search.maintain_only"):
             parts.append(tr("no attacks"))
         else:
@@ -491,11 +501,12 @@ def plan_summary(values: dict[str, Any]) -> str:
     if values.get("schedule.enabled"):
         parts.append(tr("only in its hours"))
     full = values.get("bot.stop_when_full") or []
+    stops = ""
     if full:
         kinds = tr(" and ").join(tr(kind) for kind in full)
-        parts.append(tr(f"stops when its {kinds} storages are full"))
-    listed = tr(", ").join(parts)
-    summary = tr(f"Plays {village}: {listed}.")
+        stops = tr(f"stops when its {kinds} storages are full")
+        parts.append(stops)
+    warning = ""
     if values.get("bot.mode") != "builder" and not values.get("search.maintain_only"):
         wanted = {k: values.get(f"search.min_{k}", 0) for k in ("gold", "elixir", "dark")}
         too_high = unreachable_minimums(wanted)
@@ -503,5 +514,29 @@ def plan_summary(values: dict[str, Any]) -> str:
         # (a minimum of 0 is always met).
         if too_high and (not values.get("search.match_any") or len(too_high) == len(wanted)):
             k, v = next(iter(too_high.items()))
-            summary += " ⚠ " + unreachable_note(k, v, False)
+            warning = "⚠ " + unreachable_note(k, v, False)
+    if lines:
+        first = tr(f"Plays {village}.")
+        # Each line ends as the language ends a sentence ("." "。" "।", Thai: nothing), as its first line does.
+        end = first[-1] if first[-1:] in (".", "。", "।") else ""
+
+        def sentence(text: str) -> str:  # (only its first letter raised: "Clan Games" stays)
+            text = text.strip()
+            head = text[:1]
+            head = "İ" if head == "i" and i18n.current() in ("tr",) else head.upper()  # (Turkish: dotted capital)
+            return head + text[1:] + ("" if not end or text.endswith((".", "。", "।")) else end)
+
+        chores = parts[attacking:len(parts) - bool(stops)]
+        shown = [first] + [sentence(p) for p in parts[:attacking]]
+        if chores:
+            shown.append(sentence(tr(", ").join(chores)))
+        if stops:
+            shown.append(sentence(stops))
+        if warning:
+            shown.append(warning)
+        return "\n".join(shown + [tr(" Press Start (F5).").strip()])
+    listed = tr(", ").join(parts)
+    summary = tr(f"Plays {village}: {listed}.")
+    if warning:
+        summary += " " + warning
     return summary + tr(" Press Start (F5).")

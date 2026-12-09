@@ -28,6 +28,28 @@ def test_the_same_name_matches_and_another_does_not():
         assert accounts.likeness(rex, accounts.name_mask(village(other))) < accounts.DIFFERENT
 
 
+def test_names_one_letter_apart_are_different_accounts(tmp_path):
+    """Discord, 4 Dec: accounts named alike ("Ivan 1.0", "Ivan 2.0") were taken
+    for one another (over 0.85 alike as a whole), so a farm thought another
+    played its account. One letter plainly another makes them two."""
+    twins = ("Ava 1.0", "Ava 2.0", "Ava 3.0")
+    for i, name in enumerate(twins):
+        again = accounts.likeness(accounts.name_mask(village(name, 1)), accounts.name_mask(village(name, 2)))
+        assert again >= accounts.SAME  # (the same name, read twice)
+        for other in twins[i + 1:]:
+            assert accounts.likeness(accounts.name_mask(village(name, 1)),
+                                     accounts.name_mask(village(other, 2))) < accounts.DIFFERENT
+    assert accounts.likeness(accounts.name_mask(village("Max007", 1)),
+                             accounts.name_mask(village("Max008", 2))) < accounts.DIFFERENT
+    profiles = accounts.Profiles(tmp_path / "profiles")
+    config = Config()
+    made = [accounts.for_account(profiles, config, accounts.name_mask(village(name, 3)), lambda m, n=name: n)
+            for name in twins]
+    assert made == [(name, True) for name in twins]  # a profile each
+    for name in twins:  # and each account finds its own again
+        assert profiles.match(accounts.name_mask(village(name, 4)))[0] == name
+
+
 def test_no_name_no_mask():
     screen = village("")
     assert accounts.name_mask(screen) is None
@@ -285,3 +307,13 @@ def test_each_farm_claims_its_own_account(monkeypatch):
     assert instances.claim_account("Chief") is None
     assert instances.claim_account("Rex") == 2
     assert instances.accounts_playing == {2: "Rex", 3: "Chief"}
+
+
+def test_rename_and_delete_carry_the_army_file(tmp_path):
+    profiles = accounts.Profiles(tmp_path / "profiles")
+    profiles.create("Ava", Config(), accounts.name_mask(village("Ava")))
+    profiles.army_path("Ava").write_text("{}", encoding="utf-8")
+    assert profiles.rename("Ava", "Max") == "Max"
+    assert profiles.army_path("Max").exists() and not profiles.army_path("Ava").exists()
+    profiles.delete("Max")
+    assert not profiles.army_path("Max").exists()

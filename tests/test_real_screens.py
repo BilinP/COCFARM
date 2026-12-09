@@ -269,6 +269,23 @@ def test_reads_every_digit_on_the_troop_cards(real_vision):
         assert [read_count(game, c, cfg) for c in troops] == counts, name
 
 
+def test_a_six_on_a_spell_card_reads_six_not_eight(real_vision):
+    # The spell cards' "6" is smaller than the troops' (the one 6 the font had): it read as the
+    # 8 of its size (7 Dec: Earthquake x6 logged as x8; BOB's Invisibility x6 too).
+    from farmbot.game import Game
+    from farmbot.tasks.attack import read_count
+    from farmbot.cli import StillDevice
+
+    cfg = Config()
+    cfg.bar.band, cfg.bar.card_width, cfg.bar.edge_contrast = [0, -130, 0, 110], 90, 15  # as set for this MuMu
+    for name, counts in (("lightning_other_frame_bar.png", [6, 1, 1, 1, 1]),
+                         ("walk_champion_lime_bob.webp", [5, 6])):
+        screen = fixture(name)
+        game = Game(StillDevice(screen), real_vision)
+        spells = [c for c in armybar.find_cards(screen, cfg.bar) if c.kind == "spell"]
+        assert [read_count(game, c, cfg) for c in spells][-len(counts):] == counts, name
+
+
 def test_a_hero_placed_on_an_earlier_screen_is_not_tapped_again():
     # MuMu, a bar three screens long: on the second the siege card (with its
     # own bit of green) and two heroes wait; on the third, the Minion Prince

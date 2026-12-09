@@ -20,7 +20,7 @@ def test_totems_are_cast_when_only_bat_spells_are(monkeypatch):
     monkeypatch.setattr(attack, "_cards_like", lambda game, spells, name: [c for c in pictures.get(name, [])
                                                                              if c in spells])
     cfg = Config()
-    assert cfg.attack.spells == "bat"
+    cfg.attack.spells = "bat"
     assert attack.spells_to_cast(None, [bat, totem, other], cfg) == [bat, totem]
     assert attack.totem_cards(None, [bat, totem, other]) == [totem]
 

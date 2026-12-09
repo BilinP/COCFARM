@@ -18,6 +18,55 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.12.2": [
+        ("New", "Switch accounts when full",
+         "Once an account's storages are full, the bot signs the game in to the next account in Settings → "
+         "Switch ID and farms that one, until every account is full. One switch for every farm, at the top of the "
+         "Farms page."),
+        ("Improved", "The Farms page lists each farm's accounts",
+         "Farms come first, each with the accounts it plays under it and whether its emulator can switch "
+         "between them (read once per run, and kept: Read again after adding an account to the game); "
+         "accounts no farm plays are listed after them."),
+        ("New", "Change any account's settings",
+         "Click the account at the bottom of the side bar and pick another one to change its settings, "
+         "without starting the farm."),
+        ("New", "Share codes",
+         "Copy your attack settings, or all of them, as one line of text to paste in Discord; whoever copies it "
+         "loads it with Paste code (Home village → Attacking). Your emulator, alerts and storages never go in one."),
+        ("New", "Your saved army recipe",
+         "Name one of the game's saved recipes (Battle, Edit Army, Saved Recipes) on the Army tab, and the bot "
+         "makes it your army."),
+        ("New", "Removing Home obstacles",
+         "Gem Boxes, Stones, Trees, Bushes, Trunks and Mushrooms are removed for you, on any scenery."),
+        ("New", "The window in 15 more languages",
+         "Arabic, Bengali, Czech, Greek, Persian, Finnish, Filipino, Hindi, Hungarian, Malay, Dutch, Romanian, "
+         "Swedish, Thai and Traditional Chinese."),
+        ("Improved", "Spells: Auto or Bat Spells only",
+         "Auto casts every spell in the bar, each its own way (Earthquakes on the walls, Rage with the troops, a "
+         "Heal when a hero is hurt). Settings and setups still on \"Bats + quakes\" or \"All spells\" are Auto now."),
+        ("Improved", "Told when Google Play wants a game update",
+         "The log says to update Clash of Clans in Google Play on that emulator, instead of that the game closed."),
+        ("Fixed", "No loop over a Star Bonus Snack",
+         "When the game asks again before a Magic Snack is used, its Use is pressed, instead of swiping on under "
+         "the question."),
+        ("Fixed", "BlueStacks farm limit kept",
+         "A fourth BlueStacks player no longer opens while three is the limit, and Stop ends a farm whose player "
+         "can't be confirmed closed."),
+        ("Fixed", "Earthquakes first with a big army",
+         "When the troop bar scrolls, the Earthquakes on its last screen now open the walls where the army goes "
+         "in, before any troop goes down, instead of landing on random spots after them."),
+        ("Fixed", "Back from \"Anyone there?\" at once",
+         "When the game was left idle and shows \"Reload Game\" over a chest or a battle's result, it's "
+         "pressed first, instead of tapping what's under it for minutes until the game restarts."),
+        ("Fixed", "No endless wait on a chest after a battle",
+         "A chest that won't open on the way home is left after a few tries, and the next round carries on."),
+        ("Improved", "Fewer swipes along the troop bar",
+         "With a big army the bar goes back to its start without an extra swipe, and a later spell's card is "
+         "looked for on the side it was seen."),
+        ("Fixed", "Every Heal of a card is cast",
+         "With a big army, after one Heal the game keeps its card picked and the bot lost sight of it: the "
+         "rest of the card's Heals now go too."),
+    ],
     "1.12.1": [
         ("Fixed", "The language you pick sticks",
          "With account profiles, a language picked in Advanced → App or the tour went back after Restart. "

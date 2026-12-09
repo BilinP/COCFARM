@@ -266,6 +266,10 @@ class T:
     # The village export (tasks/export.py): profile → Settings → More Settings → Data Export
     SETTINGS_TAB = "buttons/settings_tab"  # directory: the tab picked, or not
     MORE_SETTINGS = "buttons/more_settings"
+    # Switching accounts (tasks/switch_account.py): that Settings tab's round arrows beside Supercell
+    # ID's "Open", and the X at the top left of the Switch ID list it opens
+    SWITCH_ACCOUNT = "buttons/switch_account"
+    SWITCH_CLOSE = "buttons/switch_close"
     DATA_EXPORT = "buttons/data_export"  # "Export Village data in JSON format"
     EXPORT_COPY = "buttons/export_copy"  # its "Copy" (looked for in that row only)
     # Clan Capital raids (Raid Weekends)
@@ -331,6 +335,8 @@ class T:
     LOOT_BUILDINGS = "buildings/loot"  # enemy storages, collectors, drills (any): troops go toward the loot
     DONATE_ITEM_DIR = "donate"  # donate/<unit slug>.png: units in the donate window
     DONATE_WINDOW = "buttons/donate_window"  # the donate window's "Donation Resource" title
+    ARMY_CARDS = "army"  # army/<unit slug>.png: each unit's card art in the army window (My Army, its pickers, heroes' Select Hero)
+    ARMY_BIN = "buttons/army_bin"  # My Army: the bin right of a troop, spell or siege row's label (lit while the row holds something)
     # Digit glyphs (directory, made with ``farmbot learn-digits``)
     LOOT_FONT = "fonts/loot"
 
@@ -445,6 +451,11 @@ class GameNotInFront(RuntimeError):
 
 
 FRONT_CHECK = 3.0  # seconds between checks that the game is still the app in front, before tapping
+PLAY_STORE = "com.android.vending"
+# Google Play's "Update available" screen (the game asks for its update) says one of these, in the
+# languages Play shows: what makes the bot say so, rather than "crashed or closed"
+UPDATE_WORDS = ("update", "actualiz", "atualiz", "mettre à jour", "mise à jour", "aktualisier", "aggiorn",
+                "güncelle", "обнов", "оновл", "aktualiz", "bijwerk", "perbarui", "cập nhật", "更新", "업데이트")
 
 
 # Matching two pictures of the map by features (they only need to overlap
@@ -876,8 +887,24 @@ class Game:
         front = self.device.foreground_package()
         if front and front != self.package:
             self._front_checked = -FRONT_CHECK  # look again before the next tap
+            if front == PLAY_STORE and self._play_asks_update():
+                raise GameNotInFront("Google Play is asking to update Clash of Clans: update it in Google Play on "
+                                     "this emulator (the bot never does); not tapping")
             raise GameNotInFront(f"{front} is in front instead of the game (it crashed or closed); not tapping")
         self._front_checked = self.clock()
+
+    def _play_asks_update(self) -> bool:
+        """Whether Google Play, in front of the game, shows its "Update
+        available" screen (read by its words; False if they can't be read)."""
+        from farmbot import wordbuttons
+
+        try:
+            lines = wordbuttons.read(self.device.screenshot())
+        except Exception as exc:  # noqa: BLE001 - (no OCR here): said as an app in front
+            log.debug("Google Play's screen can't be read: %s", exc)
+            return False
+        text = " ".join(str(t).lower() for _, t in lines)
+        return any(word in text for word in UPDATE_WORDS)
 
     def tap(self, x: int, y: int, jitter: int = 0) -> None:
         """Tap (x, y); ``jitter``: up to that many pixels off it, mostly

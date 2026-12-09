@@ -6,7 +6,7 @@ import logging
 from dataclasses import replace
 from datetime import timedelta
 
-from farmbot import strategies
+from farmbot import diag, strategies
 from farmbot.config import Config
 from farmbot.tasks import capital, ranked, war
 
@@ -82,8 +82,9 @@ class WarsMixin:
         level = self.village.town_hall if self.village is not None else None
         chosen = strategies.for_level(level, strategies.WAR)
         if chosen is None:
-            log.info("War: no built-in strategy for Town Hall %s: the Attack tab's settings",
-                     level if level is not None else "(not read yet)")
+            log.info("War: no built-in strategy for Town Hall %s: fought with the Home village → Attacking settings",
+                     level if level is not None else "(not read yet)",
+                     extra=diag.links(("Home village → Attacking", diag.page("Home village", "attacking"))))
             return self.config
         log.info("War: fought with \"%s\" (train: %s)", chosen.name, chosen.army)
         return replace(self.config, attack=strategies.applied(self.config.attack, chosen))
