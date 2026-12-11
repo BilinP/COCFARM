@@ -2232,7 +2232,14 @@ def test_a_window_over_the_loading_game_is_not_a_close(make_game):
         device.package = "com.android.systemui"  # a system window has focus
 
     device.start_app = start_app
-    device.shell = lambda *args: "4187" if args[0] == "pidof" else ""
+    def shell(*args):
+        if args == ("getprop", "sys.boot_completed"):
+            return "1"
+        if args == ("cat", "/proc/uptime"):
+            return "60.0 0.0"
+        return "4187" if args[0] == "pidof" else ""
+
+    device.shell = shell
     Bot(game, Config()).ensure_game_running()
     assert len(device.started) == 1
 
