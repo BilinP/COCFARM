@@ -27,9 +27,10 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-# Buttons that dismiss interruptions, in the order they are tried.
+# Buttons that dismiss interruptions, in the order they are tried (the Daily
+# Reward's Claim before Close: closed, the window comes back on every load).
 POPUP_BUTTONS = (T.TRY_AGAIN, T.RELOAD, T.RETURN_HOME, T.BB_RETURN_HOME, T.BB_OKAY, T.CONTINUE, T.STAR_BONUS_CLAIM,
-                 T.OKAY, T.CLOSE, T.SWITCH_CLOSE)  # (the last: the Switch ID list left open)
+                 T.DAILY_REWARD_CLAIM, T.OKAY, T.CLOSE, T.SWITCH_CLOSE)  # (the last: the Switch ID list left open)
 
 # The chest sits this far below the chest room's window picture (the top
 # half of the window: a chest's glow covers the rest), in the picture's own heights. It opens after about four taps; tapping on once the
