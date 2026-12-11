@@ -271,6 +271,8 @@
       "overall_damage_to_reach_before": "Gesamtschaden, der vor dem Gehen erreicht sein muss (70 % zahlt den vollen Ligabonus).",
       "earn_the_daily_star_bonus": "Den täglichen Sternebonus holen",
       "battles_are_fought_for_stars": "Gekämpft wird um Sterne, bis die fünf Sterne des Sternebonus für den Tag leuchten.",
+      "pick_a_reward": "Belohnung wählen",
+      "during_an_event_which_card": "Welche Karte bei einem Event im Kampf genommen wird: Truppen, Gold oder Elixier, oder die vom Spiel empfohlene.",
       "end_at_this_damage": "Bei diesem Schaden beenden",
       "overall_damage_to_end_the": "Gesamtschaden, bei dem der Kampf endet; Erbeutetes bleibt. 0: aus.",
       "end_at_this_many_stars": "Bei so vielen Sternen beenden",

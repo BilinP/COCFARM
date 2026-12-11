@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import logging
 from dataclasses import replace
 from datetime import datetime
@@ -197,13 +198,23 @@ def _after_chest(game: Game) -> bool:
 
 
 # "Pick a Reward!": event cards offered in battle (at 30%, 50% and 100%
-# damage). The rightmost card is always taken; cards are found by their
-# frames (light grey, or gold for a special one), which run their full
-# height (the rewards themselves vary).
+# damage). Cards are found by their frames (light grey, or gold for a special
+# one), which run their full height (the rewards themselves vary). Which one
+# is taken is the attack setting pick_reward: "troops" the rightmost (the
+# troops, in December 2026's Craft Event: event material, resources, troops),
+# "resources" the one whose name is Gold, Elixir or Dark Elixir (read by
+# Windows' OCR), "recommended" the one the game marks with a thumbs-up (its
+# orange corner). A card that can't be told falls back to the rightmost.
 REWARD_CARDS = (150, 480)  # band below the banner centre the frames span, bot px
 REWARD_FRAME_LIGHT = 190  # a frame pixel's lowest channel
 REWARD_FRAME_SHARE = 0.9  # of the band a frame column is light for
 REWARD_RIGHTMOST = (315, 315)  # fallback: rightmost card's centre from the banner's
+REWARD_RESOURCES = ("gold", "elixir", "dark elixir")  # a resource card's name, under its amount
+REWARD_THUMB = (70, 140, -25, 40)  # the thumbs-up: x from a card's centre, y from the frames' top (bot px)
+REWARD_THUMB_SHARE = 0.12  # of that corner orange for a thumbs-up (one 0.21, a card's own art at most 0.09)
+REWARD_CARD_HALF = 125  # half a card's width (bot px): a name read further from its centre is another card's
+REWARD_LOOKS = 2  # more looks while the cards still slide in (pick_reward not "troops")
+REWARD_LOOK_GAP = 0.8  # s between them
 
 
 def reward_cards(screen: np.ndarray, banner_x: int, banner_y: int) -> list[tuple[int, int]]:
@@ -255,16 +266,94 @@ def _keep_reward_screen(screen: np.ndarray) -> None:
     _keep_screen(REWARD_SCREENS, screen)
 
 
+def recommended_card(screen: np.ndarray, cards: list[tuple[int, int]], banner_y: int) -> int | None:
+    """Which card the game marks with its thumbs-up (an orange corner at the
+    card's top right), or None if none does, or more than one seems to."""
+    top = banner_y + REWARD_CARDS[0]
+    shares = []
+    for x, _ in cards:
+        x1, x2 = max(0, x + REWARD_THUMB[0]), min(screen.shape[1], x + REWARD_THUMB[1])
+        y1, y2 = max(0, top + REWARD_THUMB[2]), min(screen.shape[0], top + REWARD_THUMB[3])
+        if x2 <= x1 or y2 <= y1:
+            shares.append(0.0)
+            continue
+        hsv = cv2.cvtColor(screen[y1:y2, x1:x2], cv2.COLOR_BGR2HSV)
+        orange = (hsv[..., 0] >= 5) & (hsv[..., 0] <= 22) & (hsv[..., 1] > 120) & (hsv[..., 2] > 150)
+        shares.append(float(orange.mean()))
+    marked = [i for i, share in enumerate(shares) if share >= REWARD_THUMB_SHARE]
+    return marked[0] if len(marked) == 1 else None
+
+
+def resource_card(screen: np.ndarray, cards: list[tuple[int, int]], banner_y: int) -> int | None:
+    """Which card is a resource (its name Gold, Elixir or Dark Elixir), or None."""
+    from farmbot import wordbuttons
+
+    top, bottom = banner_y + REWARD_CARDS[0], min(banner_y + REWARD_CARDS[1], screen.shape[0])
+    try:
+        lines = wordbuttons.read(screen[top:bottom])
+    except Exception as exc:  # noqa: BLE001 - (no OCR on this Windows: the rightmost, as before)
+        log.debug("Couldn't read the reward cards' names: %s", exc)
+        return None
+    for i, (x, _) in enumerate(cards):
+        for rect, text in lines:
+            word = wordbuttons._plain(text)
+            # Within the card itself: a resource card the game marks "Full!" has a dark frame, isn't
+            # among the cards, and its name must not count for the card beside it (Dec 2026, live).
+            if abs(rect.x + rect.w // 2 - x) < REWARD_CARD_HALF and any(
+                    difflib.SequenceMatcher(None, word, name).ratio() >= 0.8 for name in REWARD_RESOURCES):
+                return i
+    return None
+
+
+def reward_choice(game: Game, screen: np.ndarray, cards: list[tuple[int, int]], banner_y: int) -> tuple[int, str]:
+    """The card to take for the attack setting pick_reward, and what it is."""
+    pick = getattr(game, "reward_pick", "troops")
+    if len(cards) > 1 and pick == "recommended":
+        i = recommended_card(screen, cards, banner_y)
+        if i is not None:
+            return i, "recommended"
+    elif len(cards) > 1 and pick == "resources":
+        i = resource_card(screen, cards, banner_y)
+        if i is not None:
+            return i, "resources"
+    if pick != "troops" and len(cards) > 1:
+        log.info("No %s reward card told apart: the rightmost", pick)
+    return len(cards) - 1, "rightmost"
+
+
 def pick_reward(game: Game) -> bool:
-    """On a "Pick a Reward!" screen, take the rightmost reward. True if it did."""
+    """On a "Pick a Reward!" screen, take the reward the attack setting
+    pick_reward asks for (the rightmost by default). True if it did."""
     if not game.has(T.PICK_REWARD):
         return False
     banner = game.find(T.PICK_REWARD)
     if banner is None:
         return False
-    cards = reward_cards(game.screen, banner.x, banner.y)
-    x, y = cards[-1] if cards else (banner.x + REWARD_RIGHTMOST[0], banner.y + REWARD_RIGHTMOST[1])
-    log.info("Picking the rightmost reward (of %s) at x=%d", len(cards) or "?", x)
+    screen = game.screen
+    cards = reward_cards(screen, banner.x, banner.y)
+    what = "rightmost"
+    if cards:
+        i, what = reward_choice(game, screen, cards, banner.y)
+    # The cards slide in one by one: a look in the middle of that finds fewer
+    # (3 of 10 picks in December's Craft Event). A pick other than the
+    # rightmost looks again a moment later before settling for the rightmost.
+    looks = 0
+    while getattr(game, "reward_pick", "troops") != "troops" and what == "rightmost" and looks < REWARD_LOOKS:
+        looks += 1
+        game.wait(REWARD_LOOK_GAP, exact=True)
+        game.refresh()
+        again = game.find(T.PICK_REWARD)
+        if again is None:
+            break
+        banner, screen = again, game.screen
+        cards = reward_cards(screen, banner.x, banner.y)
+        if cards:
+            i, what = reward_choice(game, screen, cards, banner.y)
+    if cards:
+        x, y = cards[i]
+    else:
+        what, (x, y) = "rightmost", (banner.x + REWARD_RIGHTMOST[0], banner.y + REWARD_RIGHTMOST[1])
+    log.info("Picking the %s reward (of %s) at x=%d", what, len(cards) or "?", x)
     _keep_reward_screen(game.screen)
     game.tap(x, y, jitter=10)
     game.wait(REWARD_PICK_SETTLE)

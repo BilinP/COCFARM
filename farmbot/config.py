@@ -303,6 +303,11 @@ class AttackConfig:
     # light, home battles are fought for stars (never left early over loot; see
     # star_focus), then farming goes on as usual once all five are earned.
     star_bonus: bool = True
+    # An event's "Pick a Reward!" cards in battle (farmbot/tasks/village.py):
+    # "troops" the rightmost card, as always; "resources" the gold, elixir or
+    # dark elixir card; "recommended" the card the game marks with a thumbs-up
+    # (an event's material it suggests). A card that can't be told: the rightmost.
+    pick_reward: str = "troops"
     # End the battle once the available loot has not dropped for this long.
     end_when_no_loot: bool = True
     no_loot_seconds: float = 15.0
@@ -910,6 +915,7 @@ SPELL_CHOICES = ("auto", "bat", "earthquake", "all")
 QUAKE_SPELLS = ("auto", "earthquake", "all")  # the choices that cast Earthquakes
 SPELL_SPOTS = ("middle", "random")
 HERO_WALKS = ("off", "queen", "champion")
+REWARD_PICKS = ("troops", "resources", "recommended")  # attack.pick_reward
 WALK_FOXES = {"off": 0.0, "1-4": 3.0, "5-9": 3.5, "10": 4.0}  # the Spirit Fox's level: s it hides her each time
 QUAKE_AIMS = ("path", "spots")
 PUSH_LEADS = ("quakes", "heroes")
@@ -1147,6 +1153,8 @@ class Config:
             raise ValueError(f"attack.funnel must be one of {FUNNELS}")
         if self.attack.hero_walk not in HERO_WALKS:
             raise ValueError(f"attack.hero_walk must be one of {HERO_WALKS}")
+        if self.attack.pick_reward not in REWARD_PICKS:
+            raise ValueError(f"attack.pick_reward must be one of {REWARD_PICKS}")
         if not 5 <= self.attack.walk_time <= 120:
             raise ValueError("attack.walk_time must be from 5 to 120 s")
         if not 0.1 <= self.attack.walk_invisibility_health <= 0.95:

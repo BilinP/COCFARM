@@ -271,6 +271,8 @@
       "overall_damage_to_reach_before": "Danno totale da raggiungere prima di uscire (70% paga il bonus lega per intero).",
       "earn_the_daily_star_bonus": "Ottieni il Bonus stelle giornaliero",
       "battles_are_fought_for_stars": "Si combatte per le stelle finché non si accendono le cinque stelle del Bonus stelle del giorno.",
+      "pick_a_reward": "Scegli una ricompensa",
+      "during_an_event_which_card": "Durante un evento, quale carta prendere in battaglia: truppe, oro o elisir, o quella consigliata dal gioco.",
       "end_at_this_damage": "Termina con questo danno",
       "overall_damage_to_end_the": "Danno totale a cui terminare la battaglia; il bottino resta. 0: disattivo.",
       "end_at_this_many_stars": "Termina con queste stelle",

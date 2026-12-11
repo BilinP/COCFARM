@@ -2518,6 +2518,7 @@
     "max_batches_per_card": 12,
     "no_loot_seconds": 15.0,
     "pair_sides": false,
+    "pick_reward": "troops",
     "placement": "spread",
     "push_lead": "quakes",
     "quake_aim": "spots",

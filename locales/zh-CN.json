@@ -271,6 +271,8 @@
       "overall_damage_to_reach_before": "离开前要达到的 Overall Damage（70% 可获得全额联赛奖励）。",
       "earn_the_daily_star_bonus": "获取每日星级奖励",
       "battles_are_fought_for_stars": "在当天星级奖励的五颗星点亮之前，战斗为星数而战。",
+      "pick_a_reward": "选择奖励",
+      "during_an_event_which_card": "活动期间在战斗中选哪张卡：兵种、金币或圣水，或游戏推荐的那张。",
       "end_at_this_damage": "达到此摧毁率时结束",
       "overall_damage_to_end_the": "结束战斗的 Overall Damage；已获得的保留。0：关闭。",
       "end_at_this_many_stars": "达到此星数时结束",
