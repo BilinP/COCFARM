@@ -28,6 +28,8 @@ REAL_SCREENS = {
     "chest_reward_kitchen.webp": Screen.CHEST,  # its reward, under a bigger Continue
     "chest_room_star_bonus.webp": Screen.CHEST,  # the Star Bonus chest after Claim: "Tap!", no Skip
     "star_bonus_claim.webp": Screen.POPUP,  # November 2026: "Star Bonus received!" closed by Claim, no Okay
+    "daily_reward.webp": Screen.POPUP,  # December 2026: "Daily Reward!" as the game loads (its X brings it back)
+    "daily_reward_day7.webp": Screen.POPUP,  # its last day: six days ticked green beside today's Claim
     "home_nov2026.webp": Screen.HOME,  # November 2026's update
     "storage_box_gold.webp": Screen.HOME,  # a resource bar's box open over the village
     "pick_reward.webp": Screen.REWARD,  # covers a battle
@@ -187,6 +189,60 @@ def test_the_star_bonus_is_claimed(real_vision):
     game = Game(device, real_vision, reference_height=920)
     clear_popups(game, rounds=1)
     assert device.taps and all(abs(x - 616) <= 30 and abs(y - 696) <= 20 for x, y in device.taps[:1])
+
+
+@pytest.mark.parametrize("name, claim_x", [("daily_reward.webp", 409), ("daily_reward_day7.webp", 862)])
+def test_the_daily_reward_is_claimed_not_closed(real_vision, name, claim_x):
+    # Closed on its X, the "Daily Reward!" opened again on every load and the
+    # farm ended in Problem ("couldn't get back to a village").
+    from farmbot.tasks.village import clear_popups
+
+    class Device(_Still):
+        def __init__(self, screen):
+            super().__init__(screen)
+            self.taps = []
+
+        def tap(self, x, y):
+            self.taps.append((x, y))
+
+    device = Device(fixture(name))
+    game = Game(device, real_vision, reference_height=920)
+    assert game.find(T.DAILY_REWARD_CLAIM) is not None
+    clear_popups(game, rounds=1)
+    assert device.taps and abs(device.taps[0][0] - claim_x) <= 30 and abs(device.taps[0][1] - 616) <= 20
+
+
+def test_settle_claims_the_daily_reward_instead_of_closing_it(tmp_path):
+    import cv2
+
+    from farmbot.vision import TemplateLibrary, Vision
+    from conftest import FakeClock, FakeDevice, paste, patch
+
+    pictures = {"buttons/battle": 1, "buttons/daily_reward_claim": 40, "buttons/close": 41}
+    for picture, seed in pictures.items():
+        (tmp_path / picture).parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(tmp_path / f"{picture}.png"), patch(seed))
+    state = {"reward": True, "closed": 0}
+
+    def screens(device):
+        screen = blank_screen()
+        paste(screen, patch(pictures["buttons/battle"]), 200, 400)
+        if state["reward"]:
+            paste(screen, patch(pictures["buttons/daily_reward_claim"]), 600, 600)
+            paste(screen, patch(pictures["buttons/close"]), 1300, 150)
+        return screen
+
+    def on_tap(x, y):
+        if 600 <= x <= 660 and 600 <= y <= 640:
+            state["reward"] = False
+        if 1300 <= x <= 1360 and 150 <= y <= 190:
+            state["closed"] += 1  # (the game would show it again on the next load)
+
+    clock = FakeClock()
+    game = Game(FakeDevice(screens, on_tap), Vision(TemplateLibrary(tmp_path), default_threshold=0.9),
+                sleep=clock.sleep, clock=clock, ui_scale=1.0)
+    assert identify(game) is Screen.POPUP
+    assert settle(game) is Screen.HOME and state["closed"] == 0
 
 
 def test_the_clan_chats_request_button_is_found(real_vision):
