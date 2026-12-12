@@ -133,13 +133,11 @@ def update(game: Game, button: Rect, package: str | None = None) -> bool:
         _open_page(device, package)
         game.wait(3)
     pressed_at = None
-    seen: dict[str, tuple[int, int]] = {}
     start = game.clock()
     try:
         while game.clock() - start < INSTALL_MOST:
             now = version(device, package)
             buttons = store_buttons(device)
-            seen = buttons or seen  # (uiautomator often reads nothing off the store: keep the last read)
             update_at = store_button(buttons, "update")
             if now and before and now != before and update_at is None:
                 log.info("Game updated: %s -> %s", before, now)
@@ -159,8 +157,7 @@ def update(game: Game, button: Rect, package: str | None = None) -> bool:
             if _foreground(device) != STORE:
                 _open_page(device, package)
             game.wait(LOOK)
-        log.warning("The game's update didn't finish in %d minutes (the store showed: %s)", INSTALL_MOST // 60,
-                    ", ".join(list(seen)[:12]) or "nothing readable")
+        log.warning("The game's update didn't finish in %d minutes", INSTALL_MOST // 60)
         return False
     finally:
         # Closed first, then started: started straight from the store after an

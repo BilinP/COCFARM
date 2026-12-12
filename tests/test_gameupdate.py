@@ -169,14 +169,6 @@ def test_a_portuguese_store_with_no_update_starts_the_game_again():
     assert device.taps == [] and game.now < 120  # "Jogar" told it: not the whole install time
 
 
-def test_an_unread_store_says_what_it_showed(caplog):
-    device = Store(pages=('<hierarchy><node text="Mettre à jour plus tard" content-desc="" '
-                          'bounds="[0,0][10,10]" /></hierarchy>',) * 2)
-    game = Game(device)
-    assert not gameupdate.update(game, Rect(640, 600, 120, 50))
-    assert "mettre à jour plus tard" in caplog.text  # a store in an unknown language can be reported
-
-
 def test_settle_presses_update_not_later(make_game, monkeypatch):
     state = {"window": True}
 
