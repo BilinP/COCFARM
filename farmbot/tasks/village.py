@@ -343,8 +343,8 @@ def pick_reward(game: Game) -> bool:
         game.wait(REWARD_LOOK_GAP, exact=True)
         game.refresh()
         again = game.find(T.PICK_REWARD)
-        if again is None:
-            break
+        if again is None:  # (gone meanwhile: nothing to tap)
+            return False
         banner, screen = again, game.screen
         cards = reward_cards(screen, banner.x, banner.y)
         if cards:

@@ -129,6 +129,16 @@ def test_a_pick_waits_for_the_cards_still_sliding_in(monkeypatch, pick, settle, 
     assert game.waits.count(village.REWARD_LOOK_GAP) == extra_looks  # never more than REWARD_LOOKS
 
 
+def test_a_reward_screen_gone_on_the_second_look_is_not_tapped(monkeypatch):
+    game = _Picker("resources", 9)
+    monkeypatch.setattr(village, "_keep_reward_screen", lambda screen: None)
+    monkeypatch.setattr(village, "reward_cards", lambda s, x, y: CARDS[:1])
+    monkeypatch.setattr(wordbuttons, "read", _names("Clay", "ElixiR", "Ice GoleM"))
+    game.find = lambda name, *args, **kwargs: None if game.looks else Rect(593, BANNER_Y, 10, 10)
+    assert village.pick_reward(game) is False
+    assert game.taps == []
+
+
 def test_a_real_full_gold_card_is_not_mistaken(real_vision, monkeypatch):
     # Live, storages full: "Gold" marked "Full!" (dark frame) between Clay and Ram Rider.
     from farmbot import redact
