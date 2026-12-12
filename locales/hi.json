@@ -271,6 +271,8 @@
       "overall_damage_to_reach_before": "निकलने से पहले कितना Overall Damage हो (70% पर पूरा लीग बोनस मिलता है)।",
       "earn_the_daily_star_bonus": "रोज़ का Star Bonus कमाएँ",
       "battles_are_fought_for_stars": "जब तक दिन के पाँच Star Bonus स्टार न जल जाएँ, बैटल स्टार के लिए लड़ी जाती हैं।",
+      "pick_a_reward": "इनाम चुनें",
+      "during_an_event_which_card": "इवेंट के दौरान लड़ाई में कौन-सा कार्ड लें: ट्रूप्स, गोल्ड या एलिक्सिर, या वह जो गेम सुझाता है।",
       "end_at_this_damage": "इस डैमेज पर खत्म करें",
       "overall_damage_to_end_the": "जिस Overall Damage पर बैटल खत्म हो; जो मिला वह रहता है। 0: बंद।",
       "end_at_this_many_stars": "इतने स्टार पर खत्म करें",

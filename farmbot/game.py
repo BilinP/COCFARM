@@ -613,6 +613,8 @@ class Game:
         # The human-like habits in use (the bot sets them from cfg.human):
         # see farmbot/human.py. None: everything exact.
         self.habits: set[str] = set()
+        # Which "Pick a Reward!" card is taken in battle (the bot sets it from cfg.attack.pick_reward).
+        self.reward_pick = "troops"
         # "Slow down over a session": what waits are multiplied by (the bot sets it each round).
         self.tiredness = 1.0
         # "Hold to deploy": units a held finger drops a second, once measured; holds that dropped nothing.

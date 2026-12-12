@@ -271,6 +271,8 @@
       "overall_damage_to_reach_before": "Dégâts totaux à atteindre avant de partir (70 % paie le bonus de ligue en entier).",
       "earn_the_daily_star_bonus": "Gagner le Bonus d'étoiles quotidien",
       "battles_are_fought_for_stars": "Les combats se jouent pour les étoiles jusqu'à ce que les cinq étoiles du Bonus d'étoiles du jour soient allumées.",
+      "pick_a_reward": "Choisir une récompense",
+      "during_an_event_which_card": "Pendant un événement, quelle carte prendre au combat : troupes, or ou élixir, ou celle que le jeu recommande.",
       "end_at_this_damage": "Finir à ces dégâts",
       "overall_damage_to_end_the": "Dégâts totaux auxquels finir le combat ; ce qui est gagné reste. 0 : désactivé.",
       "end_at_this_many_stars": "Finir à ce nombre d'étoiles",

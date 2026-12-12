@@ -271,6 +271,8 @@
       "overall_damage_to_reach_before": "Dano Geral a atingir antes de sair (70% paga o bônus de liga inteiro).",
       "earn_the_daily_star_bonus": "Ganhar o Bônus de Estrelas diário",
       "battles_are_fought_for_stars": "As batalhas são por estrelas até as cinco estrelas do Bônus de Estrelas do dia acenderem.",
+      "pick_a_reward": "Escolher recompensa",
+      "during_an_event_which_card": "Durante um evento, qual carta pegar na batalha: tropas, ouro ou elixir, ou a que o jogo recomenda.",
       "end_at_this_damage": "Encerrar com este dano",
       "overall_damage_to_end_the": "Dano Geral em que a batalha termina; o que foi ganho fica. 0: desligado.",
       "end_at_this_many_stars": "Encerrar com estas estrelas",

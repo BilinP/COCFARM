@@ -172,6 +172,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
     ):
         self.game = game
         game.habits = config.human.active()
+        game.reward_pick = config.attack.pick_reward
         self.config = config
         # A capped farm's turn (gui._run_bot): hand_off(0) after a round, hand_off(seconds) for a long wait.
         # True: it closed the emulator, waited, and is back with a fresh device.
@@ -2064,6 +2065,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         find a base and attack it. Returns True if an attack happened."""
         cfg = self.config
         self.game.habits = cfg.human.active()  # a profile switched in may differ
+        self.game.reward_pick = cfg.attack.pick_reward
         self._closed_for = None  # playing: whatever it was closed for is over
         self._tire()
         self.ensure_game_running()

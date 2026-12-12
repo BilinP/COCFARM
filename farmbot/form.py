@@ -71,6 +71,7 @@ FIELDS = [
     Field("attack.league_bonus", "bool"),
     Field("attack.league_bonus_damage", "percent", 40, 100),
     Field("attack.star_bonus", "bool"),
+    Field("attack.pick_reward", "text"),
     Field("attack.end_when_no_loot", "bool"),
     Field("attack.no_loot_seconds", "float", 3, 180),
     Field("attack.end_at_loot_share", "percent", 0, 100),

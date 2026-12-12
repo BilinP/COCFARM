@@ -5782,6 +5782,10 @@ class FarmbotWindow(FluentWindow):
         self.shown_when("attack.league_bonus", "attack.league_bonus_damage")
         self.switch(end, "attack.star_bonus", Glyph.TROPHY, "Earn the daily Star Bonus",
                     "Battles are fought for stars until the day's five Star Bonus stars are lit.")
+        self.segments(end, "attack.pick_reward", Glyph.TROPHY, "Pick a Reward",
+                      "During an event, which card to take in battle: troops, gold or elixir, "
+                      "or the one the game recommends.",
+                      {"troops": "Troops", "resources": "Resources", "recommended": "Recommended"}, width=110)
         self.number(end, "attack.end_at_damage", FIF.COMPLETED, "End at this damage",
                     "Overall Damage to end the battle at; what's earned is kept. 0: off.", "%")
         self.number(end, "attack.end_at_stars", Glyph.TROPHY, "End at this many stars",

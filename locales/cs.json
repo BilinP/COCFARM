@@ -271,6 +271,8 @@
       "overall_damage_to_reach_before": "Celkové poškození, kterého dosáhnout před odchodem (70 % dává plný ligový bonus).",
       "earn_the_daily_star_bonus": "Získat denní Star Bonus",
       "battles_are_fought_for_stars": "Bitvy se hrají o hvězdy, dokud nesvítí pět hvězd denního Star Bonusu.",
+      "pick_a_reward": "Vyber odměnu",
+      "during_an_event_which_card": "Během události, kterou kartu v bitvě vzít: jednotky, zlato nebo elixír, nebo tu, kterou hra doporučuje.",
       "end_at_this_damage": "Ukončit při tomto poškození",
       "overall_damage_to_end_the": "Celkové poškození, při kterém bitvu ukončit; co je získáno, zůstává. 0: vyp.",
       "end_at_this_many_stars": "Ukončit při tolika hvězdách",
