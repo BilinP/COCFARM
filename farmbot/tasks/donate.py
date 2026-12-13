@@ -213,6 +213,12 @@ def _siege(card: DonateCard) -> bool:
     return card.name in BY_NAME and BY_NAME[card.name].kind == "siege"
 
 
+def asked_siege(cards: list[DonateCard]) -> list[str]:
+    """The siege machines a request names: the ones in colour where its
+    window opens (the units asked for lead the row, the rest is grey)."""
+    return [c.name for c in cards if c.available and _siege(c)]
+
+
 def _title_dy(game: Game) -> int | None:
     match = game.find(T.DONATE_WINDOW)
     return None if match is None else match.y - TITLE_Y
@@ -591,6 +597,11 @@ def donate_open_window(game: Game, cfg: ClanConfig, request: np.ndarray | None =
     if asked:
         log.info("The request names the units it wants: %s", ", ".join(sorted(
             {c.name or "an unknown unit" for c in troops + spell_cards if c.available})))
+    if asked and cfg.donate_fill:
+        # A siege machine the request names is given like the troops and
+        # spells it names, picked or not: the filling never gives one, so a
+        # request for siege machines alone got nothing.
+        siege += [n for n in asked_siege(troops) if n not in siege]
     # Spells: the ones picked; filling them too only when the request names
     # its units (then what's in colour is what it asked for).
     fill_spells = cfg.donate_fill and asked

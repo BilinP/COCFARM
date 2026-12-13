@@ -348,3 +348,45 @@ def test_a_request_full_of_troops_still_gets_its_siege_machine(real_vision, monk
     monkeypatch.setattr(D, "_give", give)
     assert _donate(request, cfg, real_vision) == 3
     assert kinds == ["troops", "siege"]
+
+
+def _steps(monkeypatch, cfg, troops, spells=()):
+    """The steps ``donate_open_window`` takes for a window showing these cards: (kind, main units) each."""
+    from types import SimpleNamespace
+    steps = []
+
+    def give(game, rows, main, fill, pictures, limit, counts=None, to_end=False, asked=False):
+        steps.append(("spells" if rows == D.SPELL_ROWS else "siege" if to_end else "troops", list(main)))
+        return 0
+
+    monkeypatch.setattr(D, "wait_for_cards", lambda game: 0)
+    monkeypatch.setattr(D, "_pictures", lambda folder: [])
+    monkeypatch.setattr(D, "read_cards", lambda screen, rows, pictures, dy=0: list(spells if rows == D.SPELL_ROWS else troops))
+    monkeypatch.setattr(D, "pays_with_gems", lambda screen, cards: False)
+    monkeypatch.setattr(D, "_title_on", lambda game, screen: 0)
+    monkeypatch.setattr(D, "_give", give)
+    game = SimpleNamespace(screen=np.zeros((10, 10, 3), np.uint8), vision=SimpleNamespace(library=SimpleNamespace(root=".")))
+    D.donate_open_window(game, cfg)
+    return steps
+
+
+def test_a_request_naming_a_siege_machine_gets_it_though_none_is_picked(monkeypatch):
+    """A request for siege machines alone got nothing unless one was picked
+    in the settings: the filling gives the troops and spells a request
+    names, never a siege machine."""
+    asked = [_card("Log Launcher"), _card("Troop Launcher", x=100), _card("Dragon", available=False, x=200)]
+    cfg = ClanConfig(donate=True, donate_by="", donate_main=["Dragon"], donate_fill=True)
+    assert ("siege", ["Log Launcher", "Troop Launcher"]) in _steps(monkeypatch, cfg, asked)
+    # One picked as well comes first, once.
+    cfg.donate_siege = ["Troop Launcher"]
+    assert ("siege", ["Troop Launcher", "Log Launcher"]) in _steps(monkeypatch, cfg, asked)
+    # By castle level too: the filling gives the troops a request names there, so its siege machines as well.
+    by_level = ClanConfig(donate=True, donate_by="level", donate_fill=True)
+    assert ("siege", ["Log Launcher", "Troop Launcher"]) in _steps(monkeypatch, by_level, asked)
+    # Without "Fill the rest", only what's picked.
+    cfg.donate_fill, cfg.donate_siege = False, []
+    assert not [s for s in _steps(monkeypatch, cfg, asked) if s[0] == "siege"]
+    # A request that names nothing (every card in colour) is given no siege machine that isn't picked.
+    cfg.donate_fill = True
+    open_request = [_card("Archer"), _card("Dragon", x=100), _card("Log Launcher", x=200)]
+    assert not [s for s in _steps(monkeypatch, cfg, open_request) if s[0] == "siege"]
