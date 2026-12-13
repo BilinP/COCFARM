@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Vyp: všechny zvyky (na dalších třech kartách) jsou vypnuté a hraje pokaždé stejně, co nejrychleji.",
       "only_play_at_certain_hours": "Hrát jen v určité hodiny",
       "off_plays_whenever_it_s": "Vyp: hraje, kdykoli běží. Zap: jen v hodinách rozsvícených níže (čas tvého PC).",
+      "close_the_emulator_outside_these": "Zavírat emulátor mimo tyto hodiny",
+      "after_start_the_emulator_is": "Po Startu je emulátor zavřený, dokud hrát nesmí (mimo tyto hodiny, den volna, denní útoky hotové), a znovu se otevře, až smí. Spuštěný mimo ně se otevře, až začnou. Stop to ukončí: nic se znovu neotevře. Vyžaduje „Otevírat emulátor automaticky“.",
       "take_breaks": "Dělat přestávky",
       "rests_now_and_then_at": "Občas náhodně odpočívá, aby hrál víc jako člověk.",
       "break_after": "Přestávka po",

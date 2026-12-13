@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Aus: jede Gewohnheit (auf den nächsten drei Tabs) ist aus, und es spielt jedes Mal gleich, so schnell es kann.",
       "only_play_at_certain_hours": "Nur zu bestimmten Zeiten spielen",
       "off_plays_whenever_it_s": "Aus: spielt, wann immer es läuft. An: nur in den unten hervorgehobenen Stunden (Uhrzeit deines PCs).",
+      "close_the_emulator_outside_these": "Emulator außerhalb dieser Stunden schließen",
+      "after_start_the_emulator_is": "Nach Start ist der Emulator geschlossen, solange nicht gespielt werden darf (außerhalb dieser Stunden, an einem freien Tag, wenn die Angriffe des Tages erledigt sind), und öffnet sich wieder, sobald es darf. Außerhalb davon gestartet, öffnet er sich, wenn sie beginnen. Stopp beendet es: nichts öffnet sich wieder. Braucht „Emulator automatisch öffnen“.",
       "take_breaks": "Pausen machen",
       "rests_now_and_then_at": "Ruht sich ab und zu zufällig aus, um menschlicher zu spielen.",
       "break_after": "Pause nach",

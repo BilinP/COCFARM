@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Pois: kaikki tavat (seuraavilla kolmella välilehdellä) ovat pois, ja se pelaa joka kerta samalla tavalla niin nopeasti kuin pystyy.",
       "only_play_at_certain_hours": "Pelaa vain tiettyinä tunteina",
       "off_plays_whenever_it_s": "Pois: pelaa aina, kun on käynnissä. Päällä: vain alla korostettuina tunteina (tietokoneesi aika).",
+      "close_the_emulator_outside_these": "Sulje emulaattori näiden tuntien ulkopuolella",
+      "after_start_the_emulator_is": "Aloita-painalluksen jälkeen emulaattori on kiinni, kun pelata ei saa (näiden tuntien ulkopuolella, vapaapäivänä, kun päivän hyökkäykset on tehty), ja aukeaa taas, kun saa. Jos se aloitetaan niiden ulkopuolella, se aukeaa, kun ne alkavat. Pysäytä lopettaa sen: mikään ei aukea uudelleen. Vaatii asetuksen ”Avaa emulaattori automaattisesti”.",
       "take_breaks": "Pidä taukoja",
       "rests_now_and_then_at": "Lepää silloin tällöin satunnaisesti pelatakseen enemmän ihmisen tavoin.",
       "break_after": "Tauko, kun",

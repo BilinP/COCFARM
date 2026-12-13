@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Disattivo: ogni abitudine (nelle prossime tre schede) è disattivata, e gioca sempre allo stesso modo, il più veloce possibile.",
       "only_play_at_certain_hours": "Gioca solo in certe ore",
       "off_plays_whenever_it_s": "Disattivo: gioca ogni volta che è in esecuzione. Attivo: solo nelle ore evidenziate qui sotto (l'ora del tuo PC).",
+      "close_the_emulator_outside_these": "Chiudi l'emulatore fuori da queste ore",
+      "after_start_the_emulator_is": "Dopo Avvia, l'emulatore resta chiuso finché non può giocare (fuori da queste ore, un giorno di riposo, gli attacchi del giorno fatti) e si riapre quando può. Avviato fuori da esse, si apre quando iniziano. Ferma lo termina: non si riapre nulla. Richiede «Apri l'emulatore automaticamente».",
       "take_breaks": "Fai delle pause",
       "rests_now_and_then_at": "Si riposa ogni tanto, a caso, per giocare più come una persona.",
       "break_after": "Pausa dopo",

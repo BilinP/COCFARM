@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "关闭：所有习惯（后面三页中的）都关闭，每次都以同样方式尽可能快地玩。",
       "only_play_at_certain_hours": "只在特定时段游戏",
       "off_plays_whenever_it_s": "关闭：运行时随时游戏。开启：只在下面亮起的时段（你电脑的时间）。",
+      "close_the_emulator_outside_these": "在这些时段之外关闭模拟器",
+      "after_start_the_emulator_is": "按下开始后，不能玩的时候（这些时段之外、休息日、当天的进攻已打完）模拟器会关闭，能玩时再打开。在时段之外开始，会在时段开始时打开。停止即结束：不会再打开任何东西。需要开启“自动打开模拟器”。",
       "take_breaks": "休息",
       "rests_now_and_then_at": "随机地不时休息一下，玩得更像真人。",
       "break_after": "休息时机",

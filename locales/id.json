@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Nonaktif: setiap kebiasaan (di tiga tab berikutnya) nonaktif, dan ia bermain dengan cara yang sama setiap kali, secepat mungkin.",
       "only_play_at_certain_hours": "Hanya main pada jam tertentu",
       "off_plays_whenever_it_s": "Nonaktif: main kapan pun berjalan. Aktif: hanya pada jam yang menyala di bawah (waktu PC-mu).",
+      "close_the_emulator_outside_these": "Tutup emulator di luar jam-jam ini",
+      "after_start_the_emulator_is": "Setelah Mulai, emulator ditutup selama belum boleh bermain (di luar jam-jam ini, hari libur, serangan hari ini sudah habis) dan dibuka lagi saat boleh. Jika dimulai di luar jam itu, emulator terbuka saat jamnya tiba. Hentikan mengakhirinya: tidak ada yang terbuka lagi. Perlu \"Buka emulator otomatis\".",
       "take_breaks": "Ambil istirahat",
       "rests_now_and_then_at": "Istirahat sesekali, secara acak, agar bermain lebih seperti manusia.",
       "break_after": "Istirahat setelah",

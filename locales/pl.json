@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Wył.: każdy nawyk (na następnych trzech kartach) jest wył., a gra za każdym razem tak samo, najszybciej jak może.",
       "only_play_at_certain_hours": "Graj tylko w określonych godzinach",
       "off_plays_whenever_it_s": "Wył.: gra zawsze, gdy działa. Wł.: tylko w podświetlonych niżej godzinach (czas twojego PC).",
+      "close_the_emulator_outside_these": "Zamykaj emulator poza tymi godzinami",
+      "after_start_the_emulator_is": "Po Starcie emulator jest zamknięty, dopóki nie wolno grać (poza tymi godzinami, w dzień wolny, po wykonaniu ataków na dziś), i otwiera się znowu, gdy wolno. Uruchomiony poza nimi otwiera się, gdy się zaczną. Zatrzymaj to kończy: nic się już nie otwiera. Wymaga „Otwieraj emulator automatycznie”.",
       "take_breaks": "Rób przerwy",
       "rests_now_and_then_at": "Odpoczywa co jakiś czas, losowo, by grać bardziej jak człowiek.",
       "break_after": "Przerwa po",

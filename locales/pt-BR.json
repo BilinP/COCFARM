@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Desligado: todos os hábitos (nas três abas seguintes) ficam desligados, e ele joga sempre do mesmo jeito, o mais rápido que puder.",
       "only_play_at_certain_hours": "Jogar só em certos horários",
       "off_plays_whenever_it_s": "Desligado: joga sempre que está rodando. Ligado: só nas horas acesas abaixo (o horário do seu PC).",
+      "close_the_emulator_outside_these": "Fechar o emulador fora destes horários",
+      "after_start_the_emulator_is": "Depois de Começar, o emulador fica fechado enquanto não pode jogar (fora destes horários, num dia de folga, com os ataques do dia feitos) e abre de novo quando pode. Iniciado fora deles, abre quando eles começam. Parar encerra: nada abre de novo. Precisa de \"Abrir o emulador automaticamente\".",
       "take_breaks": "Fazer pausas",
       "rests_now_and_then_at": "Descansa de vez em quando, ao acaso, para jogar mais como uma pessoa.",
       "break_after": "Pausa após",

@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Desactivado: todos los hábitos (de las tres pestañas siguientes) están desactivados, y juega siempre igual, lo más rápido que puede.",
       "only_play_at_certain_hours": "Jugar solo a ciertas horas",
       "off_plays_whenever_it_s": "Desactivado: juega siempre que está en marcha. Activado: solo en las horas iluminadas abajo (la hora de tu PC).",
+      "close_the_emulator_outside_these": "Cerrar el emulador fuera de estas horas",
+      "after_start_the_emulator_is": "Tras Empezar, el emulador se cierra mientras no puede jugar (fuera de estas horas, un día libre, los ataques del día hechos) y se abre de nuevo cuando puede. Si empieza fuera de ellas, se abre cuando comienzan. Detener lo termina: nada se vuelve a abrir. Necesita «Abrir el emulador automáticamente».",
       "take_breaks": "Tomar descansos",
       "rests_now_and_then_at": "Descansa de vez en cuando, al azar, para jugar más como una persona.",
       "break_after": "Descanso tras",

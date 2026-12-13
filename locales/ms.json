@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Mati: setiap tabiat (di tiga tab seterusnya) mati, dan ia bermain dengan cara yang sama setiap kali, sepantas mungkin.",
       "only_play_at_certain_hours": "Main pada waktu tertentu sahaja",
       "off_plays_whenever_it_s": "Mati: bermain bila-bila masa ia berjalan. Hidup: hanya pada waktu yang menyala di bawah (masa PC anda).",
+      "close_the_emulator_outside_these": "Tutup emulator di luar waktu ini",
+      "after_start_the_emulator_is": "Selepas Mula, emulator ditutup selagi ia tidak boleh bermain (di luar waktu ini, hari cuti, serangan hari itu sudah habis) dan dibuka semula apabila boleh. Jika dimulakan di luar waktu itu, ia dibuka apabila waktunya bermula. Henti menamatkannya: tiada apa yang dibuka semula. Memerlukan \"Buka emulator secara automatik\".",
       "take_breaks": "Ambil rehat",
       "rests_now_and_then_at": "Berehat sekali-sekala, secara rawak, untuk bermain lebih seperti manusia.",
       "break_after": "Rehat selepas",

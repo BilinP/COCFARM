@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Av: varje vana (på de nästa tre flikarna) är av, och den spelar likadant varje gång, så snabbt den kan.",
       "only_play_at_certain_hours": "Spela bara vissa timmar",
       "off_plays_whenever_it_s": "Av: spelar när den är igång. På: bara under timmarna som lyser nedan (din dators tid).",
+      "close_the_emulator_outside_these": "Stäng emulatorn utanför dessa timmar",
+      "after_start_the_emulator_is": "Efter Start är emulatorn stängd medan den inte får spela (utanför dessa timmar, en ledig dag, när dagens attacker är gjorda) och öppnas igen när den får. Startad utanför dem öppnas den när de börjar. Stoppa avslutar: inget öppnas igen. Kräver ”Öppna emulatorn automatiskt”.",
       "take_breaks": "Ta pauser",
       "rests_now_and_then_at": "Vilar då och då, slumpvis, för att spela mer som en människa.",
       "break_after": "Paus efter",

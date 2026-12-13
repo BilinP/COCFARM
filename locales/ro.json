@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Oprit: toate obiceiurile (de pe următoarele trei file) sunt oprite și joacă la fel de fiecare dată, cât de repede poate.",
       "only_play_at_certain_hours": "Joacă doar la anumite ore",
       "off_plays_whenever_it_s": "Oprit: joacă oricând rulează. Pornit: doar în orele luminate mai jos (ora PC-ului tău).",
+      "close_the_emulator_outside_these": "Închide emulatorul în afara acestor ore",
+      "after_start_the_emulator_is": "După Start, emulatorul e închis cât timp nu are voie să joace (în afara acestor ore, într-o zi liberă, când atacurile zilei sunt gata) și se deschide din nou când are voie. Pornit în afara lor, se deschide când încep. Oprește îl încheie: nimic nu se mai deschide. Necesită „Deschide emulatorul automat”.",
       "take_breaks": "Ia pauze",
       "rests_now_and_then_at": "Se odihnește din când în când, la întâmplare, ca să joace mai omenește.",
       "break_after": "Pauză după",

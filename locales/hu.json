@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Ki: minden szokás (a következő három lapon) ki van kapcsolva, és mindig ugyanúgy játszik, amilyen gyorsan csak tud.",
       "only_play_at_certain_hours": "Csak bizonyos órákban játsszon",
       "off_plays_whenever_it_s": "Ki: játszik, amíg fut. Be: csak az alább kijelölt órákban (a géped ideje szerint).",
+      "close_the_emulator_outside_these": "Emulátor bezárása ezeken az órákon kívül",
+      "after_start_the_emulator_is": "A Start után az emulátor zárva van, amíg nem játszhat (ezeken az órákon kívül, szabadnapon, ha a napi támadások megvannak), és újra megnyílik, amikor játszhat. Ha ezeken kívül indítod, akkor nyílik meg, amikor elkezdődnek. A Leállítás véget vet neki: semmi sem nyílik meg újra. Kell hozzá az „Emulátor automatikus megnyitása”.",
       "take_breaks": "Szünetek",
       "rests_now_and_then_at": "Időnként véletlenszerűen pihen, hogy emberibben játsszon.",
       "break_after": "Szünet ennyi után",

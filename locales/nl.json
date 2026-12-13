@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Uit: elke gewoonte (op de volgende drie tabbladen) staat uit, en het speelt elke keer hetzelfde, zo snel als het kan.",
       "only_play_at_certain_hours": "Alleen op bepaalde uren spelen",
       "off_plays_whenever_it_s": "Uit: speelt zolang het draait. Aan: alleen in de uren die hieronder oplichten (de tijd van je pc).",
+      "close_the_emulator_outside_these": "De emulator buiten deze uren sluiten",
+      "after_start_the_emulator_is": "Na Start is de emulator gesloten zolang er niet gespeeld mag worden (buiten deze uren, een vrije dag, de aanvallen van de dag gedaan) en gaat hij weer open zodra het mag. Buiten deze uren gestart, gaat hij open als ze beginnen. Stoppen maakt er een eind aan: niets gaat weer open. Vereist ‘De emulator automatisch openen’.",
       "take_breaks": "Pauzes nemen",
       "rests_now_and_then_at": "Rust af en toe, willekeurig, om meer als een mens te spelen.",
       "break_after": "Pauze na",

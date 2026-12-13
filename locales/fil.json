@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Off: naka-off ang bawat gawi (sa susunod na tatlong tab), at pareho ang laro nito bawat beses, kasing-bilis ng kaya nito.",
       "only_play_at_certain_hours": "Maglaro lang sa ilang oras",
       "off_plays_whenever_it_s": "Off: naglalaro hangga't tumatakbo. On: sa mga oras lang na nakailaw sa ibaba (oras ng PC mo).",
+      "close_the_emulator_outside_these": "Isara ang emulator sa labas ng mga oras na ito",
+      "after_start_the_emulator_is": "Pagkatapos ng Start, nakasara ang emulator habang hindi pa puwedeng maglaro (sa labas ng mga oras na ito, sa araw ng pahinga, tapos na ang mga atake ng araw) at bubuksan ulit kapag puwede na. Kapag sinimulan sa labas ng mga ito, bubukas ito pagsimula nila. Tinatapos ito ng Ihinto: walang bubukas ulit. Kailangan ang \"Kusang buksan ang emulator\".",
       "take_breaks": "Mag-break",
       "rests_now_and_then_at": "Nagpapahinga paminsan-minsan, random, para mas parang tao maglaro.",
       "break_after": "Mag-break pagkatapos ng",

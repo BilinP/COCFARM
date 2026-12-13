@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Kapalı: her alışkanlık (sonraki üç sekmede) kapalıdır ve her seferinde aynı şekilde, olabildiğince hızlı oynar.",
       "only_play_at_certain_hours": "Yalnızca belli saatlerde oyna",
       "off_plays_whenever_it_s": "Kapalı: çalıştığı her an oynar. Açık: yalnızca aşağıda yanan saatlerde (PC'nin saati).",
+      "close_the_emulator_outside_these": "Bu saatlerin dışında emülatörü kapat",
+      "after_start_the_emulator_is": "Başlat'tan sonra, oynamasına izin yokken (bu saatlerin dışında, izin gününde, günün saldırıları bitince) emülatör kapalı kalır ve izin olunca yeniden açılır. Bu saatlerin dışında başlatılırsa, saatler başlayınca açılır. Durdur bitirir: hiçbir şey yeniden açılmaz. \"Emülatörü otomatik aç\" gerekir.",
       "take_breaks": "Mola ver",
       "rests_now_and_then_at": "Daha insan gibi oynamak için ara ara, rastgele dinlenir.",
       "break_after": "Şundan sonra mola",

@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "關閉：所有習慣（後面三個分頁）都關閉，每次都以同樣的方式盡快遊玩。",
       "only_play_at_certain_hours": "只在特定時段遊玩",
       "off_plays_whenever_it_s": "關閉：執行時隨時遊玩。開啟：只在下方亮起的時段（你電腦的時間）。",
+      "close_the_emulator_outside_these": "在這些時段之外關閉模擬器",
+      "after_start_the_emulator_is": "按下開始後，不能玩的時候（這些時段之外、休息日、當天的進攻已打完）模擬器會關閉，能玩時再開啟。在時段之外開始，會在時段開始時開啟。停止即結束：不會再開啟任何東西。需要開啟「自動開啟模擬器」。",
       "take_breaks": "休息",
       "rests_now_and_then_at": "不時隨機休息一下，玩得更像真人。",
       "break_after": "休息時機",

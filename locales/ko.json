@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "끄기: 모든 습관(다음 3개 탭)이 꺼지고, 매번 같은 방식으로 최대한 빠르게 플레이합니다.",
       "only_play_at_certain_hours": "특정 시간에만 플레이",
       "off_plays_whenever_it_s": "끄기: 실행 중이면 언제든 플레이. 켜기: 아래 켜진 시간에만(PC 시계 기준).",
+      "close_the_emulator_outside_these": "이 시간 외에는 에뮬레이터 닫기",
+      "after_start_the_emulator_is": "시작을 누른 뒤, 플레이할 수 없는 동안(이 시간 외, 쉬는 날, 오늘의 공격을 다 한 뒤)에는 에뮬레이터를 닫고 플레이할 수 있게 되면 다시 엽니다. 시간 외에 시작하면 시간이 되었을 때 열립니다. 중지하면 끝나며 다시 열리지 않습니다. '에뮬레이터 자동으로 열기'가 필요합니다.",
       "take_breaks": "휴식하기",
       "rests_now_and_then_at": "사람처럼 플레이하려고 가끔 무작위로 쉽니다.",
       "break_after": "휴식 계기",

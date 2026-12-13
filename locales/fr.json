@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Désactivé : toutes les habitudes (des trois onglets suivants) sont désactivées, et il joue toujours de la même façon, aussi vite que possible.",
       "only_play_at_certain_hours": "Jouer seulement à certaines heures",
       "off_plays_whenever_it_s": "Désactivé : joue dès qu'il tourne. Activé : seulement aux heures allumées ci-dessous (l'heure de votre PC).",
+      "close_the_emulator_outside_these": "Fermer l'émulateur en dehors de ces heures",
+      "after_start_the_emulator_is": "Après Démarrer, l'émulateur est fermé tant qu'il ne peut pas jouer (en dehors de ces heures, un jour de repos, les attaques du jour faites) et rouvert dès qu'il le peut. Démarré en dehors, il s'ouvre quand elles commencent. Arrêter y met fin : rien ne se rouvre. Nécessite « Ouvrir l'émulateur automatiquement ».",
       "take_breaks": "Faire des pauses",
       "rests_now_and_then_at": "Se repose de temps en temps, au hasard, pour jouer davantage comme une personne.",
       "break_after": "Pause après",

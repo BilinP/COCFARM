@@ -498,6 +498,8 @@
       "off_every_habit_on_the": "Tắt: mọi thói quen (ở ba tab kế) đều tắt, và lần nào cũng chơi y như nhau, nhanh nhất có thể.",
       "only_play_at_certain_hours": "Chỉ chơi vào một số giờ",
       "off_plays_whenever_it_s": "Tắt: chơi bất cứ khi nào đang chạy. Bật: chỉ trong những giờ sáng bên dưới (giờ PC của bạn).",
+      "close_the_emulator_outside_these": "Đóng trình giả lập ngoài các giờ này",
+      "after_start_the_emulator_is": "Sau khi Bắt đầu, trình giả lập được đóng khi chưa được chơi (ngoài các giờ này, ngày nghỉ, đã đánh đủ trận trong ngày) và mở lại khi được chơi. Nếu bắt đầu ngoài các giờ đó, nó sẽ mở khi đến giờ. Dừng là kết thúc: không có gì mở lại. Cần bật \"Tự mở trình giả lập\".",
       "take_breaks": "Nghỉ giải lao",
       "rests_now_and_then_at": "Thỉnh thoảng nghỉ, ngẫu nhiên, để chơi giống người thật hơn.",
       "break_after": "Nghỉ sau",
