@@ -588,7 +588,7 @@ MAPPING = {
     "Builder base/upgrades": ["builder.walls", "builder.walls_use", "builder.walls_keep_gold", "builder.walls_keep_elixir",
                               "builder.upgrade", "builder.upgrade_order", "builder.upgrade_heroes", "builder.upgrade_lab",
                               "builder.upgrade_buildings", "builder.upgrade_first", "builder.upgrade_builders"],
-    "When to play": ["schedule.enabled", "schedule.active_hours", "schedule.breaks", "schedule.break_by",
+    "When to play": ["schedule.enabled", "schedule.active_hours", "schedule.close_emulator", "schedule.breaks", "schedule.break_by",
                      "schedule.break_every_min", "schedule.break_every_max", "schedule.break_play_min",
                      "schedule.break_play_max", "schedule.break_minutes_min", "schedule.break_minutes_max",
                      "schedule.day_off_every", "bot.stop_when_full", "bot.keep_on_when_full", "bot.stop_at_gold", "bot.stop_at_elixir",

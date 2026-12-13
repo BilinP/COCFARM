@@ -219,6 +219,7 @@ FIELDS = [
     # Schedule
     Field("schedule.enabled", "bool"),
     Field("schedule.active_hours", "hours"),
+    Field("schedule.close_emulator", "bool"),
     Field("schedule.daily_attacks_min", "int", 0, 1000),
     Field("schedule.daily_attacks_max", "int", 0, 1000),
     Field("schedule.breaks", "bool"),

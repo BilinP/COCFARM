@@ -169,6 +169,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         supercell_ids: object | None = None,
         schedule_wake: Callable[[datetime], bool] | None = None,
         hand_off: Callable[[float], bool] | None = None,
+        sleep_device: Callable[[], None] | None = None,
         on_suggestion: Callable[[object], None] | None = None,
     ):
         self.game = game
@@ -177,6 +178,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         # A capped farm's turn (gui._run_bot): hand_off(0) after a round, hand_off(seconds) for a long wait.
         # True: it closed the emulator, waited, and is back with a fresh device.
         self._hand_off = hand_off
+        # "Close the emulator outside these hours" (gui._run_bot): closes it, waits out the schedule's
+        # pause, and comes back with it open again and a fresh device (Stop while closed: Stopped).
+        self._sleep_device = sleep_device
         self.timings = Timings()  # what the human-like habits add to a round: typical numbers
         home = getattr(config, "home", None)
         # The game's village export (what the account has unlocked), kept
@@ -469,6 +473,13 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         meanwhile, so another farm gets a turn."""
         if self._hand_off is None or not self._hand_off(seconds):
             self._rest(seconds)
+
+    def _sleeps_through(self, reason: str) -> bool:
+        """"Close the emulator outside these hours": whether this pause of the
+        schedule's closes the emulator. Not the few minutes into the first
+        hour it waits on "Start and stop off the hour" (it was just opened)."""
+        return (self._sleep_device is not None and self.config.schedule.close_emulator
+                and not reason.startswith("playing hours start at"))
 
     def _rest_after_round(self, seconds: float) -> None:
         """The rest between rounds: a little longer some times than others
@@ -2522,10 +2533,15 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                 if reason:
                     self.status(f"Paused: {reason}")
                     self.game.habits = self.config.human.active()
-                    self._go_offline(reason.split(" (")[0].split(" at ")[0])
                     self._fresh_at = None  # fresh when it plays again
                     self._break_at = None  # (minutes of play counted afresh)
                     self._was_paused = True
+                    if self._sleeps_through(reason):
+                        log.info("Closing the emulator until it may play again (%s)", reason)
+                        self._sleep_device()
+                        self._closed_for = None  # (the game opened afresh with it)
+                        continue
+                    self._go_offline(reason.split(" (")[0].split(" at ")[0])
                     self._wait_offline(IDLE_WAIT)
                     continue
                 if self._was_paused:  # back from the schedule's pause: as from a break

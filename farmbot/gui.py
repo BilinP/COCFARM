@@ -7494,7 +7494,11 @@ class FarmbotWindow(FluentWindow):
         tint(self.hours_error, BAD)
         grid.addWidget(self.hours_error, 3, 0, 1, 12)
         hours_group.addSettingCard(grid_card)
-        self.depends("schedule.enabled", "schedule.active_hours")
+        self.switch(hours_group, "schedule.close_emulator", FIF.POWER_BUTTON, "Close the emulator outside these hours",
+                    "After Start, the emulator is closed while it may not play (outside these hours, a day off, "
+                    "the day's attacks done) and opened again when it may. Started outside them, it opens when "
+                    "they begin. Stop ends it: nothing opens again. Needs \"Open the emulator automatically\".")
+        self.depends("schedule.enabled", "schedule.active_hours", "schedule.close_emulator")
 
         breaks = page.add(SettingCardGroup("Breaks"))
         self.switch(breaks, "schedule.breaks", FIF.CAFE, "Take breaks",
@@ -9611,7 +9615,48 @@ class FarmbotWindow(FluentWindow):
             bot.ensure_game_running()
             return True
 
+        def wait_while(reason) -> None:
+            """Wait with the emulator closed while ``reason()`` says the schedule
+            keeps the farm from playing (Stop: Stopped, and nothing opens again)."""
+            said = None  # (what its card says: told again when that changes)
+            while why := reason():
+                now_said = "paused" if self.pause_event.is_set() else why
+                if now_said != said:
+                    if self.pause_event.is_set():
+                        say_paused()
+                    else:
+                        self.events.put(("status", "Paused: " + why))  # (as the bot says it: its card reads it)
+                said = now_said
+                if stop_event.wait(HAND_OFF_POLL):
+                    raise Stopped()
+
+        def sleep_device(bot) -> None:
+            """"Close the emulator outside these hours": close it until the bot
+            may play again, then open it again for the bot."""
+            try:
+                if holding and farms.limit:
+                    end_turn()  # (its slot goes to a queued farm meanwhile)
+                else:
+                    close_instance(device_cfg)  # (only its own BlueStacks instance: others may be playing)
+            except Stopped:
+                raise
+            except Exception as exc:  # noqa: BLE001 - it waits with the emulator open instead
+                log.warning("Couldn't close the emulator: %s", exc)
+            instances.connected.discard(self.farm)
+            wait_while(bot.pause_reason)
+            take_turn()
+            self.events.put(("status", "Connecting to the device…"))
+            bot.use_device(connect())
+            instances.connected.add(self.farm)
+            bot.ensure_game_running()
+
+        sleeps = self.config.schedule.close_emulator and device_cfg.mode in EMULATORS and device_cfg.launch_emulator
+
         def attempt() -> None:
+            if sleeps:  # started outside its hours: the emulator opens when they begin
+                from farmbot.botparts.schedule import closed_reason
+
+                wait_while(lambda: closed_reason(self.config, datetime.now()))
             take_turn()
             self.events.put(("status", "Connecting to the device…"))
             device = connect()
@@ -9638,7 +9683,8 @@ class FarmbotWindow(FluentWindow):
                       pause_event=self.pause_event,
                       reopen_device=(lambda: connect(restart=True)) if device_cfg.mode in EMULATORS else None,
                       schedule_wake=wakeup.schedule if wakes else None,
-                      hand_off=lambda seconds: hand_off(bot, seconds))
+                      hand_off=lambda seconds: hand_off(bot, seconds),
+                      sleep_device=(lambda: sleep_device(bot)) if sleeps else None)
             bot.run()
             if bot.left_until is not None:
                 self.events.put(("left", bot.left_until))
