@@ -1954,31 +1954,35 @@ STAR = Tone("#f5c542", "#8a6100")
 AVATARS = ("#2f6fdf", "#0f8a5f", "#b5530f", "#8b3fbf", "#c42b6a", "#00838f", "#5b5fc7")  # white text reads on each
 
 
-GOOD_FILL, BAD_FILL = "rgba(16,124,16,0.16)", "rgba(196,43,28,0.16)"  # behind a green or a red pill
+# Behind a green or a red pill: fainter on the light theme, where a stronger tint takes its text under 4.5:1.
+GOOD_FILL = Tone("rgba(16,124,16,0.16)", "rgba(16,124,16,0.08)")
+BAD_FILL = Tone("rgba(196,43,28,0.16)", "rgba(196,43,28,0.08)")
 
 
-def here_colours(here: bool) -> tuple[Tone, str]:
+def here_colours(here: bool) -> tuple[Tone, Tone]:
     """A pill's colours on the Farms page: green for the farm (or the account
     of the farm) this window shows, red for the others."""
     return (GOOD, GOOD_FILL) if here else (BAD, BAD_FILL)
 
 
 OPEN_FILL = "rgba(76,154,255,0.18)"  # behind an "Emulator open" pill
+OPEN_TEXT = Tone("#8cc0ff", "#0067c0")  # on it (the dark theme's accent reads under 4.5:1 there)
 
 
 def open_pill(tip: str) -> QLabel:
     """"Emulator open": this farm's (or account's) emulator instance is open on this PC."""
-    label = pill("Emulator open", ACCENT, OPEN_FILL)
+    label = pill("Emulator open", OPEN_TEXT, OPEN_FILL)
     label.setObjectName("emulator_open")
     label.setToolTip(tip)
     return label
 
 
-def pill(text: str, tone: Tone, background: str) -> QLabel:
-    """A small rounded label: what an account is (in use, the default)."""
+def pill(text: str, tone: Tone, background: Tone | str) -> QLabel:
+    """A small rounded label: what an account is (in use, the default).
+    The fill is worked out again on a theme change (it may be a Tone)."""
     label = QLabel(text)
-    tint(label, tone, f"background: {background}; border-radius: 9px; padding: 1px 8px; font-size: 12px; "
-                      "font-weight: 600;")
+    tint(label, tone, lambda: f"background: {background}; border-radius: 9px; padding: 1px 8px; font-size: 12px; "
+                              "font-weight: 600;")
     return label
 
 
@@ -3279,8 +3283,8 @@ class FarmRow(SimpleCardWidget):
         self.switch.blockSignals(False)
         here = self.page.owner.farm == self.n
         tone, fill = here_colours(here)
-        tint(self.title, tone, f"background: {fill}; border-radius: 9px; padding: 1px 10px; font-size: 14px; "
-                               "font-weight: 600;")
+        tint(self.title, tone, lambda: f"background: {fill}; border-radius: 9px; padding: 1px 10px; font-size: 14px; "
+                                       "font-weight: 600;")
         self.title.setToolTip("This window shows this farm" if here else "")
         self.view_button.setText("Showing" if here else "View")
         self.view_button.setEnabled(not here)
@@ -3445,8 +3449,8 @@ class FarmsPage(Page):
                                self.maximum, _muted(BodyLabel("0 = no limit")))
         self.add(self.limit_card)
         self.switching = SwitchButton()
-        self.switching.setOnText("")
-        self.switching.setOffText("")
+        self.switching.setOnText("On")  # as every other setting's switch
+        self.switching.setOffText("Off")
         self.switching.setChecked(instances.switching())
         self.switching.checkedChanged.connect(self.hub.set_switching)
         self.switch_card = Card(FIF.SYNC, "Switch accounts when full",
