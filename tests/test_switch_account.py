@@ -629,3 +629,91 @@ def test_an_account_whose_name_cant_be_read_is_known_by_its_card(make_game, monk
     playing["name"] = "Ava"
     bot.game.refresh()
     assert bot.check_account() and bot._account == "Ava"
+
+
+# ---- switch every N attacks (Discord suggestion: achievements counted per account)
+
+
+def _every(monkeypatch, n):
+    monkeypatch.setattr(instances, "switch_every", lambda root=None: n)
+
+
+def test_every_n_attacks_each_account_gets_its_turn(make_game, monkeypatch):
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max", "Kit"])
+    monkeypatch.setattr(bot.notifier, "send", lambda *a, **k: None)
+    _every(monkeypatch, 3)
+    assert not bot._switch_after_attacks()  # (the run's first round: counted from here)
+    bot.attacks = 2
+    assert not bot._switch_after_attacks() and bot._account == "Ava"  # 2 of 3
+    bot.attacks = 3
+    assert bot._switch_after_attacks() and bot._account == "Max"
+    bot.attacks = 5
+    assert not bot._switch_after_attacks()  # Max has had 2
+    bot.attacks = 6
+    assert bot._switch_after_attacks() and bot._account == "Kit"  # Kit next, not Ava again
+    bot.attacks = 9
+    assert bot._switch_after_attacks() and bot._account == "Ava"  # every one had its turn: round again
+    assert tried == ["Max", "Kit", "Ava"]
+
+
+def test_every_n_attacks_passes_over_full_and_other_farms_accounts(make_game, monkeypatch):
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max", "Kit"])
+    monkeypatch.setattr(bot.notifier, "send", lambda *a, **k: None)
+    _every(monkeypatch, 1)
+    bot._full_accounts.add("Max")
+    monkeypatch.setattr(instances, "account_taken", lambda name: name == "Kit")
+    bot.attacks = 1
+    assert not bot._switch_after_attacks() and bot._account == "Ava" and tried == []
+    bot.attacks = 1
+    assert not bot._switch_after_attacks()  # (counted again from here: not asked every round)
+
+
+def test_every_n_attacks_is_off_at_0_or_with_switching_off(make_game, monkeypatch):
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max"])
+    _every(monkeypatch, 0)
+    bot.attacks = 50
+    assert not bot._switch_after_attacks()
+    bot2, tried2 = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max"], switch_on=False)
+    _every(monkeypatch, 1)
+    bot2.attacks = 50
+    assert not bot2._switch_after_attacks() and tried == tried2 == []
+
+
+def test_every_n_attacks_knows_an_emoji_named_account_by_its_card(make_game, monkeypatch, tmp_path):
+    # Ticket 5's reporter asked for this: their names start with emoji. After the
+    # switch the name can't be read; the card tapped says it's Kit, so Kit's turn starts.
+    bot, profiles, playing, tried = _emoji_bot(make_game, monkeypatch, tmp_path)
+    _every(monkeypatch, 2)
+    bot._switch_accounts = 2
+    assert not bot._switch_after_attacks()
+    bot.attacks = 2
+    assert bot._switch_after_attacks() and tried == ["Kit"] and bot._account == "Kit"
+    assert bot._supercell_ids.get("kitid") == "Kit" and sorted(profiles.names()) == ["Ava", "Kit"]
+    bot.attacks = 3
+    assert not bot._switch_after_attacks()  # (Kit's turn counted from the switch: 1 of 2)
+    bot.attacks = 4
+    assert bot._switch_after_attacks() and bot._account == "Ava"
+
+
+def test_switch_every_is_kept_beside_the_farms(tmp_path):
+    assert instances.switch_every(tmp_path) == 0
+    instances.save_switch_every(25, tmp_path)
+    assert instances.switch_every(tmp_path) == 25
+    (tmp_path / instances.FOLDER / "switch_every.json").write_text("-4", encoding="utf-8")
+    assert instances.switch_every(tmp_path) == 0  # (a bad value: off)
+
+
+def test_every_n_attacks_starts_a_new_round_without_a_wasted_look(make_game, monkeypatch):
+    # (18 Dec, live: with both accounts' turns had, the list was opened once for nothing.)
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max"])
+    monkeypatch.setattr(bot.notifier, "send", lambda *a, **k: None)
+    looks = []
+    real = switch_account.switch
+    monkeypatch.setattr(switch_account, "switch", lambda g, avoid, seen=None: looks.append(1) or real(g, avoid, seen))
+    bot._switch_accounts = 2
+    _every(monkeypatch, 1)
+    bot._switch_after_attacks()
+    bot.attacks = 1
+    assert bot._switch_after_attacks() and bot._account == "Max"
+    bot.attacks = 2
+    assert bot._switch_after_attacks() and bot._account == "Ava" and len(looks) == 2
