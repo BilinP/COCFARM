@@ -5322,12 +5322,15 @@ class FarmbotWindow(FluentWindow):
         accounts.save_active(self.config, self.config_path)
         (self.hub or self).refresh_farm_pages()
 
-    def _account_from_bot(self, mask: np.ndarray, picture: np.ndarray | None = None) -> str | None:
+    def _account_from_bot(self, mask: np.ndarray | None, picture: np.ndarray | None = None,
+                          card: tuple[str | None, str, str] | None = None, create: bool = True) -> str | None:
         """Bot thread: the profile for the account with this name (switched
-        to on the window's thread, which owns the settings)."""
+        to on the window's thread, which owns the settings). ``card``: just
+        switched to with a Switch ID card (the profile its Supercell ID loaded
+        before, its name, its Supercell ID's key); ``create`` off: only a profile the name plainly is."""
         box: dict[str, str | None] = {}
         done = threading.Event()
-        self.events.put(("account", (mask, box, done, picture)))
+        self.events.put(("account", (mask, box, done, picture, card, create)))
         while not done.wait(ACCOUNT_POLL):
             if self.stop_event is None or self.stop_event.is_set():
                 return None
@@ -5360,19 +5363,25 @@ class FarmbotWindow(FluentWindow):
                duration=6000, parent=self)
         return new
 
-    def _account_seen(self, mask: np.ndarray, picture: np.ndarray | None = None) -> str | None:
+    def _account_seen(self, mask: np.ndarray | None, picture: np.ndarray | None = None,
+                      card: tuple[str | None, str, str] | None = None, create: bool = True) -> str | None:
         if self.save_timer.isActive():
             self.save_timer.stop()
             self._autosave()
         try:
             namer = accounts.namer_for(picture)
-            name, made = accounts.for_account(self.profiles, self.config, mask, namer)
+            if card is not None:
+                name, made = accounts.for_card(self.profiles, self.config, mask, card[0], card[1], namer, card[2])
+            elif mask is None:
+                return None
+            else:
+                name, made = accounts.for_account(self.profiles, self.config, mask, namer, create)
         except (OSError, ValueError) as exc:
             log.warning("Couldn't pick a profile: %s", exc)
             return None
         if name is None:
             return None
-        if not made and name not in self._names_read_again:
+        if not made and mask is not None and name not in self._names_read_again:
             # Made while its name couldn't be read ("Account 1"): read again,
             # once a session, and named after the account if that works.
             self._names_read_again.add(name)
@@ -10346,9 +10355,9 @@ class FarmbotWindow(FluentWindow):
                 elif kind == "switch_list":
                     self._switch_list_seen(*data)
                 elif kind == "account":  # the bot waits for the answer
-                    mask, box, done, picture = data
+                    mask, box, done, picture, card, create = data
                     try:
-                        box["name"] = self._account_seen(mask, picture)
+                        box["name"] = self._account_seen(mask, picture, card, create)
                     finally:
                         done.set()
                 elif kind == "call":  # a worker's result, handled on the window's thread

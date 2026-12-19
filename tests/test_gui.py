@@ -3503,3 +3503,31 @@ def test_closing_the_window_stops_its_bot_rather_than_pausing_it(app, tmp_path):
         assert window.stop_event.is_set()
     finally:
         release.set()
+
+
+def test_the_window_picks_an_account_by_its_switch_id_card(app, tmp_path):
+    # Names with emoji (Discord ticket, Dec): the bot switched with a card and couldn't read
+    # the name in the village. The window picks the profile by the card, makes one once, and a
+    # name read later that's no profile's doesn't make another.
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_accounts import village
+
+    from farmbot import accounts
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        ava = accounts.name_mask(village("Ava"))
+        assert window._account_seen(ava, None) == "Ava" or window.profiles.names()  # (first profile, named by OCR)
+        first = window.config.profiles.active
+        assert window._account_seen(None, None, card=(None, "Kit", "kitid")) == "Kit"
+        assert window.config.profiles.active == "Kit"
+        assert window._account_seen(None, None, card=("Kit", "Ko -i eR a", "kitid")) == "Kit"
+        assert window._account_seen(accounts.name_mask(village("Kxt")), None, create=False) is None
+        assert sorted(window.profiles.names()) == sorted({first, "Kit"})
+        assert window._account_seen(ava, None, create=False) == first
+        assert window.config.profiles.active == first
+    finally:
+        window.close()

@@ -178,7 +178,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         reopen_device: Callable[[], object] | None = None,
         notifier: Notifier | None = None,
         on_storage_max: Callable[[str, dict[str, int]], None] | None = None,
-        on_account: Callable[[object, object], str | None] | None = None,
+        on_account: Callable[..., str | None] | None = None,
         on_switch_list: Callable[[list[str], bool, set[str]], None] | None = None,
         reread_switch_list: threading.Event | None = None,
         read_army: set[str] | None = None,
@@ -240,6 +240,10 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._army_read_tries: dict[str, int] = {}  # each account's visits home the army window didn't open at
         self._account: str | None = None
         self._account_mask = None  # the name seen when the profile was last picked
+        # The profile was picked by the Supercell ID card the bot switched with, not
+        # by the name in the village (emoji in it read differently each time): a
+        # name read later only changes the profile if it plainly is another one's.
+        self._account_by_card = False
         # Switch accounts when full (instances.switching()): whether this run read the emulator's
         # Switch ID list yet; the accounts found full this run, where each card of the
         # Switch ID list led (its key -> profile), and the cards that led nowhere new.
@@ -383,10 +387,55 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         again = accounts.name_mask(self.game.refresh())
         if again is None or accounts.likeness(mask, again) < accounts.SAME:
             return False
-        name = self._on_account(mask, accounts.name_picture(self.game.screen))
+        picture = accounts.name_picture(self.game.screen)
+        if self._account_by_card:  # (only another profile's name plainly: no new profile)
+            name = self._on_account(mask, picture, create=False)
+            if name is None:  # (no other profile's: still the one the card picked; not read again until it changes)
+                self._account_mask = mask
+                return False
+        else:
+            name = self._on_account(mask, picture)
         if name is None:
             return False
         self._account_mask = mask
+        self._account_by_card = False
+        return self._became(name)
+
+    def _identify(self, card: switch_account.Card) -> str | None:
+        """Just switched with ``card``: which profile is playing now. The
+        profile its Supercell ID loaded before, unless the village's name
+        plainly is another profile's; for a card not known yet, the name's
+        profile, or one made and named after the card (its name in the
+        village unreadable: emoji). The card is linked to it. None if it
+        can't be told (nothing changed)."""
+        if self._on_account is None:
+            return None
+        linked = self._linked(card.key) if card.key else None
+        mask = accounts.name_mask(self.game.screen)
+        if mask is None and not linked:
+            self.game.wait(NAME_REREAD_WAIT)  # (a name still being drawn)
+            mask = accounts.name_mask(self.game.refresh())
+        if (mask is not None and self._account_mask is not None and
+                accounts.likeness(mask, self._account_mask) >= accounts.SAME):
+            return None  # the same account as before (the card led back to it)
+        picture = accounts.name_picture(self.game.screen) if mask is not None else None
+        name = self._on_account(mask, picture, card=(linked, card.name, card.key))
+        if name is None:
+            return None
+        self._account_mask = mask
+        self._account_by_card = True
+        if card.key and self._supercell_ids is not None:
+            try:  # (known next run too)
+                self._supercell_ids.link(card.key, name)
+            except OSError:
+                log.debug("Switch account: couldn't keep %s's Supercell ID", name)
+        self._became(name)
+        return name
+
+    def _became(self, name: str) -> bool:
+        """Profile ``name`` is the account playing: unless it already was,
+        what the bot learnt about the last account is dropped. True if the
+        settings changed."""
         self._claim(name)
         if name == self._account:
             return False
@@ -2428,18 +2477,23 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         # Not read (tried again next round, once; nothing kept): the list didn't
         # open, or a card's names were missed. The account playing is always
         # in it, and an account's card has three lines (names, Town Hall).
-        if not cards or any(len(c.lines) < 3 for c in cards):
+        if not cards or any(not c.whole for c in cards):
             log.info("Switch accounts: the list of accounts wasn't read%s",
                      f" ({len(cards)} card(s), not all read)" if cards else "")
             self._switch_list_read = self._switch_list_tries >= 1
             self._switch_list_tries += 1
             return
-        names = [c.village for c in cards]
+        names = [self._card_name(c) for c in cards]
         log.info("Switch accounts: this emulator holds %d account(s)%s", len(cards),
                  f" ({', '.join(names)})" if names else "")
         if self._on_switch_list is not None:
             self._on_switch_list(names, True, set(self._full_accounts))
         self._switch_accounts = len(cards)  # (the window keeps the names: in the farm's settings)
+
+    def _card_name(self, card: switch_account.Card) -> str:
+        """What to call a card's account: the profile its Supercell ID loaded
+        before (its name in the village may be emoji, read as noise), else its name."""
+        return (self._linked(card.key) if card.key else None) or card.name
 
     def _linked(self, key: str) -> str | None:
         """The profile the Supercell ID ``key`` loaded on an earlier switch."""
@@ -2497,7 +2551,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         def avoid(card: switch_account.Card) -> bool:
             if card.key in self._switch_dead:
                 return True
-            led = self._switch_led.get(card.key) or self._linked(card.key)
+            led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
             if led is not None and (led in out or instances.account_taken(led)):
                 return True
             if any(card.names(name) for name in out):
@@ -2510,23 +2564,18 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             cards: list[switch_account.Card] = []
             card = switch_account.switch(self.game, avoid, cards)
             if cards and self._on_switch_list is not None:  # (a card with a line missed: its name unsure)
-                read = [c for c in cards if len(c.lines) >= 3]
+                read = [c for c in cards if c.whole]
                 whole = card is None and len(read) == len(cards)  # (the list read to its end, every card)
-                self._on_switch_list([c.village for c in read], whole, set(self._full_accounts))
+                self._on_switch_list([self._card_name(c) for c in read], whole, set(self._full_accounts))
             if card is None:
                 break
             self.game.wait(SWITCH_LOAD_WAIT)
             self._home_fresh = True  # (the game loaded again)
             screens.settle(self.game)
             self.game.refresh()  # (the village as it is now: its name)
-            self.check_account()
-            self._switch_led[card.key] = self._account
-            if self._account and self._account != was and self._supercell_ids is not None:
-                # (known next run too; the same account as before may be its name not read)
-                try:
-                    self._supercell_ids.link(card.key, self._account)
-                except OSError:
-                    log.debug("Switch account: couldn't keep %s's Supercell ID", self._account)
+            who = self._identify(card)
+            if who is not None and card.key:
+                self._switch_led[card.key] = who
             if self._account != was and self._account not in out:
                 why = "has every builder busy" if busy else "is full"
                 log.info("Account %s %s: now farming %s", first, why, self._account)
@@ -2536,7 +2585,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                 return True
             # The same account again, or a full one: that card isn't tapped again. A busy one's
             # card is passed over by where it led (``_switch_led``), only till it's free.
-            if self._account == was or self._account in self._full_accounts:
+            if (self._account == was or self._account in self._full_accounts) and card.key:
                 self._switch_dead.add(card.key)
             was = self._account
         log.info("Switch accounts: no other account to farm (every one is full, busy or another farm's)")
@@ -2567,7 +2616,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         want = due[0]
 
         def avoid(card: switch_account.Card) -> bool:
-            led = self._switch_led.get(card.key) or self._linked(card.key)
+            led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
             return not (led == want or card.names(want))
 
         log.info("Switch accounts: %s's upgrade is done: going back to it", want)
@@ -2581,8 +2630,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._home_fresh = True
         screens.settle(self.game)
         self.game.refresh()
-        self.check_account()
-        self._switch_led[card.key] = self._account
+        who = self._identify(card)
+        if who is not None and card.key:
+            self._switch_led[card.key] = who
         if self._account == was:
             return False
         self.notifier.send("Switching accounts", f"{want}'s upgrade is done. Now farming {self._account}.",
