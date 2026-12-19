@@ -2687,9 +2687,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             out = skip | had | {was}
 
             def avoid(card: switch_account.Card) -> bool:
-                if card.key in self._switch_dead:
+                if card.key and card.key in self._switch_dead:
                     return True
-                led = self._switch_led.get(card.key) or self._linked(card.key)
+                led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
                 if led is not None and (led in out or instances.account_taken(led)):
                     return True
                 return any(card.names(name) for name in out) or any(instances.account_taken(line)
@@ -2710,10 +2710,12 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._home_fresh = True
         screens.settle(self.game)
         self.game.refresh()
-        self.check_account()
-        self._switch_led[card.key] = self._account
+        who = self._identify(card)  # (by the card tapped: a name with emoji can't be read)
+        if who is not None and card.key:
+            self._switch_led[card.key] = who
         if self._account == was:
-            self._switch_dead.add(card.key)
+            if card.key:
+                self._switch_dead.add(card.key)
             self._turn_from = self.attacks
             return False
         self._turn_account, self._turn_from = self._account, self.attacks  # (its turn starts now)

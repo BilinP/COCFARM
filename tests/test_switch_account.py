@@ -679,6 +679,22 @@ def test_every_n_attacks_is_off_at_0_or_with_switching_off(make_game, monkeypatc
     assert not bot2._switch_after_attacks() and tried == tried2 == []
 
 
+def test_every_n_attacks_knows_an_emoji_named_account_by_its_card(make_game, monkeypatch, tmp_path):
+    # Ticket 5's reporter asked for this: their names start with emoji. After the
+    # switch the name can't be read; the card tapped says it's Kit, so Kit's turn starts.
+    bot, profiles, playing, tried = _emoji_bot(make_game, monkeypatch, tmp_path)
+    _every(monkeypatch, 2)
+    bot._switch_accounts = 2
+    assert not bot._switch_after_attacks()
+    bot.attacks = 2
+    assert bot._switch_after_attacks() and tried == ["Kit"] and bot._account == "Kit"
+    assert bot._supercell_ids.get("kitid") == "Kit" and sorted(profiles.names()) == ["Ava", "Kit"]
+    bot.attacks = 3
+    assert not bot._switch_after_attacks()  # (Kit's turn counted from the switch: 1 of 2)
+    bot.attacks = 4
+    assert bot._switch_after_attacks() and bot._account == "Ava"
+
+
 def test_switch_every_is_kept_beside_the_farms(tmp_path):
     assert instances.switch_every(tmp_path) == 0
     instances.save_switch_every(25, tmp_path)
