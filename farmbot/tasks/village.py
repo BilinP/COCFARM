@@ -116,6 +116,55 @@ def chest_room(game: Game, refresh: bool = False) -> tuple[Match, bool] | None:
 
 
 DISCONNECTS = (T.RELOAD, T.TRY_AGAIN)  # the windows that cover a game that lost its connection
+# "Connection lost: Another device is connecting to this Village." (the idle one says
+# "disconnected due to inactivity"): told apart by its words, as both have Reload.
+OTHER_DEVICE_WORDS = ("another device", "device is connecting", "other device")
+DIALOG_AREA = (0.2, 0.3, 0.8, 0.7)  # share of the screen (left, top, right, bottom) the window's text is in
+# Its "Reload" against the picture's "Reload Game": 0.62 (18 Dec, 3 screens), other screens
+# 0.52 at most (60): worth reading its words above this.
+OTHER_DEVICE_LIKE = 0.55
+
+
+class OtherDevice(RuntimeError):
+    """Someone opened this account on another device (bot.other_device:
+    left to them, not taken back)."""
+
+    def __init__(self) -> None:
+        super().__init__("another device is playing this account")
+
+
+def other_device_reload(game: Game) -> tuple[int, int] | None:
+    """Where to tap the Reload of the "Another device is connecting" window,
+    if it shows (not the idle one's, nor any other screen's). Its button
+    says just "Reload" and the picture "Reload Game": close enough for
+    a loose find(), not for click(), so the window was taken for the
+    village under it (18 Dec, live): the word is read and tapped instead."""
+    from farmbot import wordbuttons
+
+    if game.screen is None or not game.has(T.RELOAD) or not game.find(T.RELOAD, OTHER_DEVICE_LIKE):
+        return None
+    h, w = game.screen.shape[:2]
+    left, top, right, bottom = DIALOG_AREA
+    x0, y0 = int(w * left), int(h * top)
+    try:
+        lines = wordbuttons.read(game.screen[y0:int(h * bottom), x0:int(w * right)])
+    except Exception as exc:  # noqa: BLE001 - (no OCR on this Windows: as before)
+        log.debug("Couldn't read the disconnect window: %s", exc)
+        return None
+    text = " ".join(t for _, t in lines).lower()
+    if not any(word in text for word in OTHER_DEVICE_WORDS):
+        return None
+    button = next((r for r, t in lines if r is not None and t.strip().lower().startswith("reload")), None)
+    if button is None:  # (the button's word unread: under the text, where it always is)
+        return w // 2, int(h * bottom) - h // 12
+    return x0 + button.x + button.w // 2, y0 + button.y + button.h // 2
+
+
+def another_device(game: Game) -> bool:
+    """The disconnect window says another device is connecting to the
+    village (not that the game was idle too long). False if its words
+    can't be read."""
+    return other_device_reload(game) is not None
 
 
 def disconnected(game: Game) -> bool:
@@ -492,7 +541,15 @@ def clear_popups(game: Game, rounds: int = 5) -> int:
         if refresh_for_new_content(game):
             pressed += 1
             continue
-        hit = next((b for b in POPUP_BUTTONS if game.has(b) and game.click(b)), None)
+        reload_at = other_device_reload(game)
+        if reload_at is not None and getattr(game, "leave_to_other_device", False):
+            raise OtherDevice()  # (its Reload would log them out: the bot decides when)
+        if reload_at is not None:
+            game.tap(*reload_at)
+            game.screen = None
+            hit = T.RELOAD
+        else:
+            hit = next((b for b in POPUP_BUTTONS if game.has(b) and game.click(b)), None)
         if hit is None and game.has(T.CONFIRM) and _confirm_is_free(game):
             hit = T.CONFIRM if game.click(T.CONFIRM) else None
         if hit is None:

@@ -505,6 +505,13 @@ def _plain(name: str) -> str:
 def new_profile(profiles: Profiles, config: Config, name: str, mask: np.ndarray | None) -> str:
     """A new profile named ``name`` (numbered if taken, "Account N" if
     empty) with ``mask`` as its picture: see :func:`for_account`."""
+    return profiles.create(profiles.new_name(name), fresh_settings(profiles, config), mask)
+
+
+def fresh_settings(profiles: Profiles, config: Config) -> Config:
+    """A new account's settings: the starred profile's (``profiles.default``),
+    else ``config``'s. The first profile keeps its storage sizes (the
+    settings were this account's); later ones read their own."""
     starred = config.profiles.default
     if starred and profiles.path(starred).is_file():
         fresh = profiles.load(starred, config)
@@ -512,14 +519,13 @@ def new_profile(profiles: Profiles, config: Config, name: str, mask: np.ndarray 
         fresh = copy.deepcopy(config)
     fresh.profiles = copy.deepcopy(config.profiles)
     fresh.profiles.active = ""
-    new = profiles.new_name(name)
     if not profiles.names():
-        return profiles.create(new, fresh, mask)
+        return fresh
     fresh.storage.gold = fresh.storage.elixir = fresh.storage.dark = 0
     fresh.storage.builder_gold = fresh.storage.builder_elixir = 0
     fresh.storage.read_on = fresh.storage.builder_read_on = ""
     fresh.storage.read = fresh.storage.builder_read = True
-    return profiles.create(new, fresh, mask)
+    return fresh
 
 
 FALLBACK_NAME = re.compile(r"Account \d+")  # a profile named while the account's name couldn't be read
