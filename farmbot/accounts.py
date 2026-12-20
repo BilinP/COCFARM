@@ -365,6 +365,14 @@ class Profiles:
 
 
 SUPERCELL_IDS = "supercell_ids.json"
+_LOOK_ALIKE = str.maketrans({"0": "o", "1": "i", "l": "i", "|": "i"})
+
+
+def supercell_key(key: str) -> str:
+    """A Supercell ID name's key with the letters OCR mixes up made one (0
+    and O; 1, l and I): "001KitBox" reads "OOIKitBox" one look and "001KitBox"
+    the next. Matched exactly after that: names a digit apart stay apart."""
+    return key.lower().translate(_LOOK_ALIKE)
 _ids_lock = threading.Lock()  # (every farm's bot runs in this program, sharing the file)
 
 
@@ -386,17 +394,22 @@ class SupercellIds:
         return {str(k): str(v) for k, v in links.items()} if isinstance(links, dict) else {}
 
     def get(self, key: str) -> str | None:
-        return self.load().get(key) if key else None
+        if not key:
+            return None
+        key = supercell_key(key)
+        return next((v for k, v in self.load().items() if supercell_key(k) == key), None)
 
     def link(self, key: str, profile: str) -> None:
         """The card ``key`` loads ``profile`` (and no other Supercell ID does)."""
         if not key or not profile:
             return
+        key = supercell_key(key)
         with _ids_lock:
             links = self.load()
             if links.get(key) == profile and list(links.values()).count(profile) == 1:
                 return
-            links = {k: v for k, v in links.items() if v != profile}
+            # (one key a Supercell ID: an older one, kept before look-alikes were made one, goes)
+            links = {k: v for k, v in links.items() if v != profile and supercell_key(k) != key}
             links[key] = profile
             self._save(links)
 
@@ -435,19 +448,70 @@ def take(source: Config, target: Config) -> None:
 
 
 def for_account(profiles: Profiles, config: Config, mask: np.ndarray,
-                namer: Callable[[np.ndarray], str] = read_name) -> tuple[str | None, bool]:
+                namer: Callable[[np.ndarray], str] = read_name, create: bool = True) -> tuple[str | None, bool]:
     """The profile for the account whose name is ``mask``: a known one, or a
     new one named after the account, made from the starred profile's
     settings (``profiles.default``), else from ``config``. The first
     profile keeps its storage sizes (the settings were this account's);
-    later ones read their own. (None, False) when it's too close to call.
-    Returns (name, made)."""
+    later ones read their own. (None, False) when it's too close to call,
+    or (``create`` off) no profile has that name. Returns (name, made)."""
     name, score = profiles.match(mask)
     if score >= SAME:
         return name, False
     if score >= DIFFERENT:
         log.info("Account name looks a little like %s (%.2f): not switching", name, score)
         return None, False
+    if not create:
+        return None, False
+    return new_profile(profiles, config, namer(mask), mask), True
+
+
+def for_card(profiles: Profiles, config: Config, mask: np.ndarray | None, linked: str | None, card_name: str,
+             namer: Callable[[np.ndarray], str] = read_name, key: str = "") -> tuple[str | None, bool]:
+    """The profile for the account just switched to with a Switch ID card:
+    the one whose name picture plainly is ``mask``; else ``linked``, the
+    profile the card's Supercell ID loaded before; else the one named as the
+    card (``card_name``, its village's name) unless another Supercell ID than
+    the card's (``key``) loads that one; else as :func:`for_account`, a
+    new profile named after the card. With no name in the village to read
+    (``mask`` None: emoji), a new profile is made by the card alone.
+    Returns (name, made)."""
+    if mask is not None:
+        name, score = profiles.match(mask)
+        if score >= SAME:
+            return name, False
+    if linked and profiles.path(linked).is_file():
+        if mask is not None and profiles.mask(linked) is None:
+            profiles.set_picture(linked, mask)
+        return linked, False
+    wanted = _safe(card_name)
+    try:  # (two accounts named alike, emoji aside: each its own profile)
+        others = {v for k, v in profiles.supercell_ids.load().items() if supercell_key(k) != supercell_key(key)}
+    except OSError:
+        others = set()
+    named = next((n for n in profiles.names() if _plain(n) == _plain(wanted) and n not in others), None) \
+        if _plain(wanted) else None
+    if named is not None:
+        return named, False
+    if mask is not None:
+        return for_account(profiles, config, mask, lambda m: wanted or namer(m))
+    return new_profile(profiles, config, wanted, None), True
+
+
+def _plain(name: str) -> str:
+    return re.sub(r"[\W_]+", "", name.lower())
+
+
+def new_profile(profiles: Profiles, config: Config, name: str, mask: np.ndarray | None) -> str:
+    """A new profile named ``name`` (numbered if taken, "Account N" if
+    empty) with ``mask`` as its picture: see :func:`for_account`."""
+    return profiles.create(profiles.new_name(name), fresh_settings(profiles, config), mask)
+
+
+def fresh_settings(profiles: Profiles, config: Config) -> Config:
+    """A new account's settings: the starred profile's (``profiles.default``),
+    else ``config``'s. The first profile keeps its storage sizes (the
+    settings were this account's); later ones read their own."""
     starred = config.profiles.default
     if starred and profiles.path(starred).is_file():
         fresh = profiles.load(starred, config)
@@ -455,14 +519,13 @@ def for_account(profiles: Profiles, config: Config, mask: np.ndarray,
         fresh = copy.deepcopy(config)
     fresh.profiles = copy.deepcopy(config.profiles)
     fresh.profiles.active = ""
-    new = profiles.new_name(namer(mask))
     if not profiles.names():
-        return profiles.create(new, fresh, mask), True
+        return fresh
     fresh.storage.gold = fresh.storage.elixir = fresh.storage.dark = 0
     fresh.storage.builder_gold = fresh.storage.builder_elixir = 0
     fresh.storage.read_on = fresh.storage.builder_read_on = ""
     fresh.storage.read = fresh.storage.builder_read = True
-    return profiles.create(new, fresh, mask), True
+    return fresh
 
 
 FALLBACK_NAME = re.compile(r"Account \d+")  # a profile named while the account's name couldn't be read

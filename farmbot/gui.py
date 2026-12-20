@@ -219,6 +219,8 @@ def _sync_accent() -> None:
     else:
         setThemeColor(colour)
 # Top-level pages, most used first; Ctrl+1... follow this order.
+FIGHT_HELP = ("Attack tab: the farming settings. Built-in: the war strategy for your Town Hall. Or one of your "
+              "attack setups (saved on the Attack tab): its settings, and its army recipe made just before.")
 PAGES = ("Dashboard", "Home village", "Builder base", "Wars & raids", "When to play", "Like a person", "History",
          "Advanced")
 
@@ -333,6 +335,39 @@ def bind_choice(w: ComboBox, labels: dict[str, str]) -> Binding:
 
     binding = Binding(lambda: values[max(w.currentIndex(), 0)], set_, w.currentIndexChanged.connect, [w])
     binding.choices = dict(labels)  # (what a sentence may set it to: farmbot/aicommand.py)
+    return binding
+
+
+FIGHT_FIXED = {"off": "Attack tab", "auto": "Built-in for your Town Hall"}
+
+
+def bind_setup_choice(w: ComboBox) -> Binding:
+    """A dropdown of what war or ranked battles are fought with ↔ its value:
+    "off", "auto" or an attack setup's name. ``binding.refill(names)`` puts
+    the setups in it, the value kept (one no longer saved stays listed)."""
+    values: list[str] = []
+
+    def fill(names: list[str], keep: str) -> None:
+        values[:] = list(FIGHT_FIXED) + [n for n in names if n not in FIGHT_FIXED]
+        if keep not in values:
+            values.append(keep)
+        w.blockSignals(True)
+        w.clear()
+        for value in values:
+            w.addItem(FIGHT_FIXED.get(value, value))
+        w.setCurrentIndex(values.index(keep))
+        w.blockSignals(False)
+
+    def set_(value: Any) -> None:
+        key = str(value) or "off"
+        if key not in values:
+            fill(values[len(FIGHT_FIXED):], key)
+        w.setCurrentIndex(values.index(key))
+
+    binding = Binding(lambda: values[max(w.currentIndex(), 0)] if values else "off", set_,
+                      w.currentIndexChanged.connect, [w])
+    binding.refill = lambda names: fill(names, binding.get())
+    fill([], "off")
     return binding
 
 
@@ -3457,6 +3492,30 @@ class FarmsPage(Page):
                                 "(the game's Settings → Switch ID) plays the next one, until every one is full.",
                                 self.switching)
         self.add(self.switch_card)
+        self.every = LineEdit()  # (a text field, as number() explains)
+        self.every.setFixedWidth(110)
+        self.every.setAlignment(Qt.AlignRight)
+        self.every.setPlaceholderText(f"0–{instances.SWITCH_EVERY_MOST}")
+        self.every.setText(str(instances.switch_every()))
+        self.every.textChanged.connect(self._every_changed)
+        self.every_card = Card(FIF.SYNC, "Also switch every",
+                               "Plays each account this many attacks, then the next, in turn (for achievements "
+                               "counted per account). 0: only when full.",
+                               self.every, _muted(BodyLabel("attacks")))
+        self.switching.checkedChanged.connect(lambda _on: self._show_detect())
+        self.add(self.every_card)
+        self.detect = SwitchButton()
+        self.detect.setOnText("")
+        self.detect.setOffText("")
+        self.detect.setChecked(instances.detect_accounts())
+        self.detect.checkedChanged.connect(self.hub.set_detect_accounts)
+        self.detect_card = Card(FIF.PEOPLE, "Tell accounts apart by name",
+                                "Each account gets its own profile, made the first time the bot sees its name. "
+                                "Off: a farm plays with the profile you pick for it (at the bottom of the side bar) "
+                                "and makes none. Switching accounts needs this on.",
+                                self.detect)
+        self.add(self.detect_card)
+        self._show_detect()
         self.rows: dict[int, FarmRow] = {}
         self.spares: list[SpareRow] = []
         self.accounts = AccountsPanel(self.hub, self)  # the farms, each with its accounts
@@ -3471,6 +3530,10 @@ class FarmsPage(Page):
         self.add_menu = RoundMenu(parent=self.add_button)
         self.add_button.setMenu(self.add_menu)
         line.addWidget(self.add_button)
+        self.new_profile_button = PushButton(FIF.PEOPLE, "New profile")
+        self.new_profile_button.setToolTip("Make a profile by hand, from the starred profile's settings")
+        self.new_profile_button.clicked.connect(lambda: self.hub.new_profile())
+        line.addWidget(self.new_profile_button)
         rescan = TransparentToolButton(FIF.SYNC)
         rescan.setToolTip("Look again for emulator instances (made in an emulator's own manager, say)")
         rescan.clicked.connect(lambda: self.hub.scan_emulators())
@@ -3499,6 +3562,23 @@ class FarmsPage(Page):
         self._show_all()
         self._fill_choices(numbers)
         self.accounts.refresh()
+
+    def _show_detect(self) -> None:
+        """Switching accounts tells them apart by name: off with it."""
+        on = self.detect.isChecked()
+        self.switch_card.setEnabled(on)
+        self.every_card.setEnabled(on and self.switching.isChecked())
+
+    def _every_changed(self, text: str) -> None:
+        value = int(text) if text.isdecimal() and len(text) <= 3 else -1
+        if not 0 <= value <= instances.SWITCH_EVERY_MOST:
+            self.every_card.show_error(f"A whole number from 0 to {instances.SWITCH_EVERY_MOST} (0: only when full)")
+            return
+        self.every_card.show_error(None)
+        try:
+            instances.save_switch_every(value)
+        except OSError as exc:
+            log.warning("Couldn't save Switch every: %s", exc)
 
     def _limit_changed(self, text: str) -> None:
         value = int(text) if text.isdecimal() and len(text) <= 2 else -1
@@ -3563,6 +3643,16 @@ class FarmsPage(Page):
             self.switching.blockSignals(True)
             self.switching.setChecked(instances.switching())
             self.switching.blockSignals(False)
+        if self.detect.isChecked() != instances.detect_accounts():  # (switched in another farm's window)
+            self.detect.blockSignals(True)
+            self.detect.setChecked(instances.detect_accounts())
+            self.detect.blockSignals(False)
+        self._show_detect()
+        every = str(instances.switch_every())
+        if not self.every.hasFocus() and self.every.text() != every:  # (set in another farm's window)
+            self.every.blockSignals(True)
+            self.every.setText(every)
+            self.every.blockSignals(False)
         limit = str(self.hub.farm_queue.limit)
         if not self.maximum.hasFocus() and self.maximum.text() != limit:  # (set in another farm's window)
             self.maximum.blockSignals(True)
@@ -3744,6 +3834,7 @@ class FarmbotWindow(FluentWindow):
         self._build_title_bar()
         self.pages: dict[str, QWidget] = {}
         self.mirrors: dict[str, list[Binding]] = {}  # a setting shown on two pages
+        self.fight_choices: list[Binding] = []  # war's and ranked's "Fight with" dropdowns (their setups listed)
         self.mirror_cards: dict[str, list[Card]] = {}
         # Red badges on the side bar's pages and the tabs holding a setting with a mistake.
         self.error_badges: list[QWidget] = []
@@ -4304,6 +4395,30 @@ class FarmbotWindow(FluentWindow):
         self._card(amounts, None, FIF.BROOM, "Read them again",
                    "Clears the amounts so they're read again. Do it when you switch accounts.", button)
         _add_expanding(group, amounts)
+
+    def fight_choice(self, group, path: str, icon, title: str, help_text: str, mirror: bool = False) -> Card:
+        """What war or ranked battles are fought with (``path``): the Attack tab,
+        the built-in war strategy, or an attack setup. ``mirror``: the setting's
+        second card (the Dashboard's)."""
+        w = ComboBox()
+        w.setMinimumWidth(220)
+        binding = bind_setup_choice(w)
+        self.fight_choices.append(binding)
+        binding.refill(self._setup_names())
+        if not mirror:
+            self._bind(path, binding)
+            return self._card(group, path, icon, title, help_text, w)
+        card = self._card(group, None, icon, title, help_text, w)
+        self._mirror(path, binding, card)
+        return card
+
+    def _setup_names(self) -> list[str]:
+        """Every attack setup's name: the saved ones, then the built-in."""
+        from farmbot import setups, strategies
+
+        village = self.current_village()
+        return list(setups.load_all(self._setups_file())) + [
+            s.name for s in strategies.ordered(village.town_hall if village is not None else None)]
 
     def segments(self, group, path: str, icon, title: str, help_text: str, keys: list[str] | dict[str, str],
                  width: int = 60) -> Card:
@@ -5162,6 +5277,42 @@ class FarmbotWindow(FluentWindow):
             window.reread_switch_list.set()
         self.refresh_farm_pages()
 
+    def set_detect_accounts(self, on: bool) -> None:
+        """Tell accounts apart by name, for every farm (Farms page): farms
+        started from now on."""
+        try:
+            instances.save_detect_accounts(on)
+        except OSError as exc:
+            log.warning("Couldn't save Tell accounts apart by name: %s", exc)
+        if any(w._running() for w in self.farm_windows().values()):
+            notice(InfoBarIcon.INFO, "From the next start", "Farms playing now go on as they were till they're "
+                   "stopped and started again.", duration=6000, parent=self)
+        self.refresh_farm_pages()
+
+    def new_profile(self) -> str | None:
+        """New profile (Farms page): one made by hand, from the starred
+        profile's settings (else the ones in use). Its name, or None."""
+        box = NameDialog("New profile", "", self)
+        box.yesButton.setText("Make")
+        if not box.exec() or not box.edit.text().strip():
+            return None
+        wanted = box.edit.text().strip()
+        if wanted.lower() in {n.lower() for n in self.profiles.names()}:
+            notice(InfoBarIcon.ERROR, "Couldn't make it", f"There's a profile called {wanted} already.",
+                   duration=6000, parent=self)
+            return None
+        self._flush_save()
+        try:
+            name = self.profiles.create(wanted, accounts.fresh_settings(self.profiles, load_config(self.config_path)))
+        except (OSError, ValueError) as exc:
+            notice(InfoBarIcon.ERROR, "Couldn't make it", str(exc), duration=6000, parent=self)
+            return None
+        notice(InfoBarIcon.SUCCESS, "New profile", f"Made {name}. Pick it at the bottom of the side bar to "
+               "change its settings" + ("." if instances.detect_accounts() else " and play with it."),
+               duration=6000, parent=self)
+        self.refresh_farm_pages()
+        return name
+
     def set_switching(self, on: bool) -> None:
         """Switch accounts when full, for every farm (Farms page): running
         farms do from their next full storage."""
@@ -5272,7 +5423,8 @@ class FarmbotWindow(FluentWindow):
                 action.triggered.connect(lambda _=False, n=name: self._pick_profile(n))
             menu.addAction(action)
         if not names:
-            none = Action(FIF.PEOPLE, "No accounts yet: made when the bot sees one in the game")
+            none = Action(FIF.PEOPLE, "No accounts yet: made when the bot sees one in the game"
+                          if instances.detect_accounts() else "No profiles yet: make one on the Farms page")
             none.setEnabled(False)
             menu.addAction(none)
         elif running:
@@ -5299,7 +5451,8 @@ class FarmbotWindow(FluentWindow):
         self._use_profile(name)
         (self.hub or self).refresh_farm_pages()
         notice(InfoBarIcon.SUCCESS, f"{name}'s settings", "Changes now go to this account. When the farm "
-               "starts, the bot uses the settings of the account the game shows.", duration=6000, parent=self)
+               "starts, the bot uses the settings of the account the game shows." if instances.detect_accounts()
+               else "This farm plays with these settings.", duration=6000, parent=self)
 
     def _switch_list_seen(self, names: list[str], whole: bool = False, full: set[str] | None = None) -> None:
         """The bot read this farm's Switch ID list: kept (the Farms page lists
@@ -5322,12 +5475,15 @@ class FarmbotWindow(FluentWindow):
         accounts.save_active(self.config, self.config_path)
         (self.hub or self).refresh_farm_pages()
 
-    def _account_from_bot(self, mask: np.ndarray, picture: np.ndarray | None = None) -> str | None:
+    def _account_from_bot(self, mask: np.ndarray | None, picture: np.ndarray | None = None,
+                          card: tuple[str | None, str, str] | None = None, create: bool = True) -> str | None:
         """Bot thread: the profile for the account with this name (switched
-        to on the window's thread, which owns the settings)."""
+        to on the window's thread, which owns the settings). ``card``: just
+        switched to with a Switch ID card (the profile its Supercell ID loaded
+        before, its name, its Supercell ID's key); ``create`` off: only a profile the name plainly is."""
         box: dict[str, str | None] = {}
         done = threading.Event()
-        self.events.put(("account", (mask, box, done, picture)))
+        self.events.put(("account", (mask, box, done, picture, card, create)))
         while not done.wait(ACCOUNT_POLL):
             if self.stop_event is None or self.stop_event.is_set():
                 return None
@@ -5360,19 +5516,25 @@ class FarmbotWindow(FluentWindow):
                duration=6000, parent=self)
         return new
 
-    def _account_seen(self, mask: np.ndarray, picture: np.ndarray | None = None) -> str | None:
+    def _account_seen(self, mask: np.ndarray | None, picture: np.ndarray | None = None,
+                      card: tuple[str | None, str, str] | None = None, create: bool = True) -> str | None:
         if self.save_timer.isActive():
             self.save_timer.stop()
             self._autosave()
         try:
             namer = accounts.namer_for(picture)
-            name, made = accounts.for_account(self.profiles, self.config, mask, namer)
+            if card is not None:
+                name, made = accounts.for_card(self.profiles, self.config, mask, card[0], card[1], namer, card[2])
+            elif mask is None:
+                return None
+            else:
+                name, made = accounts.for_account(self.profiles, self.config, mask, namer, create)
         except (OSError, ValueError) as exc:
             log.warning("Couldn't pick a profile: %s", exc)
             return None
         if name is None:
             return None
-        if not made and name not in self._names_read_again:
+        if not made and mask is not None and name not in self._names_read_again:
             # Made while its name couldn't be read ("Account 1"): read again,
             # once a session, and named after the account if that works.
             self._names_read_again.add(name)
@@ -5406,6 +5568,13 @@ class FarmbotWindow(FluentWindow):
                       "When to play) are full.",
                       {"home": "Home village", "builder": "Builder base"}, width=130)
         self.depends("bot.mode", "bot.auto_first", when="auto")
+        armies = self.fight_group = page.add(SettingCardGroup("War and ranked armies"))
+        self.fight_choice(armies, "war.strategy", Glyph.SWORDS, "Clan war",
+                          "The attack setup war battles are fought with. Its army is made just before.", mirror=True)
+        self.fight_choice(armies, "ranked.strategy", Glyph.TROPHY, "Ranked battles",
+                          "The attack setup ranked battles are fought with. Its army is made just before.",
+                          mirror=True)
+        armies.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         # The builder panel is shorter than the page: keep this group from stretching into the gap.
         farm.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         # Builders above the battle's cards, so the scouting, the session and the log stay together.
@@ -5974,7 +6143,7 @@ class FarmbotWindow(FluentWindow):
 
     def _wars_and_raids(self) -> TabbedPage:
         page = TabbedPage("wars_and_raids", "Wars & raids", "The battles fought for stars, not loot: clan wars, "
-                          "the Clan Capital's Raid Weekend and ranked battles. The army trained is used.")
+                          "the Clan Capital's Raid Weekend and ranked battles.")
         page.tab("wars", "Clan wars", build=self._wars_tab)
         page.tab("raids", "Raid Weekend", build=self._raid_weekend_tab)
         page.tab("ranked", "Ranked", build=self._ranked_tab)
@@ -6200,6 +6369,8 @@ class FarmbotWindow(FluentWindow):
         self.switch(ranked, "ranked.enabled", Glyph.TROPHY,
                     "Make the day's ranked attacks",
                     "Plays your ranked attacks for stars before farming. Sign up for the tournament in the game.")
+        self.fight_choice(ranked, "ranked.strategy", FIF.ROBOT, "Fight with", FIGHT_HELP)
+        self.depends("ranked.enabled", "ranked.strategy")
 
     def _attacking_end(self, page: Page) -> None:
         end = page.add(SettingCardGroup("Ending the battle"))
@@ -6463,9 +6634,9 @@ class FarmbotWindow(FluentWindow):
     def _show_setups(self, current: str = "") -> None:
         from farmbot import setups, strategies
 
-        village = self.current_village()
-        names = list(setups.load_all(self._setups_file())) + [
-            s.name for s in strategies.ordered(village.town_hall if village is not None else None)]
+        names = self._setup_names()
+        for choice in self.fight_choices:
+            choice.refill(names)
         self.setup_name.clear()
         self.setup_name.addItems(names)
         self.setup_name.setText(current)
@@ -7386,7 +7557,7 @@ class FarmbotWindow(FluentWindow):
         war = page.add(badged(SettingCardGroup("Clan wars")))
         self.switch(war, "war.enabled", Glyph.SWORDS, "Make your war attacks",
                     "As soon as battle day starts, each war attack you have left is made and fought for stars: "
-                    "the battle is never left early over loot. The army trained is used.")
+                    "the battle is never left early over loot.")
         self.segments(war, "war.target", FIF.PIN, "Which base",
                       "Recommended: the base the game marks \"Recommended target\" for you (about your own "
                       "strength; the game doesn't show which base is your mirror), then the nearest to it. "
@@ -7397,9 +7568,7 @@ class FarmbotWindow(FluentWindow):
         self.stars(war, "war.max_stars", FIF.FEEDBACK, "Attack bases with at most",
                    "0: only bases nobody took a star from yet. 1 or 2: bases with that many stars or fewer "
                    "may be attacked again. 3: any base.")
-        self.segments(war, "war.strategy", FIF.ROBOT, "How to attack",
-                      "Attack tab: the farming settings. Built-in strategy: the war strategy for your Town Hall.",
-                      {"off": "Attack tab", "auto": "Built-in strategy"}, width=140)
+        self.fight_choice(war, "war.strategy", FIF.ROBOT, "Fight with", FIGHT_HELP)
         self.depends("war.enabled", "war.target", "war.max_stars", "war.strategy")
         self._note(page, self._template_note(catalog.WAR))
 
@@ -7732,6 +7901,16 @@ class FarmbotWindow(FluentWindow):
         self.shown_when("schedule.break_by", "schedule.break_play_min", "schedule.break_play_max", when="minutes")
         self.number(breaks, "schedule.day_off_every", FIF.CALENDAR, "A day off about every",
                     "About one day in this many, it doesn't play at all. 0 = never.", "days")
+
+        yours = page.add(SettingCardGroup("When you play it yourself"))
+        self.segments(yours, "bot.other_device", FIF.PHONE, "Opened on another device",
+                      "When you open this account on your phone, the game here says \"Another device is "
+                      "connecting\". Take back: Reload at once (your phone is logged out). Wait: leave it to you "
+                      "for a while first. Pause: until you press Resume.",
+                      {"reload": "Take back", "wait": "Wait", "pause": "Pause"}, width=100)
+        self.number(yours, "bot.other_device_wait", FIF.STOP_WATCH, "Wait for",
+                    "Then it takes the account back. If you're still playing, your phone is logged out.", "min")
+        self.shown_when("bot.other_device", "bot.other_device_wait", when="wait")
 
         stop = page.add(SettingCardGroup("When to stop"))
         storages = QWidget()
@@ -9696,11 +9875,7 @@ class FarmbotWindow(FluentWindow):
             return
         if not self.pause_event.is_set():
             self.pause_event.set()
-            self._show_stop_now_button()
-            self.start_button.setText("Resume")
-            self.start_button.setIcon(FIF.PLAY)
-            self.start_button.setToolTip("Carry on farming (F5)")
-            self.start_button.setEnabled(True)
+            self._show_resume_button()
             self._show_status(describe_status("Pausing after the current action…"))
         else:
             self.stop_event.set()
@@ -9708,6 +9883,15 @@ class FarmbotWindow(FluentWindow):
             self.stop_button.setEnabled(False)
             self.start_button.setEnabled(False)
             self._show_status(describe_status("Stopping now…"))
+
+    def _show_resume_button(self) -> None:
+        """Paused: Resume to carry on, the red Stop now to end."""
+        self._show_stop_now_button()
+        self.start_button.setText("Resume")
+        self.start_button.setIcon(FIF.PLAY)
+        self.start_button.setToolTip("Carry on farming (F5)")
+        self.start_button.setEnabled(True)
+        self._show_big_buttons()
 
     def _show_pause_button(self) -> None:
         self.stop_button.setText("Pause")
@@ -9856,7 +10040,7 @@ class FarmbotWindow(FluentWindow):
                       on_attack=lambda record: self.events.put(("attack", record)),
                       on_builder=lambda battle: self.events.put(("builder", battle)),
                       on_storage_max=lambda village, maxes: self.events.put(("storage_max", (village, maxes))),
-                      on_account=self._account_from_bot,
+                      on_account=self._account_from_bot if instances.detect_accounts() else None,
                       on_switch_list=lambda names, whole, full: self.events.put(("switch_list", (names, whole, full))),
                       reread_switch_list=self.reread_switch_list,
                       read_army=self.read_army,
@@ -10271,6 +10455,8 @@ class FarmbotWindow(FluentWindow):
                     status = describe_status(data)
                     if self._stop_when_paused and data.startswith("Paused by you"):  # at a safe point: off now
                         self.stop()
+                    if data.startswith("Paused: you're playing on another device") and self.pause_event.is_set():
+                        self._show_resume_button()  # (the bot paused itself: bot.other_device "pause")
                     if data.startswith("Storage full: switching to the "):
                         self.auto_village = "builder" if data.endswith("builder base") else "home"
                         self._changed(save=False)  # the Dashboard shows that village's panel
@@ -10346,9 +10532,9 @@ class FarmbotWindow(FluentWindow):
                 elif kind == "switch_list":
                     self._switch_list_seen(*data)
                 elif kind == "account":  # the bot waits for the answer
-                    mask, box, done, picture = data
+                    mask, box, done, picture, card, create = data
                     try:
-                        box["name"] = self._account_seen(mask, picture)
+                        box["name"] = self._account_seen(mask, picture, card, create)
                     finally:
                         done.set()
                 elif kind == "call":  # a worker's result, handled on the window's thread

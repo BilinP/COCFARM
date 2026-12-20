@@ -479,6 +479,22 @@ def test_waiting_says_until_when(app, tmp_path):
         window.close()
 
 
+def test_paused_for_another_device_shows_resume(app, tmp_path, monkeypatch):
+    # bot.other_device "pause": the bot pauses itself; the window's buttons follow.
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        monkeypatch.setattr(window, "_running", lambda: True)
+        window.pause_event.set()
+        window.events.put(("status", "Paused: you're playing on another device"))
+        window._poll()
+        assert window.start_button.text() == "Resume" and window.start_button.isEnabled()
+        assert window.big_primary.text() == "Resume"
+        assert window.big_headline.text() == "Paused: you're playing elsewhere"
+    finally:
+        window.close()
+
 def test_light_and_dark_theme(app, tmp_path):
     from qfluentwidgets import isDarkTheme
 
@@ -606,7 +622,7 @@ MAPPING = {
                           "clan_games.enabled", "clan_games.goal", "clan_games.trade_in", "clan_games.clear_out", "clan_games.stuck_after", "clan_games.fight_on",
                           "clan_games.rewards"],
     "Wars & raids/wars": ["war.enabled", "war.target", "war.max_stars", "war.strategy"],
-    "Wars & raids/ranked": ["ranked.enabled"],
+    "Wars & raids/ranked": ["ranked.enabled", "ranked.strategy"],
     "Wars & raids/raids": ["capital.raid", "capital.miner_heal_at", "capital.fortress_heal_at", "capital.district_order", "capital.late_heal", "capital.heal_lead", "capital.spells_near_drop", "capital.lightning_near_drop"],
     "Builder base/attacking": ["builder.corner", "builder.use_hero", "builder.troop_delay", "builder.troop_speed", "builder.first_hero",
                                "builder.switch_hero", "builder.switch_below", "builder.hero_ability",
@@ -623,7 +639,7 @@ MAPPING = {
     "When to play": ["schedule.enabled", "schedule.active_hours", "schedule.breaks", "schedule.break_by",
                      "schedule.break_every_min", "schedule.break_every_max", "schedule.break_play_min",
                      "schedule.break_play_max", "schedule.break_minutes_min", "schedule.break_minutes_max",
-                     "schedule.day_off_every", "bot.stop_when_full", "bot.keep_on_when_full", "bot.stop_at_gold", "bot.stop_at_elixir",
+                     "schedule.day_off_every", "bot.other_device", "bot.other_device_wait", "bot.stop_when_full", "bot.keep_on_when_full", "bot.stop_at_gold", "bot.stop_at_elixir",
                      "bot.stop_at_dark", "schedule.daily_attacks_min",
                      "schedule.daily_attacks_max", "builder.return_home_after"],
     "Like a person/person": ["human.enabled"],
@@ -3503,3 +3519,31 @@ def test_closing_the_window_stops_its_bot_rather_than_pausing_it(app, tmp_path):
         assert window.stop_event.is_set()
     finally:
         release.set()
+
+
+def test_the_window_picks_an_account_by_its_switch_id_card(app, tmp_path):
+    # Names with emoji (Discord ticket, Dec): the bot switched with a card and couldn't read
+    # the name in the village. The window picks the profile by the card, makes one once, and a
+    # name read later that's no profile's doesn't make another.
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_accounts import village
+
+    from farmbot import accounts
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        ava = accounts.name_mask(village("Ava"))
+        assert window._account_seen(ava, None) == "Ava" or window.profiles.names()  # (first profile, named by OCR)
+        first = window.config.profiles.active
+        assert window._account_seen(None, None, card=(None, "Kit", "kitid")) == "Kit"
+        assert window.config.profiles.active == "Kit"
+        assert window._account_seen(None, None, card=("Kit", "Ko -i eR a", "kitid")) == "Kit"
+        assert window._account_seen(accounts.name_mask(village("Kxt")), None, create=False) is None
+        assert sorted(window.profiles.names()) == sorted({first, "Kit"})
+        assert window._account_seen(ava, None, create=False) == first
+        assert window.config.profiles.active == first
+    finally:
+        window.close()

@@ -16,6 +16,8 @@ later.
 
 from __future__ import annotations
 
+from typing import Callable
+
 import logging
 
 from farmbot import screens, starlog
@@ -70,9 +72,10 @@ def _to_battle(game: Game) -> bool:
     return attack.into_battle(game, BATTLE_WAIT, "Ranked")
 
 
-def attacks(game: Game, cfg: Config, most: int = MOST) -> int:
+def attacks(game: Game, cfg: Config, most: int = MOST, prepare: Callable[[], None] | None = None) -> int:
     """Every ranked attack there is to make, from the home village and back
-    to it. Returns how many were made."""
+    to it. Returns how many were made. ``prepare``: run once, from the home
+    village, when there's an attack to make (the army made for it)."""
     done = 0
     while done < most:
         if not open_menu(game):
@@ -83,6 +86,11 @@ def attacks(game: Game, cfg: Config, most: int = MOST) -> int:
                      "nothing to start on the Ranked Battle card (not signed up for the tournament, or no "
                      "attacks left today)")
             break
+        if prepare is not None:
+            screens.settle(game)  # (the battle menu closed: the army is made from the village)
+            prepare()
+            prepare = None
+            continue  # (the menu opened again)
         game.tap(button.x, button.y)
         if not _to_battle(game):
             log.info("Ranked: Find a Match led to no battle (no attacks left, most likely)")

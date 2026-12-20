@@ -572,6 +572,10 @@ class RankedConfig:
     fought for stars (never ended early over loot)."""
 
     enabled: bool = False
+    # What ranked battles are fought with, as war.strategy below: "off" (the Attack tab's
+    # settings), "auto" (the built-in war strategy for the Town Hall) or a saved attack
+    # setup's name (its settings, and its army recipe made before the battles).
+    strategy: str = "off"
 
 
 @dataclass
@@ -589,7 +593,9 @@ class WarConfig:
     max_stars: int = 0
     # The attack settings war battles are fought with: "off", the Attack tab's (as
     # farming); "auto", the built-in war strategy for the village's Town Hall
-    # (``farmbot/strategies.py``) over them. Farming battles never use it.
+    # (``farmbot/strategies.py``) over them; or an attack setup's name, saved
+    # (``farmbot/setups.py``) or built in: its settings, and its army recipe made
+    # before the battles. Farming battles never use it.
     strategy: str = "off"
 
 
@@ -753,6 +759,9 @@ class NotifyConfig:
     alert_cooldown_minutes: int = 30  # the same alert at most once in this long; repeats are counted in the next
 
 
+OTHER_DEVICE = ("reload", "wait", "pause")  # bot.other_device: what to do when you play elsewhere
+
+
 @dataclass
 class BotConfig:
     # What to farm: "home" (the home village), "builder" (the builder base) or
@@ -760,6 +769,11 @@ class BotConfig:
     # are full, farm the other one; stop when both are full).
     mode: str = "home"
     auto_first: str = "home"  # mode "auto": the village it starts with ("home" or "builder")
+    # "Another device is connecting" (you opened the account on your phone, say):
+    # "reload" takes it back at once (logging you out there), "wait" leaves it to
+    # you for other_device_wait minutes first, "pause" until Resume is pressed.
+    other_device: str = "reload"
+    other_device_wait: int = 30
     theme: str = "auto"  # the window's look: "auto" (follow Windows), "light" or "dark"
     language: str = "en"  # the window's language: a file in locales/ (English when it has none)
     templates: str = "templates"
@@ -934,7 +948,8 @@ HEROES = ("king", "queen", "warden", "champion", "prince", "duke")  # the home v
 FUNNELS = ("troops", "heroes", "off")
 STAR_FOCUS = ("side", "corner", "spread")
 WAR_TARGETS = ("mirror", "bottom", "gain")
-WAR_STRATEGIES = ("off", "auto")
+WAR_STRATEGIES = ("off", "auto")  # or an attack setup's name
+SETUP_NAME_MOST = 40  # (setups.MAX_NAME)
 DISTRICT_ORDERS = ("destroyed", "stars")
 
 
@@ -1132,6 +1147,8 @@ class Config:
             raise ValueError('bot.mode "auto" needs bot.stop_when_full: the storages that trigger the switch')
         if self.bot.auto_first not in ("home", "builder"):
             raise ValueError('bot.auto_first must be "home" or "builder"')
+        if self.bot.other_device not in OTHER_DEVICE:
+            raise ValueError(f"bot.other_device must be one of {OTHER_DEVICE}")
         if self.bot.theme not in THEMES:
             raise ValueError(f"bot.theme must be one of {THEMES}")
         if not re.fullmatch(r"[a-z]{2,3}(-[A-Za-z]{2,4})?", self.bot.language):
@@ -1186,8 +1203,10 @@ class Config:
             raise ValueError(f"attack.star_focus must be one of {STAR_FOCUS}")
         if self.war.target not in WAR_TARGETS:
             raise ValueError(f"war.target must be one of {WAR_TARGETS}")
-        if self.war.strategy not in WAR_STRATEGIES:
-            raise ValueError(f"war.strategy must be one of {WAR_STRATEGIES}")
+        for key, fight in (("war", self.war), ("ranked", self.ranked)):
+            fight.strategy = " ".join(str(fight.strategy).split()) or "off"
+            if len(fight.strategy) > SETUP_NAME_MOST:
+                raise ValueError(f"{key}.strategy must be one of {WAR_STRATEGIES} or an attack setup's name")
         if self.capital.district_order not in DISTRICT_ORDERS:
             raise ValueError(f"capital.district_order must be one of {DISTRICT_ORDERS}")
         if self.builder.first_hero not in BUILDER_HEROES:

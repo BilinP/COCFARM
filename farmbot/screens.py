@@ -78,6 +78,8 @@ def _identify(game: Game, refresh: bool) -> Screen:
         return Screen.POPUP
     if any(_seen(game, name) for name in village.DISCONNECTS):  # over a chest room too: its Reload first
         return Screen.POPUP
+    if village.another_device(game):  # (its "Reload" too short for the picture: read)
+        return Screen.POPUP
     if _seen(game, T.PICK_REWARD):
         return Screen.REWARD
     if village.in_chest_room(game):  # (its window picture, or its Skip: the same in every room)

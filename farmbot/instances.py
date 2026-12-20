@@ -146,6 +146,38 @@ def save_switching(on: bool, root: Path | None = None) -> None:
     _write_json((root or ROOT) / FOLDER / "switch.json", bool(on))
 
 
+def detect_accounts(root: Path | None = None) -> bool:
+    """Tell accounts apart by the name the village shows (Farms page; on
+    unless switched off): each gets its profile, made when first seen. Off,
+    a farm plays with the profile picked for it, and none is made."""
+    try:
+        return json.loads(((root or ROOT) / FOLDER / "detect.json").read_text(encoding="utf-8")) is not False
+    except (OSError, ValueError):
+        return True
+
+
+def save_detect_accounts(on: bool, root: Path | None = None) -> None:
+    _write_json((root or ROOT) / FOLDER / "detect.json", bool(on))
+
+
+SWITCH_EVERY_MOST = 999  # attacks
+
+
+def switch_every(root: Path | None = None) -> int:
+    """With switching on (:func:`switching`): also switch to the next account
+    after this many attacks on one (0: only when full). For achievements
+    counted per account, say. Every farm's, kept beside them."""
+    try:
+        value = json.loads(((root or ROOT) / FOLDER / "switch_every.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    return value if type(value) is int and 0 <= value <= SWITCH_EVERY_MOST else 0
+
+
+def save_switch_every(value: int, root: Path | None = None) -> None:
+    _write_json((root or ROOT) / FOLDER / "switch_every.json", max(0, min(SWITCH_EVERY_MOST, int(value))))
+
+
 def save_active_limit(value: int, root: Path | None = None) -> None:
     """Saves how many farms may play at once."""
     _write_json((root or ROOT) / FOLDER / "limit.json", value)
