@@ -734,6 +734,18 @@ def test_a_setting_behind_a_switch_shows_once_its_on(app, tmp_path):
         window.close()
 
 
+def _made(app, window, seconds=30.0):
+    """Go on until what the window is making is made, and what waited for it done."""
+    import time
+
+    end = time.monotonic() + seconds
+    _pump(app, 0.05)
+    while window.is_making() and time.monotonic() < end:
+        app.processEvents()
+    assert not window.is_making()
+    _pump(app, 0.05)
+
+
 def test_the_search_box_finds_settings_on_pages_not_opened_yet(app, tmp_path, monkeypatch):
     from farmbot.gui import _folded_in
 
@@ -743,13 +755,16 @@ def test_the_search_box_finds_settings_on_pages_not_opened_yet(app, tmp_path, mo
         find = window.find_setting
         find.box.setText("funnel")
         find.box.returnPressed.emit()
-        _pump(app, 0.6)
+        _made(app, window)
+        _pump(app, 0.4)
         card = window.cards["attack.funnel"]
         assert window.current_page() == "Home village" and card.isVisible() and not _folded_in(card)
-        find.search("wall keep gold")  # hidden while walls are off: it goes to their switch
+        find.box.setText("wall keep gold")  # hidden while walls are off: it goes to their switch
+        find.search("wall keep gold")
+        _made(app, window)
         label = next(k for k in find.found if "Home village" in k)
         find._picked(label)
-        _pump(app, 0.3)
+        _made(app, window)
         assert window.pages["Home village"].tabs.currentRouteKey() == "upgrades"
         assert window.cards["walls.enabled"].isVisible()
         find.box.setText("wall")  # the list is wide enough for each setting and its place
@@ -1885,9 +1900,8 @@ def _lazy_window(tmp_path, monkeypatch, change=None):
 
 
 def test_pages_built_while_idle_leave_the_mouse_arrow_alone(app, tmp_path, monkeypatch):
-    """Built ahead while nobody uses the window, a page shows no busy
-    cursor (it flickered over the window, one build every few hundred ms);
-    one opened by a click, still unbuilt, does."""
+    """Neither a page made ahead while nobody uses the window nor one opened
+    by a click shows a busy cursor: the window goes on answering."""
     from PySide6.QtWidgets import QApplication
 
     window, _ = _lazy_window(tmp_path, monkeypatch)
@@ -1898,12 +1912,16 @@ def test_pages_built_while_idle_leave_the_mouse_arrow_alone(app, tmp_path, monke
         window.show()
         window.IDLE_BEFORE_PAGES = 0
         window.last_input = 0.0
-        waiting = len(window._lazy)
         window._build_pages_idle()
-        assert len(window._lazy) == waiting - 1 and busy == []
+        for _ in range(200):
+            _pump(app, 0.02)
+            if "search.min_gold" in window.bindings:
+                break
+        assert "Home village" in window.pages and "search.min_gold" in window.bindings and busy == []
         window.IDLE_BEFORE_PAGES = 1e9
-        window.show_page(next(iter(window._lazy)))
-        assert busy
+        window.show_page("How it plays")
+        _made(app, window)
+        assert "schedule.breaks" in window.bindings and busy == []
     finally:
         window.close()
 
@@ -1927,6 +1945,8 @@ def test_pages_not_opened_yet_are_not_built_and_open_when_asked(app, tmp_path, m
         window.show_page("Home village", "attacking")
         assert window.current_page() == "Home village" and "Home village" in window.pages
         assert window.bindings["attack.waves"].get() == "3"
+        assert "search.min_gold" not in window.bindings  # (only the tab asked for)
+        window.show_page("Home village", "bases")
         assert window.bindings["search.min_gold"].get() == "777,000"
         assert list(window.pages)[:3] == ["Dashboard", "Home village", "History"]  # (the side bar's order)
         window.switchTo(window._shells["How it plays"])  # a click in the side bar
@@ -3643,11 +3663,86 @@ def test_a_page_whose_build_failed_is_built_again_next_time(app, tmp_path, monke
 
         window._lazy[name] = once_broken
         with pytest.raises(RuntimeError):
-            window.build_page(name, loading=False)
-        window.build_page(name, loading=False)
+            window.build_page(name)
+        window.build_page(name)
         assert len(tries) == 2 and name in window.pages and name not in window._lazy
     finally:
         window.close()
+
+
+def test_a_tab_that_couldnt_be_made_says_so_and_can_be_tried_again(app, tmp_path, monkeypatch):
+    from farmbot.gui import FarmbotWindow
+    from qfluentwidgets import PushButton
+
+    real, tries = FarmbotWindow._army_tab, []
+
+    def once_broken(self, page):
+        tries.append(1)
+        steps = real(self, page)
+        for _ in range(4):
+            yield next(steps)
+        if len(tries) == 1:
+            raise RuntimeError("a widget library hiccup")
+        yield from steps
+
+    monkeypatch.setattr(FarmbotWindow, "_army_tab", once_broken)
+    window, _ = _lazy_window(tmp_path, monkeypatch)
+    try:
+        window.show()
+        window.show_page("Home village", "army")
+        _made(app, window)
+        body = window.pages["Home village"].tab_pages["army"]
+        again = [b for b in body.findChildren(PushButton) if b.isVisible() and b.text() == "Try again"]
+        assert len(again) == 1 and "attack.recipe" not in window.bindings  # nothing half made is left
+        again[0].click()
+        _made(app, window)
+        assert len(tries) == 2 and window.cards["attack.recipe"].isVisible()
+        assert not [b for b in body.findChildren(PushButton) if b.isVisible() and b.text() == "Try again"]
+    finally:
+        window.close()
+
+
+def test_a_page_opened_by_a_click_answers_while_its_made(app, tmp_path, monkeypatch):
+    """The click only opens the page: its settings are made after, a few at a
+    time, so nothing holds the window up; the ones asked for last come first."""
+    window, _ = _lazy_window(tmp_path, monkeypatch)
+    try:
+        window.show()
+        _pump(app, 0.1)
+        window.show_page("Home village", "upgrades")
+        assert window.current_page() == "Home village" and "upgrade.enabled" not in window.bindings
+        _pump(app, 0.02)
+        window.pages["Home village"].tabs.items["clan"].click()
+        _made(app, window)
+        assert window.pages["Home village"].current == "clan" and window.cards["clan.donate"].isVisible()
+        assert "upgrade.enabled" in window.bindings and window._autosave()
+    finally:
+        window.close()
+
+
+def test_the_page_previews_match_the_real_pages(app, tmp_path, monkeypatch):
+    """farmbot/assets/skeletons.json is measured from the window: run
+    ``python tools/skeletons.py`` after changing a page."""
+    import importlib.util
+    import json
+    from pathlib import Path
+
+    from farmbot import army
+    from farmbot.gui import FarmbotWindow
+
+    monkeypatch.setattr(army, "ENABLED", False)  # (as released; the tests turn it on)
+    root = Path(__file__).parent.parent
+    spec = importlib.util.spec_from_file_location("skeletons", root / "tools" / "skeletons.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.build_all_pages()
+        found = json.loads(json.dumps(tool.measure(window)))
+    finally:
+        window.close()
+    saved = json.loads((root / "farmbot" / "assets" / "skeletons.json").read_text("utf-8"))
+    assert tool.outline(found) == tool.outline(saved), "run python tools/skeletons.py"
 
 
 def test_a_game_check_that_couldnt_finish_frees_the_test_button(app, tmp_path):

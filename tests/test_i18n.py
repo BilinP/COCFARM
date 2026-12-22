@@ -313,7 +313,7 @@ def test_a_mirrored_window_keeps_the_map_and_the_slider_s_ends_where_they_are(tm
             w.resize(1280, 860)
             w.show()
             w.build_page("Home village")
-            w.show_page("Home village", "attacking")
+            w.show_page("Home village", "attacking", soon=False)
             app.processEvents()
 
             def x(widget):
