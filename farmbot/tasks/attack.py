@@ -1984,6 +1984,7 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
         goal = dark_only(target) if target and target.dark else None  # (0: not read while scouting)
         room = {"dark": room["dark"]} if room and "dark" in room else None
     dark_came = False  # a dark elixir run: whether the army has brought any yet
+    low_once = False  # ...and whether its dark elixir was last read low enough to leave
     last_loot = None
     can_return = game.has(T.RETURN_HOME) and game.has(T.SURRENDER_OK)
     # Human-like: how long without loot before leaving, and the share of
@@ -2046,6 +2047,14 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
             loot_read_at = now
         # Loot only goes down in a battle: a higher reading is a misread.
         if dark and loot is not None:
+            if goal and acfg.end_at_loot_share and loot.dark:
+                # Low enough to leave takes two readings in a row (a look that doesn't read it says nothing
+                # either way): a number cut off, 4000 read as 300, would end the battle, or hide every
+                # right one after it. The first is taken as not read.
+                low = taken_share(goal, dark_only(loot), cfg) >= enough_share
+                if low and not low_once:
+                    loot = replace(loot, dark=0)
+                low_once = low
             lowest = _lowest(loot, last_loot)
             fell = last_loot is not None and lowest.dark < last_loot.dark
             other = last_loot is None or (lowest.gold, lowest.elixir) != (last_loot.gold, last_loot.elixir)

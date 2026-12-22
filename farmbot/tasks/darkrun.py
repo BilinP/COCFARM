@@ -133,7 +133,7 @@ def _strike(game: Game, cfg: Config, card: Card, drills: list[Point]) -> Zapped:
     """:func:`zap`'s Lightnings, from ``card``."""
     # The card's box and count are kept from here on: once selected it isn't found by its frame.
     count = attack.read_count(game, card, cfg)
-    left = _dark_left(game, cfg)  # (as shown: the search's number has a loot boost taken off)
+    left = _dark_left(game, cfg)  # (as shown, with any loot boost in it, like the search's number)
     cast = 0
 
     def spent() -> bool:

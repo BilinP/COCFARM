@@ -340,6 +340,41 @@ def test_misread_gold_does_not_hide_the_dark_elixir(dark_battle):
     assert 12 <= when < 16 and "92% of the base's dark elixir taken" in said
 
 
+def by_look(*dark, gold_too=True):
+    """The dark elixir each look reads (they're 2 s apart), the last one from
+    then on; the gold still coming in, or not."""
+    return lambda t: (GOLD - int(t) * 1000 * gold_too, GOLD, dark[min(int(t / 2 + 0.01), len(dark) - 1)])
+
+
+def test_one_cut_off_dark_elixir_number_is_dropped(dark_battle):
+    # 4000 read as 300 once: kept, it would end the battle, and hide every right reading after it.
+    when, said, _ = dark_battle(by_look(4000, 300, 3900, 3800, 3700, 3500))
+    assert 25 <= when < 29 and "no dark elixir gained for 15s" in said  # (from the last drop, 10 s in)
+    assert "Took 12% of the base's dark elixir" in said
+
+
+def test_a_cut_off_number_does_not_start_the_second_stage(dark_battle):
+    when, said, _ = dark_battle(by_look(4000, 300, 4000))
+    assert when >= 60 and "time limit" in said and "Took 0% of" in said
+
+
+def test_a_cut_off_number_is_no_loot_coming_in(dark_battle):
+    when, said, _ = dark_battle(by_look(*[4000] * 5, 300, 4000, gold_too=False))
+    assert 15 <= when < 19 and "no loot gained for 15s" in said
+
+
+def test_a_second_low_reading_in_a_row_ends_a_dark_run(dark_battle):
+    when, said, _ = dark_battle(by_look(4000, 300, 300))
+    assert 4 <= when < 6 and "92% of the base's dark elixir taken" in said
+
+
+def test_a_look_not_read_between_two_low_readings_says_nothing(dark_battle):
+    when, said, _ = dark_battle(by_look(4000, 300, 0, 300))
+    assert 6 <= when < 8 and "92% of the base's dark elixir taken" in said
+    when, said, _ = dark_battle(by_look(4000, 300, 0, 4000, 300, 4000))  # (back up: the low one is forgotten)
+    assert when >= 60 and "time limit" in said
+
+
 def test_a_dark_run_returns_the_share_of_all_the_loot(dark_battle):
     # (The window shows it beside all the base offered.) Dark elixir counts 100 times: 370,000 of 1,400,000.
     _, said, taken = dark_battle(lambda t: (GOLD, GOLD, DARK if t < 10 else 300))
