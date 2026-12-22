@@ -43,6 +43,7 @@ def battle(make_game, monkeypatch):
             start.casts.append(spot)
 
         monkeypatch.setattr(darkrun, "_lightning_card", lambda game, cfg: card)
+        monkeypatch.setattr(armybar, "is_spent", lambda screen, card, cfg: False)  # (nothing is drawn on the bar)
         monkeypatch.setattr(attack, "read_count", lambda game, used, cfg: count)
         monkeypatch.setattr(attack, "loot_left", loot)
         monkeypatch.setattr(attack, "cast_one", cast)
@@ -90,6 +91,28 @@ def test_a_count_not_read_goes_by_the_card_greying_out(battle, monkeypatch):
     monkeypatch.setattr(armybar, "is_spent", lambda screen, card, cfg: len(battle.casts) == 2)
     assert darkrun.zap(game, Config(), [A, B]) == 2
     assert battle.casts == [A, A]
+
+
+def test_a_count_read_too_high_stops_at_the_grey_card(battle, monkeypatch):
+    game = battle([3000, 2600, 2200], count=9)
+    monkeypatch.setattr(armybar, "is_spent", lambda screen, card, cfg: len(battle.casts) == 2)
+    assert darkrun.zap(game, Config(), [A, B]) == 2
+    assert battle.casts == [A, A]
+
+
+@pytest.mark.parametrize("dark, says", [
+    ([3000, 2600, 2600], "2 Lightning(s) on the drill at (900, 300), 400 dark elixir"),
+    ([3000, 3000], "1 Lightning(s) on the drill at (900, 300), 0 dark elixir"),  # an empty drill
+    ([3000, None], "1 Lightning(s) on the drill at (900, 300), dark elixir not read"),
+    ([3000, 0], "1 Lightning(s) on the drill at (900, 300), dark elixir not read"),
+    ([3000, 3400], "1 Lightning(s) on the drill at (900, 300), dark elixir not read"),  # (it never goes up)
+    ([None, 3000], "1 Lightning(s) on the drill at (900, 300), dark elixir not read"),  # nothing to compare with
+    ([3000, 2600, None], "2 Lightning(s) on the drill at (900, 300), 400 dark elixir, then not read"),
+])
+def test_the_log_tells_an_empty_drill_from_a_reading_that_failed(battle, caplog, dark, says):
+    caplog.set_level(logging.INFO)
+    darkrun.zap(battle(dark), Config(), [A])
+    assert [r.getMessage() for r in caplog.records if "on the drill" in r.getMessage()] == [f"Dark elixir run: {says}"]
 
 
 def test_stop_ends_it_between_two_lightnings(battle, monkeypatch):
@@ -172,6 +195,7 @@ def bar(make_game, monkeypatch):
         monkeypatch.setattr(attack, "_bar_cards", lambda game, cfg: list(pages[game.bar_page]))
         monkeypatch.setattr(roles, "identify", lambda screen, cards, known: {
             c: name for c, name in pages[game.bar_page].items() if c in cards and name})
+        monkeypatch.setattr(armybar, "is_spent", lambda screen, card, cfg: False)
         monkeypatch.setattr(attack, "read_count", lambda game, card, cfg: 9)
         monkeypatch.setattr(attack, "loot_left", lambda game, cfg: Loot(1, 1, 3000))
         monkeypatch.setattr(attack, "cast_one", lambda game, card, spot, cfg: start.swipes.append((card, spot)))

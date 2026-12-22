@@ -127,25 +127,30 @@ def _strike(game: Game, cfg: Config, card: Card, drills: list[Point]) -> int:
     cast = 0
 
     def spent() -> bool:
-        # (a tap on the map with the card empty could drop whatever the game selects next)
-        return cast >= count if count is not None else armybar.is_spent(game.screen, card, cfg.bar)
+        # (a tap on the map with the card empty could drop whatever the game selects next; a
+        # count misread too high would allow it, so the card is looked at too)
+        return (count is not None and cast >= count) or armybar.is_spent(game.screen, card, cfg.bar)
 
     for at in drills:
-        here, before = 0, left
+        here, before, read = 0, left, True
         while here < MOST_ON_ONE and not spent():
             attack.cast_one(game, card, at, cfg)
             cast, here = cast + 1, here + 1
             attack._wait(game, cfg, STRIKE_WAIT, attack.SETTLE)
             now = _dark_left(game, cfg)
             if left is None:
-                left = now  # (nothing to compare with yet: no telling what this one did)
+                left, read = now, False  # (nothing to compare with yet: no telling what this one did)
                 break
             if now is None or now >= left:
+                read = now == left
                 break  # (more than before is a misread: the last good reading stays)
             left = now
         if not here:
             log.info("Dark elixir run: no Lightning left for the drill at %s", at)
             break
-        log.info("Dark elixir run: %d Lightning(s) on the drill at %s, %s dark elixir", here, at,
-                 before - left if before is not None and left is not None else "unread")
+        # (an empty drill gives 0; a reading that failed says nothing about the drill)
+        got = before - left if before is not None and left is not None else 0
+        log.info("Dark elixir run: %d Lightning(s) on the drill at %s, %s", here, at,
+                 f"{got} dark elixir" if read else f"{got} dark elixir, then not read" if got
+                 else "dark elixir not read")
     return cast
