@@ -44,7 +44,8 @@ def measure(window) -> dict:
         for w in getattr(card, "controls", []):
             if not w.isHidden() and not (isinstance(w, QLabel) and w.wordWrap()):
                 controls = controls.united(w.geometry())
-        return {"kind": "card", "h": gui.CARD_HEIGHT, "title": text_width(title), "text": min(text_width(text), 560),
+        # (taller where its controls are: Deploy from's four sides)
+        return {"kind": "card", "h": max(gui.CARD_HEIGHT, round((controls.height() + 24) / 5) * 5), "title": text_width(title), "text": min(text_width(text), 560),
                 "control": [round(controls.width() / 10) * 10, round(controls.height() / 5) * 5]}
 
     tabs, where = {}, {}

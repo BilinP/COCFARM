@@ -27,6 +27,10 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Improved", "Some pages have new names",
          "When to play and Like a person are now tabs of How it plays, Advanced is now Settings, the Village tabs are "
          "now Collecting, and Farms has its own place in the side bar."),
+        "The window is much quicker: pages, settings, folds and the theme answer at once instead of freezing. A page "
+        "that takes a moment shows its outline while it's made.",
+        "Folded settings say what you've changed in them, a whole row turns its switch, and deleting a mode or a "
+        "setup, or clearing the army or storage sizes, can be undone.",
     ],
     "1.15.0": [
         ("New", "Modes: pick how an account plays",

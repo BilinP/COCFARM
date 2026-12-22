@@ -141,7 +141,7 @@ class Skeleton(QWidget):
                 if y < self.height():
                     out.append((QRectF(SIDE, y, width, h), 6, 0.45))
                     if row["kind"] != "box":
-                        mid = y + min(h, 70) / 2
+                        mid = y + h / 2
                         out.append((QRectF(SIDE + 16, mid - 8, 16, 16), 4, 1.0))
                         most = width - 48 - row["control"][0] - 40
                         lines = [(row["title"], 13)] + ([(row["text"], 10)] if row["text"] else [])
