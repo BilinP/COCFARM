@@ -35,10 +35,11 @@ def test_right_is_the_same_kind_within_20_px_the_best_taking_the_label():
     assert score([Found("drill", (120, 100), .9)], truth)["drill"] == (1, 0, 0)
     assert score([Found("drill", (121, 100), .9)], truth)["drill"] == (0, 1, 1)
     assert score([Found("storage", (100, 100), .9)], truth) == {"drill": (0, 0, 1), "storage": (0, 1, 1)}
-    # The better match has the label though it comes second in the list, and is a little further off.
+    # The better match picks first though it comes second in the list: it takes the label
+    # at 100 (or 130), the only one in reach of the other. In list order both would be right.
     truth = {"drill": [[100, 100, "full"], [130, 100, "empty"]]}
-    found = [Found("drill", (114, 100), .7), Found("drill", (112, 100), .9)]
-    assert score(found, truth)["drill"] == (2, 0, 0)
+    found = [Found("drill", (90, 100), .7), Found("drill", (114, 100), .9)]
+    assert score(found, truth)["drill"] == (1, 1, 1)
 
 
 def measure(folder: Path, labels: dict, *options: str) -> subprocess.CompletedProcess:
@@ -118,3 +119,27 @@ def test_running_long_on_the_last_picture_leaves_none_untried(tmp_path, monkeypa
     monkeypatch.setattr(darkelixir, "LOOK_FOR", 0.1)
     found, took, untried = measure_dark._search((str(tmp_path / "a.png"), OUTLINE))
     assert [f.at for f in found] == [(500, 400)] and took > 0.1 and not untried
+
+
+def test_label_mistakes_are_all_named_and_nothing_is_scored(tmp_path):
+    misspelled = base()
+    misspelled["drills"] = misspelled.pop("drill")
+    unsourced = base()
+    del unsourced["source"]
+    short = base()
+    short["outline"] = short["outline"][:2]
+    state = base(drill=[(500, 400)])
+    state["drill"][0][2] = "ful"
+    stateless = base()
+    stateless["drill"] = [[500, 400]]
+    labels = {"good.png": base(), "key.png": misspelled, "source.png": base(source="scoutd"),
+              "nosource.png": unsourced, "outline.png": short, "state.png": state, "stateless.png": stateless}
+    run = measure(tmp_path, labels, "--source", "scouted")  # checked before any base is left out
+    assert run.returncode != 0 and not run.stderr, run.stderr
+    said = {name: [x for x in run.stdout.splitlines() if x.strip().startswith(f"{name}:")] for name in labels}
+    assert said.pop("good.png") == []
+    for name, wrong in [("key.png", ["no \"drill\"", "unknown \"drills\""]), ("source.png", ["scoutd"]),
+                        ("nosource.png", ["no \"source\""]), ("outline.png", ["outline"]),
+                        ("state.png", ["ful"]), ("stateless.png", ["[500, 400]"])]:
+        assert all(w in " ".join(said[name]) for w in wrong), (name, run.stdout)
+    assert "precision" not in run.stdout

@@ -34,6 +34,9 @@ from farmbot.vision import TemplateLibrary, Vision  # noqa: E402
 
 RIGHT = 20  # px from a label that still counts as that building
 WORKERS = 4
+KEYS = ("source", "town_hall", "outline", "drill", "storage")  # all in every label; [] says there is none
+SOURCES = ("scouted", "visited")
+STATES = ("full", "empty", "?")  # what a drill's label ends in
 
 _vision: Vision  # each worker's own, its pictures already loaded
 
@@ -65,6 +68,23 @@ def judge(found: list[darkelixir.Found], truth: dict) -> dict[str, tuple[int, li
 def score(found: list[darkelixir.Found], truth: dict) -> dict[str, tuple[int, int, int]]:
     """Per kind: (right, wrong, missed)."""
     return {kind: (right, len(wrong), missed) for kind, (right, wrong, missed) in judge(found, truth).items()}
+
+
+def mistakes(labels: dict) -> list[str]:
+    """What's wrong with the hand-written labels, "<screenshot>: <what>" each.
+    A slip would otherwise count as a base with nothing on it, or drop it."""
+    wrong = []
+    for name, truth in labels.items():
+        said = [f'no "{key}"' for key in KEYS if key not in truth]
+        said += [f'unknown "{key}"' for key in truth if key not in KEYS]
+        if "source" in truth and truth["source"] not in SOURCES:
+            said.append(f'source "{truth["source"]}" is not {" or ".join(SOURCES)}')
+        if "outline" in truth and len(truth["outline"]) < 3:
+            said.append("the outline has under 3 points")
+        said += [f"drill {drill} doesn't end in {', '.join(STATES)}" for drill in truth.get("drill", [])
+                 if not (isinstance(drill, list) and len(drill) == 3 and drill[2] in STATES)]
+        wrong += [f"{name}: {what}" for what in said]
+    return wrong
 
 
 def _start(templates: str) -> None:
@@ -104,10 +124,14 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Score the dark elixir finder against labelled bases.")
     parser.add_argument("labels", type=Path)
     parser.add_argument("--half", choices=("test", "cut"))
-    parser.add_argument("--source", choices=("scouted", "visited"))
+    parser.add_argument("--source", choices=SOURCES)
     parser.add_argument("--templates", type=Path, default=HERE.parent / "templates")
     args = parser.parse_args(argv)
     labels = json.loads(args.labels.read_text(encoding="utf-8-sig"))
+    wrong = mistakes(labels)
+    if wrong:
+        print("Mistakes in the labels (nothing scored):", *(f"  {line}" for line in wrong), sep="\n")
+        return 1
     chosen = [(name, truth) for name, truth in sorted(labels.items())
               if args.half in (None, half(Path(name).name)) and args.source in (None, truth["source"])]
     jobs = [(str(args.labels.parent / name), truth["outline"]) for name, truth in chosen]
