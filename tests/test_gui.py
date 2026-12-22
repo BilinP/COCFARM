@@ -777,7 +777,10 @@ def test_the_search_box_works_from_the_keyboard(app, tmp_path, monkeypatch):
         monkeypatch.setattr(window, "go_to_card", went.append)
         find = window.find_setting
         window.navigationInterface.panel.collapse()  # collapsed: Ctrl+F opens the side bar
-        _pump(app, 0.5)
+        for _ in range(100):  # (animated: longer on a busy PC)
+            if find.isCompacted:
+                break
+            _pump(app, 0.05)
         assert find.isCompacted
         window.activateWindow()
         QTest.keyClick(window, Qt.Key_F, Qt.ControlModifier)
