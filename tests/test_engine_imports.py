@@ -23,7 +23,8 @@ BLOCKED_OWN = ("gui", "gui_wake", "splash", "tour", "icons", "glyphs", "window",
 
 ENGINE = ["bot", "game", "screens", "vision", "text", "geometry", "redline", "deployzone", "lootspots", "armybar",
           "roles", "darkelixir", "result", "starbonus", "bubbles", "basescore", "buildings", "plan", "config",
-          "human", "timings", "friendly", "commander", "history", "accounts", "redact", "notify", "instances", "catalog", "townhall",
+          "human", "timings", "friendly", "commander", "history", "accounts", "redact", "notify", "instances",
+          "catalog", "townhall",
           # the platform layer's interface, the clipboard and ADB: importable without Windows' modules
           "platform", "platform.base", "platform.win_clipboard", "device", "touch", "adb_server",
           # Bot's parts (farmbot/botparts)

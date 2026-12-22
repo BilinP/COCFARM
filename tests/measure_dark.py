@@ -169,7 +169,7 @@ def main(argv: list[str]) -> int:
 
     print(f"Half: {args.half or 'both'}. Source: {args.source or 'both'}.")
     print(f"{len(times)} of {len(labels)} labelled bases, {workers} workers at once (1 OpenCV thread each)")
-    if args.source == "visited":
+    if any(truth["source"] == "visited" for _, truth in chosen):
         print("The fixed area isn't meant for visited bases: they sit elsewhere on the screen and are bigger.")
     print(f"{'':<8} {'precision':<16} found")
     for kind, (right, wrong, missed) in totals.items():

@@ -39,6 +39,7 @@ MOST = {STORAGE: 1, DRILL: 3}  # how many a base has at most, at any Town Hall
 # A building's picture against the base: for each kind the lowest with at least 98% of the
 # matches right on the bases the pictures come from (tests/measure_dark.py, the "cut" half),
 # each base scored without its own pictures. Lower, storages are taken for much else.
+# (Set when only the inside of the bot's outline of the base was searched, not area().)
 LIKENESS = {DRILL: 0.50, STORAGE: 0.66}
 LOOK_FOR = 3.0  # seconds at most: it's one look a battle, before anything is dropped, and a slow PC should finish it
 SAME_SPOT = 20  # px: matches nearer than this are one building, whichever kind they took it for
@@ -74,11 +75,11 @@ def find(vision: Vision, screen: np.ndarray, clock=time.monotonic) -> list[Found
     if screen is None:
         return []
     inside = area(screen.shape)
-    box = Rect(*cv2.boundingRect(inside))  # (no need to search the rest of the screen)
     matches: list[tuple[float, str, Point]] = []
     until = clock() + LOOK_FOR
     kinds = [[(kind, name, picture) for name, picture in vision.library.get(folder)]
              for kind, folder in FOLDERS.items() if vision.library.has(folder)]
+    box = _around(inside, [picture for of_kind in kinds for _, _, picture in of_kind])
     # In turns: out of time, neither kind is the one that's never looked for.
     for kind, name, picture in filter(None, itertools.chain(*itertools.zip_longest(*kinds))):
         if clock() > until:
@@ -89,6 +90,17 @@ def find(vision: Vision, screen: np.ndarray, clock=time.monotonic) -> list[Found
     if found:
         log.info("Dark elixir: %s", ", ".join(f"{f.kind} at {f.at} ({f.score:.2f})" for f in found))
     return found
+
+
+def _around(inside: np.ndarray, pictures: list[np.ndarray]) -> Rect:
+    """The part of the screen to search (no need for the rest): the box round
+    ``inside``, grown by half the biggest of ``pictures``, so a building in
+    the middle of one can be at the area's very edge."""
+    x, y, w, h = cv2.boundingRect(inside)
+    ph = max((p.shape[0] for p in pictures), default=0) // 2
+    pw = max((p.shape[1] for p in pictures), default=0) // 2
+    left, top = max(0, x - pw), max(0, y - ph)
+    return Rect(left, top, min(inside.shape[1], x + w + pw) - left, min(inside.shape[0], y + h + ph) - top)
 
 
 def surest(matches: list[tuple[float, str, Point]], inside: np.ndarray) -> list[Found]:

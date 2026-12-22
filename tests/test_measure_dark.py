@@ -106,9 +106,12 @@ def test_a_label_may_still_have_an_outline_which_is_not_used(tmp_path):
 
 
 def test_visited_bases_are_said_not_to_be_what_the_area_is_for(tmp_path):
-    visited = measure(tmp_path, {}, "--source", "visited")
-    assert "fixed area isn't meant for visited bases" in visited.stdout
-    assert "fixed area" not in measure(tmp_path, {}, "--source", "scouted").stdout
+    assert cv2.imwrite(str(tmp_path / "a.png"), screen_with())
+    assert cv2.imwrite(str(tmp_path / "b.png"), screen_with())
+    labels = {"a.png": base(source="visited"), "b.png": base()}
+    for options in ((), ("--source", "visited")):  # whenever one is scored, asked for by name or not
+        assert "fixed area isn't meant for visited bases" in measure(tmp_path, labels, *options).stdout
+    assert "fixed area" not in measure(tmp_path, labels, "--source", "scouted").stdout
 
 
 def test_an_unreadable_screenshot_is_named_and_fails_the_run(tmp_path):

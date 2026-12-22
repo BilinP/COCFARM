@@ -66,6 +66,7 @@ def test_the_area_is_the_map_s_diamond_on_a_1177_by_920_screen():
     # loot panel, resources, End Battle, Next, troop bar
     for x, y in ((20, 60), (1150, 60), (60, 700), (1120, 700), (587, 860)):
         assert not inside[y, x]
+    assert inside[759, 587] and not inside[780, 587]  # on the diamond both: cut off where the troop bar starts
 
 
 def test_the_area_stays_in_the_middle_of_a_wider_screen():
@@ -76,6 +77,11 @@ def test_the_area_stays_in_the_middle_of_a_wider_screen():
 def test_a_drill_and_the_storage_are_found_by_name(vision):
     found = darkelixir.find(vision, screen_with(drill=(500, 400), storage=(650, 450)))
     assert {(f.kind, f.at) for f in found} == {("drill", (500, 400)), ("storage", (650, 450))}
+
+
+def test_a_drill_low_on_the_area_is_found_though_its_picture_reaches_past_it(vision):
+    found = darkelixir.find(vision, screen_with(drill=(587, 747)))
+    assert [(f.kind, f.at) for f in found] == [("drill", (587, 747))]
 
 
 @pytest.mark.parametrize("off", [
