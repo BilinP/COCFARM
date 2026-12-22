@@ -1,6 +1,7 @@
 """Dark Elixir Drills and Storages, found on a base by their pictures."""
 
 import itertools
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -11,6 +12,9 @@ from farmbot.game import T
 from farmbot.vision import TemplateLibrary, Vision
 
 OUTLINE = [(590, 120), (990, 420), (590, 720), (190, 420)]  # a diamond round (590, 420)
+
+
+TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 
 
 def noise(height: int, width: int, seed: int) -> np.ndarray:
@@ -25,15 +29,25 @@ def building(seed: int) -> np.ndarray:
 DRILL_PICTURE, STORAGE_PICTURE = building(1), building(2)
 
 
+def paste(screen: np.ndarray, picture: np.ndarray, at) -> None:
+    """``picture`` on ``screen``, its middle ``at``."""
+    (h, w), (x, y) = picture.shape[:2], at
+    screen[y - h // 2:y - h // 2 + h, x - w // 2:x - w // 2 + w] = picture
+
+
 def screen_with(drill=None, storage=None) -> np.ndarray:
     """A grey, grainy screen with the pictures pasted, centred where said."""
     screen = 128 + np.random.default_rng(0).integers(-10, 11, (920, 1177, 1))
     screen = np.repeat(screen, 3, axis=2).astype(np.uint8)
     for picture, at in ((DRILL_PICTURE, drill), (STORAGE_PICTURE, storage)):
         if at:
-            x, y = at
-            screen[y - 20:y + 20, x - 20:x + 20] = picture
+            paste(screen, picture, at)
     return screen
+
+
+def like(picture: np.ndarray, share: float) -> np.ndarray:
+    """``picture`` with something else showing through: less like it."""
+    return cv2.addWeighted(picture, share, building(9), 1 - share, 0)
 
 
 def save(root, folder: str, name: str, picture: np.ndarray) -> None:
@@ -76,6 +90,24 @@ def test_the_best_match_comes_first(vision):
     assert found[0].score > found[1].score
 
 
+def test_only_the_surest_storage_and_the_three_surest_drills_are_kept(vision):
+    screen = screen_with(storage=(650, 300))
+    paste(screen, like(STORAGE_PICTURE, 0.8), (480, 300))  # a base has one storage
+    drills = {(400, 420): 1.0, (500, 420): 0.9, (600, 420): 0.8, (700, 420): 0.7}  # and three drills at most
+    for at, share in drills.items():
+        paste(screen, like(DRILL_PICTURE, share), at)
+    found = darkelixir.find(vision, screen, OUTLINE)
+    assert [f.at for f in found if f.kind == "storage"] == [(650, 300)]
+    assert [f.at for f in found if f.kind == "drill"] == [(400, 420), (500, 420), (600, 420)]
+
+
+def test_a_second_storage_doesnt_come_back_as_a_drill(vision, tmp_path):
+    save(tmp_path, T.DARK_DRILL, "2", like(STORAGE_PICTURE, 0.7))  # a drill picture that takes storages for drills
+    screen = screen_with(storage=(650, 300))
+    paste(screen, like(STORAGE_PICTURE, 0.95), (480, 300))
+    assert [(f.kind, f.at) for f in darkelixir.find(vision, screen, OUTLINE)] == [("storage", (650, 300))]
+
+
 def test_no_outline_or_no_pictures_finds_nothing(vision, tmp_path):
     screen = screen_with(drill=(500, 400))
     assert darkelixir.find(vision, screen, OUTLINE[:2]) == []
@@ -89,8 +121,24 @@ def test_it_stops_at_its_time_limit(vision):
     assert darkelixir.find(vision, screen, OUTLINE, clock=lambda: next(ticks)) == []
 
 
-def test_what_was_found_before_the_time_limit_is_returned(vision):
-    ticks = iter([0, 1])  # in time for the first picture only
+@pytest.mark.parametrize("in_time, kinds", [(1, {"storage"}), (2, {"storage", "drill"})])
+def test_what_was_found_before_the_time_limit_is_returned(vision, tmp_path, in_time, kinds):
+    """The kinds take turns, so a slow PC doesn't lose the same one every time."""
+    for folder in (T.DARK_DRILL, T.DARK_STORAGE):
+        save(tmp_path, folder, "2", building(7))
+    ticks = iter([0] + [1] * in_time)  # in time for the first pictures only
     screen = screen_with(drill=(500, 400), storage=(650, 450))
     found = darkelixir.find(vision, screen, OUTLINE, clock=lambda: next(ticks, 10))
-    assert [f.kind for f in found] == ["drill"]
+    assert {f.kind for f in found} == kinds
+
+
+@pytest.mark.parametrize("kind", darkelixir.FOLDERS)
+def test_every_shipped_picture_finds_its_own_kind(kind):
+    vision = Vision(TemplateLibrary(TEMPLATES))
+    pictures = vision.library.get(darkelixir.FOLDERS[kind])
+    assert pictures
+    for name, picture in pictures:
+        screen = noise(920, 1177, 0)
+        paste(screen, picture, (500, 400))
+        found = darkelixir.find(vision, screen, OUTLINE, clock=lambda: 0)  # (however slow the PC)
+        assert [(f.kind, f.at) for f in found] == [(kind, (500, 400))], name

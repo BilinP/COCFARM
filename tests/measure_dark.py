@@ -1,7 +1,8 @@
 """How well does COCFARM find Dark Elixir Drills and Storages? Runs
 ``darkelixir.find`` on bases labelled by hand and prints, per kind, how many
 of its matches are right and how many of the labelled buildings it found,
-then how long a base takes and every wrong match.
+then how long a base takes, every wrong match, every building missed and
+the counts of each base.
 
     python tests/measure_dark.py <labels.json> [--half test|cut] [--source scouted|visited]
 
@@ -29,11 +30,11 @@ import cv2
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from farmbot import darkelixir, imagefile  # noqa: E402
+from farmbot import darkelixir, imagefile, lootspots  # noqa: E402
 from farmbot.vision import TemplateLibrary, Vision  # noqa: E402
 
 RIGHT = 20  # px from a label that still counts as that building
-WORKERS = 4
+WORKERS = 2  # (more would slow each other, and the times are part of the score)
 KEYS = ("source", "town_hall", "outline", "drill", "storage")  # all in every label; [] says there is none
 SOURCES = ("scouted", "visited")
 STATES = ("full", "empty", "?")  # what a drill's label ends in
@@ -47,9 +48,9 @@ def half(name: str) -> str:
     return "test" if zlib.crc32(name.encode()) % 2 else "cut"
 
 
-def judge(found: list[darkelixir.Found], truth: dict) -> dict[str, tuple[int, list, int]]:
-    """Per kind: how many matches are right, the wrong ones, and how many
-    labels were missed. The best match picks first; a label counts once."""
+def judge(found: list[darkelixir.Found], truth: dict) -> dict[str, tuple[int, list, list]]:
+    """Per kind: how many matches are right, the wrong ones, and the labels
+    missed. The best match picks first; a label counts once."""
     judged = {}
     for kind in (darkelixir.DRILL, darkelixir.STORAGE):
         unused = [(label[0], label[1]) for label in truth.get(kind, [])]
@@ -61,13 +62,13 @@ def judge(found: list[darkelixir.Found], truth: dict) -> dict[str, tuple[int, li
                 right += 1
             else:
                 wrong.append(match)
-        judged[kind] = (right, wrong, len(unused))
+        judged[kind] = (right, wrong, unused)
     return judged
 
 
 def score(found: list[darkelixir.Found], truth: dict) -> dict[str, tuple[int, int, int]]:
     """Per kind: (right, wrong, missed)."""
-    return {kind: (right, len(wrong), missed) for kind, (right, wrong, missed) in judge(found, truth).items()}
+    return {kind: (right, len(wrong), len(missed)) for kind, (right, wrong, missed) in judge(found, truth).items()}
 
 
 def mistakes(labels: dict) -> list[str]:
@@ -116,6 +117,12 @@ def _search(job: tuple[str, list]):
     return found, took, bool(looks) and looks[-1] > looks[0] + darkelixir.LOOK_FOR
 
 
+def _why_missed(at: tuple[int, int], outline: list) -> str:
+    x, y = at
+    inside = lootspots.base_mask((y + 1, x + 1), outline)[y, x]  # as find has it
+    return "not recognised" if inside else "outside the outline"
+
+
 def _share(part: int, whole: int) -> str:
     return f"{part / whole:.0%} ({part}/{whole})" if whole else "-"
 
@@ -142,7 +149,7 @@ def main(argv: list[str]) -> int:
             results = list(pool.map(_search, jobs))
 
     totals = {kind: [0, 0, 0] for kind in (darkelixir.DRILL, darkelixir.STORAGE)}  # right, wrong, missed
-    times, late, wrong_lines, unreadable = [], 0, [], []
+    times, late, wrong_lines, missed_lines, base_lines, unreadable = [], 0, [], [], [], []
     for (name, truth), result in zip(chosen, results):
         if result is None:
             unreadable.append(name)
@@ -150,11 +157,17 @@ def main(argv: list[str]) -> int:
         found, took, out_of_time = result
         times.append(took)
         late += out_of_time
+        base_line = f"  {name}  TH{truth['town_hall']}"
         for kind, (right, wrong, missed) in judge(found, truth).items():
-            totals[kind] = [a + b for a, b in zip(totals[kind], (right, len(wrong), missed))]
+            counts = (right, len(wrong), len(missed))
+            totals[kind] = [a + b for a, b in zip(totals[kind], counts)]
+            base_line += f"  {kind} {right} {len(wrong)} {len(missed)}"
+            missed_lines += [f"  {name}  {kind}  {list(at)}  {_why_missed(at, truth['outline'])}" for at in missed]
             wrong_lines += [f"  {name}  {kind}  {f.at}  {f.score:.2f}" for f in wrong]
+        base_lines.append(base_line)
 
-    print(f"{len(times)} bases, {workers} workers at once (1 OpenCV thread each)")
+    print(f"Half: {args.half or 'both'}. Source: {args.source or 'both'}.")
+    print(f"{len(times)} of {len(labels)} labelled bases, {workers} workers at once (1 OpenCV thread each)")
     print(f"{'':<8} {'precision':<16} found")
     for kind, (right, wrong, missed) in totals.items():
         print(f"{kind:<8} {_share(right, right + wrong):<16} {_share(right, right + missed)}")
@@ -163,6 +176,10 @@ def main(argv: list[str]) -> int:
     print(f"Bases that reached the {darkelixir.LOOK_FOR} s limit: {late} of {len(times)} (pictures left untried)")
     if wrong_lines:
         print("Wrong matches:", *wrong_lines, sep="\n")
+    if missed_lines:
+        print("Missed:", *missed_lines, sep="\n")
+    if base_lines:
+        print("By base (right, wrong, missed):", *base_lines, sep="\n")
     if unreadable:
         print("Screenshots that can't be read (not scored):", *(f"  {name}" for name in unreadable), sep="\n")
     return 1 if unreadable else 0

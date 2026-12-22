@@ -24,6 +24,16 @@ def test_half_is_stable_and_splits():
     assert {half(f"{i}.png") for i in range(50)} == {"cut", "test"}
 
 
+def test_a_picture_in_a_subfolder_is_in_the_half_its_file_name_says(tmp_path):
+    """Not the one its path would: labels name some screenshots by path, and pictures are cut by file name."""
+    name = next(f"{i}.png" for i in range(50) if half(f"{i}.png") == "cut" and half(f"shots/{i}.png") == "test")
+    (tmp_path / "shots").mkdir()
+    assert cv2.imwrite(str(tmp_path / "shots" / name), screen_with(drill=(500, 400)))
+    labels = {f"shots/{name}": base(drill=[(500, 400)])}
+    assert "\n1 of 1 labelled bases" in measure(tmp_path, labels, "--half", "cut").stdout
+    assert "\n0 of 1 labelled bases" in measure(tmp_path, labels, "--half", "test").stdout
+
+
 def test_score_counts_right_wrong_and_missed():
     truth = {"drill": [[100, 100, "full"], [300, 300, "?"]], "storage": [[500, 500]]}
     found = [Found("drill", (105, 98), .9), Found("drill", (104, 99), .8), Found("storage", (700, 100), .7)]
@@ -64,13 +74,26 @@ def test_the_command_line_scores_each_kind_and_lists_the_wrong_matches(tmp_path)
                              str(tmp_path / "b.png"): base(drill=[(400, 300)])})  # absolute
     assert run.returncode == 0, run.stderr
     lines = run.stdout.splitlines()
-    assert "2 bases, 2 workers" in lines[0]
+    assert lines[0] == "Half: both. Source: both."
+    assert lines[1].startswith("2 of 2 labelled bases, 2 workers")
     assert next(x for x in lines if x.startswith("drill")).split()[1:] == ["50%", "(1/2)", "50%", "(1/2)"]
     assert next(x for x in lines if x.startswith("storage")).split()[1:] == ["-", "-"]
     wrong = [x for x in lines if "1.00" in x]
     assert len(wrong) == 1 and "b.png" in wrong[0] and "drill" in wrong[0] and "(650, 450)" in wrong[0]
+    missed = lines[lines.index("Missed:") + 1:lines.index("By base (right, wrong, missed):")]
+    assert len(missed) == 1 and "b.png" in missed[0] and "[400, 300]" in missed[0] and "not recognised" in missed[0]
+    by_base = lines[lines.index("By base (right, wrong, missed):") + 1:]
+    assert sorted(x.split(maxsplit=1)[0][-5:] for x in by_base) == ["a.png", "b.png"]
+    assert any(x.endswith("a.png  TH13  drill 1 0 0  storage 0 0 0") for x in by_base)
+    assert any(x.endswith("b.png  TH13  drill 0 1 1  storage 0 0 0") for x in by_base)
     assert "median" in run.stdout and "longest" in run.stdout
     assert "reached the 1.5 s limit: 0 of 2" in run.stdout
+
+
+def test_a_missed_building_off_the_outline_is_told_apart(tmp_path):
+    assert cv2.imwrite(str(tmp_path / "a.png"), screen_with(drill=(260, 180)))
+    run = measure(tmp_path, {"a.png": base(drill=[(260, 180)])})
+    assert "a.png  drill  [260, 180]  outside the outline" in run.stdout
 
 
 def test_an_unreadable_screenshot_is_named_and_fails_the_run(tmp_path):
@@ -92,10 +115,10 @@ def test_the_half_and_source_choose_the_bases(tmp_path):
         labels[name] = base(source="visited" if name == cut[0] else "scouted")
     run = measure(tmp_path, labels, "--half", "cut", "--source", "scouted")
     assert run.returncode == 0, run.stderr
-    assert run.stdout.startswith(f"{len(cut) - 1} bases")
+    assert run.stdout.startswith(f"Half: cut. Source: scouted.\n{len(cut) - 1} of 12 labelled bases")
     nothing = measure(tmp_path, {}, "--half", "test")
     assert nothing.returncode == 0, nothing.stderr
-    assert nothing.stdout.startswith("0 bases")
+    assert nothing.stdout.startswith("Half: test. Source: both.\n0 of 0 labelled bases")
     assert next(x for x in nothing.stdout.splitlines() if x.startswith("drill")).split()[1:] == ["-", "-"]
 
 
@@ -115,10 +138,10 @@ def test_running_long_on_the_last_picture_leaves_none_untried(tmp_path, monkeypa
     assert cv2.imwrite(str(tmp_path / "a.png"), screen_with(drill=(500, 400)))
     measure_dark._start(str(tmp_path))
     real = darkelixir.match_template
-    monkeypatch.setattr(darkelixir, "match_template", lambda *args: time.sleep(0.3) or real(*args))
-    monkeypatch.setattr(darkelixir, "LOOK_FOR", 0.1)
+    monkeypatch.setattr(darkelixir, "match_template", lambda *args: time.sleep(1.5) or real(*args))
+    monkeypatch.setattr(darkelixir, "LOOK_FOR", 1.0)
     found, took, untried = measure_dark._search((str(tmp_path / "a.png"), OUTLINE))
-    assert [f.at for f in found] == [(500, 400)] and took > 0.1 and not untried
+    assert [f.at for f in found] == [(500, 400)] and took > 1.0 and not untried
 
 
 def test_label_mistakes_are_all_named_and_nothing_is_scored(tmp_path):

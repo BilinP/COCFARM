@@ -126,9 +126,11 @@ PICTURES: list[Picture] = [
             "without them; gold and dark elixir buildings only by these.", "Attacking",
             folder=True),
     Picture(T.DARK_DRILL, "Dark Elixir Drill", "An enemy base before a battle, zoomed out: one Dark Elixir "
-            "Drill, just the building; one picture per level.", "Attacking", folder=True),
+            "Drill, just the building; one picture per level. Optional: without one, drills aren't found.",
+            "Attacking", folder=True),
     Picture(T.DARK_STORAGE, "Dark Elixir Storage", "An enemy base before a battle, zoomed out: the Dark "
-            "Elixir Storage, just the building; one picture per level.", "Attacking", folder=True),
+            "Elixir Storage, just the building; one picture per level. Optional: without one, storages aren't "
+            "found.", "Attacking", folder=True),
     Picture(T.END_BATTLE, "End Battle", "During a battle, bottom left: the words \"End Battle\" "
             "(\"Surrender\" once units are out).", "Attacking", True, folder=True),
     # Recommended: without these two the bot closes the game to leave a battle.
