@@ -940,11 +940,11 @@ def open_funnel(game: Game, cfg: Config, ends: tuple[Point, Point], troops: list
     return [c for c in went if c.kind == "single"]
 
 
-def quakes_ready(game: Game, cfg: Config) -> bool:
+def quakes_ready(game: Game, cfg: Config, fits: bool | None = None) -> bool:
     """Earthquakes to cast first, on the troops' way in: chosen, on show on
     the bar's first screenful (a bar that scrolls shows its spells last), and
     enough to open a wall (``quakes_per_spot``; a count not read is taken as
-    enough)."""
+    enough). ``fits``: whether the whole bar is on show, if that's known."""
     acfg = cfg.attack
     game.quake_screen = 0  # (screens the bar is swiped on to reach them: 0, on show at the start)
     if acfg.spells not in QUAKE_SPELLS or acfg.quake_aim != "path":
@@ -953,7 +953,7 @@ def quakes_ready(game: Game, cfg: Config) -> bool:
     counts = [read_count(game, c, cfg) for c in quakes]
     if not quakes:
         # A big army: the bar scrolls, and its spells are on its last screen.
-        game.quake_screen, counts = far_quakes(game, cfg)
+        game.quake_screen, counts = far_quakes(game, cfg, fits)
         if not game.quake_screen:
             log.info("Earthquakes: none brought: the troops go in as usual")
             return False
@@ -966,11 +966,11 @@ def quakes_ready(game: Game, cfg: Config) -> bool:
     return True
 
 
-def far_quakes(game: Game, cfg: Config) -> tuple[int, list[int | None]]:
+def far_quakes(game: Game, cfg: Config, fits: bool | None = None) -> tuple[int, list[int | None]]:
     """The Earthquakes past the screen's edge on a bar that scrolls: how many
     swipes on they are (0 if they aren't anywhere) and their counts. The bar
-    is swiped back to its start after."""
-    if bar_fits(game, cfg):
+    is swiped back to its start after. ``fits``: as :func:`quakes_ready`'s."""
+    if bar_fits(game, cfg) if fits is None else fits:
         return 0, []
     found: tuple[int, list[int | None]] = (0, [])
     for swipes in range(1, BAR_PAGES):
@@ -2696,7 +2696,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         sides = human.fewer_sides(game.rng, [s for s in acfg.sides if edges.get(s)]) or acfg.sides
         if len(sides) < len(acfg.sides):
             log.info("This battle goes in from the %s side%s", " and ".join(sides), "" if len(sides) == 1 else "s")
-    zapped, fits, lightning = 0, None, {}
+    zapped, fits, lightning = None, None, {}
     if dark:
         # Before anything else goes in: the first Lightnings show what a drill gives, with nothing else
         # taking dark elixir meanwhile. Whether the whole bar is on show is seen before them: the card
@@ -2707,7 +2707,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         game.refresh()
         # (only to know the Lightning by: ``known`` stays as it is, so nothing else is played by role)
         lightning = known or roles.pictures(game.vision.library)
-    quakes_first = quakes_ready(game, cfg)  # Earthquakes open the way, and the troops go in through it
+    quakes_first = quakes_ready(game, cfg, fits)  # Earthquakes open the way, and the troops go in through it
     if quakes_first:
         sides, troop_edges = quake_front(edges, troop_edges, center, sides, focus, game.deploy_origins,
                                          game.rng, game.size[0])
@@ -2841,10 +2841,13 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         if dark and spells:
             # Lightning is for the drills only: what they left stays in the bar for the next battle.
             names = found if known else roles.identify(game.screen, spells, lightning)
-            # (The run's own card can still be selected on the first screenful, its picture a little off:
-            # not told apart, it would be cast with the others. Nothing else was selected before this.)
+            # (With Lightning left on it, the card the run cast from is still selected, its picture a
+            # little off: not told apart, it would be cast with the others. Only where that card was: used
+            # up, the game selects another, which may be a spell to cast that there's no picture of.)
+            own = zapped.card if zapped.left and page == zapped.page else None
             held = [c for c in spells if darkrun.is_lightning(c, names) or (
-                zapped and page == 0 and c not in names and armybar.is_selected(game.screen, c))]
+                own is not None and c not in names and min(c.right, own.right) > max(c.left, own.left)
+                and armybar.is_selected(game.screen, c))]
             if held:
                 log.info("Dark elixir run: Lightning stays in the bar (%s left)",
                          sum(counts.get(c) or 0 for c in held) or "count not read")

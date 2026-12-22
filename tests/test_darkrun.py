@@ -68,7 +68,7 @@ def battle(make_game, monkeypatch):
 ])
 def test_lightning_goes_on_while_the_dark_elixir_drops(battle, dark, count, drills, casts):
     game = battle(dark, count)
-    assert darkrun.zap(game, Config(), drills) == len(casts)
+    assert darkrun.zap(game, Config(), drills).cast == len(casts)
     assert battle.casts == casts
 
 
@@ -84,7 +84,7 @@ def test_each_reading_is_of_a_new_screen_once_the_bolts_have_landed(battle, monk
         return loot(game, cfg)
 
     monkeypatch.setattr(attack, "loot_left", read)
-    assert darkrun.zap(game, Config(), [A]) == 2
+    assert darkrun.zap(game, Config(), [A]).cast == 2
     first, second, third = battle.read_at
     assert second - first >= darkrun.STRIKE_WAIT - 0.01 and third - second >= darkrun.STRIKE_WAIT - 0.01
 
@@ -92,14 +92,14 @@ def test_each_reading_is_of_a_new_screen_once_the_bolts_have_landed(battle, monk
 def test_a_count_not_read_goes_by_the_card_greying_out(battle, monkeypatch):
     game = battle([3000, 2600, 2200], count=None)
     monkeypatch.setattr(armybar, "is_spent", lambda screen, card, cfg: len(battle.casts) == 2)
-    assert darkrun.zap(game, Config(), [A, B]) == 2
+    assert darkrun.zap(game, Config(), [A, B]).cast == 2
     assert battle.casts == [A, A]
 
 
 def test_a_count_read_too_high_stops_at_the_grey_card(battle, monkeypatch):
     game = battle([3000, 2600, 2200], count=9)
     monkeypatch.setattr(armybar, "is_spent", lambda screen, card, cfg: len(battle.casts) == 2)
-    assert darkrun.zap(game, Config(), [A, B]) == 2
+    assert darkrun.zap(game, Config(), [A, B]).cast == 2
     assert battle.casts == [A, A]
 
 
@@ -131,11 +131,11 @@ def test_a_drill_under_a_button_is_never_aimed_at(battle, monkeypatch, caplog):
     caplog.set_level(logging.INFO)
     game = battle([3000])
     monkeypatch.setattr(darkrun, "_lightning_card", lambda game, cfg: pytest.fail("no use for the card"))
-    assert darkrun.zap(game, Config(), [UNDER_BUTTONS]) == 0
+    assert darkrun.zap(game, Config(), [UNDER_BUTTONS]).cast == 0
     assert battle.casts == [] and battle.device.taps == []
     assert "button" in caplog.text
     game = battle([3000, 3000])
-    assert darkrun.zap(game, Config(), [UNDER_BUTTONS, A]) == 1
+    assert darkrun.zap(game, Config(), [UNDER_BUTTONS, A]).cast == 1
     assert battle.casts == [A]
 
 
@@ -171,7 +171,7 @@ def test_nothing_at_or_under_the_battle_buttons_is_aimed_at(battle):
 def test_no_lightning_in_the_army_says_so_and_casts_nothing(battle, caplog):
     caplog.set_level(logging.INFO)
     game = battle([3000], card=None)
-    assert darkrun.zap(game, Config(), [A, B]) == 0
+    assert darkrun.zap(game, Config(), [A, B]).cast == 0
     assert battle.casts == [] and battle.device.taps == []
     assert "no Lightning" in caplog.text
 
@@ -208,14 +208,14 @@ def bar(make_game, monkeypatch):
 
 def test_lightning_past_the_edge_of_the_bar_is_found_and_the_bar_put_back(bar):
     game = bar({RAGES: "rage_spell"}, {ZAPS: "lightning_spell"})
-    assert darkrun.zap(game, Config(), [A]) == 1
+    assert darkrun.zap(game, Config(), [A]).cast == 1
     assert bar.swipes == ["on", (ZAPS, A), "back"]
     assert game.bar_page == 0
 
 
 def test_a_bar_without_lightning_is_put_back_too(bar):
     game = bar({RAGES: "rage_spell"}, {RAGES: "rage_spell"})
-    assert darkrun.zap(game, Config(), [A]) == 0
+    assert darkrun.zap(game, Config(), [A]).cast == 0
     assert bar.swipes == ["on", "on", "back"]
     assert game.bar_page == 0
 
@@ -223,7 +223,7 @@ def test_a_bar_without_lightning_is_put_back_too(bar):
 @pytest.mark.parametrize("name, casts", [("lightning_spell", 1), ("rage_spell", 0), (None, 0)])
 def test_a_bar_all_on_show_isnt_swiped(bar, name, casts):
     game = bar({ZAPS: name}, fits=True)
-    assert darkrun.zap(game, Config(), [A]) == casts
+    assert darkrun.zap(game, Config(), [A]).cast == casts
     assert bar.swipes == [(ZAPS, A)] * casts
 
 
@@ -231,7 +231,7 @@ def test_no_drills_touches_neither_the_bar_nor_the_map(battle, monkeypatch):
     game = battle()
     monkeypatch.setattr(darkrun, "_lightning_card", lambda game, cfg: pytest.fail("the bar was looked at"))
     monkeypatch.setattr(attack, "scroll_bar", lambda *args, **kw: pytest.fail("the bar was swiped"))
-    assert darkrun.zap(game, Config(), []) == 0
+    assert darkrun.zap(game, Config(), []).cast == 0
     assert battle.casts == [] and battle.device.taps == []
 
 
@@ -360,10 +360,10 @@ class Raid:
             c for c in cards if name_of(c) == "earthquake_spell"])
         monkeypatch.setattr(roles, "pictures", pictures)
         monkeypatch.setattr(roles, "identify", lambda shot, cards, known: {
-            c: name_of(c) for c in cards if name_of(c) and c.kind in ("troop", "spell")})
+            c: name_of(c) for c in cards if name_of(c) and c.kind in ("troop", "spell")} if known else {})
         if stand_ins:
             monkeypatch.setattr(darkrun, "zap", lambda game, cfg, drills: self.events.append(("zap", drills)) or (
-                zap(game) if zap else 0))
+                zap(game) if zap else darkrun.Zapped()))
         self.game, self.device = make_game(screen, on_tap=tap)
         self.cfg = Config()
         self.cfg.human.enabled = False
@@ -479,23 +479,85 @@ def test_telling_the_lightning_apart_switches_no_roles_on(raid, dark):
     assert r.game.unit_pictures == {}
 
 
-def test_a_lightning_still_selected_and_not_told_apart_is_held_back_too(raid, monkeypatch):
-    # Raised in its white frame, its picture sits a little off: it may not match well enough.
-    def fight(cast):
-        r = raid([ARCHERS, LIGHTNING, RAGE], found=[storage()], zap=lambda game: cast)
-        r.unnamed = {"lightning_spell"}
-        left = 504  # (the second card's)
-        monkeypatch.setattr(armybar, "is_selected", lambda screen, card: abs(card.left - left) < 20)
-        return r.fight()
+NEW_SPELL = ("spell", 2, "event_spell")  # one there's no picture of
 
-    r = fight(cast=2)
-    assert r.of("lightning_spell") == [] and r.left("rage_spell") == 0
-    assert fight(cast=0).left("lightning_spell") == 0  # none was cast, so that one isn't the run's
+
+@pytest.fixture
+def selected(raid, monkeypatch):
+    """A dark run with the real ``zap``: 2 Lightnings go on its one drill.
+    From then on the card at ``x`` shows selected, and the units in
+    ``unnamed`` are told apart no more."""
+    def fight(*pages, x, unnamed=()):
+        r = raid(*pages, found=[drill(), storage()], stand_ins=False)
+        r.unnamed = {"event_spell"}
+        real = darkrun.zap
+
+        def zap(game, cfg, drills):
+            done = real(game, cfg, drills)
+            assert done.cast == 2
+            r.unnamed |= set(unnamed)
+            monkeypatch.setattr(armybar, "is_selected", lambda screen, card: abs(card.left - x) < 20)
+            return done
+
+        monkeypatch.setattr(darkrun, "zap", zap)
+        monkeypatch.setattr(attack, "loot_left", lambda game, cfg: Loot(
+            500_000, 500_000, 3000 - 400 * min(len(r.of("lightning_spell")), 1)))
+        return r.fight()
+    return fight
+
+
+FIRST, SECOND, THIRD = 400, 504, 608  # where the drawn bar's cards are
+
+
+def test_a_lightning_still_selected_and_not_told_apart_is_held_back_too(selected):
+    # Raised in its white frame, its picture sits a little off: it may not match well enough.
+    r = selected([ARCHERS, LIGHTNING, RAGE], x=SECOND, unnamed=["lightning_spell"])
+    assert r.left("lightning_spell") == 3 and r.left("rage_spell") == 0
+
+
+def test_with_the_lightning_used_up_the_card_selected_next_is_cast(selected, caplog):
+    # (The game selects another card once one runs empty.)
+    caplog.set_level(logging.INFO)
+    r = selected([ARCHERS, ("spell", 2, "lightning_spell"), NEW_SPELL], x=THIRD)
+    assert r.left("lightning_spell") == 0 and r.left("event_spell") == 0
+    assert "Lightning stays in the bar" not in caplog.text
+
+
+def test_another_spell_selected_is_cast_with_lightning_left(selected):
+    r = selected([ARCHERS, LIGHTNING, NEW_SPELL], x=THIRD)
+    assert r.left("lightning_spell") == 3 and r.left("event_spell") == 0
+
+
+def test_a_spell_where_the_lightning_was_on_another_screenful_is_cast(selected):
+    r = selected([ARCHERS, NEW_SPELL], [GIANTS, LIGHTNING], x=SECOND)
+    assert r.left("lightning_spell") == 3 and r.left("event_spell") == 0
+
+
+@pytest.mark.parametrize("count, grey, left", [(9, False, True), (2, True, False), (None, True, False),
+                                               (9, True, False), (2, False, True)])
+def test_what_zap_says_of_its_card(battle, monkeypatch, count, grey, left):
+    # (By the card itself, whatever its count was read as.)
+    game = battle([3000, 2600, 2600], count=count)
+    monkeypatch.setattr(armybar, "is_spent", lambda screen, card, cfg: grey and len(battle.casts) == 2)
+    assert darkrun.zap(game, Config(), [A]) == darkrun.Zapped(2, ZAPS, 0, left)
+
+
+def test_zap_says_which_screenful_its_card_was_on(bar):
+    game = bar({RAGES: "rage_spell"}, {ZAPS: "lightning_spell"})
+    assert darkrun.zap(game, Config(), [A]) == darkrun.Zapped(1, ZAPS, 1, True)
+
+
+def test_earthquakes_past_the_edge_are_found_with_a_card_selected(raid, monkeypatch):
+    # As below: the bar looks as if it ended at the Lightning, once that's selected.
+    r = raid([ARCHERS, LIGHTNING], [QUAKES], found=[storage()], zap=lambda game: darkrun.Zapped(1))
+    monkeypatch.setattr(attack, "bar_fits", lambda game, cfg: any(e[0] == "zap" for e in r.events))
+    r.fight()
+    assert [e for e in r.events if e in ("archer", "earthquake_spell")] == ["earthquake_spell", "archer"]
 
 
 def test_a_selected_card_that_isnt_found_doesnt_hide_the_rest_of_the_bar(raid, monkeypatch):
     # The Lightning last on show, selected and so not found: the bar looked as if it ended before it.
-    r = raid([ARCHERS, LIGHTNING], [GIANTS], found=[storage()], zap=lambda game: 1)
+    r = raid([ARCHERS, LIGHTNING], [GIANTS], found=[storage()], zap=lambda game: darkrun.Zapped(1))
     monkeypatch.setattr(attack, "bar_fits", lambda game, cfg: any(e[0] == "zap" for e in r.events))
     r.fight()
     assert r.left("giant") == 0

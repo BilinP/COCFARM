@@ -11,6 +11,7 @@ turn."""
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 
 from farmbot import armybar, darkelixir, roles
 from farmbot.armybar import Card
@@ -24,6 +25,15 @@ log = logging.getLogger(__name__)
 MOST_ON_ONE = 4  # Lightnings on one drill
 STRIKE_WAIT = 2.5  # s for the bolts to land and the loot to count down
 TAP_OFF = 4  # px a spell's tap can land off its spot (attack.cast_one's jitter)
+
+
+@dataclass(frozen=True)
+class Zapped:
+    """What :func:`zap` did."""
+    cast: int = 0  # Lightnings
+    card: Card | None = None  # the card they came from
+    page: int = 0  # ...and the screenful of the bar it was seen on
+    left: bool = False  # any Lightning still on it: the game keeps it selected (empty, it selects another card)
 
 
 def look(game: Game) -> tuple[list[Point], Point | None]:
@@ -94,32 +104,32 @@ def _dark_left(game: Game, cfg: Config) -> int | None:
     return (loot.dark or None) if loot is not None else None
 
 
-def zap(game: Game, cfg: Config, drills: list[Point]) -> int:
+def zap(game: Game, cfg: Config, drills: list[Point]) -> Zapped:
     """Lightning on the ``drills`` in turn, each for as long as the base's
-    dark elixir goes down (``MOST_ON_ONE`` at most). Returns how many were
-    cast. The troop bar is back at its start after."""
+    dark elixir goes down (``MOST_ON_ONE`` at most). The troop bar is
+    back at its start after."""
     if not drills:
         log.info("Dark elixir run: no drill found, so no Lightning")
-        return 0
+        return Zapped()
     game.refresh()  # (the buttons as they are now)
     clear = [at for at in drills if aimable(at, game, cfg)]
     if len(clear) < len(drills):
         log.info("Dark elixir run: %d drill(s) left alone, under a button or at the screen's edge",
                  len(drills) - len(clear))
     if not clear:
-        return 0
+        return Zapped()
     card = _lightning_card(game, cfg)
     if card is None:
         log.info("Dark elixir run: no Lightning Spell found in the army: a normal attack")
-        cast = 0
+        done = Zapped()
     else:
-        cast = _strike(game, cfg, card, clear)
+        done = _strike(game, cfg, card, clear)
     if getattr(game, "bar_page", 0):
         attack.rewind_bar(game, cfg)
-    return cast
+    return done
 
 
-def _strike(game: Game, cfg: Config, card: Card, drills: list[Point]) -> int:
+def _strike(game: Game, cfg: Config, card: Card, drills: list[Point]) -> Zapped:
     """:func:`zap`'s Lightnings, from ``card``."""
     # The card's box and count are kept from here on: once selected it isn't found by its frame.
     count = attack.read_count(game, card, cfg)
@@ -153,4 +163,5 @@ def _strike(game: Game, cfg: Config, card: Card, drills: list[Point]) -> int:
         log.info("Dark elixir run: %d Lightning(s) on the drill at %s, %s", here, at,
                  f"{got} dark elixir" if read else f"{got} dark elixir, then not read" if got
                  else "dark elixir not read")
-    return cast
+    # (by the card itself: a count misread would say so too soon or too late)
+    return Zapped(cast, card, getattr(game, "bar_page", 0), not armybar.is_spent(game.screen, card, cfg.bar))
