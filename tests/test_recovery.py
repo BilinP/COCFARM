@@ -2,7 +2,6 @@
 download COCFARM again (farmbot/recovery.py)."""
 
 import json
-import shutil
 import subprocess
 import time
 import sys
@@ -273,14 +272,26 @@ def test_the_card_puts_the_fix_first_and_installs_it(tmp_path, monkeypatch):
 SYSTEM = Path("C:/Windows/System32")
 
 
-def watched_install(tmp_path, new_exe: Path | None, state: dict | None = None) -> tuple[Path, dict]:
+def stand_in(name: str) -> bytes:
+    """A small Windows program to stand in for COCFARM.exe, marked as one with
+    no console, as COCFARM.exe is: opened as it comes, it flashed a terminal up."""
+    program = bytearray((SYSTEM / name).read_bytes())
+    header = int.from_bytes(program[0x3C:0x40], "little")
+    assert program[header:header + 4] == b"PE\0\0"
+    subsystem = header + 24 + 68
+    assert program[subsystem] == 3  # (a console program)
+    program[subsystem] = 2
+    return bytes(program)
+
+
+def watched_install(tmp_path, new_exe: str | None, state: dict | None = None) -> tuple[Path, dict]:
     """Install a "1.1.0" whose COCFARM.exe is ``new_exe`` (a text file if None)
     over a "1.0.0" (hostname.exe: opens and closes), watched; the app and its state."""
     app = fake_app(tmp_path / "COCFARM", {"_internal/lib.dll": "1.0.0", "farmbot.toml": "mine"})
-    shutil.copyfile(SYSTEM / "hostname.exe", app / "COCFARM.exe")
+    (app / "COCFARM.exe").write_bytes(stand_in("hostname.exe"))
     new = fake_app(tmp_path / "new" / "COCFARM", {"_internal/lib.dll": "1.1.0"})
     if new_exe:
-        shutil.copyfile(new_exe, new / "COCFARM.exe")
+        (new / "COCFARM.exe").write_bytes(stand_in(new_exe))
     else:
         (new / "COCFARM.exe").write_text("not a program")
     (app / "update.json").write_text(json.dumps(state or {}))
@@ -294,9 +305,9 @@ def watched_install(tmp_path, new_exe: Path | None, state: dict | None = None) -
 
 @windows_only
 def test_a_new_version_that_closes_before_its_window_shows_is_rolled_back(tmp_path):
-    app, state = watched_install(tmp_path, SYSTEM / "where.exe")  # (no arguments: says so and exits 2)
+    app, state = watched_install(tmp_path, "where.exe")  # (no arguments: says so and exits 2)
     assert (app / "_internal/lib.dll").read_text() == "1.0.0"
-    assert (app / "COCFARM.exe").read_bytes() == (SYSTEM / "hostname.exe").read_bytes()
+    assert (app / "COCFARM.exe").read_bytes() == stand_in("hostname.exe")
     assert (app / "farmbot.toml").read_text() == "mine"
     assert state["skip"] == "1.1.0" and state["rolled_back"] == "1.1.0"
     log = (app / "_update/install.log").read_text()
@@ -318,7 +329,7 @@ def test_a_new_version_that_cant_even_be_opened_is_rolled_back(tmp_path):
     ("where.exe", {"started": "1.1.0"}),  # its window showed (it noted so), then it closed
 ])
 def test_a_new_version_that_starts_is_kept(tmp_path, new_exe, state):
-    app, after = watched_install(tmp_path, SYSTEM / new_exe, state)
+    app, after = watched_install(tmp_path, new_exe, state)
     assert (app / "_internal/lib.dll").read_text() == "1.1.0" and "skip" not in after
     assert "COCFARM 1.1.0 started" in (app / "_update/install.log").read_text()
 
