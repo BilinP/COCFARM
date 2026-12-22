@@ -50,7 +50,7 @@ def test_only_cards_with_names_are_accounts():
                                         ("QuietRiverFox", "Max", "Town Hall: 15")]  # never "Log in" nor the title
     assert cards[0].names("Ava") and cards[0].names("ava") and not cards[0].names("Max")
     assert cards[1].names("Max") and not cards[1].names("")
-    assert cards[0].key == "sunnypineapple"
+    assert cards[0].key == "sunnypineappie"  # (l, I and 1 made one: OCR mixes them up)
 
 
 def test_ocr_lines_are_parsed_and_scaled_back():
@@ -187,7 +187,7 @@ def _bot(make_game, monkeypatch, names: list[str], in_list: list[str], switch_on
     game, _ = make_game(lambda d: village(playing["name"]))
     cfg = Config()
     monkeypatch.setattr(instances, "switching", lambda root=None: switch_on)
-    bot = Bot(game, cfg, on_account=lambda mask, picture=None: playing["name"],
+    bot = Bot(game, cfg, on_account=lambda mask, picture=None, **kw: playing["name"],
               on_switch_list=lambda names, whole, full: lists.append((names, whole, full)))
     monkeypatch.setattr(screens, "settle", lambda g, steps=None: screens.Screen.HOME)
     tried = []
@@ -487,3 +487,233 @@ def test_with_switching_off_every_builder_busy_still_pauses(make_game, monkeypat
     t = clock["now"].timestamp()
     assert bot._close_or_pause_until(t + 3600) and bot._account == "Ava" and not tried
     assert stopped and rests == [3660.0]
+
+
+# ---- names with emoji (Discord ticket, Dec): villages named with emoji
+
+
+def _rows(*lines: tuple[float, str]) -> Card:
+    return Card(555, 156, 597, 143, tuple(t for _, t in lines), tuple(r for r, _ in lines))
+
+
+def test_a_card_whose_village_is_emoji_is_still_read():
+    # The village's name all emoji (read as nothing): its Supercell ID and Town Hall
+    # make it a card all the same, called by its Supercell ID name.
+    card = _rows((0.28, "001KitBox"), (0.79, "Town Hall: 16"))
+    assert card.whole and card.village == "" and card.name == "001KitBox"
+
+
+def test_a_village_name_split_at_an_emoji_is_put_back_together():
+    lines = [(560 + 300, 156 + 70, 60, 18, "Farm"), (560 + 140, 156 + 70, 50, 18, "Max"),
+             (560 + 140, 156 + 34, 200, 26, "003KitBox"), (560 + 140, 156 + 108, 140, 16, "Town Hall: 17")]
+    cards = switch_account.cards_in([(555, 156, 597, 143)], lines)
+    assert cards[0].village == "Max Farm" and cards[0].lines[0] == "003KitBox" and cards[0].whole
+
+
+def test_a_card_with_its_supercell_id_missed_is_not_whole():
+    card = _rows((0.53, "Max"), (0.79, "Town Hall: 15"))
+    assert card.key == "" and not card.whole
+
+
+def test_supercell_ids_read_with_look_alike_letters_are_one():
+    # "001KitBox" reads "OOIKitBox" one look and "001KitBox" the next.
+    assert switch_account.same_key("001KitBox") == switch_account.same_key("OOIKitBox")
+    assert switch_account.same_key("001KitBox") != switch_account.same_key("002KitBox")
+
+
+def test_a_link_kept_before_look_alikes_were_made_one_is_found(tmp_path):
+    ids = accounts.SupercellIds(tmp_path / accounts.SUPERCELL_IDS)
+    ids.path.write_text('{"001kitbox": "Kit"}', encoding="utf-8")
+    assert ids.get("ooikitbox") == "Kit" and ids.get("002kitbox") is None
+    ids.link("OOIKitBox", "Kit")
+    assert ids.load() == {"ooikitbox": "Kit"}  # (one key for it, not two)
+
+
+def test_a_profile_is_picked_by_its_card(tmp_path):
+    from test_accounts import village
+
+    profiles, cfg = accounts.Profiles(tmp_path), Config()
+    ava = accounts.name_mask(village("Ava"))
+    profiles.create("Ava", cfg, ava)
+    profiles.create("Kit", cfg, None)
+    # No name to read (emoji): the profile the card loaded before, else the one named as it.
+    assert accounts.for_card(profiles, cfg, None, "Kit", "Ko -i eR a") == ("Kit", False)
+    assert accounts.for_card(profiles, cfg, None, None, "kit") == ("Kit", False)
+    # A name plainly another profile's wins over the card's link.
+    assert accounts.for_card(profiles, cfg, accounts.name_mask(village("Ava", 3)), "Kit", "Kit") == ("Ava", False)
+    # A new card with nothing to read: a profile named after the card, once.
+    assert accounts.for_card(profiles, cfg, None, None, "Ava Farm") == ("Ava Farm", True)
+    assert accounts.for_card(profiles, cfg, None, None, "Ava Farm") == ("Ava Farm", False)
+    # A linked profile with no name picture yet takes the one read now.
+    max_mask = accounts.name_mask(village("Max"))
+    assert accounts.for_card(profiles, cfg, max_mask, "Kit", "Kit") == ("Kit", False)
+    assert profiles.mask("Kit") is not None
+
+
+def test_two_accounts_named_alike_get_a_profile_each(tmp_path):
+    # Two villages whose names read the same once their emoji are left out, neither readable
+    # in the village: the second card isn't given the first one's profile.
+    profiles, cfg = accounts.Profiles(tmp_path), Config()
+    assert accounts.for_card(profiles, cfg, None, None, "Ava Farm", key="avaone") == ("Ava Farm", True)
+    profiles.supercell_ids.link("avaone", "Ava Farm")
+    second, made = accounts.for_card(profiles, cfg, None, None, "Ava Farm", key="avatwo")
+    assert made and second != "Ava Farm"
+    assert accounts.for_card(profiles, cfg, None, None, "Ava Farm", key="avaone") == ("Ava Farm", False)
+
+
+def _emoji_bot(make_game, monkeypatch, tmp_path):
+    """A bot on Ava; Kit's village name starts with an emoji (unreadable), its
+    card reads "Kit". On_account is the window's: profiles picked for real."""
+    from farmbot.bot import Bot
+    from test_accounts import SCALE, village
+
+    playing = {"name": "Ava", "noise": ""}
+
+    def screen(d):
+        if playing["name"] != "Kit":
+            return village(playing["name"])
+        if playing["noise"]:  # (Kit's name read some other way: emoji drawn half)
+            return village(playing["noise"])
+        s = village("   Kit")
+        x, y = round(95 * SCALE), round(57 * SCALE)
+        cv2.circle(s, (x + 12, y - 8), 11, (0, 90, 230), -1)  # the emoji before the name
+        return s
+
+    game, _ = make_game(screen)
+    cfg = Config()
+    profiles = accounts.Profiles(tmp_path)
+
+    def on_account(mask, picture=None, card=None, create=True):
+        if card is not None:
+            return accounts.for_card(profiles, cfg, mask, card[0], card[1], lambda m: "Ava", card[2])[0]
+        return accounts.for_account(profiles, cfg, mask, lambda m: "Ava", create)[0]
+
+    monkeypatch.setattr(instances, "switching", lambda root=None: True)
+    bot = Bot(game, cfg, on_account=on_account)
+    bot._supercell_ids = profiles.supercell_ids
+    monkeypatch.setattr(screens, "settle", lambda g, steps=None: screens.Screen.HOME)
+    monkeypatch.setattr(bot.notifier, "send", lambda *a, **k: None)
+    tried = []
+
+    def switch(g, avoid, seen=None):
+        cards = [_card(n, 156 + 160 * i, f"{n}Id") for i, n in enumerate(("Ava", "Kit"))]
+        for card in cards:
+            if not avoid(card):
+                tried.append(card.village)
+                playing["name"] = card.village
+                return card
+        return None
+
+    monkeypatch.setattr(switch_account, "switch", switch)
+    game.refresh()
+    bot.check_account()
+    return bot, profiles, playing, tried
+
+
+def test_an_account_whose_name_cant_be_read_is_known_by_its_card(make_game, monkeypatch, tmp_path):
+    # Ticket: an emoji before the village's name. The bot switched, couldn't read the
+    # name, thought it was still on the full account and switched again; and made a
+    # profile each time the name read differently.
+    bot, profiles, playing, tried = _emoji_bot(make_game, monkeypatch, tmp_path)
+    assert bot._account == "Ava"
+    bot.storage_full = True
+    assert bot._switch_when_full() and tried == ["Kit"]
+    assert bot._account == "Kit" and not bot.storage_full  # (what it knew of Ava dropped)
+    assert bot._supercell_ids.get("kitid") == "Kit"
+    # Rounds later, its name read as something else: still Kit, no new profile.
+    playing["noise"] = "Kxt"
+    bot.game.refresh()
+    assert not bot.check_account() and bot._account == "Kit"
+    assert sorted(profiles.names()) == ["Ava", "Kit"]
+    # Ava's name, plainly: Ava again.
+    playing["name"] = "Ava"
+    bot.game.refresh()
+    assert bot.check_account() and bot._account == "Ava"
+
+
+# ---- switch every N attacks (Discord suggestion: achievements counted per account)
+
+
+def _every(monkeypatch, n):
+    monkeypatch.setattr(instances, "switch_every", lambda root=None: n)
+
+
+def test_every_n_attacks_each_account_gets_its_turn(make_game, monkeypatch):
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max", "Kit"])
+    monkeypatch.setattr(bot.notifier, "send", lambda *a, **k: None)
+    _every(monkeypatch, 3)
+    assert not bot._switch_after_attacks()  # (the run's first round: counted from here)
+    bot.attacks = 2
+    assert not bot._switch_after_attacks() and bot._account == "Ava"  # 2 of 3
+    bot.attacks = 3
+    assert bot._switch_after_attacks() and bot._account == "Max"
+    bot.attacks = 5
+    assert not bot._switch_after_attacks()  # Max has had 2
+    bot.attacks = 6
+    assert bot._switch_after_attacks() and bot._account == "Kit"  # Kit next, not Ava again
+    bot.attacks = 9
+    assert bot._switch_after_attacks() and bot._account == "Ava"  # every one had its turn: round again
+    assert tried == ["Max", "Kit", "Ava"]
+
+
+def test_every_n_attacks_passes_over_full_and_other_farms_accounts(make_game, monkeypatch):
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max", "Kit"])
+    monkeypatch.setattr(bot.notifier, "send", lambda *a, **k: None)
+    _every(monkeypatch, 1)
+    bot._full_accounts.add("Max")
+    monkeypatch.setattr(instances, "account_taken", lambda name: name == "Kit")
+    bot.attacks = 1
+    assert not bot._switch_after_attacks() and bot._account == "Ava" and tried == []
+    bot.attacks = 1
+    assert not bot._switch_after_attacks()  # (counted again from here: not asked every round)
+
+
+def test_every_n_attacks_is_off_at_0_or_with_switching_off(make_game, monkeypatch):
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max"])
+    _every(monkeypatch, 0)
+    bot.attacks = 50
+    assert not bot._switch_after_attacks()
+    bot2, tried2 = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max"], switch_on=False)
+    _every(monkeypatch, 1)
+    bot2.attacks = 50
+    assert not bot2._switch_after_attacks() and tried == tried2 == []
+
+
+def test_every_n_attacks_knows_an_emoji_named_account_by_its_card(make_game, monkeypatch, tmp_path):
+    # Ticket 5's reporter asked for this: their names start with emoji. After the
+    # switch the name can't be read; the card tapped says it's Kit, so Kit's turn starts.
+    bot, profiles, playing, tried = _emoji_bot(make_game, monkeypatch, tmp_path)
+    _every(monkeypatch, 2)
+    bot._switch_accounts = 2
+    assert not bot._switch_after_attacks()
+    bot.attacks = 2
+    assert bot._switch_after_attacks() and tried == ["Kit"] and bot._account == "Kit"
+    assert bot._supercell_ids.get("kitid") == "Kit" and sorted(profiles.names()) == ["Ava", "Kit"]
+    bot.attacks = 3
+    assert not bot._switch_after_attacks()  # (Kit's turn counted from the switch: 1 of 2)
+    bot.attacks = 4
+    assert bot._switch_after_attacks() and bot._account == "Ava"
+
+
+def test_switch_every_is_kept_beside_the_farms(tmp_path):
+    assert instances.switch_every(tmp_path) == 0
+    instances.save_switch_every(25, tmp_path)
+    assert instances.switch_every(tmp_path) == 25
+    (tmp_path / instances.FOLDER / "switch_every.json").write_text("-4", encoding="utf-8")
+    assert instances.switch_every(tmp_path) == 0  # (a bad value: off)
+
+
+def test_every_n_attacks_starts_a_new_round_without_a_wasted_look(make_game, monkeypatch):
+    # (18 Dec, live: with both accounts' turns had, the list was opened once for nothing.)
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max"])
+    monkeypatch.setattr(bot.notifier, "send", lambda *a, **k: None)
+    looks = []
+    real = switch_account.switch
+    monkeypatch.setattr(switch_account, "switch", lambda g, avoid, seen=None: looks.append(1) or real(g, avoid, seen))
+    bot._switch_accounts = 2
+    _every(monkeypatch, 1)
+    bot._switch_after_attacks()
+    bot.attacks = 1
+    assert bot._switch_after_attacks() and bot._account == "Max"
+    bot.attacks = 2
+    assert bot._switch_after_attacks() and bot._account == "Ava" and len(looks) == 2

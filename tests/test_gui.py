@@ -479,6 +479,22 @@ def test_waiting_says_until_when(app, tmp_path):
         window.close()
 
 
+def test_paused_for_another_device_shows_resume(app, tmp_path, monkeypatch):
+    # bot.other_device "pause": the bot pauses itself; the window's buttons follow.
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        monkeypatch.setattr(window, "_running", lambda: True)
+        window.pause_event.set()
+        window.events.put(("status", "Paused: you're playing on another device"))
+        window._poll()
+        assert window.start_button.text() == "Resume" and window.start_button.isEnabled()
+        assert window.big_primary.text() == "Resume"
+        assert window.big_headline.text() == "Paused: you're playing elsewhere"
+    finally:
+        window.close()
+
 def test_light_and_dark_theme(app, tmp_path):
     from qfluentwidgets import isDarkTheme
 
@@ -579,7 +595,7 @@ MAPPING = {
                                "attack.speed_up", "attack.league_bonus", "attack.league_bonus_damage", "attack.star_bonus",
                                "attack.reward_first", "attack.reward_second", "attack.reward_final", "attack.end_when_no_loot", "attack.no_loot_seconds",
                                "attack.end_at_loot_share", "attack.end_at_damage", "attack.end_at_stars", "attack.end_when_full", "redline.enabled", "zone.enabled"],
-    "Home village/army": ["attack.recipe", "attack.spell_placement", "attack.spells", "attack.unit_roles", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead", "attack.spell_spot", "attack.use_siege",
+    "Home village/army": ["attack.recipe", "attack.spell_placement", "attack.spells", "attack.unit_roles", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead", "attack.totem_reach", "attack.spell_spot", "attack.use_siege",
                           "attack.super_troops", "attack.hero_abilities", "attack.hero_ability_delay",
                           "attack.ability_health", "attack.ability_max_wait", "attack.hero_walk",
                           "attack.walk_time", "attack.walk_invisibility_health", "attack.walk_fox",
@@ -587,7 +603,7 @@ MAPPING = {
     "Home village/village": ["bot.collect_resources", "bot.collect_gold", "bot.collect_elixir", "bot.collect_dark", "bot.collect_ice", "bot.collect_every",
                              "bot.collect_minutes_min", "bot.collect_minutes_max", "bot.collect_on_start",
                              "bot.collect_after_break",
-                             "bot.collect_loot_cart", "bot.clear_gravestones",
+                             "bot.collect_loot_cart", "bot.craft_event", "bot.clear_gravestones",
                              "bot.remove_obstacles", "bot.remove_trees", "bot.remove_stones", "bot.remove_gem_boxes",
                              "bot.remove_bushes", "bot.remove_trunks", "bot.remove_mushrooms",
                              "bot.use_snacks", "bot.collect_treasury", "bot.read_village",
@@ -606,8 +622,8 @@ MAPPING = {
                           "clan_games.enabled", "clan_games.goal", "clan_games.trade_in", "clan_games.clear_out", "clan_games.stuck_after", "clan_games.fight_on",
                           "clan_games.rewards"],
     "Wars & raids/wars": ["war.enabled", "war.target", "war.max_stars", "war.strategy"],
-    "Wars & raids/ranked": ["ranked.enabled"],
-    "Wars & raids/raids": ["capital.raid", "capital.miner_heal_at", "capital.fortress_heal_at", "capital.district_order", "capital.late_heal", "capital.heal_lead", "capital.spells_near_drop", "capital.lightning_near_drop"],
+    "Wars & raids/ranked": ["ranked.enabled", "ranked.strategy"],
+    "Wars & raids/raids": ["capital.raid", "capital.pick_army", "capital.miner_heal_at", "capital.fortress_heal_at", "capital.district_order", "capital.late_heal", "capital.heal_lead", "capital.spells_near_drop", "capital.lightning_near_drop"],
     "Builder base/attacking": ["builder.corner", "builder.use_hero", "builder.troop_delay", "builder.troop_speed", "builder.first_hero",
                                "builder.switch_hero", "builder.switch_below", "builder.hero_ability",
                                "builder.hero_ability_after", "builder.troop_abilities", "builder.ability_delay",
@@ -623,7 +639,7 @@ MAPPING = {
     "When to play": ["schedule.enabled", "schedule.active_hours", "schedule.breaks", "schedule.break_by",
                      "schedule.break_every_min", "schedule.break_every_max", "schedule.break_play_min",
                      "schedule.break_play_max", "schedule.break_minutes_min", "schedule.break_minutes_max",
-                     "schedule.day_off_every", "bot.stop_when_full", "bot.keep_on_when_full", "bot.stop_at_gold", "bot.stop_at_elixir",
+                     "schedule.day_off_every", "bot.other_device", "bot.other_device_wait", "bot.stop_when_full", "bot.keep_on_when_full", "bot.stop_at_gold", "bot.stop_at_elixir",
                      "bot.stop_at_dark", "schedule.daily_attacks_min",
                      "schedule.daily_attacks_max", "builder.return_home_after"],
     "Like a person/person": ["human.enabled"],
@@ -3503,3 +3519,31 @@ def test_closing_the_window_stops_its_bot_rather_than_pausing_it(app, tmp_path):
         assert window.stop_event.is_set()
     finally:
         release.set()
+
+
+def test_the_window_picks_an_account_by_its_switch_id_card(app, tmp_path):
+    # Names with emoji (Discord ticket, Dec): the bot switched with a card and couldn't read
+    # the name in the village. The window picks the profile by the card, makes one once, and a
+    # name read later that's no profile's doesn't make another.
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_accounts import village
+
+    from farmbot import accounts
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        ava = accounts.name_mask(village("Ava"))
+        assert window._account_seen(ava, None) == "Ava" or window.profiles.names()  # (first profile, named by OCR)
+        first = window.config.profiles.active
+        assert window._account_seen(None, None, card=(None, "Kit", "kitid")) == "Kit"
+        assert window.config.profiles.active == "Kit"
+        assert window._account_seen(None, None, card=("Kit", "Ko -i eR a", "kitid")) == "Kit"
+        assert window._account_seen(accounts.name_mask(village("Kxt")), None, create=False) is None
+        assert sorted(window.profiles.names()) == sorted({first, "Kit"})
+        assert window._account_seen(ava, None, create=False) == first
+        assert window.config.profiles.active == first
+    finally:
+        window.close()

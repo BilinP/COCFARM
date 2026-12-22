@@ -40,6 +40,8 @@ MAX_CONSECUTIVE_ERRORS = 3  # failed rounds in a row, the game restarted after e
 EXTRA_TRIES = 2
 MAINTENANCE_LOOK = 5 * 60  # seconds between looks while the game's on its maintenance break
 MAINTENANCE_MOST = timedelta(hours=6)  # waited out at most: longer, and something else is wrong
+OTHER_DEVICE_POLL = 5.0  # s between looks at Pause/Stop while the account is left to another device
+PLAYING_ELSEWHERE = "Paused: you're playing on another device"  # (the window shows Resume on it)
 EXTRA_PAUSE = timedelta(hours=2)
 TOWN_HALL_ROUNDS = 3  # rounds in a row with full storages and nothing to upgrade, before resting for the Town Hall
 SNACKS_LOOK = timedelta(hours=3)  # the snack box with nothing to use, its number unchanged: opened again after this
@@ -139,7 +141,8 @@ def _army_file(village: object) -> Path:
 
 
 # What an extra failing with ends the round, not only the extra.
-EXTRA_HARD = (Stopped, screens.NotLoggedIn, screens.MaintenanceBreak, SameAccount, DeviceError, GameNotInstalled)
+EXTRA_HARD = (Stopped, screens.NotLoggedIn, screens.MaintenanceBreak, SameAccount, DeviceError, GameNotInstalled,
+              village.OtherDevice)
 
 
 def _obstacles_file(village: object) -> Path:
@@ -178,7 +181,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         reopen_device: Callable[[], object] | None = None,
         notifier: Notifier | None = None,
         on_storage_max: Callable[[str, dict[str, int]], None] | None = None,
-        on_account: Callable[[object, object], str | None] | None = None,
+        on_account: Callable[..., str | None] | None = None,
         on_switch_list: Callable[[list[str], bool, set[str]], None] | None = None,
         reread_switch_list: threading.Event | None = None,
         read_army: set[str] | None = None,
@@ -240,6 +243,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._army_read_tries: dict[str, int] = {}  # each account's visits home the army window didn't open at
         self._account: str | None = None
         self._account_mask = None  # the name seen when the profile was last picked
+        # The profile was picked by the Supercell ID card the bot switched with, not
+        # by the name in the village (emoji in it read differently each time): a
+        # name read later only changes the profile if it plainly is another one's.
+        self._account_by_card = False
+        self._device_reload_next = False  # left to another device: the next round's Reload takes it back
         # Switch accounts when full (instances.switching()): whether this run read the emulator's
         # Switch ID list yet; the accounts found full this run, where each card of the
         # Switch ID list led (its key -> profile), and the cards that led nowhere new.
@@ -253,6 +261,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._switch_list_read = False
         self._switch_list_tries = 0  # (the list not opening: tried once more, then left)
         self._switch_accounts: int | None = None  # how many accounts the list held (None: not read)
+        # Switch every N attacks (instances.switch_every()): the account those are counted on, the
+        # attack count when it began, and the accounts given their turn this time round.
+        self._turn_account: str | None = None
+        self._turn_from = 0
+        self._turns_had: set[str] = set()
         self._on_attack = on_attack
         self._on_builder = on_builder
         self._on_storage_max = on_storage_max
@@ -383,10 +396,55 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         again = accounts.name_mask(self.game.refresh())
         if again is None or accounts.likeness(mask, again) < accounts.SAME:
             return False
-        name = self._on_account(mask, accounts.name_picture(self.game.screen))
+        picture = accounts.name_picture(self.game.screen)
+        if self._account_by_card:  # (only another profile's name plainly: no new profile)
+            name = self._on_account(mask, picture, create=False)
+            if name is None:  # (no other profile's: still the one the card picked; not read again until it changes)
+                self._account_mask = mask
+                return False
+        else:
+            name = self._on_account(mask, picture)
         if name is None:
             return False
         self._account_mask = mask
+        self._account_by_card = False
+        return self._became(name)
+
+    def _identify(self, card: switch_account.Card) -> str | None:
+        """Just switched with ``card``: which profile is playing now. The
+        profile its Supercell ID loaded before, unless the village's name
+        plainly is another profile's; for a card not known yet, the name's
+        profile, or one made and named after the card (its name in the
+        village unreadable: emoji). The card is linked to it. None if it
+        can't be told (nothing changed)."""
+        if self._on_account is None:
+            return None
+        linked = self._linked(card.key) if card.key else None
+        mask = accounts.name_mask(self.game.screen)
+        if mask is None and not linked:
+            self.game.wait(NAME_REREAD_WAIT)  # (a name still being drawn)
+            mask = accounts.name_mask(self.game.refresh())
+        if (mask is not None and self._account_mask is not None and
+                accounts.likeness(mask, self._account_mask) >= accounts.SAME):
+            return None  # the same account as before (the card led back to it)
+        picture = accounts.name_picture(self.game.screen) if mask is not None else None
+        name = self._on_account(mask, picture, card=(linked, card.name, card.key))
+        if name is None:
+            return None
+        self._account_mask = mask
+        self._account_by_card = True
+        if card.key and self._supercell_ids is not None:
+            try:  # (known next run too)
+                self._supercell_ids.link(card.key, name)
+            except OSError:
+                log.debug("Switch account: couldn't keep %s's Supercell ID", name)
+        self._became(name)
+        return name
+
+    def _became(self, name: str) -> bool:
+        """Profile ``name`` is the account playing: unless it already was,
+        what the bot learnt about the last account is dropped. True if the
+        settings changed."""
         self._claim(name)
         if name == self._account:
             return False
@@ -930,6 +988,55 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self.ensure_game_running()
         log.info("The game is back after the lockout: searching again")
 
+    def _leave_to_other_device(self, on: bool | None = None) -> None:
+        """Whether "Another device is connecting" is left up (bot.other_device
+        not "reload") rather than its Reload tapped: see village.clear_popups."""
+        if on is None:
+            on = self.config.bot.other_device != "reload" and not self._device_reload_next
+        try:
+            self.game.leave_to_other_device = on
+        except AttributeError:  # (a stand-in game that takes no new attributes)
+            pass
+        self._device_reload_next = False
+
+    def _other_device_shown(self) -> bool:
+        """bot.other_device leaves the account to another device, and its
+        window shows now."""
+        if self.config.bot.other_device == "reload" or not getattr(self.game, "leave_to_other_device", False):
+            return False
+        try:
+            self.game.refresh()
+            return village.another_device(self.game)
+        except Exception as exc:  # noqa: BLE001 - (the emulator gone, say: the usual recovery follows)
+            log.debug("Couldn't look for the other device's window: %s", exc)
+            return False
+
+    def _wait_for_other_device(self) -> None:
+        """The account was opened on another device: left to it for
+        bot.other_device_wait minutes ("wait") or until Resume ("pause"); then
+        the next round's Reload takes it back (once: if the other device takes
+        it again, it's left again)."""
+        cfg = self.config.bot
+        log.info("Another device is playing this account: %s", "paused until Resume" if cfg.other_device == "pause"
+                 else f"waiting {cfg.other_device_wait} min")
+        self.notifier.send("Playing on another device", "Someone opened this account elsewhere, so the farm "
+                           + ("pauses: press Resume to carry on." if cfg.other_device == "pause" else
+                              f"waits {cfg.other_device_wait} minute{'s' if cfg.other_device_wait != 1 else ''} "
+                              "before taking it back."), "on_stopped", "info")
+        if cfg.other_device == "pause":
+            self.pause_event.set()  # (the window shows Resume: see its "status" event)
+            self.status(PLAYING_ELSEWHERE)
+            while self.pause_event.is_set():
+                self.game.wait(OTHER_DEVICE_POLL)
+            log.info("Resumed")
+            self.status("Resuming")
+        else:
+            until = (self._now() + timedelta(minutes=cfg.other_device_wait)).strftime("%H:%M")
+            self.status(f"You're playing on another device: farming again at {until}")
+            self._rest(cfg.other_device_wait * 60)
+            self.checkpoint()
+        self._device_reload_next = True  # (the next round takes it back)
+
     def _wait_out_maintenance(self, exc: Exception) -> None:
         """Supercell's maintenance break: the game is closed and looked at
         again every few minutes, until it opens (said once, not every look).
@@ -1042,8 +1149,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         try:
             self.restart_game()
             return
-        except (Stopped, GameNotInstalled):  # a new emulator won't install the game
-            raise
+        except (Stopped, GameNotInstalled, village.OtherDevice):  # a new emulator won't install the game; (OtherDevice:
+            raise  # the game restarted onto "Another device is connecting": left to you, not taken back)
         except Exception as exc:  # ADB gone, say: the emulator needs restarting
             log.error("Couldn't restart the game: %s", diag.failure(exc))
         if self._reopen_device is None:
@@ -1248,7 +1355,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
 
         try:
             result, space = army_task.build_army(self.game, kept, fit=refit)
-        except (Stopped, screens.NotLoggedIn, screens.MaintenanceBreak, SameAccount, DeviceError, GameNotInstalled):
+        except EXTRA_HARD:
             raise
         except Exception:  # (said by _extra, which puts the village back on screen)
             self._army_tries += 1
@@ -1399,6 +1506,16 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                     log.debug("Couldn't read %s: %s", path, exc)
             cache[account] = ran
         return cache[account]
+
+    def _raids_path(self) -> Path | None:
+        """This account's raid results: ``x.village.json`` -> ``x.raids.json``."""
+        village_path = getattr(self, "_village_path", None)
+        village = village_path(getattr(self, "_account", None)) if village_path else None
+        if not village:
+            return None
+        p = Path(village)
+        return p.with_name(p.name[:-len("village.json")] + "raids.json" if p.name.endswith("village.json")
+                           else p.stem + ".raids.json")
 
     def _obstacles_path(self) -> Path | None:
         village_path = getattr(self, "_village_path", None)
@@ -2260,6 +2377,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             self._read_switch_list()
         if where is screens.Screen.HOME and self._switch_back_when_free():
             return False  # (the next round farms that account)
+        if where is screens.Screen.HOME and self._switch_after_attacks():
+            return False  # (the next round farms that account)
         if where is screens.Screen.BUILDER:
             # The game can open in the builder base (it opens where it was left).
             self.status("Sailing to the home village")
@@ -2428,18 +2547,23 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         # Not read (tried again next round, once; nothing kept): the list didn't
         # open, or a card's names were missed. The account playing is always
         # in it, and an account's card has three lines (names, Town Hall).
-        if not cards or any(len(c.lines) < 3 for c in cards):
+        if not cards or any(not c.whole for c in cards):
             log.info("Switch accounts: the list of accounts wasn't read%s",
                      f" ({len(cards)} card(s), not all read)" if cards else "")
             self._switch_list_read = self._switch_list_tries >= 1
             self._switch_list_tries += 1
             return
-        names = [c.village for c in cards]
+        names = [self._card_name(c) for c in cards]
         log.info("Switch accounts: this emulator holds %d account(s)%s", len(cards),
                  f" ({', '.join(names)})" if names else "")
         if self._on_switch_list is not None:
             self._on_switch_list(names, True, set(self._full_accounts))
         self._switch_accounts = len(cards)  # (the window keeps the names: in the farm's settings)
+
+    def _card_name(self, card: switch_account.Card) -> str:
+        """What to call a card's account: the profile its Supercell ID loaded
+        before (its name in the village may be emoji, read as noise), else its name."""
+        return (self._linked(card.key) if card.key else None) or card.name
 
     def _linked(self, key: str) -> str | None:
         """The profile the Supercell ID ``key`` loaded on an earlier switch."""
@@ -2497,7 +2621,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         def avoid(card: switch_account.Card) -> bool:
             if card.key in self._switch_dead:
                 return True
-            led = self._switch_led.get(card.key) or self._linked(card.key)
+            led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
             if led is not None and (led in out or instances.account_taken(led)):
                 return True
             if any(card.names(name) for name in out):
@@ -2510,23 +2634,18 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             cards: list[switch_account.Card] = []
             card = switch_account.switch(self.game, avoid, cards)
             if cards and self._on_switch_list is not None:  # (a card with a line missed: its name unsure)
-                read = [c for c in cards if len(c.lines) >= 3]
+                read = [c for c in cards if c.whole]
                 whole = card is None and len(read) == len(cards)  # (the list read to its end, every card)
-                self._on_switch_list([c.village for c in read], whole, set(self._full_accounts))
+                self._on_switch_list([self._card_name(c) for c in read], whole, set(self._full_accounts))
             if card is None:
                 break
             self.game.wait(SWITCH_LOAD_WAIT)
             self._home_fresh = True  # (the game loaded again)
             screens.settle(self.game)
             self.game.refresh()  # (the village as it is now: its name)
-            self.check_account()
-            self._switch_led[card.key] = self._account
-            if self._account and self._account != was and self._supercell_ids is not None:
-                # (known next run too; the same account as before may be its name not read)
-                try:
-                    self._supercell_ids.link(card.key, self._account)
-                except OSError:
-                    log.debug("Switch account: couldn't keep %s's Supercell ID", self._account)
+            who = self._identify(card)
+            if who is not None and card.key:
+                self._switch_led[card.key] = who
             if self._account != was and self._account not in out:
                 why = "has every builder busy" if busy else "is full"
                 log.info("Account %s %s: now farming %s", first, why, self._account)
@@ -2536,7 +2655,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                 return True
             # The same account again, or a full one: that card isn't tapped again. A busy one's
             # card is passed over by where it led (``_switch_led``), only till it's free.
-            if self._account == was or self._account in self._full_accounts:
+            if (self._account == was or self._account in self._full_accounts) and card.key:
                 self._switch_dead.add(card.key)
             was = self._account
         log.info("Switch accounts: no other account to farm (every one is full, busy or another farm's)")
@@ -2548,6 +2667,71 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             return self._leave_until(free)
         self._switch_none_at = self.game.clock()
         return False
+
+    def attacks_this_turn(self) -> int:
+        """Attacks on the account playing since it was switched to (or the run began)."""
+        if self._account != self._turn_account:
+            self._turn_account, self._turn_from = self._account, self.attacks
+        return self.attacks - self._turn_from
+
+    def _switch_after_attacks(self) -> bool:
+        """Switch every N attacks (Farms page): the account has had its N, so
+        the game is signed in to the next one in turn (each gets its turn
+        before any gets a second; not a full one, a busy one or another
+        farm's). True if it now plays another account."""
+        every = instances.switch_every()
+        if not every or not self._switching() or not self._account:
+            return False
+        if self._switch_accounts is not None and self._switch_accounts < 2:
+            return False
+        done = self.attacks_this_turn()
+        if done < every:
+            return False
+        was = self._account
+        self._turns_had.add(was)
+        if self._switch_accounts is not None and len(self._turns_had) >= self._switch_accounts:
+            self._turns_had = {was}  # every account had its turn: a new round of turns (the list not opened twice)
+        skip = self._full_accounts | self._busy_now()
+
+        def avoid_for(had: set[str]) -> Callable[[switch_account.Card], bool]:
+            out = skip | had | {was}
+
+            def avoid(card: switch_account.Card) -> bool:
+                if card.key and card.key in self._switch_dead:
+                    return True
+                led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
+                if led is not None and (led in out or instances.account_taken(led)):
+                    return True
+                return any(card.names(name) for name in out) or any(instances.account_taken(line)
+                                                                    for line in card.lines)
+            return avoid
+
+        log.info("Switch accounts: %d attacks on %s: on to the next account", done, was)
+        self.status(f"{done} attacks on {was}: switching accounts")
+        card = switch_account.switch(self.game, avoid_for(self._turns_had))
+        if card is None and len(self._turns_had) > 1:  # every account had its turn: a new round of turns
+            self._turns_had = {was}
+            card = switch_account.switch(self.game, avoid_for(self._turns_had))
+        if card is None:
+            log.info("Switch accounts: no other account to farm now: farming on with %s", was)
+            self._turn_from = self.attacks  # (asked again after another N)
+            return False
+        self.game.wait(SWITCH_LOAD_WAIT)
+        self._home_fresh = True
+        screens.settle(self.game)
+        self.game.refresh()
+        who = self._identify(card)  # (by the card tapped: a name with emoji can't be read)
+        if who is not None and card.key:
+            self._switch_led[card.key] = who
+        if self._account == was:
+            if card.key:
+                self._switch_dead.add(card.key)
+            self._turn_from = self.attacks
+            return False
+        self._turn_account, self._turn_from = self._account, self.attacks  # (its turn starts now)
+        self.notifier.send("Switching accounts", f"{done} attacks on {was}. Now farming {self._account}.",
+                           "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
+        return True
 
     def _switch_back_when_free(self) -> bool:
         """Switching on: an account left with every builder busy is free again
@@ -2567,7 +2751,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         want = due[0]
 
         def avoid(card: switch_account.Card) -> bool:
-            led = self._switch_led.get(card.key) or self._linked(card.key)
+            led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
             return not (led == want or card.names(want))
 
         log.info("Switch accounts: %s's upgrade is done: going back to it", want)
@@ -2581,8 +2765,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._home_fresh = True
         screens.settle(self.game)
         self.game.refresh()
-        self.check_account()
-        self._switch_led[card.key] = self._account
+        who = self._identify(card)
+        if who is not None and card.key:
+            self._switch_led[card.key] = who
         if self._account == was:
             return False
         self.notifier.send("Switching accounts", f"{want}'s upgrade is done. Now farming {self._account}.",
@@ -2712,6 +2897,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         try:
             while not limit or self.attacks < limit:
                 self.checkpoint()
+                self._leave_to_other_device()
                 reason = self.pause_reason()
                 if reason:
                     self.status(f"Paused: {reason}")
@@ -2753,12 +2939,19 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                 except screens.MaintenanceBreak as exc:  # over in an hour or so: waited out
                     self._wait_out_maintenance(exc)
                     continue
+                except village.OtherDevice:  # you're playing it elsewhere: left to you a while
+                    self._wait_for_other_device()
+                    continue
                 except (screens.NotLoggedIn, SameAccount, GameNotInstalled,
                         builder.DeploymentCountError) as exc:  # restarting won't help
                     log.error("%s: stopping", exc)
                     self._save_error_screen()
                     raise
                 except Exception as exc:  # keep farming through recoverable failures
+                    if self._other_device_shown():  # (failed on its window: a restart would take it back)
+                        log.info("The round stopped on \"Another device is connecting\" (%s)", exc)
+                        self._wait_for_other_device()
+                        continue
                     if builder_extra and not isinstance(exc, DeviceError):
                         # Mode "auto": the builder base is an extra, the home village goes on.
                         self._extra_failed("builder", exc)
@@ -2769,6 +2962,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                                             attacks=self.attacks)
                         try:
                             self.recover()
+                        except village.OtherDevice:
+                            self._wait_for_other_device()
                         except (Stopped, GaveUp, GameNotInstalled):
                             raise
                         except Exception as again:  # noqa: BLE001 - the next round tries again
@@ -2834,6 +3029,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self.status("Restarting the game")
         try:
             self.recover()
+        except village.OtherDevice:  # the game restarted onto "Another device is connecting": left to you
+            self._wait_for_other_device()
         except (Stopped, GaveUp, GameNotInstalled):  # GaveUp: the emulator was started 3 times, never answering
             raise
         except Exception as exc:  # the next round tries again

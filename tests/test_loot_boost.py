@@ -52,6 +52,32 @@ def test_the_boost_is_read_off_its_label(real_vision, monkeypatch):
     assert search.loot_boost(game, regions) == 2
 
 
+def test_a_yellow_building_behind_white_loot_is_no_boost(real_vision, monkeypatch):
+    # A yellow building behind the white elixir digits read as a "3" in yellow:
+    # taken for a 2x boost, every base of the search was judged on half its loot.
+    game, regions = _game(real_vision, "walk_champion_yellow_bob.webp")
+    from farmbot import wordbuttons
+
+    monkeypatch.setattr(wordbuttons, "read", lambda image: [(None, "Available Loot:")])
+    loot = search.read_loot(game, regions)
+    assert loot == Loot(308_637, 279_041, 4_096)
+    assert search.loot_boost(game, regions, loot.elixir) == 1
+
+
+def test_the_label_without_a_boost_is_no_boost(real_vision, monkeypatch):
+    game, regions = _game(real_vision, "loot_2x_yellow.png")
+    from farmbot import wordbuttons
+
+    monkeypatch.setattr(wordbuttons, "read", lambda image: [(None, "Available Loot:")])
+    assert search.loot_boost(game, regions) == 1
+    # The boosted base's own yellow digits still count as the boost's.
+    monkeypatch.setattr(wordbuttons, "read", lambda image: [])
+    assert search.loot_boost(game, regions, 1_590_014) == 2
+    # A misread boost label ("Loot" first, no "ailable") still gives its number.
+    monkeypatch.setattr(wordbuttons, "read", lambda image: [(None, "Loot}A\u00fcaila61e'2x:")])
+    assert search.loot_boost(game, regions, 1_590_014) == 2
+
+
 def test_white_loot_has_no_boost(real_vision, monkeypatch):
     game, regions = _game(real_vision, "ld_loot_line_50.png")
     from farmbot import wordbuttons

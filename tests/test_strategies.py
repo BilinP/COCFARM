@@ -67,12 +67,15 @@ def test_a_saved_setup_cant_take_a_built_in_name(tmp_path):
     assert setups.load_all(tmp_path / "attack_setups.json") == {}
 
 
-def test_war_strategy_must_be_known():
+def test_war_strategy_is_off_auto_or_a_setup_name():
     cfg = Config()
-    cfg.war.strategy = "dragons"
-    with pytest.raises(ValueError, match="war.strategy"):
+    cfg.war.strategy = "  my   dragons "
+    cfg.validate()
+    assert cfg.war.strategy == "my dragons"  # (a setup's name, tidied as setups.clean_name does)
+    cfg.ranked.strategy = "x" * 41
+    with pytest.raises(ValueError, match="ranked.strategy"):
         cfg.validate()
-    assert form_values(Config())["war.strategy"] == "off"
+    assert form_values(Config())["war.strategy"] == form_values(Config())["ranked.strategy"] == "off"
 
 
 def _war_bot(strategy, town_hall):
@@ -84,6 +87,7 @@ def _war_bot(strategy, town_hall):
     bot.village = SimpleNamespace(town_hall=town_hall) if town_hall else None
     bot._war_after, bot._now = None, lambda: datetime(2026, 11, 29, 20)
     bot.session = {"war": 0}
+    bot._recipe_done = None
     bot.game = SimpleNamespace(ledger=Mock(), zoom_out=Mock())
     bot.checkpoint = bot.status = lambda *a: None
     return bot
@@ -93,6 +97,7 @@ def test_war_battles_are_fought_with_the_war_strategy_for_the_town_hall(monkeypa
     bot = _war_bot("auto", 16)
     fought = []
     monkeypatch.setattr(botmodule.war, "attacks", lambda game, cfg: fought.append(cfg) or 1)
+    monkeypatch.setattr(botmodule.war, "attacks_to_make", lambda game: False)
     bot.war_attacks()
     used = fought[0].attack
     assert used.hero_walk == "champion" and used.star_focus == "side" and used.quake_aim == "path"
@@ -106,6 +111,7 @@ def test_otherwise_war_battles_use_the_attack_tab(monkeypatch, strategy, town_ha
     bot = _war_bot(strategy, town_hall)
     fought = []
     monkeypatch.setattr(botmodule.war, "attacks", lambda game, cfg: fought.append(cfg) or 0)
+    monkeypatch.setattr(botmodule.war, "attacks_to_make", lambda game: False)
     bot.war_attacks()
     assert fought[0] is bot.config
 
@@ -146,3 +152,86 @@ def test_the_window_loads_a_built_in_strategy(tmp_path):
     finally:
         instances.emulators, instances.choices = instances_emulators, instances_choices
         FarmbotWindow.LAZY_PAGES = lazy
+
+
+@pytest.mark.parametrize("waiting", [True, False])
+def test_war_is_fought_with_a_saved_setup_its_army_made_first(monkeypatch, tmp_path, waiting):
+    # Discord suggestion: separate armies for clan war and ranked.
+    from farmbot import setups
+    from farmbot.config import AttackConfig
+    from farmbot.tasks import recipes
+
+    war_setup = AttackConfig()
+    war_setup.recipe, war_setup.hero_walk = "War army", "champion"
+    setups.save(tmp_path / setups.FILE, "Ava's war", war_setup)
+    bot = _war_bot("Ava's war", 16)
+    bot.config.home = tmp_path
+    bot.config.attack.recipe = "Farm army"
+    bot._recipe_done = "Farm army"
+    made, fought = [], []
+    monkeypatch.setattr(recipes, "use_recipe", lambda game, name: made.append(name) or True)
+    monkeypatch.setattr(botmodule.war, "attacks_to_make", lambda game: waiting)
+    monkeypatch.setattr(botmodule.war, "attacks", lambda game, cfg: fought.append(cfg) or int(waiting))
+    bot.war_attacks()
+    assert fought[0].attack.hero_walk == "champion" and bot.config.attack.hero_walk == "off"
+    assert made == (["War army"] if waiting else [])  # (no war attack to make: the farming army is kept)
+    assert bot._recipe_done == ("War army" if waiting else "Farm army")  # (farming's made again at home)
+
+
+def test_a_setup_no_longer_saved_falls_back_to_the_attack_tab(tmp_path, monkeypatch):
+    bot = _war_bot("Gone", 16)
+    bot.config.home = tmp_path
+    fought = []
+    monkeypatch.setattr(botmodule.war, "attacks_to_make", lambda game: False)
+    monkeypatch.setattr(botmodule.war, "attacks", lambda game, cfg: fought.append(cfg) or 0)
+    bot.war_attacks()
+    assert fought[0] is bot.config
+
+
+def test_a_built_in_strategy_can_be_picked_by_name(monkeypatch):
+    dragons = strategies.named("TH7-9 War: Mass Dragons")
+    bot = _war_bot(dragons.name, 16)  # (picked by name: whatever the Town Hall)
+    fought = []
+    monkeypatch.setattr(botmodule.war, "attacks_to_make", lambda game: False)
+    monkeypatch.setattr(botmodule.war, "attacks", lambda game, cfg: fought.append(cfg) or 0)
+    bot.war_attacks()
+    assert fought[0].attack == strategies.applied(bot.config.attack, dragons)
+
+
+def test_the_dashboard_picks_the_mode_and_what_war_and_ranked_are_fought_with(tmp_path, monkeypatch):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("qfluentwidgets")
+    from farmbot import instances, playmodes
+    from farmbot.gui import FarmbotWindow, create_app
+
+    app = create_app()
+    monkeypatch.setattr(instances, "emulators", lambda: [])
+    monkeypatch.setattr(instances, "choices", lambda cfg=None: [])
+    monkeypatch.setattr(FarmbotWindow, "LAZY_PAGES", False)
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        box = window.mode_box
+        names = [box.itemText(i) for i in range(box.count())]
+        assert names[:5] == ["Farm", "War", "Ranked", "Donate only", "Builder only"] and box.currentText() == "Farm"
+        dash_war, dash_ranked = window.mirrors["war.strategy"][0], window.mirrors["ranked.strategy"][0]
+        assert dash_war.get() == "off" and dash_ranked.get() == "off"
+        war_box = dash_war.widgets[0]
+        listed = [war_box.itemText(i) for i in range(war_box.count())]
+        assert "War" in listed  # (the account's modes)
+        war_box.setCurrentIndex(listed.index("War"))
+        assert window._value("war.strategy") == "War"  # the Wars & raids page shows it too
+        window.bindings["search.min_gold"].set("123456")
+        assert window._autosave()
+        box.setCurrentIndex(names.index("Donate only"))  # picked: its settings put in place
+        assert window.config.search.maintain_only and window.config.clan.donate
+        assert window._value("search.maintain_only") is True  # (shown on the window too)
+        store = playmodes.load(window._modes_file())
+        assert store.active == "Donate only" and store.modes["Farm"]["search"]["min_gold"] == 123456
+        assert store.modes["Farm"]["set"]["war.strategy"] == "War"
+        box.setCurrentIndex(names.index("Farm"))  # and back: as it was left
+        assert not window.config.search.maintain_only and window.config.search.min_gold == 123456
+        assert window.config.war.strategy == "War"
+    finally:
+        window.close()
+        window.deleteLater()
+        app.processEvents()

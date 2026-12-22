@@ -211,12 +211,15 @@ BOOST_NUMBER = re.compile(r"(\d+)\s*[x×k]")
 BOOST_USUAL = 2  # the boost when its label shows but its number can't be read
 
 
-def loot_boost(game: Game, regions: RegionsConfig) -> int:
+def loot_boost(game: Game, regions: RegionsConfig, elixir: int | None = None) -> int:
     """How many times the shown loot is multiplied: 1 without a boost, else
     the label's number. The elixir row tells: white (pinkish) without one,
-    yellow with one (gold's digits are a little yellow either way)."""
-    elixir = game.region(regions.rect("loot_elixir"))
-    if game.read_number(elixir, T.LOOT_FONT, YELLOW) is None:
+    yellow with one (gold's digits are a little yellow either way). With the
+    base's ``elixir`` read, its yellow digits alone must read that number: a
+    yellow building behind white digits reads as a stray digit or two."""
+    row = game.region(regions.rect("loot_elixir"))
+    yellow = game.read_number(row, T.LOOT_FONT, YELLOW)
+    if yellow is None or (elixir is not None and yellow != elixir):
         return 1
     gold = game.region(regions.rect("loot_gold"))
     from farmbot import wordbuttons
@@ -233,6 +236,8 @@ def loot_boost(game: Game, regions: RegionsConfig) -> int:
             found = BOOST_NUMBER.search(low.split("ailable")[-1])
             if found and 1 < int(found.group(1)) <= 10:
                 return int(found.group(1))
+            if "av" in low and "loot" in low[low.index("av"):]:  # "Available Loot:", no boost
+                return 1
             return BOOST_USUAL
     return BOOST_USUAL  # yellow loot digits are the boost's
 
@@ -684,7 +689,7 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
             continue
         unreadable = 0
         if boost is None:
-            boost = loot_boost(game, regions)
+            boost = loot_boost(game, regions, loot.elixir)
             if boost > 1:
                 log.info("Loot boost %dx on: each base is judged on its loot shown divided by %d", boost, boost)
         held = unboosted(loot, boost)

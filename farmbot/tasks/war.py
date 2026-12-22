@@ -158,6 +158,14 @@ def attacks_waiting(game: Game, button: Match) -> bool:
     return float(red.mean()) >= BADGE_RED
 
 
+def attacks_to_make(game: Game) -> bool:
+    """From the home village: whether the war button shows attacks this
+    account can still make (nothing is opened)."""
+    game.refresh()
+    button = war_button(game)
+    return button is not None and attacks_waiting(game, button)
+
+
 def open_war(game: Game) -> bool | None:
     """The war, from the home village. False if there's no war button (no
     clan, or no war) or it didn't open; None if the button shows no attacks

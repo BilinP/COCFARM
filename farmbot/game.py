@@ -296,6 +296,11 @@ class T:
     CAPITAL_CARD_DIR = "capital/cards"  # capital/cards/<name>.png: the army editor's units, found in the troop bar too
     CAPITAL_BATTLE_HEAL = "capital/battle_heal"  # the heal spell's card in the raid's troop bar
     CAPITAL_RESULT_MAP = "capital/result_map"  # "Map" under a raid's result
+    CAPITAL_EDIT_ARMY = "capital/edit_army"  # "Edit army" in the Attack Now window
+    CAPITAL_ARMY_EDITOR = "capital/army_editor"  # "Change Capital Army", the army editor's title
+    CAPITAL_ARMY_TRASH = "capital/army_trash"  # the editor's bin: empties the army
+    CAPITAL_ARMY_SAVE = "capital/army_save"  # the editor's Save
+    CAPITAL_ARMY_CANCEL = "capital/army_cancel"  # the editor's Cancel: the army as it was
     # Clan Games (tasks/clan_games.py)
     CG_ICON = "clan_games/icon"  # the bearded builder among the event buttons, bottom of the village
     CG_UNFOLD = "clan_games/unfold"  # ">" after the event buttons when they're folded away

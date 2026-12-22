@@ -353,7 +353,8 @@ class AttackConfig:
     # Where the Earthquakes go: "path", first, before the troops, on the
     # walls on their way in (outer walls, then the core's), the army going in
     # behind them from that one side; "spots", after the troops, on the
-    # spells' spot and others round the middle.
+    # spells' spot and others round the middle; "ring", after the troops, one
+    # on a spot for damage, where the Totems go (totem_reach).
     quake_aim: str = "path"
     # With quake_aim "path": before the main army, a funnel at each end of
     # the way in clears the buildings outside it, so the army walks straight
@@ -389,6 +390,11 @@ class AttackConfig:
     # When the Totem Spells go: "after" the first troop card (to tank for it)
     # or "before" any troops (the defences are on them as the troops get there).
     totem_timing: str = "after"
+    # How far out the Totem Spells (and Earthquakes with quake_aim "ring") go:
+    # this share of the way from the base's middle (0) to its deploy line (1),
+    # a little more or less at random. All round the base when the troops go
+    # in from every side; along their sides when from fewer.
+    totem_reach: float = 0.45
     # "together": the one spot, "middle" (the base centre) or "random" (a new
     # spot each battle, within the middle half of the base).
     spell_spot: str = "random"
@@ -572,6 +578,10 @@ class RankedConfig:
     fought for stars (never ended early over loot)."""
 
     enabled: bool = False
+    # What ranked battles are fought with, as war.strategy below: "off" (the Attack tab's
+    # settings), "auto" (the built-in war strategy for the Town Hall) or a saved attack
+    # setup's name (its settings, and its army recipe made before the battles).
+    strategy: str = "off"
 
 
 @dataclass
@@ -589,7 +599,9 @@ class WarConfig:
     max_stars: int = 0
     # The attack settings war battles are fought with: "off", the Attack tab's (as
     # farming); "auto", the built-in war strategy for the village's Town Hall
-    # (``farmbot/strategies.py``) over them. Farming battles never use it.
+    # (``farmbot/strategies.py``) over them; or an attack setup's name, saved
+    # (``farmbot/setups.py``) or built in: its settings, and its army recipe made
+    # before the battles. Farming battles never use it.
     strategy: str = "off"
 
 
@@ -611,6 +623,9 @@ class CapitalConfig:
     spells_near_drop: bool = True
     # Lightning on the buildings near the troops' drop when there are any (off: the most packed anywhere).
     lightning_near_drop: bool = False
+    # Before each attack, the capital army that suits the district is set (from the units unlocked,
+    # and the damage each army did there before); off: the army set in the game.
+    pick_army: bool = False
 
 
 @dataclass
@@ -753,6 +768,9 @@ class NotifyConfig:
     alert_cooldown_minutes: int = 30  # the same alert at most once in this long; repeats are counted in the next
 
 
+OTHER_DEVICE = ("reload", "wait", "pause")  # bot.other_device: what to do when you play elsewhere
+
+
 @dataclass
 class BotConfig:
     # What to farm: "home" (the home village), "builder" (the builder base) or
@@ -760,6 +778,11 @@ class BotConfig:
     # are full, farm the other one; stop when both are full).
     mode: str = "home"
     auto_first: str = "home"  # mode "auto": the village it starts with ("home" or "builder")
+    # "Another device is connecting" (you opened the account on your phone, say):
+    # "reload" takes it back at once (logging you out there), "wait" leaves it to
+    # you for other_device_wait minutes first, "pause" until Resume is pressed.
+    other_device: str = "reload"
+    other_device_wait: int = 30
     theme: str = "auto"  # the window's look: "auto" (follow Windows), "light" or "dark"
     language: str = "en"  # the window's language: a file in locales/ (English when it has none)
     templates: str = "templates"
@@ -925,7 +948,7 @@ SPELL_SPOTS = ("middle", "random")
 HERO_WALKS = ("off", "queen", "champion")
 REWARD_PICKS = ("left", "middle", "right", "recommended")
 WALK_FOXES = {"off": 0.0, "1-4": 3.0, "5-9": 3.5, "10": 4.0}  # the Spirit Fox's level: s it hides her each time
-QUAKE_AIMS = ("path", "spots")
+QUAKE_AIMS = ("path", "spots", "ring")
 PUSH_LEADS = ("quakes", "heroes")
 HERO_SIDES = ("round", "troops")
 TOTEM_TIMINGS = ("after", "before")
@@ -934,7 +957,8 @@ HEROES = ("king", "queen", "warden", "champion", "prince", "duke")  # the home v
 FUNNELS = ("troops", "heroes", "off")
 STAR_FOCUS = ("side", "corner", "spread")
 WAR_TARGETS = ("mirror", "bottom", "gain")
-WAR_STRATEGIES = ("off", "auto")
+WAR_STRATEGIES = ("off", "auto")  # or an attack setup's name
+SETUP_NAME_MOST = 40  # (setups.MAX_NAME)
 DISTRICT_ORDERS = ("destroyed", "stars")
 
 
@@ -1132,6 +1156,8 @@ class Config:
             raise ValueError('bot.mode "auto" needs bot.stop_when_full: the storages that trigger the switch')
         if self.bot.auto_first not in ("home", "builder"):
             raise ValueError('bot.auto_first must be "home" or "builder"')
+        if self.bot.other_device not in OTHER_DEVICE:
+            raise ValueError(f"bot.other_device must be one of {OTHER_DEVICE}")
         if self.bot.theme not in THEMES:
             raise ValueError(f"bot.theme must be one of {THEMES}")
         if not re.fullmatch(r"[a-z]{2,3}(-[A-Za-z]{2,4})?", self.bot.language):
@@ -1163,6 +1189,8 @@ class Config:
             raise ValueError(f"attack.revive_heroes must be some of {HEROES}")
         if self.attack.hero_side not in HERO_SIDES:
             raise ValueError(f"attack.hero_side must be one of {HERO_SIDES}")
+        if not 0.3 <= self.attack.totem_reach <= 0.9:
+            raise ValueError("attack.totem_reach must be between 0.3 and 0.9")
         if self.attack.totem_timing not in TOTEM_TIMINGS:
             raise ValueError(f"attack.totem_timing must be one of {TOTEM_TIMINGS}")
         if self.attack.push_lead not in PUSH_LEADS:
@@ -1186,8 +1214,10 @@ class Config:
             raise ValueError(f"attack.star_focus must be one of {STAR_FOCUS}")
         if self.war.target not in WAR_TARGETS:
             raise ValueError(f"war.target must be one of {WAR_TARGETS}")
-        if self.war.strategy not in WAR_STRATEGIES:
-            raise ValueError(f"war.strategy must be one of {WAR_STRATEGIES}")
+        for key, fight in (("war", self.war), ("ranked", self.ranked)):
+            fight.strategy = " ".join(str(fight.strategy).split()) or "off"
+            if len(fight.strategy) > SETUP_NAME_MOST:
+                raise ValueError(f"{key}.strategy must be one of {WAR_STRATEGIES} or an attack setup's name")
         if self.capital.district_order not in DISTRICT_ORDERS:
             raise ValueError(f"capital.district_order must be one of {DISTRICT_ORDERS}")
         if self.builder.first_hero not in BUILDER_HEROES:

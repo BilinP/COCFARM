@@ -507,8 +507,10 @@ def _game_gone() -> tuple[type[BaseException], ...]:
     from farmbot import screens
     from farmbot.device import DeviceError, GameNotInstalled, GaveUp
     from farmbot.game import Stopped
+    from farmbot.tasks import village
 
-    return Stopped, DeviceError, GameNotInstalled, GaveUp, screens.NotLoggedIn, screens.MaintenanceBreak
+    return (Stopped, DeviceError, GameNotInstalled, GaveUp, screens.NotLoggedIn, screens.MaintenanceBreak,
+            village.OtherDevice)
 
 
 def _put_back(game: Game, old: list[Entry], changes: list[tuple[int, int, int]], heroes: bool, rows: bool) -> bool:
