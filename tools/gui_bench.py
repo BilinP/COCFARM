@@ -64,6 +64,8 @@ def measure(folder: Path, code: Path, profile: str = "") -> dict[str, dict[str, 
 
     from farmbot import gui
 
+    if hasattr(gui, "motion"):  # (measured moving, whatever this PC's "Animation effects" is set to)
+        gui.motion.enabled = lambda: True
     window_class = gui.FarmbotWindow
     window_class.IDLE_BEFORE_PAGES = 1e9  # nothing made ahead: each first open is measured
     window_class.scan_emulators = lambda self, *a, **k: None
