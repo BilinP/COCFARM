@@ -1,0 +1,120 @@
+"""The script that scores the dark elixir finder against labelled bases."""
+
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import cv2
+import measure_dark
+import numpy as np
+from measure_dark import half, score
+from test_darkelixir import DRILL_PICTURE, OUTLINE, save, screen_with
+
+from farmbot import darkelixir
+from farmbot.darkelixir import Found
+from farmbot.game import T
+
+SCRIPT = Path(__file__).parent / "measure_dark.py"
+
+
+def test_half_is_stable_and_splits():
+    assert half("a.png") == half("a.png")
+    assert {half(f"{i}.png") for i in range(50)} == {"cut", "test"}
+
+
+def test_score_counts_right_wrong_and_missed():
+    truth = {"drill": [[100, 100, "full"], [300, 300, "?"]], "storage": [[500, 500]]}
+    found = [Found("drill", (105, 98), .9), Found("drill", (104, 99), .8), Found("storage", (700, 100), .7)]
+    assert score(found, truth) == {"drill": (1, 1, 1), "storage": (0, 1, 1)}
+
+
+def test_right_is_the_same_kind_within_20_px_the_best_taking_the_label():
+    truth = {"drill": [[100, 100, "full"]], "storage": [[500, 500]]}
+    assert score([Found("drill", (120, 100), .9)], truth)["drill"] == (1, 0, 0)
+    assert score([Found("drill", (121, 100), .9)], truth)["drill"] == (0, 1, 1)
+    assert score([Found("storage", (100, 100), .9)], truth) == {"drill": (0, 0, 1), "storage": (0, 1, 1)}
+    # The better match has the label though it comes second in the list, and is a little further off.
+    truth = {"drill": [[100, 100, "full"], [130, 100, "empty"]]}
+    found = [Found("drill", (114, 100), .7), Found("drill", (112, 100), .9)]
+    assert score(found, truth)["drill"] == (2, 0, 0)
+
+
+def measure(folder: Path, labels: dict, *options: str) -> subprocess.CompletedProcess:
+    """The script run on ``labels``, its pictures (a drill's only) in ``folder``."""
+    save(folder / "templates", T.DARK_DRILL, "1", DRILL_PICTURE)
+    (folder / "labels.json").write_text(json.dumps(labels), encoding="utf-8")
+    return subprocess.run([sys.executable, str(SCRIPT), str(folder / "labels.json"),
+                           "--templates", str(folder / "templates"), *options],
+                          capture_output=True, text=True, timeout=120, cwd=folder.parent)
+
+
+def base(drill=(), storage=(), source="scouted") -> dict:
+    return {"source": source, "town_hall": 13, "outline": [list(p) for p in OUTLINE],
+            "drill": [[*at, "full"] for at in drill], "storage": [list(at) for at in storage]}
+
+
+def test_the_command_line_scores_each_kind_and_lists_the_wrong_matches(tmp_path):
+    (tmp_path / "shots").mkdir()
+    assert cv2.imwrite(str(tmp_path / "shots" / "a.png"), screen_with(drill=(500, 400)))
+    assert cv2.imwrite(str(tmp_path / "b.png"), screen_with(drill=(650, 450)))
+    run = measure(tmp_path, {"shots/a.png": base(drill=[(505, 402)]),  # beside the labels file
+                             str(tmp_path / "b.png"): base(drill=[(400, 300)])})  # absolute
+    assert run.returncode == 0, run.stderr
+    lines = run.stdout.splitlines()
+    assert "2 bases, 2 workers" in lines[0]
+    assert next(x for x in lines if x.startswith("drill")).split()[1:] == ["50%", "(1/2)", "50%", "(1/2)"]
+    assert next(x for x in lines if x.startswith("storage")).split()[1:] == ["-", "-"]
+    wrong = [x for x in lines if "1.00" in x]
+    assert len(wrong) == 1 and "b.png" in wrong[0] and "drill" in wrong[0] and "(650, 450)" in wrong[0]
+    assert "median" in run.stdout and "longest" in run.stdout
+    assert "reached the 1.5 s limit: 0 of 2" in run.stdout
+
+
+def test_an_unreadable_screenshot_is_named_and_fails_the_run(tmp_path):
+    assert cv2.imwrite(str(tmp_path / "a.png"), screen_with(drill=(500, 400)))
+    (tmp_path / "bad.png").write_bytes(b"not a picture")
+    run = measure(tmp_path, {"a.png": base(drill=[(500, 400)]), "bad.png": base(), "gone.png": base()})
+    assert run.returncode != 0
+    assert "bad.png" in run.stdout and "gone.png" in run.stdout
+    assert next(x for x in run.stdout.splitlines() if x.startswith("drill")).split()[1:3] == ["100%", "(1/1)"]
+
+
+def test_the_half_and_source_choose_the_bases(tmp_path):
+    names = [f"{i}.png" for i in range(12)]
+    cut = [n for n in names if half(n) == "cut"]
+    assert cv2.imwrite(str(tmp_path / "blank.png"), np.zeros((920, 1177, 3), np.uint8))
+    labels = {}
+    for i, name in enumerate(names):
+        (tmp_path / name).write_bytes((tmp_path / "blank.png").read_bytes())
+        labels[name] = base(source="visited" if name == cut[0] else "scouted")
+    run = measure(tmp_path, labels, "--half", "cut", "--source", "scouted")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.startswith(f"{len(cut) - 1} bases")
+    nothing = measure(tmp_path, {}, "--half", "test")
+    assert nothing.returncode == 0, nothing.stderr
+    assert nothing.stdout.startswith("0 bases")
+    assert next(x for x in nothing.stdout.splitlines() if x.startswith("drill")).split()[1:] == ["-", "-"]
+
+
+def test_a_base_says_when_the_time_limit_left_pictures_untried(tmp_path, monkeypatch):
+    save(tmp_path, T.DARK_DRILL, "1", DRILL_PICTURE)
+    assert cv2.imwrite(str(tmp_path / "a.png"), screen_with(drill=(500, 400)))
+    measure_dark._start(str(tmp_path))
+    found, took, untried = measure_dark._search((str(tmp_path / "a.png"), OUTLINE))
+    assert [f.at for f in found] == [(500, 400)] and took > 0 and not untried
+    monkeypatch.setattr(darkelixir, "LOOK_FOR", -1.0)  # out of time before the first picture
+    found, took, untried = measure_dark._search((str(tmp_path / "a.png"), OUTLINE))
+    assert found == [] and untried
+
+
+def test_running_long_on_the_last_picture_leaves_none_untried(tmp_path, monkeypatch):
+    save(tmp_path, T.DARK_DRILL, "1", DRILL_PICTURE)
+    assert cv2.imwrite(str(tmp_path / "a.png"), screen_with(drill=(500, 400)))
+    measure_dark._start(str(tmp_path))
+    real = darkelixir.match_template
+    monkeypatch.setattr(darkelixir, "match_template", lambda *args: time.sleep(0.3) or real(*args))
+    monkeypatch.setattr(darkelixir, "LOOK_FOR", 0.1)
+    found, took, untried = measure_dark._search((str(tmp_path / "a.png"), OUTLINE))
+    assert [f.at for f in found] == [(500, 400)] and took > 0.1 and not untried
