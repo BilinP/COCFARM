@@ -219,8 +219,6 @@ def _sync_accent() -> None:
     else:
         setThemeColor(colour)
 # Top-level pages, most used first; Ctrl+1... follow this order.
-FIGHT_HELP = ("This mode: its own attack settings. Built-in: the war strategy for your Town Hall. Or another of "
-              "your modes: its attack settings, and its army made just before.")
 # The modes an account starts with (farmbot/playmodes.py), named here so the languages have them.
 MODE_NAMES = ("Farm", "War", "Ranked", "Donate only", "Builder only", "Both villages")
 MODE_HELP = ("How this account plays: its army, attack and search settings, and what it does (farm, war, ranked, "
@@ -4401,21 +4399,16 @@ class FarmbotWindow(FluentWindow):
                    "Clears the amounts so they're read again. Do it when you switch accounts.", button)
         _add_expanding(group, amounts)
 
-    def fight_choice(self, group, path: str, icon, title: str, help_text: str, mirror: bool = False) -> Card:
-        """What war or ranked battles are fought with (``path``): the Attack tab,
-        the built-in war strategy, or an attack setup. ``mirror``: the setting's
-        second card (the Dashboard's)."""
+    def fight_choice(self, group, path: str, icon, title: str, help_text: str) -> Card:
+        """What war or ranked battles are fought with (``path``): the mode in
+        use, the built-in war strategy, or another mode."""
         w = ComboBox()
         w.setMinimumWidth(220)
         binding = bind_setup_choice(w)
         self.fight_choices.append(binding)
         binding.refill(self._fight_names())
-        if not mirror:
-            self._bind(path, binding)
-            return self._card(group, path, icon, title, help_text, w)
-        card = self._card(group, None, icon, title, help_text, w)
-        self._mirror(path, binding, card)
-        return card
+        self._bind(path, binding)
+        return self._card(group, path, icon, title, help_text, w)
 
     def _fight_names(self) -> list[str]:
         """What war and ranked battles can be fought with besides "This mode"
@@ -5781,14 +5774,6 @@ class FarmbotWindow(FluentWindow):
         self.depends("bot.mode", "bot.auto_first", when="auto")
         modes = self.mode_group = page.add(SettingCardGroup("Mode"))
         self._mode_card(modes)
-        self.fight_choice(modes, "war.strategy", Glyph.SWORDS, "Clan war battles",
-                          "Another mode: on battle day the war attacks are fought with its army and attack "
-                          "settings, whatever mode this one is. This mode: they're made only if war attacks are "
-                          "on in it.", mirror=True)
-        self.fight_choice(modes, "ranked.strategy", Glyph.TROPHY, "Ranked battles",
-                          "Another mode: the day's ranked attacks are fought with its army and attack settings, "
-                          "whatever mode this one is. This mode: they're made only if ranked attacks are on in it.",
-                          mirror=True)
         modes.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         # The builder panel is shorter than the page: keep this group from stretching into the gap.
         farm.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
@@ -6591,8 +6576,10 @@ class FarmbotWindow(FluentWindow):
         self.switch(ranked, "ranked.enabled", Glyph.TROPHY,
                     "Make the day's ranked attacks",
                     "Plays your ranked attacks for stars before farming. Sign up for the tournament in the game.")
-        self.fight_choice(ranked, "ranked.strategy", FIF.ROBOT, "Fight with", FIGHT_HELP)
-        self.depends("ranked.enabled", "ranked.strategy")
+        # Usable with the attacks off: another mode fights them all the same.
+        self.fight_choice(ranked, "ranked.strategy", FIF.ROBOT, "Fight with",
+                          "Another mode: the day's ranked attacks are fought with its army and attack settings, "
+                          "whatever mode this one is. This mode: they're made only if ranked attacks are on in it.")
 
     def _attacking_end(self, page: Page) -> None:
         end = page.add(SettingCardGroup("Ending the battle"))
@@ -7798,8 +7785,12 @@ class FarmbotWindow(FluentWindow):
         self.stars(war, "war.max_stars", FIF.FEEDBACK, "Attack bases with at most",
                    "0: only bases nobody took a star from yet. 1 or 2: bases with that many stars or fewer "
                    "may be attacked again. 3: any base.")
-        self.fight_choice(war, "war.strategy", FIF.ROBOT, "Fight with", FIGHT_HELP)
-        self.depends("war.enabled", "war.target", "war.max_stars", "war.strategy")
+        # Usable with the attacks off: another mode fights them all the same.
+        self.fight_choice(war, "war.strategy", FIF.ROBOT, "Fight with",
+                          "Another mode: on battle day the war attacks are fought with its army and attack "
+                          "settings, whatever mode this one is. This mode: they're made only if war attacks are "
+                          "on in it.")
+        self.depends("war.enabled", "war.target", "war.max_stars")
         self._note(page, self._template_note(catalog.WAR))
 
     def _raid_weekend_tab(self, page: Page) -> None:
