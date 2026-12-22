@@ -1889,6 +1889,22 @@ def storages_filled(target: Loot, left: Loot, room: dict[str, int]) -> bool:
     return bool(room) and all(getattr(target, k) - getattr(left, k) >= space for k, space in room.items())
 
 
+def dark_only(loot: Loot) -> Loot:
+    """``loot``'s dark elixir alone: what a dark elixir run goes by."""
+    return replace(loot, gold=0, elixir=0)
+
+
+def _lowest(loot: Loot, before: Loot | None) -> Loot:
+    """The least of each kind read so far, on a dark elixir run: one kind
+    misread doesn't hide another going down. Dark elixir at 0 is not read
+    (``read_loot`` gives it for a number it can't make out, and it would
+    look like all of it taken): 0 here only until it has been read once."""
+    if before is None:
+        return loot
+    return Loot(min(loot.gold, before.gold), min(loot.elixir, before.elixir),
+                min(loot.dark or before.dark, before.dark or loot.dark))
+
+
 STAR_BATTLE = 240.0  # s a battle fought for stars may take: its 3 min, the 30 s before it, and a margin
 END_SETTINGS = "Attacking → Ending the battle"  # where the rules that end a battle are set, for the log
 
@@ -1896,12 +1912,13 @@ END_SETTINGS = "Attacking → Ending the battle"  # where the rules that end a b
 def end_reason(acfg, *, bonus: bool = False, at_end_damage: bool = False, at_stars: bool = False,
                full: bool = False, enough: bool = False, stalled: bool = False, damage: int | None = None,
                stars: int | None = None, share: float = 0.0, no_loot: float = 0.0, league_damage: bool = False,
-               elapsed: float = 0.0) -> tuple[str, tuple[tuple[str, str], ...]]:
+               elapsed: float = 0.0, dark: bool = False) -> tuple[str, tuple[tuple[str, str], ...]]:
     """Why a battle is being ended, for the log: what happened and the
     setting that asked for it (where it is), so a player whose battles end
     sooner than they expect can see which rule did it and change it.
     With it, the settings named, as (title as written, config path): the
-    window makes each title a link to its setting (:func:`diag.links`)."""
+    window makes each title a link to its setting (:func:`diag.links`).
+    ``dark``: only the dark elixir counted (a dark elixir run)."""
     where = END_SETTINGS
     if bonus:
         return ("%d%% damage, the league bonus is paid in full (%s → League bonus farming, Leave at this damage: "
@@ -1916,14 +1933,17 @@ def end_reason(acfg, *, bonus: bool = False, at_end_damage: bool = False, at_sta
                 % (stars, "" if stars == 1 else "s", where, acfg.end_at_stars),
                 (("End at this many stars", "attack.end_at_stars"),))
     if full:
-        return ("the storages are full (%s → End when storages are full; turn it off to keep attacking)" % where,
+        what = "dark elixir storage is" if dark else "storages are"
+        return ("the %s full (%s → End when storages are full; turn it off to keep attacking)" % (what, where),
                 (("End when storages are full", "attack.end_when_full"),))
     if enough:
-        return ("%d%% of the base's loot taken (%s → When exactly to leave → Leave once this much loot is taken: "
-                "%d%%; 0 turns it off)" % (share * 100, where, round(acfg.end_at_loot_share * 100)),
+        what = "dark elixir" if dark else "loot"
+        return ("%d%% of the base's %s taken (%s → When exactly to leave → Leave once this much loot is taken: "
+                "%d%%; 0 turns it off)" % (share * 100, what, where, round(acfg.end_at_loot_share * 100)),
                 (("Leave once this much loot is taken", "attack.end_at_loot_share"),))
     if stalled:
-        what = "no loot or damage gained" if league_damage else "no loot gained"
+        what = ("no loot or damage gained" if league_damage else "no dark elixir gained" if dark
+                else "no loot gained")
         varied = "" if round(no_loot) == round(acfg.no_loot_seconds) else ", varied a little each battle"
         return ("%s for %ds (%s → Leave when the loot stops, with When exactly to leave → No loot for: %ds%s; "
                 "raise it to stay longer, or turn Leave when the loot stops off)"
@@ -1934,7 +1954,7 @@ def end_reason(acfg, *, bonus: bool = False, at_end_damage: bool = False, at_sta
 
 def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
                   room: dict[str, int] | None = None, for_stars: bool = False,
-                  league: bool = False) -> float | None:
+                  league: bool = False, dark: bool = False) -> float | None:
     """Wait for the battle to end. End it early once the available loot has
     stopped dropping, or once ``end_at_loot_share`` of the ``target`` loot
     (what scouting reported) is taken, or once what's taken fills the
@@ -1946,7 +1966,10 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
     destroyed, the troops gone, or the game's own clock), however the
     loot stands. ``league``: league bonus farming: it ends as soon as the
     Overall Damage reaches ``league_bonus_damage`` too, looked at often
-    (the battle plays at 4x)."""
+    (the battle plays at 4x). ``dark``: a dark elixir run: the share taken
+    and the room left are the dark elixir's alone, and once the army has
+    brought its first, so is the loot that must keep coming in (until then
+    any does: a storage in the middle of the base takes a while to reach)."""
     acfg = cfg.attack
     if for_stars:
         acfg = replace(acfg, end_when_no_loot=False, end_at_loot_share=0.0, end_when_full=False,
@@ -1955,6 +1978,12 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
     started = last_change = game.clock()
     if for_stars and game.star_plan:
         game.star_plan.setdefault("times", {})["battle"] = started
+    goal = target  # what the share taken and the room left are counted from
+    if dark:
+        # (With a loot boost on, both the target and the numbers in battle are as shown, boosted.)
+        goal = dark_only(target) if target and target.dark else None  # (0: not read while scouting)
+        room = {"dark": room["dark"]} if room and "dark" in room else None
+    dark_came = False  # a dark elixir run: whether the army has brought any yet
     last_loot = None
     can_return = game.has(T.RETURN_HOME) and game.has(T.SURRENDER_OK)
     # Human-like: how long without loot before leaving, and the share of
@@ -1962,7 +1991,7 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
     spread = cfg.human.uses("end_spread")
     no_loot = human.end_wait(game.rng, acfg.no_loot_seconds, spread)
     enough_share = human.end_share(game.rng, acfg.end_at_loot_share, spread)
-    room = room if target and acfg.end_when_full else None
+    room = room if goal and acfg.end_when_full else None
     filled_once = False  # full on two readings in a row: one misread doesn't end it
     end_damage = 0 if for_stars else round(acfg.end_at_damage * 100)
     end_stars = 0 if for_stars else acfg.end_at_stars
@@ -2009,25 +2038,36 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
             lit = result.battle_stars(game.screen)
             stars = None if lit is None else result.stars_earned(lit)
             at_stars = at_stars + 1 if stars is not None and stars >= end_stars else 0
-        looks_at_loot = acfg.end_when_no_loot or (target and acfg.end_at_loot_share) or room
+        looks_at_loot = acfg.end_when_no_loot or (goal and acfg.end_at_loot_share) or room
         if watch and loot_read_at is not None and now - loot_read_at < 2:
             looks_at_loot = False  # (league: the damage is looked at often, the loot as before)
         loot = loot_left(game, cfg) if looks_at_loot else None
         if looks_at_loot:
             loot_read_at = now
         # Loot only goes down in a battle: a higher reading is a misread.
-        if loot is not None and loot != last_loot and (last_loot is None or _not_more(loot, last_loot)):
+        if dark and loot is not None:
+            lowest = _lowest(loot, last_loot)
+            fell = last_loot is not None and lowest.dark < last_loot.dark
+            other = last_loot is None or (lowest.gold, lowest.elixir) != (last_loot.gold, last_loot.elixir)
+            if fell or (other and not dark_came):
+                last_change = now
+            last_loot, dark_came = lowest, dark_came or fell
+        elif loot is not None and loot != last_loot and (last_loot is None or _not_more(loot, last_loot)):
             last_loot, last_change = loot, now
         used = getattr(game, "reward_used_at", None)
         if used is not None and used > last_change:
             last_change = used  # (a reward's troops or spell just went in: they get their own time to take loot)
         stalled = acfg.end_when_no_loot and last_loot is not None and now - last_change >= no_loot
         stalled = stalled and not getattr(game, "reward_pending", None)  # (a reward's card still on its way)
-        share = taken_share(target, last_loot, cfg) if target and last_loot else 0.0
+        counted = last_loot
+        if dark:
+            counted = dark_only(last_loot) if last_loot and last_loot.dark else None
+        share = taken_share(goal, counted, cfg) if goal and counted else 0.0
         enough = bool(acfg.end_at_loot_share) and share >= enough_share
         full = False
         if looks_at_loot:  # (league: two readings in a row, not two looks at one)
-            filled_now = bool(room) and loot is not None and storages_filled(target, last_loot, room)
+            read = loot is not None and bool(loot.dark or not dark)
+            filled_now = bool(room) and read and storages_filled(goal, counted, room)
             full, filled_once = filled_once and filled_now, filled_now
         bonus = at_damage >= LEAGUE_READS
         at_end = at_end_damage >= LEAGUE_READS or at_stars >= LEAGUE_READS
@@ -2035,7 +2075,8 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
             why, links = end_reason(
                 acfg, bonus=bonus, at_end_damage=at_end_damage >= LEAGUE_READS, at_stars=at_end, full=full,
                 enough=enough, stalled=stalled, damage=damage, stars=stars, share=share, no_loot=no_loot,
-                league_damage=league and font is not None, elapsed=now - started)
+                league_damage=league and font is not None, elapsed=now - started,
+                dark=dark and (dark_came or enough or full))  # (else any loot would have kept it going)
             log.info("Ending battle: %s", why, extra=diag.links(*links))
             if stalled:
                 game.note("end_spread", human.end_wait_extra(acfg.no_loot_seconds), no_loot - acfg.no_loot_seconds)
@@ -2060,7 +2101,13 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
     if for_stars and game.star_plan:
         game.star_plan.setdefault("times", {})["end"] = game.clock()
     taken = taken_share(target, last_loot, cfg) if target and last_loot else None
-    if taken is not None:
+    if dark and goal and last_loot:
+        # The share returned is still all the loot's: it's shown beside all the base offered.
+        if last_loot.dark:
+            log.info("Took %d%% of the base's dark elixir", taken_share(goal, dark_only(last_loot), cfg) * 100)
+        else:
+            taken = None  # (its dark elixir never read: no telling)
+    elif taken is not None:
         log.info("Took %d%% of the base's loot", taken * 100)
     game.wait(1.0)
     found = game.find(T.RETURN_HOME) or _wait_for_result(game, RESULT_TIMEOUT)
@@ -3146,7 +3193,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     game.refresh()
     speed_up(game, cfg)  # everything is down: troops, spells, heroes and siege (and their abilities)
     try:
-        taken = finish_battle(game, cfg, target, room, for_stars, league)
+        taken = finish_battle(game, cfg, target, room, for_stars, league, dark=dark)
         commander.finish(game, cfg, mode, head, last_result, taken)
         return taken
     finally:

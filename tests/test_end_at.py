@@ -6,7 +6,8 @@ import pytest
 from conftest import fixture
 from farmbot import result
 from farmbot.config import BuilderConfig, Config
-from farmbot.tasks import attack
+from farmbot.tasks import attack, search
+from farmbot.tasks.search import Loot
 
 
 def _font():
@@ -180,6 +181,182 @@ def test_a_builder_battle_ends_at_the_stars_set(make_game, monkeypatch):
 def test_both_off_a_builder_battle_isnt_ended_by_damage_or_stars(make_game, monkeypatch):
     cfg = BuilderConfig(troop_abilities=False, speed_up=False, use_hero=False)
     assert _builder_battle(make_game, monkeypatch, cfg, damage=lambda t: 200, lit=lambda t: ["silver"] * 3) is None
+
+
+# ------------------------------------------------- a dark elixir run (attack.dark_run)
+GOLD, DARK = 500_000, 4000
+
+
+@pytest.fixture
+def dark_battle(make_game, caplog):
+    """A battle whose loot shows as ``loot(seconds in)``, watched by the real
+    finish_battle. Returns when it was left (s; None: it wasn't), what the
+    log said and the share returned."""
+    from conftest import draw_button
+    from test_flow import near, scout_screen
+
+    def fight(loot, target=(GOLD, GOLD, DARK), dark=True, room=None, **settings):
+        state = {}
+
+        def screens(device):
+            screen = scout_screen(loot(game.clock() - started))
+            draw_button(screen, "buttons/end_battle", 100, 700)
+            if "left" in state and "home" not in state:
+                draw_button(screen, "buttons/return_home", 900, 300)
+            return screen
+
+        def on_tap(x, y):
+            if near((x, y), 130, 720):
+                state.setdefault("left", game.clock() - started)
+            elif "left" in state and near((x, y), 930, 320):
+                state["home"] = True
+
+        game, _ = make_game(screens, on_tap=on_tap)
+        started = game.clock()
+        cfg = Config()
+        cfg.human.enabled = False  # (the waits as set)
+        cfg.attack.battle_timeout = 60
+        for name, value in settings.items():
+            setattr(cfg.attack, name, value)
+        caplog.clear()
+        caplog.set_level("INFO")
+        taken = attack.finish_battle(game, cfg, target=target and Loot(*target), room=room, dark=dark)
+        return state.get("left"), caplog.text, taken
+    return fight
+
+
+@pytest.mark.parametrize("kind", [0, 1])
+def test_other_loot_coming_in_keeps_a_dark_run_going_until_its_first_dark_elixir(dark_battle, kind):
+    # The army is still on its way to a storage in the middle of the base.
+    def loot(t):
+        left = [GOLD, GOLD, DARK]
+        left[kind] -= int(t) * 1000
+        return left
+
+    when, said, _ = dark_battle(loot)
+    assert when >= 60 and "time limit" in said
+
+
+def test_gold_still_coming_in_does_not_keep_a_dark_run_going_after_it(dark_battle):
+    def loot(t):
+        return GOLD - int(t) * 1000, GOLD, DARK if t < 20 else 3000
+
+    when, said, _ = dark_battle(loot)
+    assert 35 <= when < 41 and "no dark elixir gained for 15s" in said
+    when, said, _ = dark_battle(loot, dark=False)  # (any other battle goes on for the gold)
+    assert when >= 60 and "time limit" in said
+
+
+def test_dark_elixir_coming_in_keeps_a_dark_run_going(dark_battle):
+    when, _, _ = dark_battle(lambda t: (GOLD, GOLD, DARK - int(t) * 20))
+    assert when >= 60
+
+
+def test_a_dark_run_no_loot_comes_in_from_is_left(dark_battle):
+    when, said, _ = dark_battle(lambda t: (GOLD, GOLD, DARK))
+    assert 15 <= when < 20 and "no loot gained for 15s" in said
+
+
+def test_a_dark_run_leaves_once_the_share_of_dark_elixir_is_taken(dark_battle):
+    when, said, _ = dark_battle(lambda t: (GOLD, GOLD, DARK if t < 10 else 300))
+    assert 10 <= when < 14 and "92% of the base's dark elixir taken" in said
+
+
+def test_the_share_counts_what_the_drills_gave_before_the_army(dark_battle):
+    when, said, _ = dark_battle(lambda t: (GOLD, GOLD, 1000 if t < 10 else 300))
+    assert 10 <= when < 14 and "92% of the base's dark elixir taken" in said
+
+
+def test_most_of_the_gold_and_elixir_taken_does_not_end_a_dark_run(dark_battle):
+    when, said, _ = dark_battle(lambda t: (GOLD, GOLD, 500) if t < 10 else (1000, 1000, 500), target=(GOLD, GOLD, 500))
+    assert 25 <= when < 31 and "no loot gained" in said
+
+
+def test_a_loot_boost_leaves_the_share_right(dark_battle, make_game, monkeypatch):
+    # The search judges a base with the boost taken off, but gives its loot as shown, as the battle shows it.
+    from test_flow import scout_screen
+
+    monkeypatch.setattr(search, "loot_boost", lambda *args: 2)
+    game, _ = make_game(lambda d: scout_screen((GOLD, GOLD, DARK)))
+    cfg, judged = Config(), []
+    cfg.search.min_gold = cfg.search.min_elixir = cfg.search.min_dark = 0
+    target = search.search(game, cfg.search, cfg.regions, lambda loot, ok: judged.append(loot))
+    assert judged == [Loot(GOLD // 2, GOLD // 2, DARK // 2)]
+    when, said, _ = dark_battle(lambda t: (GOLD, GOLD, DARK if t < 10 else 300),
+                                target=(target.gold, target.elixir, target.dark))
+    assert 10 <= when < 14 and "92% of the base's dark elixir taken" in said
+
+
+@pytest.mark.parametrize("room", [{"gold": 1}, {"gold": 1, "dark": 9999}])
+def test_full_gold_storages_do_not_end_a_dark_run(dark_battle, room):
+    when, said, _ = dark_battle(lambda t: (GOLD - int(t) * 1000, GOLD, DARK), room=room)
+    assert when >= 60 and "full" not in said
+
+
+def test_a_full_dark_elixir_storage_does(dark_battle):
+    when, said, _ = dark_battle(lambda t: (GOLD, GOLD, DARK if t < 10 else 3400), room={"gold": 9_000_000, "dark": 500})
+    assert 12 <= when < 17 and "the dark elixir storage is full" in said  # (read twice)
+
+
+@pytest.mark.parametrize("at", [0, 6])
+def test_a_single_0_is_not_all_the_dark_elixir_taken(dark_battle, at):
+    # (read_loot gives 0 for a number it can't make out)
+    def loot(t):
+        return GOLD, GOLD, 0 if at <= t < at + 2 else DARK
+
+    when, said, _ = dark_battle(loot, room={"dark": 500})
+    assert 15 <= when < 20 and "no loot gained for 15s" in said
+
+
+def test_a_0_after_the_first_dark_elixir_is_no_dark_elixir_gained(dark_battle):
+    def loot(t):
+        return GOLD - int(t) * 1000, GOLD, DARK if t < 10 else 0 if 16 <= t < 20 else 3000
+
+    when, said, _ = dark_battle(loot, room={"dark": 3500})
+    assert 25 <= when < 31 and "no dark elixir gained for 15s" in said
+
+
+def test_dark_elixir_never_read_leaves_the_other_rules(dark_battle):
+    when, said, taken = dark_battle(lambda t: (GOLD - min(int(t), 20) * 1000, GOLD, 0), room={"dark": 500})
+    assert 34 <= when < 41 and "no loot gained for 15s" in said
+    assert taken is None and "Took" not in said
+    when, said, _ = dark_battle(lambda t: (GOLD - int(t) * 1000, GOLD, 0), room={"dark": 500})
+    assert when >= 60 and "time limit" in said
+
+
+@pytest.mark.parametrize("target", [None, (GOLD, GOLD, 0)])
+@pytest.mark.parametrize("room", [None, {"dark": 0}])
+def test_a_base_whose_dark_elixir_wasnt_scouted(dark_battle, target, room):
+    when, said, _ = dark_battle(lambda t: (GOLD, GOLD, DARK if t < 10 else 300), target=target, room=room)
+    assert 25 <= when < 31 and "no dark elixir gained for 15s" in said
+
+
+def test_misread_gold_does_not_hide_the_dark_elixir(dark_battle):
+    # Its last digits missed once: every reading after it looks like more loot than before.
+    def loot(t):
+        return 500 if 4 <= t < 6 else GOLD, GOLD, DARK if t < 12 else 300
+
+    when, said, _ = dark_battle(loot)
+    assert 12 <= when < 16 and "92% of the base's dark elixir taken" in said
+
+
+def test_a_dark_run_returns_the_share_of_all_the_loot(dark_battle):
+    # (The window shows it beside all the base offered.) Dark elixir counts 100 times: 370,000 of 1,400,000.
+    _, said, taken = dark_battle(lambda t: (GOLD, GOLD, DARK if t < 10 else 300))
+    assert "Took 92% of the base's dark elixir" in said
+    assert taken == pytest.approx(370_000 / 1_400_000)
+
+
+@pytest.mark.parametrize("rule", [{"damage": lambda look: 80}, {"stars": lambda look: 2}])
+def test_the_damage_and_the_stars_set_end_a_dark_run_too(make_game, monkeypatch, rule):
+    cfg = Config()
+    cfg.attack.end_at_damage, cfg.attack.end_at_stars = 0.6, 2
+    ended, when = _home_battle(make_game, monkeypatch, cfg, dark=True, **rule)
+    assert ended is not None and when < 5
+
+
+def test_dark_only_keeps_the_dark_elixir():
+    assert attack.dark_only(Loot(1, 2, 3)) == Loot(0, 0, 3)
 
 
 def test_the_settings_are_in_the_form():

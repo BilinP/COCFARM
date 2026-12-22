@@ -612,6 +612,14 @@ def test_the_commander_does_not_plan_a_dark_run(raid, monkeypatch, dark):
     assert asked == ([] if dark else [1])
 
 
+@pytest.mark.parametrize("kind, dark", [({}, True), ({"for_stars": True}, False), ({"war_map": True}, False)])
+def test_only_a_dark_run_ends_by_the_dark_elixir(raid, monkeypatch, kind, dark):
+    asked = []
+    monkeypatch.setattr(attack, "finish_battle", lambda *args, dark=False: asked.append(dark))
+    raid([ARCHERS], found=[storage()]).fight(**kind)
+    assert asked == [dark]
+
+
 def test_off_by_default_and_then_the_finder_is_never_called(raid, monkeypatch):
     assert Config().attack.dark_run is False
     monkeypatch.setattr(commander, "finish", lambda *args: None)  # (its record of the battle loads the pictures)
