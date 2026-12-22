@@ -560,12 +560,19 @@ def load_active(path: str | Path) -> Config:
 
 def save_active(config: Config, path: str | Path) -> None:
     """Save ``config``: the PC's settings to the main file, and the rest to
-    the active profile (or, with none, all of it to the main file)."""
+    the active profile (or, with none, all of it to the main file). The
+    account's mode in use keeps its new settings (``farmbot/playmodes.py``)."""
+    from farmbot import playmodes
+
     name = config.profiles.active
     if not name:
         save_config(config, path)
-        return
-    Profiles.beside(path).save(name, config)
-    main = load_config(path)
-    share(config, main)
-    save_config(main, path)
+    else:
+        Profiles.beside(path).save(name, config)
+        main = load_config(path)
+        share(config, main)
+        save_config(main, path)
+    try:
+        playmodes.capture(config, playmodes.path_for(path, name, config))
+    except OSError as exc:  # (the settings are saved: only the mode is behind)
+        log.warning("The mode in use couldn't keep the new settings: %s", exc)
