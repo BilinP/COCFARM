@@ -63,7 +63,8 @@ def test_the_area_is_the_map_s_diamond_on_a_1177_by_920_screen():
     inside = darkelixir.area((920, 1177, 3))
     for x, y in ((587, 413), (187, 413), (1020, 413), (587, 96), (587, 747)):  # the furthest buildings labelled
         assert inside[y, x]
-    for x, y in ((20, 60), (1150, 60), (60, 700), (1120, 700), (587, 860)):  # loot panel, resources, End Battle, Next, troop bar
+    # loot panel, resources, End Battle, Next, troop bar
+    for x, y in ((20, 60), (1150, 60), (60, 700), (1120, 700), (587, 860)):
         assert not inside[y, x]
 
 
@@ -77,8 +78,12 @@ def test_a_drill_and_the_storage_are_found_by_name(vision):
     assert {(f.kind, f.at) for f in found} == {("drill", (500, 400)), ("storage", (650, 450))}
 
 
-def test_nothing_off_the_base_is_reported(vision):
-    assert darkelixir.find(vision, screen_with(drill=(60, 700))) == []  # where End Battle is
+@pytest.mark.parametrize("off", [
+    (60, 700),    # where End Battle is, outside the area's box
+    (1000, 700),  # in the box, outside the diamond: a rock, a tree
+])
+def test_nothing_off_the_base_is_reported(vision, off):
+    assert darkelixir.find(vision, screen_with(drill=off)) == []
 
 
 def test_one_building_is_reported_once_as_the_likelier(vision, tmp_path):
