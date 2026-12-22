@@ -13,7 +13,8 @@ from typing import TYPE_CHECKING, Callable, Iterator
 import cv2
 import numpy as np
 
-from farmbot import armybar, buildings, commander, deployzone, diag, human, lootspots, plan, redline as rl, result, roles, text
+from farmbot import (armybar, buildings, commander, deployzone, diag, human, lootspots, plan, redline as rl, result, roles,
+                     text)
 from farmbot.armybar import Card
 from farmbot.config import HEROES, QUAKE_SPELLS, Config
 from farmbot.game import VIEW_STILL, Game, T, view_change
@@ -2878,7 +2879,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             here = open_funnel(game, cfg, ends, troops, singles, counts, edge_points)
             if here:
                 led_at = game.clock()
-        if lead and singles and not here and not commanding:  # (heroes that opened a funnel led already: the Warden stays with the army)
+        # (heroes that opened a funnel led already: the Warden stays with the army)
+        if lead and singles and not here and not commanding:
             log.info("%s: the heroes and siege go first, to open the way",
                      "Behind the Earthquakes" if quakes_first else "Ground army")
             here = place_singles(game, singles, edge_points, cfg, fixed_points)

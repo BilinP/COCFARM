@@ -379,6 +379,34 @@ def test_a_freeze_never_goes_where_the_army_stands():
     assert commander.ENTRY not in commander.SPELLS[roles.FREEZE][0] + commander.SPELLS[roles.ICE][0]
 
 
+# -- the hand-made cases (tests/compare_commanders.py runs Ollama models over them too) --
+def test_the_cases_are_sound():
+    import commander_cases as cases
+
+    assert len(cases.PLANS) + len(cases.ORDERS) >= 40
+    assert len({c["name"] for c in cases.PLANS + cases.ORDERS}) == len(cases.PLANS) + len(cases.ORDERS)
+    for c in cases.PLANS:
+        for part, keys in [*c["good"].items(), *c["bad"].items()]:
+            offered = {o.key for o in c["menus"][part]}
+            assert set(c["good"].get(part, [])) & offered or part not in c["good"], c["name"]
+            assert not set(keys) & set(c["bad"].get(part, [])) or keys is c["bad"][part], c["name"]
+        assert "case" not in commander.plan_text(c["state"], c["menus"], commander.knowledge())
+    for c in cases.ORDERS:
+        offered = {o["key"] for o in c["options"]}
+        assert c["good"] and set(c["good"]) <= offered and set(c["bad"]) <= offered, c["name"]
+        assert not set(c["good"]) & set(c["bad"])
+        assert "Orders possible now:" in commander.order_text(c["state"], c["options"])
+
+
+def test_the_rules_do_well_on_the_cases_and_make_no_mistakes():
+    import compare_commanders as compare
+
+    plans, orders, _, wrong, notes = compare.run(commander.Scorer(commander.knowledge()))
+    assert all(r[0] for r in plans + orders), notes
+    assert not any(r[1] for r in plans + orders) and not any(wrong.values())
+    assert max(r[2] for r in plans + orders) < 0.5  # at once
+
+
 # -- battles before ------------------------------------------------------------
 OLD = ["time", "mode", "stars", "damage", "push", "army", "note"]
 

@@ -410,10 +410,15 @@ def score_plan(state: dict, menus: dict[str, list[Choice]], known: list[dict], a
             value += 2.0 * v["air_defenses"] / defenses
         return value
 
+    offered = [c.key for c in menus["waves"]]
+
     def waves(c: Choice) -> float:
         if state["mode"] == FARMING:
             return float(c.key == (str(attack.waves) if attack is not None and not prefer else prefer.get("waves")))
-        value = 1.0 * (c.key == prefer.get("waves")) + _went(past, "waves", c.key)
+        wanted = prefer.get("waves")
+        if wanted == "roles" and wanted not in offered:
+            wanted = "tanks_first"  # (only two kinds of troop: still the tanks before the rest)
+        value = 1.0 * (c.key == wanted) + _went(past, "waves", c.key)
         if not prefer:
             value += 0.5 * (c.key == "tanks_first") + 0.3 * (c.key == "all")
         return value
