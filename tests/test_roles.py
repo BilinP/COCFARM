@@ -60,9 +60,9 @@ def test_a_card_two_pictures_match_about_as_well_is_left_unknown():
     assert roles.identify(screen, cards, {"healing_spell": [near]}) == {}  # (not alike enough: unknown)
 
 
-def test_the_lightning_card_is_told_apart_whichever_way_its_bolts_are():
-    """The Lightning card's bolts move: live (7 Dec), one frame matched the first picture at only
-    0.77 and the card was played the old way. Its second look (lightning_spell/) names it."""
+def test_a_lightning_card_once_read_a_little_off_is_told_apart():
+    """Live (7 Dec), this card matched its picture at only 0.77 and was played the old way. Its box was 8 px
+    off (its bolts don't move): read by its header, the first picture alone names it."""
     from conftest import fixture
     from farmbot.vision import TemplateLibrary
     from test_plan import _bar_860
@@ -72,8 +72,8 @@ def test_the_lightning_card_is_told_apart_whichever_way_its_bolts_are():
     found = roles.identify(screen, spells, known)
     assert [found.get(c) for c in spells] == ["earthquake_spell", "healing_spell", "ice_block_spell",
                                               "lightning_spell", "freeze_spell"]
-    first = known["lightning_spell"][0]  # (the one look alone: not told apart)
-    assert roles.identify(screen, spells, {**known, "lightning_spell": [first]}).get(spells[3]) is None
+    first = known["lightning_spell"][0]
+    assert roles.identify(screen, spells, {**known, "lightning_spell": [first]}).get(spells[3]) == "lightning_spell"
 
 
 def test_a_spell_card_not_told_apart_logs_its_closest_pictures(caplog):

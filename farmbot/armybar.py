@@ -59,6 +59,12 @@ SQUAD_VALUE = 120
 PALE_HUE = (98, 114)
 PALE_SATURATION = (30, 100)
 PALE_VALUE = 140
+# The solid coloured strip along the top of a troop's or spell's card: as wide as the card inside its frame, whatever
+# its picture and the ground behind it (21 Dec: 1613 of 2080 cards on kept screens, right on each that differed).
+HEADER_ROWS = (3, 4, 5, 6, 7)  # px down the card: over its white "xN"
+HEADER_WIDTH = (0.86, 1.16)  # of the card's width
+HEADER_FRAME = 10  # px a card is wider than its strip
+HEADER_OFF = 4  # px: a card this near its strip was read right
 COUNT_FROM = 0.6  # the "xN" count sits in the right part of the header (a siege picture can reach the middle)
 WIDTH_PENALTY = 20.0  # score lost per card width of size mismatch
 MAX_OVERLAP = 10  # px two cards may share (touching cards share an edge)
@@ -174,6 +180,46 @@ def _no_level_badge(screen: np.ndarray, rect: Rect) -> bool:
     return is_empty_slot(screen, badge)
 
 
+def _header(hsv: np.ndarray, rect: Rect, cfg: BarConfig) -> tuple[int, int] | None:
+    """The left and right end of the coloured strip atop the card ``rect`` is on
+    (the run of one colour through its middle, on most of a few rows), or None."""
+    reach = cfg.card_width // 2
+    x0 = max(0, rect.x - reach)
+    middle = rect.x + rect.w // 2 - x0 - 7  # (left of the count)
+    ends = []
+    for y in HEADER_ROWS:
+        row = hsv[rect.y + y, x0:rect.x + rect.w + reach].astype(np.int16)
+        hue, sat, value = np.median(row[middle - 5:middle + 5], axis=0)
+        if sat < 70 or value < 70:
+            continue
+        apart = np.abs(row[:, 0] - hue)
+        same = np.flatnonzero((np.minimum(apart, 180 - apart) <= 7) & (np.abs(row[:, 1] - sat) <= 45)
+                              & (np.abs(row[:, 2] - value) <= 50))
+        breaks = np.flatnonzero(np.diff(same) > 3)  # (a gap of 2 px is noise)
+        run = next((r for r in np.split(same, breaks + 1) if r.size and r[0] <= middle <= r[-1]), None)
+        if run is None:
+            continue
+        left, right = int(run[0]), int(run[-1])
+        if HEADER_WIDTH[0] * cfg.card_width <= right - left + 1 <= HEADER_WIDTH[1] * cfg.card_width:
+            ends.append((x0 + left, x0 + right + 1))
+    if len(ends) < 2:
+        return None
+    return int(np.median([e[0] for e in ends])), int(np.median([e[1] for e in ends]))
+
+
+def _by_header(hsv: np.ndarray, rect: Rect, cfg: BarConfig) -> Rect:
+    """``rect``, moved onto its card's header strip if it's clearly off it: a
+    card's edge the scenery hides (brown on a desert) had the box start in the
+    gap before it, its picture wasn't known and the Earthquakes went unused."""
+    if not _has_count(hsv, rect, cfg):
+        return rect
+    strip = _header(hsv, rect, cfg)
+    if strip is None or abs((strip[0] + strip[1]) - (2 * rect.x + rect.w)) <= 2 * HEADER_OFF:
+        return rect
+    left = max(0, strip[0] - HEADER_FRAME // 2)
+    return Rect(left, rect.y, min(strip[1] + HEADER_FRAME // 2, hsv.shape[1]) - left, rect.h)
+
+
 def find_cards(screen: np.ndarray, cfg: BarConfig) -> list[Card]:
     """The army bar's cards on ``screen``, left to right, each with its kind
     (troop, spell, hero, castle...) read from its frame's colour. [] if the
@@ -208,6 +254,7 @@ def find_cards(screen: np.ndarray, cfg: BarConfig) -> list[Card]:
     for _, rect in sorted(candidates, key=lambda c: -c[0]):
         if all(min(rect.x + rect.w, p.x + p.w) - max(rect.x, p.x) <= MAX_OVERLAP for p in picked):
             picked.append(rect)
+    picked = [_by_header(hsv, rect, cfg) for rect in picked]
     # A card-sized space between two cards holds a card whose edges didn't
     # show (a red super troop's, or a picture that covers its frame).
     picked.sort(key=lambda r: r.x)
@@ -218,7 +265,7 @@ def find_cards(screen: np.ndarray, cfg: BarConfig) -> list[Card]:
             empty = is_empty_slot(screen, rect)
             kind = _classify(hsv, rect, cfg, no_level=_no_level_badge(screen, rect))
             if (not empty or kind == "castle") and max(_frame_sides(hsv, rect, cfg)) >= cfg.min_frame_share / 2:
-                picked.append(rect)
+                picked.append(_by_header(hsv, rect, cfg))
     cards = [Card(r.x, r.x + r.w, r.y, r.y + r.h,
                   _classify(hsv, r, cfg, no_level=_no_level_badge(screen, r)), _saturation(hsv, r))
              for r in sorted(picked, key=lambda r: r.x)]
