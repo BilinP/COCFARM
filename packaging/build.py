@@ -145,6 +145,7 @@ def main() -> int:
         "--add-data", f"{ROOT / 'farmbot' / 'profiles'}{os.pathsep}farmbot/profiles",
         "--add-data", f"{ROOT / 'locales'}{os.pathsep}locales",  # the window's languages (farmbot/i18n.py)
         "--add-data", f"{ROOT / 'farmbot' / 'ocr.ps1'}{os.pathsep}farmbot",  # Windows' OCR: reads player names
+        "--add-data", f"{ROOT / 'farmbot' / 'attack_knowledge.json'}{os.pathsep}farmbot",  # what suits each army
         "--add-data", f"{ROOT / 'farmbot' / 'ocr_lines.ps1'}{os.pathsep}farmbot",  # and finds war maps' text
         # Their modules only: --collect-all also copied their source next to
         # the exe (4 MB, 3 MB of it Fluent's pictures), which runs from the

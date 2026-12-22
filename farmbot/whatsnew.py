@@ -18,6 +18,11 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.16.0": [
+        ("New", "A commander for your attacks",
+         "Advanced → Bug report → Attack commander, off until you turn it on: it plans war and ranked attacks (the "
+         "side, the waves, the spells) and can give orders during the battle, by COCFARM's own rules or your Ollama."),
+    ],
     "1.15.0": [
         ("New", "Modes: pick how an account plays",
          "Dashboard → Mode: Farm, War, Ranked, Donate only, Builder only or Both villages, each with its own army, "

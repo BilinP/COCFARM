@@ -10908,6 +10908,23 @@ class FarmbotWindow(FluentWindow):
         self.number(ai, "ai.suggest_every", FIF.ROBOT, "Suggest what to do next",
                     "Every this many attacks, your Ollama suggests a next step. 0: never.", "attacks")
         self.depends("ai.enabled", "ai.ollama_url", "ai.model", "ai.suggest_every")
+        self._commander_cards(ai)
+
+    def _commander_cards(self, group) -> None:
+        """The attack commander (``farmbot/commander.py``)."""
+        self.segments(group, "ai.commander", FIF.FLAG, "Attack commander",
+                      "Plans your home village attacks: the side, the waves, the spells. Suggest: only writes its plan "
+                      "in the log. Plan: attacks follow it. Plan and command: it gives orders during the battle too.",
+                      {"off": "Off", "suggest": "Suggest", "plan": "Plan", "full": "Plan and command"}, width=125)
+        self.segments(group, "ai.commander_by", FIF.PEOPLE, "Who commands",
+                      "COCFARM's own rules answer at once and need nothing else. Your Ollama: the model above, with "
+                      "Use your Ollama on; if it's slow or wrong, the attack goes on by the plan.",
+                      {"scorer": "COCFARM's rules", "ollama": "Your Ollama"}, width=130)
+        self.toggle_row(group, FIF.GAME, "Attacks it plans",
+                        "Farming attacks are only planned, one plan for several attacks.",
+                        {"ai.commander_war": "War", "ai.commander_ranked": "Ranked", "ai.commander_farming": "Farming"})
+        self.shown_when("ai.commander", "ai.commander_by", "ai.commander_war", "ai.commander_ranked",
+                        "ai.commander_farming", when=("suggest", "plan", "full"))
 
     def _ai_command_cards(self, group, page: Page) -> None:
         """Settings changed by a sentence (``farmbot/aicommand.py``): what
