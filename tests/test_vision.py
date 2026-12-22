@@ -48,7 +48,7 @@ def test_a_full_height_bright_edge_beside_the_number_does_not_hide_it(vision):
 
 
 def test_a_drift_nearly_the_rows_height_is_outvoted_by_the_digits(vision):
-    # Live on BOB, 13 Dec 2026: a snow drift 33 px tall in a 34 px loot row,
+    # Live, 13 Dec 2026: a snow drift 33 px tall in a 34 px loot row,
     # beside the elixir. Taken for the digits' height it hid them; the loot
     # reader's last try takes the height most pieces stand instead.
     from farmbot.text import SCENERY

@@ -18,6 +18,47 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.15.0": [
+        ("New", "Modes: pick how an account plays",
+         "Dashboard → Mode: Farm, War, Ranked, Donate only, Builder only or Both villages, each with its own army, "
+         "attack and search settings. Save your own, and copy one to another account. Wars & raids → Fight with: "
+         "the mode your war and ranked attacks are fought with."),
+        ("New", "Switch accounts every few attacks",
+         "Farms → Also switch every: each account plays that many attacks, then the next one's turn, round and "
+         "round (for the daily Star Bonus on every account)."),
+        ("New", "Playing on your phone",
+         "When to play → Opened on another device: when you open the account yourself, COCFARM takes it back, waits "
+         "a while first, or pauses until you press Resume."),
+        ("New", "An army for each Raid Weekend district",
+         "Wars & raids → Raid Weekend: before each attack it sets an army that suits the district, from the troops "
+         "and spells your clan has unlocked. Turn it off to keep the army you set in the game."),
+        ("New", "Totem Spells where you want them",
+         "Home village → Army → Spells: how far from the middle of the base they go, along the sides your troops "
+         "come from. Earthquakes can go on the same ring, for damage."),
+        ("New", "Craft Event orders",
+         "While the Crafting Station is in the village, free orders are crafted once a material is full. Never "
+         "Refresh, Trade or the Craft Pass, and never gems."),
+        ("New", "A way out when COCFARM can't start",
+         "The loading window offers a newer version, an older one, or your last working settings, so there's nothing "
+         "to download by hand. An update that can't start goes back to the version before it."),
+        ("New", "A profile by hand",
+         "Farms → New profile makes one yourself, and Tell accounts apart by name can be turned off to pick each "
+         "farm's profile."),
+        ("Improved", "Smaller updates",
+         "After this one, an update downloads only the parts that changed, and COCFARM itself is smaller."),
+        ("Improved", "Siege machines and named troops donated",
+         "A siege machine a clanmate's request names is given, and the troops it names go before the rest."),
+        ("Fixed", "Accounts with emoji in their names",
+         "They're told apart when switching accounts, each with its own profile."),
+        ("Fixed", "Every base skipped",
+         "A loot boost seen where there was none halved every base's loot, so all of them were skipped."),
+        ("Fixed", "The Daily Reward is claimed",
+         "It was closed instead, and came back each time the game loaded."),
+        ("Fixed", "Loot over snow",
+         "Loot numbers in front of snow and other bright scenery are read again."),
+        ("Fixed", "MuMu and LDPlayer with Emulator on Other",
+         "Their own adb is found when the PC has no other."),
+    ],
     "1.14.0": [
         ("New", "See your builders at work",
          "A Builders card on the Dashboard (and on the phone page) lists what each village's builders and "
