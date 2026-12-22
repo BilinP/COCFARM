@@ -345,6 +345,8 @@ class T:
     LURE_CARDS = "cards/lure"  # a cheap troop's card picture: one goes in first to pull out the Clan Castle
     AIR_DEFENSE = "buildings/air_defense"  # an enemy Air Defense, battle view zoomed out (a few turns per level)
     CLAN_CASTLE = "buildings/clan_castle"  # an enemy Clan Castle, battle view zoomed out (one per level)
+    DARK_DRILL = "buildings/dark_elixir_drill"  # enemy Dark Elixir Drills, battle view zoomed out (one per level)
+    DARK_STORAGE = "buildings/dark_elixir_storage"  # enemy Dark Elixir Storages (one per level)
     LOOT_BUILDINGS = "buildings/loot"  # enemy storages, collectors, drills (any): troops go toward the loot
     DONATE_ITEM_DIR = "donate"  # donate/<unit slug>.png: units in the donate window
     DONATE_WINDOW = "buttons/donate_window"  # the donate window's "Donation Resource" title

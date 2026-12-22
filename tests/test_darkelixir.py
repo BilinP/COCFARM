@@ -1,0 +1,96 @@
+"""Dark Elixir Drills and Storages, found on a base by their pictures."""
+
+import itertools
+
+import cv2
+import numpy as np
+import pytest
+
+from farmbot import darkelixir
+from farmbot.game import T
+from farmbot.vision import TemplateLibrary, Vision
+
+OUTLINE = [(590, 120), (990, 420), (590, 720), (190, 420)]  # a diamond round (590, 420)
+
+
+def noise(height: int, width: int, seed: int) -> np.ndarray:
+    return np.random.default_rng(seed).integers(0, 256, (height, width, 3), np.uint8)
+
+
+def building(seed: int) -> np.ndarray:
+    """A 40x40 picture of 4 px blocks (they survive the half-size first look)."""
+    return cv2.resize(noise(10, 10, seed), (40, 40), interpolation=cv2.INTER_NEAREST)
+
+
+DRILL_PICTURE, STORAGE_PICTURE = building(1), building(2)
+
+
+def screen_with(drill=None, storage=None) -> np.ndarray:
+    """A grey, grainy screen with the pictures pasted, centred where said."""
+    screen = 128 + np.random.default_rng(0).integers(-10, 11, (920, 1177, 1))
+    screen = np.repeat(screen, 3, axis=2).astype(np.uint8)
+    for picture, at in ((DRILL_PICTURE, drill), (STORAGE_PICTURE, storage)):
+        if at:
+            x, y = at
+            screen[y - 20:y + 20, x - 20:x + 20] = picture
+    return screen
+
+
+def save(root, folder: str, name: str, picture: np.ndarray) -> None:
+    (root / folder).mkdir(parents=True, exist_ok=True)
+    assert cv2.imwrite(str(root / folder / f"{name}.png"), picture)
+
+
+@pytest.fixture
+def vision(tmp_path):
+    save(tmp_path, T.DARK_DRILL, "1", DRILL_PICTURE)
+    save(tmp_path, T.DARK_STORAGE, "1", STORAGE_PICTURE)
+    return Vision(TemplateLibrary(tmp_path))
+
+
+def test_a_drill_and_the_storage_are_found_by_name(vision):
+    found = darkelixir.find(vision, screen_with(drill=(500, 400), storage=(650, 450)), OUTLINE)
+    assert {(f.kind, f.at) for f in found} == {("drill", (500, 400)), ("storage", (650, 450))}
+
+
+@pytest.mark.parametrize("off", [
+    (60, 60),    # outside the outline's box
+    (260, 180),  # in the box, outside the outline: a rock, a tree
+])
+def test_nothing_off_the_base_is_reported(vision, off):
+    assert darkelixir.find(vision, screen_with(drill=off), OUTLINE) == []
+
+
+def test_one_building_is_reported_once_as_the_likelier(vision, tmp_path):
+    worse = cv2.addWeighted(DRILL_PICTURE, 0.75, building(3), 0.25, 0)
+    save(tmp_path, T.DARK_STORAGE, "2", worse)
+    found = darkelixir.find(vision, screen_with(drill=(500, 400)), OUTLINE)
+    assert [(f.kind, f.at) for f in found] == [("drill", (500, 400))]
+
+
+def test_the_best_match_comes_first(vision):
+    screen = screen_with(drill=(500, 400), storage=(650, 450))
+    screen[380:400, 480:520] = 128  # half the drill is hidden
+    found = darkelixir.find(vision, screen, OUTLINE)
+    assert [f.kind for f in found] == ["storage", "drill"]
+    assert found[0].score > found[1].score
+
+
+def test_no_outline_or_no_pictures_finds_nothing(vision, tmp_path):
+    screen = screen_with(drill=(500, 400))
+    assert darkelixir.find(vision, screen, OUTLINE[:2]) == []
+    assert darkelixir.find(Vision(TemplateLibrary(tmp_path / "none")), screen, OUTLINE) == []
+    assert darkelixir.find(vision, None, OUTLINE) == []
+
+
+def test_it_stops_at_its_time_limit(vision):
+    ticks = itertools.count(0, 10)  # every look at the clock is 10 s on
+    screen = screen_with(drill=(500, 400))
+    assert darkelixir.find(vision, screen, OUTLINE, clock=lambda: next(ticks)) == []
+
+
+def test_what_was_found_before_the_time_limit_is_returned(vision):
+    ticks = iter([0, 1])  # in time for the first picture only
+    screen = screen_with(drill=(500, 400), storage=(650, 450))
+    found = darkelixir.find(vision, screen, OUTLINE, clock=lambda: next(ticks, 10))
+    assert [f.kind for f in found] == ["drill"]
