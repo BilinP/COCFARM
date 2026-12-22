@@ -1015,7 +1015,7 @@ class CastleArmies(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(8)
         levels = QWidget()
-        flow = FlowLayout(levels, needAni=False)
+        flow = Wrapping(levels)
         flow.setContentsMargins(0, 0, 0, 0)
         flow.setHorizontalSpacing(4)
         flow.setVerticalSpacing(4)
@@ -1826,6 +1826,24 @@ def _mirror_text_margins(box: LineEdit) -> None:
     if QApplication.isRightToLeft():
         margins = box.textMargins()
         box.setTextMargins(margins.right(), margins.top(), margins.left(), margins.bottom())
+
+
+class Wrapping(FlowLayout):
+    """Controls side by side, going on in the next row when they run out of
+    room; from the right in Arabic and Persian (the library's never does)."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent, needAni=False)
+
+    def _doLayout(self, rect: QRect, move: bool) -> int:  # noqa: N802 (the library's name)
+        height = super()._doLayout(rect, move)
+        if move and QApplication.isRightToLeft():
+            for n in range(self.count()):
+                item = self.itemAt(n)
+                at = item.geometry()
+                at.moveLeft(rect.left() + rect.right() - at.right())
+                item.setGeometry(at)
+        return height
 
 
 class FoldCard(ExpandSettingCard):
@@ -5108,7 +5126,7 @@ class FarmbotWindow(FluentWindow):
         slider.setRange(0, 100)
         slider.setFixedWidth(160)
         amount = StrongBodyLabel("")
-        amount.setFixedWidth(190)  # "70%  ·  14,700,000 elixir" (and French: "70 %  ·  taille encore inconnue")
+        amount.setFixedWidth(236)  # "70%  ·  14,700,000 elixir" (and Portuguese: "100%  ·  tamanho ainda desconhecido")
         _OffFader(slider, amount)  # greyed out while what it depends on is off
         self._bind(path, Binding(lambda: str(slider.value()), lambda v: slider.setValue(round(float(v))),
                                  slider.valueChanged.connect, [slider, amount]))
@@ -8420,10 +8438,10 @@ class FarmbotWindow(FluentWindow):
         columns.addLayout(left, 1)
         card.viewLayout.addLayout(columns)
         pages: dict[str, QWidget] = {}
-        flows: dict[str, FlowLayout] = {}
+        flows: dict[str, Wrapping] = {}
         for heading in groups:
             chips = QWidget()
-            flow = FlowLayout(chips, needAni=False)
+            flow = Wrapping(chips)
             flow.setContentsMargins(0, 0, 0, 0)
             flow.setHorizontalSpacing(6)
             flow.setVerticalSpacing(6)
@@ -9354,7 +9372,7 @@ class FarmbotWindow(FluentWindow):
         self.error_screen_status = CaptionLabel("")
         self.error_screen_status.setWordWrap(True)
         right.addWidget(self.error_screen_status)
-        buttons = FlowLayout(needAni=False)  # (a second row where a language's words are long)
+        buttons = Wrapping()  # (a second row where a language's words are long)
         buttons.setContentsMargins(0, 0, 0, 0)
         buttons.setHorizontalSpacing(6)
         buttons.setVerticalSpacing(6)

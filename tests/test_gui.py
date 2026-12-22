@@ -4086,6 +4086,35 @@ def test_the_search_icon_keeps_its_room_in_a_mirrored_window(app, tmp_path):
         app.setLayoutDirection(Qt.LeftToRight)
 
 
+def test_wrapped_buttons_start_from_the_right_in_a_mirrored_window(app):
+    from farmbot.gui import Wrapping
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QPushButton, QWidget
+
+    def placed(direction) -> list[tuple[int, int, int]]:
+        app.setLayoutDirection(direction)
+        box = QWidget()
+        flow = Wrapping(box)
+        flow.setContentsMargins(0, 0, 0, 0)
+        buttons = [QPushButton(str(n)) for n in range(3)]
+        for b in buttons:
+            b.setFixedSize(100, 30)
+            flow.addWidget(b)
+        box.resize(250, 80)
+        box.show()
+        _pump(app)
+        at = [(b.x(), b.geometry().right(), b.y()) for b in buttons]
+        box.close()
+        return at
+
+    try:
+        left, right = placed(Qt.LeftToRight), placed(Qt.RightToLeft)
+    finally:
+        app.setLayoutDirection(Qt.LeftToRight)
+    assert left[0][0] == 0 and left[2][2] > left[0][2]  # (the third goes on in a second row)
+    assert [(249 - end, 249 - start, y) for start, end, y in right] == left
+
+
 def test_history_says_when_theres_nothing_yet(app, tmp_path):
     from farmbot.gui import FarmbotWindow
 
