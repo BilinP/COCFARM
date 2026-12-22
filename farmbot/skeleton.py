@@ -171,13 +171,16 @@ class Skeleton(QWidget):
         if self.message is not None or not (self.leaving or self.showing):
             return
         painter = QPainter(self)
+        if self.isRightToLeft():  # (Arabic, Persian: the page starts on the right)
+            painter.translate(self.width(), 0)
+            painter.scale(-1, 1)
         if not self.leaving:  # (leaving, the page's own panels are there under it)
             for box, _title, heights in self.panels():
                 look.panel(painter, box, self.dark)
                 y = box.y()
                 for h in heights[:-1]:
                     y += h
-                    look.divider(painter, box.x() + look.AFTER_ICON, box.right() - look.DIVIDER_END, y - 1, self.dark)
+                    look.divider(painter, box.x(), box.right(), y - 1, self.dark)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
         breath = 1.0

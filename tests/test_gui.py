@@ -4055,6 +4055,23 @@ def test_a_tabs_mistake_badge_is_whole(app, tmp_path):
         window.close()
 
 
+def test_a_settings_icon_keeps_its_room_in_a_mirrored_window(app):
+    from farmbot.gui import Card
+    from PySide6.QtCore import Qt
+    from qfluentwidgets import FluentIcon, PushButton
+
+    app.setLayoutDirection(Qt.RightToLeft)
+    try:
+        card = Card(FluentIcon.SAVE, "Saved attacks", "What it does.", PushButton("Load"))
+        card.resize(600, 70)
+        card.show()
+        _pump(app)
+        assert card.width() - card.iconLabel.geometry().right() - 1 == 16  # as on the left, unmirrored
+        card.close()
+    finally:
+        app.setLayoutDirection(Qt.LeftToRight)
+
+
 def test_history_says_when_theres_nothing_yet(app, tmp_path):
     from farmbot.gui import FarmbotWindow
 

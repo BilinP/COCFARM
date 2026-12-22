@@ -70,17 +70,19 @@ def panel(painter: QPainter, rect: QRect | QRectF, dark: bool, radius: float = R
     painter.drawRoundedRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
 
 
-def divider(painter: QPainter, left: float, right: float, y: float, dark: bool) -> None:
-    """A line across, ``y`` its top."""
+def divider(painter: QPainter, left: float, right: float, y: float, dark: bool, mirrored: bool = False) -> None:
+    """A line across a panel from ``left`` to ``right``, ``y`` its top: from
+    where the settings' text starts (``mirrored``: on the right, as in Arabic)."""
+    start, end = (DIVIDER_END, AFTER_ICON) if mirrored else (AFTER_ICON, DIVIDER_END)
     painter.setPen(DIVIDER.of(dark))
-    painter.drawLine(QPointF(left, y + 0.5), QPointF(right, y + 0.5))
+    painter.drawLine(QPointF(left + start, y + 0.5), QPointF(right - end, y + 0.5))
 
 
 def rows(painter: QPainter, cards: list, dark: bool) -> None:
     """The lines between ``cards`` (widgets, in any order), each under the one above it."""
     shown = sorted((c.geometry() for c in cards), key=QRect.top)
     for above in shown[:-1]:
-        divider(painter, above.left() + AFTER_ICON, above.right() - DIVIDER_END, above.bottom(), dark)
+        divider(painter, above.left(), above.right(), above.bottom(), dark, cards[0].isRightToLeft())
 
 
 def settings_in(holder) -> list:

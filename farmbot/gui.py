@@ -1813,6 +1813,13 @@ def _add_expanding(group: "SettingCardGroup | MoreCard", card: ExpandSettingCard
     card.expandAni.finished.connect(lambda: _refit(card))
 
 
+def _mirror_margins(line: QHBoxLayout | QVBoxLayout) -> None:
+    """The library's room before a setting's icon, on the right in Arabic and Persian: Qt mirrors all but margins."""
+    if QApplication.isRightToLeft():
+        margins = line.contentsMargins()
+        line.setContentsMargins(margins.right(), margins.top(), margins.left(), margins.bottom())
+
+
 class FoldCard(ExpandSettingCard):
     """An :class:`ExpandSettingCard` that measures what's inside at its real
     width. The stock card asks for the inside's preferred height, which is
@@ -1825,6 +1832,7 @@ class FoldCard(ExpandSettingCard):
         # Without the library's style sheet, which only coloured the inside's background (drawn
         # below), but had every widget inside gone through for it.
         fluent.without_sheet(self)
+        _mirror_margins(self.card.hBoxLayout)
         self.view.is_panel = True  # (drawn below, or by the group it's in)
         self.setFrameShape(QFrame.NoFrame)
         self.viewport().setAutoFillBackground(False)
@@ -1841,7 +1849,7 @@ class FoldCard(ExpandSettingCard):
         width = self.viewport().width()
         if not getattr(self.parentWidget(), "is_panel", False):
             look.panel(painter, QRect(0, -20, width, self.viewport().height() + 20), dark)
-        look.divider(painter, look.AFTER_ICON, width - look.DIVIDER_END, 0, dark)
+        look.divider(painter, 0, width, 0, dark, self.isRightToLeft())
         self._paint_rows(painter, dark)
 
     def _paint_rows(self, painter: QPainter, dark: bool) -> None:
@@ -1955,6 +1963,7 @@ class MoreCard(FoldCard):
         super().__init__(icon, title, content)
         self.help_text = content
         self.viewLayout.setContentsMargins(24, 1, 0, 6)
+        _mirror_margins(self.viewLayout)
         self.viewLayout.setSpacing(0)
         # A card inside may grow taller once it has the open view's width.
         self.expandAni.finished.connect(self._adjustViewSize)
@@ -2009,6 +2018,7 @@ class Card(SettingCard):
         self.contentLabel.setMaximumWidth(HELP_WIDTH)
         self.controls = ([control] if control else []) + list(extra)
         self._under: QHBoxLayout | None = None  # the row under the text its controls are in, when there's no room beside
+        _mirror_margins(self.hBoxLayout)
         self._beside = self.hBoxLayout.count()  # where the controls start
         for w in self.controls:
             self.hBoxLayout.addWidget(w, 0, Qt.AlignRight | Qt.AlignVCenter)
@@ -6754,7 +6764,6 @@ class FarmbotWindow(FluentWindow):
             self.history_value[key], self.history_note[key] = value, note
             grid.addWidget(card, 1, col)
         page.layout_.addLayout(grid)
-        page.layout_.setAlignment(grid, Qt.AlignTop)  # (as tall as its text, however much room is left)
 
         from qfluentwidgets import TableWidget
 
@@ -6786,7 +6795,7 @@ class FarmbotWindow(FluentWindow):
         view.setStyleSheet("background: transparent;")
         self.history_none = _muted(_wrapping(BodyLabel("No attacks yet. Once COCFARM has made some, the loot of each "
                                                        "day and every attack show here.")))
-        page.add(self.history_none)
+        page.layout_.addWidget(self.history_none, 1, Qt.AlignTop)  # (it or the chart takes the room left, not the tiles)
         self.history_some = QWidget()  # (the chart and the table: once there's an attack to show)
         some = QVBoxLayout(self.history_some)
         some.setContentsMargins(0, 0, 0, 0)
@@ -6814,7 +6823,7 @@ class FarmbotWindow(FluentWindow):
         self.history_table.setMinimumHeight(360)
         # The columns share the page's width: it all fits at the window's smallest (no sideways scrolling).
         header = self.history_table.horizontalHeader()
-        header.setMinimumSectionSize(64)  # (its own measure cut "Gained" off)
+        header.setMinimumSectionSize(50)
         header.setSectionResizeMode(QHeaderView.Stretch)  # even columns, filling the page's width
         # ...but the time, the gains (their "+" makes them the widest) and the stars as wide as they are:
         # nothing is cut short, the offered amounts taking what's left.
@@ -6823,7 +6832,7 @@ class FarmbotWindow(FluentWindow):
         self.history_table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.history_table.setWordWrap(False)
         some.addWidget(self.history_table)
-        page.add(self.history_some)
+        page.layout_.addWidget(self.history_some, 1)
         self._show_history()
         return page
 
