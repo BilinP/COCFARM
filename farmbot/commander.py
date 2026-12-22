@@ -165,8 +165,8 @@ def _troop_pictures(library) -> dict[str, list]:
 def read_army(game: Game, screen, cards: list[Card], counts: dict[Card, int | None], cfg: Config,
               kind: str | None = None) -> Army:
     """The army on ``screen``, by its cards' pictures (nothing is tapped)."""
-    from farmbot import army as army_settings, units
-    from farmbot.tasks import attack
+    from farmbot import army as army_settings, armybar, units
+    from farmbot.tasks import attack, walk
 
     library = game.vision.library
     known = _troop_pictures(library)
@@ -189,8 +189,13 @@ def read_army(game: Game, screen, cards: list[Card], counts: dict[Card, int | No
             if army_settings.kind_of(entry["id"]) == "troop":
                 army.units.setdefault(units.slug(army_settings.name_of(entry["id"])), entry["count"])
         army.unknown = max(0, len(troops) - len(army.units))
-    heroes = attack.name_heroes(screen, [c for c in cards if c.kind == "single"], attack.hero_pictures(game))
-    army.heroes = [HERO_SLUGS[h] for h in heroes]
+    singles = [c for c in cards if c.kind == "single"]
+    heroes = set(attack.name_heroes(screen, singles, attack.hero_pictures(game)))
+    for hero, picture in walk.PICTURES.items():  # (another look of the two who can walk)
+        if library.has(picture) and any(armybar.card_is(screen, c, p) for _, p in library.get(picture)
+                                        for c in singles):
+            heroes.add(hero)
+    army.heroes = [slug for hero, slug in HERO_SLUGS.items() if hero in heroes]
     return army
 
 
@@ -591,7 +596,6 @@ class Field:
     air_defense: Point | None = None
     first: Callable[[], None] = lambda: None  # straight after the first wave (Totems, Earthquakes)
     rescue: Callable | None = None
-    names: dict[Card, str] = field(default_factory=dict)  # heroes, by card
 
 
 @dataclass
@@ -674,8 +678,11 @@ class Commander:
         the plan's schedule or by orders, until nothing is left to order.
         Whatever is left (given up, or out of time) goes back to the normal
         battle code, which deploys it all at once."""
+        from farmbot.game import Stopped
+
         self.f = field_
-        self.waves = split_waves(self.plan.waves, field_.troops, field_.counts, field_.found)
+        self.waves = [[(c, 0) for c in field_.troops]]
+        self.names: dict[Card, str] = {}
         self.sent = 0
         self.tries = 0
         self.troops_at: float | None = None
@@ -692,6 +699,8 @@ class Commander:
             self.placed_at[card] = now
         ended = False
         try:
+            self.names = self._hero_names()
+            self.waves = split_waves(self.plan.waves, field_.troops, field_.counts, field_.found)
             while not self.given_up():
                 if self._over():
                     ended = True
@@ -699,21 +708,31 @@ class Commander:
                 state, options = self._look()
                 if len(options) < 2:  # (only "wait": nothing left to order)
                     break
+                if (self.sent < len(self.waves) or self.heroes_left) and not self._sides():
+                    log.info("Commander: no side is left to send troops from; the normal battle code goes on")
+                    break
                 if self.elapsed() >= COMMAND_END:
                     log.info("Commander: time is running short; the rest goes now")
                     break
-                must = self._must(state, options)
-                order = must if must is not None else self._choose(state, options)
+                order = self._must(state, options)
+                if order is not None:
+                    self._note(state, options, order, "forced")
+                else:
+                    order = self._choose(state, options)
                 if order is not None and order["kind"] != "wait":
                     if not self._carry_out(order):
                         break
                 else:
                     self.game.wait(CHECK, exact=True)
-        finally:
-            f = self.f
-            left = Left([c for c in f.troops if self._holds(c)], list(self.heroes_left),
-                        [c for c in f.spells if f.counts.get(c) != 0], list(f.out), self.placed,
-                        self.troops_at is not None or bool(self.placed), ended, self.heroes_at)
+        except Stopped:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a fault here never leaves troops on the bar
+            log.warning("Commander: %s; the normal battle code finishes this one", exc, exc_info=True)
+            self.failures = max(self.failures, MOST_FAILURES)
+        f = self.f
+        left = Left([c for c in f.troops if self._holds(c)], list(self.heroes_left),
+                    [c for c in f.spells if f.counts.get(c) != 0], list(f.out), self.placed,
+                    self.troops_at is not None or bool(self.placed), ended, self.heroes_at)
         if ended:
             left.troops, left.singles, left.spells, left.out = [], [], [], []
         elif self.given_up():
@@ -837,7 +856,14 @@ class Commander:
         return out
 
     def _hero(self, card: Card) -> str:
-        return self.f.names.get(card, "hero")
+        return self.names.get(card, "hero")
+
+    def _hero_names(self) -> dict[Card, str]:
+        from farmbot.tasks import attack
+
+        cards = [c for c in [*self.f.singles, *self.f.out] if c.kind == "single"]
+        named = attack.name_heroes(self.game.screen, cards, attack.hero_pictures(self.game))
+        return {c: attack.HERO_TITLES.get(h, h) for h, c in named.items()}
 
     def _abilities(self) -> list[tuple[Card, float | None]]:
         from farmbot import armybar
@@ -918,6 +944,8 @@ class Commander:
         due = state["next"]
         own = next((o for o in options if due and due["due_in"] <= 0 and o["key"] == due["key"]), None)
         if not self.live:
+            if own is not None:
+                self._note(state, options, own, "schedule")
             return own
         plain = [{k: v for k, v in o.items() if k != "card"} for o in options]
         if self.by.instant:
@@ -937,11 +965,16 @@ class Commander:
         if wrong:
             self.failed(f"no order from the model ({wrong})")
             order = own
-        write(self.cfg, {"what": "order", "battle": self.battle, "by": self.by.name, "state": state,
-                         "options": [o["key"] for o in options], "texts": [o["text"] for o in options],
-                         "answer": data, "wrong": wrong, "seconds": round(took, 2),
-                         "used": order["key"] if order else "wait"})
+        self._note(state, options, order, self.by.name, data, wrong, took)
         return order
+
+    def _note(self, state: dict, options: list[dict], order: dict | None, by: str, answer: Any = None,
+              wrong: str = "", took: float = 0.0) -> None:
+        """An order in the log: ``by`` a picker, the plan's "schedule", or "forced" (what goes without asking)."""
+        write(self.cfg, {"what": "order", "battle": self.battle, "by": by, "state": state,
+                         "options": [o["key"] for o in options], "texts": [o["text"] for o in options],
+                         "answer": answer, "wrong": wrong, "seconds": round(took, 2),
+                         "used": order["key"] if order else "wait"})
 
     # .. doing ..
     def _points(self, side: str):

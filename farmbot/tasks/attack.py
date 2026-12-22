@@ -2798,7 +2798,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         if page == 0:
             commander.note_bar(game, cards, counts)
         # The commander holds troops back in waves only with the whole bar on show, from one side.
-        commanding = head is not None and bool(focus) and mode != commander.FARMING and page == 0 and not scrolls
+        commanding = (head is not None and focus == [head.plan.side] and mode != commander.FARMING and page == 0
+                      and not scrolls)
         troops = [c for c in cards if c.kind == "troop"]
         if found and by_role:
             troops = roles.troop_order(troops, found)  # tanks, up close, Wall Breakers, ranged
@@ -2975,9 +2976,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             left = head.command(commander.Field(
                 troops, singles, list(spells), counts, found, first=after_first_wave, rescue=rescue,
                 view=lambda: (edges, troop_edges, center, edge_points, fixed_points), out=list(out),
-                castle=read.castle, air_defense=nearest_air_defense(read, troop_edges, sides),
-                names={c: HERO_TITLES[h] for h, c in name_heroes(game.screen, singles + out,
-                                                                 hero_pictures(game)).items()}))
+                castle=read.castle, air_defense=nearest_air_defense(read, troop_edges, sides)))
             # What it left (all of it, had it given up at once) goes in the usual way, from here on.
             troops, singles, here, walked = left.troops, left.singles, left.out, []
             spells = [] if left.ended else early + left.spells

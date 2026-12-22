@@ -11,13 +11,14 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import numpy as np
 import pytest
 
-from farmbot import ai, commander, redline, roles, starlog, strategies
+from farmbot import ai, armybar, commander, redline, roles, starlog, strategies
 from farmbot.config import Config
+from farmbot.game import T
 from farmbot.result import Result
 from farmbot.tasks import attack
 
-from conftest import draw_button
-from test_plan import CountingBattle, one_side
+from conftest import draw_button, fixture
+from test_plan import GROUND_TROOPS, AIR_TROOPS, CountingBattle, _bar_860, one_side
 from test_roles import screen_with
 
 BAR = [("troop", 8), ("troop", 6), ("troop", 10), ("single", 1), ("single", 1), ("spell", 2), ("spell", 1)]
@@ -78,6 +79,7 @@ class Fought:
 
     def __init__(self, make_game, monkeypatch, cfg, bar=BAR, names=NAMES, for_stars=True, start=None, ends_at=None,
                  unread=(), push=True):
+        self.bar = bar
         self.sim = sim = CountingBattle(bar)
         self.line = redline.detect(screen_with(CountingBattle(bar)), Config().redline)
         self.drops = []  # (card, point, time)
@@ -124,6 +126,10 @@ class Fought:
     def all_out(self):
         return all(c["count"] == 0 for c in self.sim.cards)
 
+    def once(self):
+        """Every unit went down, and none was tapped for twice."""
+        return [len(self.times(i)) for i in range(len(self.bar))] == [n for _, n in self.bar]
+
     def times(self, card):
         return [t for c, _, t in self.drops if c == card]
 
@@ -159,8 +165,9 @@ def test_good_answers_plan_and_direct_the_battle(make_game, monkeypatch, ollama,
     side = one_side([p for c, p, _ in b.drops if c in (0, 1, 2)], b.line)
     assert side == plan["used"]["side"]
     orders = log_lines(tmp_path, "order")
-    assert orders and all(o["by"] == "ollama" and not o["wrong"] for o in orders)
+    assert {o["by"] for o in orders} <= {"ollama", "forced"} and not any(o["wrong"] for o in orders)
     assert {o["used"].split()[0] for o in orders} >= {"wave", "heroes", "spell", "wait"}
+    assert b.once()
     [result] = log_lines(tmp_path, "result")
     assert result["failures"] == 0 and result["mode"] == "war" and result["army"]["units"]["giant"] == 8
 
@@ -246,7 +253,8 @@ def test_the_scorer_needs_no_ollama(make_game, monkeypatch, tmp_path, how, unrea
     cfg.ai.enabled = False
     b = Fought(make_game, monkeypatch, cfg, unread=unread)
     assert b.all_out() and log_lines(tmp_path, "result")[0]["failures"] == 0
-    assert bool(log_lines(tmp_path, "order")) is (how == "full")
+    assert {o["by"] for o in log_lines(tmp_path, "order")} <= {"schedule" if how == "plan" else "scorer", "forced"}
+    assert log_lines(tmp_path, "order") and b.once()
     rages = b.times(5)
     assert min(rages) > max(b.times(0))
     if not unread:
@@ -266,6 +274,90 @@ def test_4x_waits_until_nothing_is_left_to_order(make_game, monkeypatch):
     monkeypatch.setattr(attack, "speed_up", lambda game, cfg: sped.append(game.clock()) or False)
     b = Fought(make_game, monkeypatch, settings(by="scorer"))
     assert sped and min(sped) >= max(t for _, _, t in b.drops)
+
+
+@pytest.mark.parametrize("broken", ["_look", "_send", "_spell", "_hero_names", "_sides", "steps"])
+@pytest.mark.parametrize("after", [0, 2])
+def test_a_fault_in_the_commander_never_leaves_troops_on_the_bar(make_game, monkeypatch, tmp_path, broken, after):
+    real, calls = getattr(commander.Commander, broken), []
+
+    def fails(self, *a):
+        calls.append(1)
+        if len(calls) > after:
+            raise KeyError("a fault")
+        return real(self, *a)
+
+    monkeypatch.setattr(commander.Commander, broken, fails)
+    b = Fought(make_game, monkeypatch, settings(by="scorer"))
+    assert calls and b.all_out() and log_lines(tmp_path, "result")
+
+
+def test_with_no_side_left_the_normal_code_goes_on_at_once(make_game, monkeypatch):
+    monkeypatch.setattr(commander.Commander, "_sides", lambda self: [])
+    b = Fought(make_game, monkeypatch, settings(by="scorer"))
+    assert b.all_out() and b.once() and max(b.times(0) + b.times(1) + b.times(2)) - b.drops[0][2] < 30
+
+
+QUAKE_BAR = [("troop", 16), ("troop", 10), ("single", 1), ("single", 1), ("spell", 8), ("spell", 2)]
+QUAKE_NAMES = ["giant", "archer", None, None, "earthquake_spell", "rage_spell"]
+
+
+@pytest.mark.parametrize("funnel", ["off", "troops", "heroes"])
+def test_earthquakes_and_a_funnel_still_go_first(make_game, monkeypatch, tmp_path, funnel):
+    monkeypatch.setattr(attack, "quake_cards", lambda game, spells: [c for c in spells if c.left > 700 and c.left < 830])
+    monkeypatch.setattr(attack, "_cards_like", lambda game, spells, name: [])
+    planned = commander.planned
+
+    def with_funnel(cfg, plan, mode):
+        out = planned(cfg, plan, mode)
+        out.attack.funnel, out.attack.quake_aim = funnel, "path"
+        return out
+
+    monkeypatch.setattr(commander, "planned", with_funnel)
+    b = Fought(make_game, monkeypatch, settings(by="scorer"), bar=QUAKE_BAR, names=QUAKE_NAMES)
+    assert b.all_out() and b.once()
+    assert max(b.times(4)) < min(b.times(0) + b.times(1))  # the Earthquakes, then the army
+    assert min(b.times(5)) > min(b.times(0))
+    if funnel == "heroes":
+        assert max(b.times(2) + b.times(3)) < min(b.times(0))
+    assert log_lines(tmp_path, "order") and log_lines(tmp_path, "result")[0]["failures"] == 0
+
+
+def test_a_hero_walk_goes_first_and_the_army_follows(make_game, monkeypatch, tmp_path):
+    from test_walk import _champion_walk
+
+    _champion_walk(monkeypatch, lambda t: 1.0 if t < 4 else 0.5)
+    cfg = settings(by="scorer")
+    planned = commander.planned
+
+    def walking(cfg, plan, mode):
+        out = planned(cfg, plan, mode)
+        out.attack.hero_walk, out.attack.walk_time, out.attack.hero_abilities = "champion", 12.0, False
+        return out
+
+    monkeypatch.setattr(commander, "planned", walking)
+    b = Fought(make_game, monkeypatch, cfg, bar=[("troop", 8), ("troop", 12), ("single", 1), ("spell", 2)],
+               names=["giant", "archer", None, "invisibility_spell"])
+    assert b.all_out() and b.once()
+    assert min(b.times(0)) - b.times(2)[0] >= 11 and log_lines(tmp_path, "result")[0]["failures"] == 0
+
+
+@pytest.mark.parametrize("shown, green, tapped", [("4x", True, True), ("4x", False, False), ("1x", True, False)])
+def test_4x_is_turned_back_only_when_it_shows(make_game, shown, green, tapped):
+    from types import SimpleNamespace
+
+    taps = []
+    screen = np.zeros((920, 2000, 3), np.uint8)
+    screen[380:420, 1860:1940] = (60, 200, 90) if green else (120, 120, 120)
+    game, _ = make_game(lambda d: screen, on_tap=lambda x, y: taps.append((x, y)))
+    game.refresh()
+    game.has = lambda name: name in (T.SPEED, T.SPEED_ON)
+    score = {T.SPEED: 0.95 if shown == "1x" else 0.5, T.SPEED_ON: 0.95 if shown == "4x" else 0.5}
+    game.find = lambda name, threshold=0.85, region=None: SimpleNamespace(
+        x=1900, y=400, w=80, h=40, score=score[name], center=(1900, 400)) if score[name] >= threshold else None
+    game.tap_match = lambda m: taps.append((m.x, m.y))
+    assert attack.slow_down(game, Config()) is tapped and bool(taps) is tapped
+    assert attack.slow_down(game, Config()) is False  # (just tapped: it changes a moment later)
 
 
 # -- the settings --------------------------------------------------------------
@@ -328,6 +420,21 @@ def test_the_settings_are_never_changed(make_game, monkeypatch):
     before = json.dumps(asdict(cfg), default=str)
     Fought(make_game, monkeypatch, cfg)
     assert json.dumps(asdict(cfg), default=str) == before
+
+
+# -- real screenshots ---
+@pytest.mark.parametrize("name, units", [("air_army_bar.png", AIR_TROOPS), *GROUND_TROOPS.items()])
+def test_the_troops_on_a_real_bar_are_named(name, units):
+    from types import SimpleNamespace
+
+    from farmbot.vision import TemplateLibrary
+
+    screen, library = fixture(name), TemplateLibrary("templates")
+    game = SimpleNamespace(vision=SimpleNamespace(library=library))
+    army = commander.read_army(game, screen, armybar.find_cards(screen, _bar_860()), {}, Config())
+    assert list(army.units) == units and army.unknown == 0
+    if name != "ground_army_bar_1.png":
+        assert "archer_queen" in army.heroes
 
 
 # -- what is offered -----------------------------------------------------------
