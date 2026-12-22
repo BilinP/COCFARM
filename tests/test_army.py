@@ -66,7 +66,7 @@ def test_a_unit_the_bot_has_no_picture_for_is_dropped_and_named():
     army = [{"id": 4000008, "count": 10}, {"id": ICE_WIZARD, "count": 2}]
     kept, problems = fit(army, Have(units={4000008, ICE_WIZARD}, space=None), has_picture)
     assert kept == [{"id": 4000008, "count": 10}]
-    assert "Ice Wizard: the bot can't pick it yet (add its picture under Advanced → Pictures)" in problems
+    assert "Ice Wizard: the bot can't pick it yet (add its picture under Settings → Pictures)" in problems
     kept, problems = fit(army, Have(units={4000008}, space=None), has_picture)
     assert "No Ice Wizard (troop)" in problems and not any("can't pick" in p for p in problems)  # (said once)
 

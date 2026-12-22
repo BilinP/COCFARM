@@ -34,24 +34,25 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 import numpy as np
-from PySide6.QtCore import (QStringListModel, QAbstractAnimation, QEasingCurve, QEvent, QFileInfo, QObject, QPoint, QPropertyAnimation, QRect,
-                            QSize, Qt, QTimer, QVariantAnimation)
+from PySide6.QtCore import (QAbstractAnimation, QEasingCurve, QEvent, QFileInfo, QObject, QPoint, QPropertyAnimation, QRect,
+                            QSize, QStringListModel, Qt, QTimer, QVariantAnimation)
 from PySide6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap, QShortcut
-from PySide6.QtWidgets import (QCompleter, QAbstractButton, QApplication, QFileDialog, QFileIconProvider, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QCompleter, QFileDialog, QFileIconProvider, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QFrame, QListWidgetItem, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 # Loading QFluentWidgets prints an ad for its Pro version, which the windowed
 # exe would write to farmbot.log: load it with printing switched off.
 with contextlib.redirect_stdout(io.StringIO()):
     import qfluentwidgets  # noqa: F401
-from qfluentwidgets import (NavigationWidget, BodyLabel, CaptionLabel, CheckBox, ComboBox, EditableComboBox, ElevatedCardWidget, ExpandSettingCard,
+from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, EditableComboBox, ElevatedCardWidget, ExpandSettingCard,
                             Action, FluentIcon as FIF, FluentWindow, InfoBadge, InfoBadgePosition, InfoBar, InfoBarIcon, InfoBarPosition, LineEdit, ListWidget, MessageBox, MessageBoxBase,
-                            NavigationAvatarWidget, NavigationDisplayMode, NavigationItemPosition, PlainTextEdit, PrimaryDropDownPushButton, PrimaryPushButton, ProgressBar, PushButton,
+                            NavigationAvatarWidget, NavigationDisplayMode, NavigationItemPosition, NavigationWidget, PlainTextEdit, PrimaryDropDownPushButton, PrimaryPushButton, ProgressBar, PushButton,
                             FlowLayout, IconWidget, MenuAnimationType, RoundMenu, SegmentedWidget,
                             SettingCard, SettingCardGroup, SimpleCardWidget, Slider, SmoothScrollArea,
                             StrongBodyLabel, SubtitleLabel, SwitchButton, Theme, TitleLabel, TogglePushButton,
                             TransparentPushButton, TransparentToolButton,
                             isDarkTheme, qconfig, setCustomStyleSheet, setTheme, setThemeColor)
+from qfluentwidgets.components.widgets.line_edit import CompleterMenu
 
 from farmbot import (__version__, accounts, catalog, diag, gamedata, icons, instances, onboarding, open_now, snapshots, splash, standard, townhall,
                      upgradable, wakeup)
@@ -1142,6 +1143,24 @@ def bind_toggles(buttons: dict[Any, TogglePushButton]) -> Binding:
 
 
 # ====================================================================== pages
+class FoundMenu(CompleterMenu):
+    """The search box's results: as wide as the longest (the box is narrower
+    than a setting's name and place), lined up with the box."""
+
+    def popup(self) -> None:
+        words = QFontMetrics(self.view.font())
+        self.view.setMinimumWidth(max([self.lineEdit.width(), *(words.horizontalAdvance(i) + 60 for i in self.items)]))
+        self.adjustSize()
+        super().popup()
+
+    def exec(self, pos, ani=True, aniType=MenuAnimationType.DROP_DOWN):  # noqa: N803 (the library's names)
+        box, edge = self.lineEdit, self.layout().contentsMargins()
+        left = box.mapToGlobal(QPoint(0, 0)).x() - edge.left()
+        if box.isRightToLeft():  # (the side bar is on the right)
+            left = box.mapToGlobal(QPoint(box.width(), 0)).x() + edge.right() - self.width()
+        return super().exec(QPoint(left, pos.y()), ani, aniType)
+
+
 class FindSetting(NavigationWidget):
     """The side bar's search box: type a word or two of any setting, pick it,
     and the window goes to it. With the side bar collapsed: a button that opens it."""
@@ -1163,6 +1182,7 @@ class FindSetting(NavigationWidget):
         completer.setMaxVisibleItems(self.MOST)
         completer.activated[str].connect(self._picked)
         self.box.setCompleter(completer)
+        self.box.setCompleterMenu(FoundMenu(self.box))
         self.box.textEdited.connect(self.search)
         self.box.returnPressed.connect(self._first)
         self.button = TransparentToolButton(FIF.SEARCH, self)
@@ -9532,7 +9552,7 @@ class FarmbotWindow(FluentWindow):
     def _show_telegram_chat(self, chat: str | None, error: str) -> None:
         if chat:
             self.telegram_chat.setText(chat)  # (saved like a typed one)
-            self.notify_result.setText("✓ Found your chat: press Send a test")
+            self.notify_result.setText("✓ Found your chat: press Send on Send a test message")
             tint(self.notify_result, GOOD)
         else:
             self.notify_result.setText(f"✗ {error}: check the token" if error else

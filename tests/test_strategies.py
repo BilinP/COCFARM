@@ -216,7 +216,7 @@ def test_the_dashboard_picks_the_mode_and_wars_and_raids_what_its_battles_are_fo
         assert "war.strategy" not in window.mirrors and "ranked.strategy" not in window.mirrors  # (not on the Dashboard)
         for path in ("war.strategy", "ranked.strategy"):  # another mode can be picked with those attacks off
             assert window._value(path) == "off" and window.bindings[path].widgets[0].isEnabled()
-        assert not window.config.war.enabled and not window.bindings["war.target"].widgets[0].isEnabled()
+        assert not window.config.war.enabled and window.cards["war.target"].isHidden()
         war_box = window.bindings["war.strategy"].widgets[0]
         listed = [war_box.itemText(i) for i in range(war_box.count())]
         assert "War" in listed  # (the account's modes)

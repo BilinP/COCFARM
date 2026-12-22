@@ -773,7 +773,7 @@ OTHER_DEVICE = ("reload", "wait", "pause")  # bot.other_device: what to do when 
 
 @dataclass
 class BotConfig:
-    # What to farm: "home" (the home village), "builder" (the builder base) or
+    # The village: "home" (the home village), "builder" (the builder base) or
     # "auto" (start in auto_first; once that village's stop_when_full storages
     # are full, farm the other one; stop when both are full).
     mode: str = "home"

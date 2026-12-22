@@ -752,6 +752,12 @@ def test_the_search_box_finds_settings_on_pages_not_opened_yet(app, tmp_path, mo
         _pump(app, 0.3)
         assert window.pages["Home village"].tabs.currentRouteKey() == "upgrades"
         assert window.cards["walls.enabled"].isVisible()
+        find.box.setText("wall")  # the list is wide enough for each setting and its place
+        find.search("wall")
+        find.box._showCompleterMenu()
+        view = find.box._completerMenu.view
+        assert view.width() >= max(view.fontMetrics().horizontalAdvance(label) for label in find.found) + 20
+        find.box._completerMenu.close()
         find.search("zzzz")
         assert not find.found
     finally:
@@ -977,7 +983,7 @@ def test_update_card_follows_the_update(app, tmp_path, monkeypatch):
 
 
 def test_update_now_scrolls_down_to_the_update(app, tmp_path, monkeypatch):
-    """The update's progress is at the bottom of Advanced → Settings: pressing
+    """The update's progress is at the bottom of Settings → App: pressing
     Update now in the corner bar shows it, not the top of that tab."""
     import time
 
@@ -1351,7 +1357,7 @@ def test_whats_new_shows_once_after_an_update_and_never_to_a_new_player(app, tmp
         assert len(shown) == 1
         window._whats_new()  # once only
         assert len(shown) == 1
-        window._whats_new(force=True)  # Advanced → Updates → What's new
+        window._whats_new(force=True)  # Settings → App → Updates → What's new
         assert len(shown) == 2
     finally:
         window.close()
@@ -2268,7 +2274,7 @@ def test_the_log_is_copied_for_github_without_personal_details(app, tmp_path, mo
         window._append_log(logging.ERROR, "10:00:01  Couldn't save")
         window._append_log(logging.INFO, "10:00:02  Searching")
         assert window.error_ticker.text() == "1 error" and window.report_errors.text() == "1 error"
-        assert window.copy_logs_button.window() is window  # (in Advanced → Bug report)
+        assert window.copy_logs_button.window() is window  # (in Settings → Help)
         window.copy_logs_button.click()
         copied = app.clipboard().text()
         assert "profile <player>" in copied and "C:\\Users\\<user>\\cocfarm" in copied
@@ -2444,7 +2450,7 @@ def test_the_bug_report_tab_and_its_check_fit_the_smallest_window(app, tmp_path)
 
 
 def test_closing_between_upgrades_opens_the_emulator_itself_too(app, tmp_path, monkeypatch):
-    """Turned on with Advanced not built yet: Open the emulator automatically goes on (kept for its page)."""
+    """Turned on with Settings not built yet: Open the emulator automatically goes on (kept for its page)."""
     from farmbot import wakeup
     from farmbot.config import load_config
 
@@ -2870,7 +2876,7 @@ def _log_links() -> list[tuple[str, str]]:
                 for pair in node.args:
                     if isinstance(pair, ast.Tuple) and isinstance(pair.elts[0], ast.Constant):
                         target = pair.elts[1]
-                        if isinstance(target, ast.Call):  # diag.page("Advanced", "pictures")
+                        if isinstance(target, ast.Call):  # diag.page("Settings", "pictures")
                             target = ast.Constant("page:" + "/".join(a.value for a in target.args))
                         found.append((pair.elts[0].value, target.value))
     acfg = Config().attack

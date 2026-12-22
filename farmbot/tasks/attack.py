@@ -1883,7 +1883,7 @@ def end_reason(acfg, *, bonus: bool = False, at_end_damage: bool = False, at_sta
         return ("the storages are full (%s → End when storages are full; turn it off to keep attacking)" % where,
                 (("End when storages are full", "attack.end_when_full"),))
     if enough:
-        return ("%d%% of the base's loot taken (%s → When exactly to leave → Leave once this much loot is taken: "
+        return ("%d%% of the base's loot taken (%s → Leave once this much loot is taken: "
                 "%d%%; 0 turns it off)" % (share * 100, where, round(acfg.end_at_loot_share * 100)),
                 (("Leave once this much loot is taken", "attack.end_at_loot_share"),))
     if stalled:
@@ -2569,8 +2569,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     known = roles.pictures(game.vision.library) if spells_by_role else {}
     game.unit_pictures = known  # (a later spell's card, found again on a bar that scrolls)
     if spells_by_role and not known:
-        log.warning("Troops and spells by role: no card pictures in templates/%s; the bar plays as it is",
-                    roles.UNIT_DIR, extra=diag.links(("Troops and spells by role", "attack.unit_roles")))
+        log.warning("Tanks first, then damage: no card pictures in templates/%s; the bar plays as it is",
+                    roles.UNIT_DIR, extra=diag.links(("Tanks first, then damage", "attack.unit_roles")))
     game.look_around()  # "Look around before deploying": before the view is measured
     # The game centres a battle's view by itself, at the village's zoom: a
     # zoom-out is all it needs.
@@ -2666,8 +2666,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     quake_at = (path_spots(troop_edges, center, sides, game.size[0]) if quakes_first  # (Earthquakes: on the way in,
                 else quake_spots(spot, edges, center, game.rng))  # or the spells' spot, then others)
     if acfg.spell_placement == "together":
-        log.info("Spells go on %s (%s)", spot, "following the push" if focus else acfg.spell_spot,
-                 extra=diag.links(("Spells go", "attack.spell_placement")))
+        log.info("Drop spells on %s (%s)", spot, "following the push" if focus else acfg.spell_spot,
+                 extra=diag.links(("Drop spells", "attack.spell_placement")))
     spells_held = 0.0  # s the spells waited for the push (once, not again on each screenful)
 
     rescued = False

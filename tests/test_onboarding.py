@@ -449,7 +449,7 @@ def test_the_check_shows_in_the_onboarding_with_its_fix(app, tmp_path):
         dialog = window.onboarding_dialog
         dialog.go(3)
         window.events.put(("device", (False, "BlueStacks is not running. Start it, or turn on 'Open the "
-                                             "emulator automatically' in Advanced → Emulator.")))
+                                             "emulator automatically' in Settings → Emulator.")))
         window._poll()
         assert dialog.check_lines["device"].text() == "✗ BlueStacks isn't open"
         assert dialog.fix_button.isVisibleTo(dialog) and dialog.fix_button.text() == "Open it automatically"
