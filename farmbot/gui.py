@@ -9038,8 +9038,10 @@ class FarmbotWindow(FluentWindow):
         for row, setting in enumerate(rows[names[0]], start=1):
             grid.addWidget(_muted(BodyLabel(setting)), row, 0)
             for col, name in enumerate(names, start=1):
-                grid.addWidget(BodyLabel(rows[name][setting]), row, col)
-        grid.setColumnStretch(len(names) + 1, 1)
+                value = BodyLabel(rows[name][setting])
+                value.setWordWrap(True)  # (a phone's name, in the smallest window)
+                grid.addWidget(value, row, col, Qt.AlignTop)
+                grid.setColumnStretch(col, 1)
         card.column.addLayout(grid)
         self.emulator_defaults_card = card
         return card
