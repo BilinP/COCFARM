@@ -669,25 +669,28 @@ def collect_elixir_cart(game: Game, full_only: bool = False) -> bool:
         return False
     game.zoom_out()
     screen = game.screen if game.screen is not None else game.refresh()
-    # Its tag: an elixir drop (as on a collector's bubble), or, once it's full, the drop on red.
-    # Looked for around its usual spot only, and where it was last seen, if the view moved.
-    tags = _cart_tags(game, screen, CART_AREA, full_only)
-    known = memory(game).cart_on(screen) if not tags else None
-    if known is not None:
-        tags = [p for p in _cart_tags(game, screen, _around(known, CART_NEAR), full_only)
-                if _near(p, [known], BUBBLE_STAYED)]
-    if not tags:
+    spots = _cart_spots(game, screen, full_only)
+    if not spots:
         if not full_only:
-            log.info("Elixir cart: nothing to collect")
+            # (The score, for a bug report: a cart that's there but not known scores a little under 0.75.)
+            log.info("Elixir cart: nothing to collect (its drop scores %.2f by the dock)",
+                     game.best_score(T.BB_COLLECT_ELIXIR, _area_rect(DOCK_AREA)))
+        return False
+    for spot in spots[:CART_TRIES]:
+        game.tap(*spot, jitter=3)
+        button = game.wait_for(T.BB_CART_COLLECT, timeout=WINDOW_TIMEOUT)
+        if button is not None:
+            memory(game).remember_cart(screen, spot)
+            break
+        log.info("Elixir cart: the bubble at %s wasn't the cart's", spot)
+        _close_window(game)
+        game.deselect()  # (a collector with nothing in it is selected by the tap)
+    else:
         return False
     if full_only:
         log.info("Elixir cart: full; collecting it before its turn")
-    game.tap(*tags[0], jitter=3)
-    button = game.wait_for(T.BB_CART_COLLECT, timeout=WINDOW_TIMEOUT)
-    if button is not None:
-        memory(game).remember_cart(screen, tags[0])
     collected = False
-    if button is not None and _is_green(game.screen, button):
+    if _is_green(game.screen, button):
         game.tap_match(button)
         game.wait(CART_FLY_WAIT)
         collected = True
@@ -702,10 +705,60 @@ def collect_elixir_cart(game: Game, full_only: bool = False) -> bool:
 
 
 CART_NEAR = 40  # px around where the cart's tag was last seen, looked at when the view has moved
+CART_TRIES = 2  # bubbles by the dock tapped, at most, to find the cart's
+# Where the cart's bubble shows on a view nobody dragged (seen from (809, 38) to (794, 182)), with room to
+# spare: a bubble whose icon isn't known is taken for the cart's only here, clear of the boat's (it sails home).
+CART_VIEWS = (690, 20, 850, 230)  # x0, y0, x1, y1
+CART_FRAME_THRESHOLD = 0.75  # the cart's bubble scores 0.86 and up, what isn't a bubble 0.65 at most
+OTHER_ICON_THRESHOLD = 0.7  # a bubble with one of these icons isn't the cart's
+OTHER_ICONS = (T.BB_COLLECT_GOLD, T.BB_COLLECT_GEMS, T.BB_CLOCK_READY)
 
 
 def _around(point: tuple[int, int], margin: int) -> tuple[int, int, int, int]:
     return point[0] - margin, point[1] - margin, point[0] + margin, point[1] + margin
+
+
+def _area_rect(area: tuple[int, int, int, int], pad: int = 0) -> Rect:
+    x0, y0, x1, y1 = area
+    return Rect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad)
+
+
+def _cart_spots(game: Game, screen: np.ndarray, full_only: bool) -> list[tuple[int, int]]:
+    """Where the cart's tag may be, likeliest first: its usual spot; where it
+    was last seen, if the view moved; else, not seen yet, anywhere by the dock,
+    the highest first (the cart stands above the whole base). Only its window
+    opening says it was the cart: an elixir collector's bubble looks the same."""
+    tags = _cart_tags(game, screen, CART_AREA, full_only)
+    if tags:
+        return tags
+    known = memory(game).cart_on(screen)
+    if known is not None:
+        near = _around(known, CART_NEAR)
+        tags = _cart_tags(game, screen, near, full_only) + ([] if full_only else _cart_frames(game, near))
+        return [p for p in tags if _near(p, [known], BUBBLE_STAYED)]
+    tags = _cart_tags(game, screen, DOCK_AREA, full_only) + ([] if full_only else _cart_frames(game, CART_VIEWS))
+    spots: list[tuple[int, int]] = []
+    for p in sorted(tags, key=lambda p: p[1]):
+        if not _near(p, spots, SAME_SPOT):
+            spots.append(p)
+    return spots
+
+
+def _cart_frames(game: Game, area: tuple[int, int, int, int]) -> list[tuple[int, int]]:
+    """The bubbles in ``area`` by their frame alone, whatever the icon (the
+    cart's isn't always the drop: issue 59), but for the icons known to be
+    another building's."""
+    if not game.has(T.BB_CART_BUBBLE):
+        return []
+    region = _area_rect(area, 40)
+    x0, y0, x1, y1 = area
+    frames = [m.point for m in game.find_all(T.BB_CART_BUBBLE, threshold=CART_FRAME_THRESHOLD, region=region)
+              if x0 <= m.x <= x1 and y0 <= m.y <= y1]
+    if not frames:
+        return []
+    others = [m.point for name in OTHER_ICONS if game.has(name)
+              for m in game.find_all(name, threshold=OTHER_ICON_THRESHOLD, region=region)]
+    return [p for p in frames if not _near(p, others, SAME_SPOT)]
 
 
 def _cart_tags(game: Game, screen: np.ndarray, area: tuple[int, int, int, int],
@@ -713,11 +766,8 @@ def _cart_tags(game: Game, screen: np.ndarray, area: tuple[int, int, int, int],
     """The cart's tag in ``area`` (x0, y0, x1, y1): an elixir drop, or the
     drop on red once it's full (only that, ``full_only``). Only that area
     (and a margin for the pictures' size) is looked at."""
-    from farmbot.geometry import Rect
-
     x0, y0, x1, y1 = area
-    pad = 40
-    region = Rect(x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad)
+    region = _area_rect(area, 40)
     inside = (lambda x, y: x0 <= x <= x1 and y0 <= y <= y1)
     tags = [] if full_only else [m.point for m in game.find_all(T.BB_COLLECT_ELIXIR, threshold=0.75, region=region)
                                  if inside(m.x, m.y)]

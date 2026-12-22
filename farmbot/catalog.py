@@ -264,6 +264,8 @@ PICTURES: list[Picture] = [
             "elixir collector (the elixir cart shows the same).", "Builder base"),
     Picture(T.BB_COLLECT_GEMS, "Builder gem bubble", "Builder base: the green gem bubble over a full gem mine.",
             "Builder base"),
+    Picture(T.BB_CART_BUBBLE, "Elixir Cart bubble", "Builder base: the pale frame of the bubble over the elixir "
+            "cart, with the icon in it cut out (see-through).", "Builder base"),
     Picture(T.BB_CART_COLLECT, "Elixir Cart Collect", "Elixir Cart window: the word \"Collect\".", "Builder base"),
     Picture(T.BB_CLOCK_READY, "Clock Tower ready", "Builder base: the clock bubble over the Clock Tower.",
             "Builder base"),
