@@ -33,10 +33,14 @@ import json
 import logging
 import math
 import threading
+import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
+
+import cv2
+import numpy as np
 
 from farmbot import ai, plan as sides_plan, roles, starlog, strategies
 from farmbot.roles import identify as tell  # (each card's unit, by its picture)
@@ -91,9 +95,10 @@ SPELL_TEXT = {
 }
 SIDE_TEXT = {"nw": "north-west", "ne": "north-east", "sw": "south-west", "se": "south-east"}
 
-ENTRY, AHEAD, CORE, CASTLE, AIR_DEFENSE = "entry", "ahead", "core", "castle", "air defense"
+ENTRY, AHEAD, CORE, CASTLE, AIR_DEFENSE, TARGET = "entry", "ahead", "core", "castle", "air defense", "target"
 ZONE_TEXT = {ENTRY: "at the entry", AHEAD: "ahead of the push (estimated)", CORE: "on the core",
-             CASTLE: "on the Clan Castle", AIR_DEFENSE: "on the nearest Air Defense"}
+             CASTLE: "on the Clan Castle", AIR_DEFENSE: "on the nearest Air Defense",
+             TARGET: "on the most dangerous defense by the push"}
 # Each kind of spell: where it may go, best first; s after the troops are down; s between two of a card.
 SPELLS: dict[str | None, tuple[tuple[str, ...], float, float]] = {
     roles.PUSH: ((AHEAD, ENTRY, CORE), 5.0, 9.0),
@@ -102,12 +107,151 @@ SPELLS: dict[str | None, tuple[tuple[str, ...], float, float]] = {
     roles.SKELETON: ((AHEAD, CORE), 5.0, 3.0),
     roles.HEAL: ((AHEAD, ENTRY), 14.0, 7.0),
     roles.HEROIC: ((AHEAD, ENTRY), 18.0, 7.0),
-    roles.FREEZE: ((CORE, AHEAD, CASTLE), 20.0, 6.0),  # (never at the entry: the army stands there)
-    roles.ICE: ((CORE, AHEAD, CASTLE), 26.0, 8.0),
+    roles.FREEZE: ((TARGET, CORE, AHEAD, CASTLE), 20.0, 6.0),  # (never at the entry: the army stands there)
+    roles.ICE: ((TARGET, CORE, AHEAD, CASTLE), 26.0, 8.0),
     roles.POISON: ((CASTLE, CORE, AHEAD), 15.0, 4.0),
     roles.ZAP: ((AIR_DEFENSE, CASTLE, CORE), 1.0, 3.0),
     None: ((AHEAD, CORE), 12.0, 6.0),
 }
+
+
+# -- the strong defenses ------------------------------------------------------
+# The defenses worth going for: their pictures (``templates/buildings/<folder>``) and how alike a match must be.
+# Up to TH15 from 254 kept bases, tried on the half no picture was cut from; TH16-19 from bases visited through the
+# league's Town Hall lists (21 Dec; the game named each building), tried on eight others. A Scattershot and a
+# Multi-Gear Tower turn: the high-level ones are known from few sides, and often missed.
+TARGETS = {
+    "monolith": (("monolith", 0.53), ("monolith_th16", 0.66)),
+    "eagle_artillery": (("eagle_artillery", 0.55),),
+    "inferno_tower": (("inferno_tower", 0.55),),
+    "scattershot": (("scattershot", 0.57), ("scattershot_th16", 0.6)),
+    "revenge_tower": (("revenge_tower", 0.6),),
+    "super_wizard_tower": (("super_wizard_tower", 0.6),),
+    "multi_gear_tower": (("multi_gear_tower", 0.55),),
+    "firespitter": (("firespitter", 0.67),),
+}
+TARGET_TEXT = {"monolith": "Monolith", "eagle_artillery": "Eagle Artillery", "inferno_tower": "Inferno Tower",
+               "scattershot": "Scattershot", "revenge_tower": "Revenge Tower",
+               "super_wizard_tower": "Super Wizard Tower", "multi_gear_tower": "Multi-Gear Tower",
+               "firespitter": "Firespitter", "air_defense": "Air Defense"}
+LOOK_FOR = 4.0  # s at most spent looking for them (the preparation is 30 s in all), the most dangerous first
+SAME_SPOT = 20  # px: two pictures of one kind of defense this near each other matched the same one
+# How much each hurts: the Monolith takes a share of a troop's health and an Inferno Tower burns one thing ever
+# harder, so big troops fear them; a Scattershot, the Eagle, a Firespitter and the Super Wizard Tower's chained
+# lightning hit a whole crowd, so many small ones do. The Revenge Tower grows as the base falls: early for anyone.
+DANGER = {"big": {"monolith": 3.0, "inferno_tower": 2.5, "revenge_tower": 2.4, "eagle_artillery": 2.0,
+                  "multi_gear_tower": 1.8, "scattershot": 1.5, "firespitter": 1.4, "super_wizard_tower": 1.2},
+          "small": {"scattershot": 3.0, "super_wizard_tower": 2.9, "eagle_artillery": 2.5, "revenge_tower": 2.4,
+                    "firespitter": 2.3, "inferno_tower": 2.0, "multi_gear_tower": 1.2, "monolith": 1.0}}
+BIG_TROOP = 15  # housing space from which a troop is a big one (Yeti, Dragon, Golem, P.E.K.K.A)
+AIR_DEFENSE_DANGER = 3.5  # to an air army: nothing else is made to shoot it down
+NEAR_PUSH = 0.16  # of the screen's width: a defense this near where the push is taken to be can be frozen for it
+FROZEN_FOR = 7.0  # s before the same defense is frozen again
+STILL_THERE = 0.4  # likeness of a defense's spot to how it looked before the battle: below, it's taken for destroyed
+PATCH = 14  # px either way of a defense's middle that is compared
+
+
+@dataclass
+class Target:
+    """A strong defense seen on the base."""
+    name: str
+    at: Point
+    danger: float
+    patch: Any = None  # how it looked before the battle
+
+
+def troop_size(army: Army) -> str:
+    """"big" or "small": what most of the army's housing space is spent on."""
+    from farmbot import units
+
+    space = {units.slug(u.name): u.housing for u in units.TROOPS}
+    taken = {n: space.get(n, 0) * (c or 1) for n, c in army.units.items()}
+    big = sum(v for n, v in taken.items() if space.get(n, 0) >= BIG_TROOP and n != "healer")
+    return "big" if big * 2 >= sum(taken.values()) and big else "small"
+
+
+def dangers(army: Army) -> dict[str, float]:
+    """How much each strong defense matters to ``army``."""
+    return {**DANGER[troop_size(army)], **({"air_defense": AIR_DEFENSE_DANGER} if army.kind == "air" else {})}
+
+
+def find_targets(vision, screen, edges: dict, center: Point | None, army: Army, air_defenses: list) -> list[Target]:
+    """The strong defenses on the base, the most dangerous to ``army`` first.
+    One that isn't found may still be there: only what's seen is said."""
+    from farmbot.vision import match_template
+
+    around = [p for points in edges.values() for p in points]
+    if screen is None or len(around) < 3:
+        return []
+    if center is not None:
+        # (a side can be cut short: live, 21 Dec, an Eagle was left outside. The field is as wide the other way.)
+        around += [(2 * center[0] - x, 2 * center[1] - y) for x, y in around]
+    hull = cv2.convexHull(np.array(around, np.float32))
+    x, y, w, h = cv2.boundingRect(hull)
+    left, top = max(x, 0), max(y, 0)
+    field_ = screen[top:max(y + h, 0), left:max(x + w, 0)]
+    worth, library = dangers(army), vision.library
+    found: list[tuple[str, Point]] = []
+    until = time.monotonic() + LOOK_FOR
+    for name in sorted(TARGETS, key=lambda n: -worth[n]):
+        matches = []
+        for folder, likeness in TARGETS[name]:
+            pictures = library.get(f"buildings/{folder}") if library.has(f"buildings/{folder}") else []
+            for tname, picture in pictures:  # (every kept screen is one size, so the pictures' own size is right)
+                if time.monotonic() > until:
+                    log.info("Commander: no time to look for every strong defense (%s and on)", TARGET_TEXT[name])
+                    break
+                if field_.shape[0] >= picture.shape[0] and field_.shape[1] >= picture.shape[1]:
+                    matches += match_template(field_, picture, likeness, None, tname)
+        for match in sorted(matches, key=lambda m: -m.score):
+            p = (match.x + left, match.y + top)
+            on_base = cv2.pointPolygonTest(hull, (float(p[0]), float(p[1])), False) >= 0  # (off it: a rock, a tree)
+            if on_base and not any(n == name and math.dist(p, q) < SAME_SPOT for n, q in found):
+                found.append((name, p))
+    found += [("air_defense", p) for p in air_defenses if "air_defense" in worth]
+    return sorted((Target(n, p, worth[n], _patch(screen, p)) for n, p in found), key=lambda t: -t.danger)
+
+
+def _patch(screen, at: Point):
+    x, y = at
+    if not (PATCH <= x < screen.shape[1] - PATCH and PATCH <= y < screen.shape[0] - PATCH):
+        return None
+    return screen[y - PATCH:y + PATCH, x - PATCH:x + PATCH].copy()
+
+
+def standing(screen, target: Target) -> bool:
+    """``target`` still looks as it did before the battle (smoke or a spell over it counts as gone)."""
+    now = _patch(screen, target.at) if screen is not None else None
+    if now is None or target.patch is None:
+        return False
+    return float(cv2.matchTemplate(now, target.patch, cv2.TM_CCOEFF_NORMED).max()) >= STILL_THERE
+
+
+def targets_by_side(targets: list[Target], edges: dict, usable: list[str], center: Point | None) -> dict[str, float]:
+    """For each side, how near it the strong defenses stand, weighed by their
+    danger: 0 (all far off) to 1. Air Defenses count on their own (``base_facts``)."""
+    heavy = [t for t in targets if t.name != "air_defense"]
+    if not heavy or not usable or center is None:
+        return {}
+    middles = {s: sides_plan.middle(edges[s]) for s in usable}
+    reach = 2 * max(math.dist(m, center) for m in middles.values()) or 1.0
+    total = sum(t.danger for t in heavy)
+    return {s: round(sum(t.danger * max(0.0, 1 - math.dist(m, t.at) / reach) for t in heavy) / total, 2)
+            for s, m in middles.items()}
+
+
+def target_facts(targets: list[Target], edges: dict, usable: list[str], center: Point | None) -> list[dict]:
+    """Each strong defense in words: which side it's nearest, and how deep."""
+    out = []
+    for t in targets:
+        side = sides_plan.nearest_side(edges, usable, t.at) if usable else UNKNOWN
+        depth = UNKNOWN
+        if usable and center is not None:
+            way = math.dist(sides_plan.nearest_point(edges, side, t.at), center) or 1.0
+            share = math.dist(t.at, center) / way
+            depth = "core" if share < 0.35 else "middle" if share < 0.7 else "outer ring"
+        out.append({"name": t.name, "side": side, "depth": depth})
+    return out
 
 
 # -- what suits an army ------------------------------------------------------
@@ -247,14 +391,17 @@ PLAN_PARTS = ("strategy", "side", "waves", "hero_walk", "funnel", "spells")
 
 
 def base_facts(edges: dict, origins: dict, center: Point | None, outline: list, width: int,
-               air_defenses: list, castle: Point | None) -> dict:
+               air_defenses: list, castle: Point | None, targets: list[Target] | tuple = ()) -> dict:
     """What was measured on the base, in words and numbers."""
     usable = [s for s in sides_plan.RING if edges.get(s) and origins.get(s) in sides_plan.TRUSTED]
     facing = dict.fromkeys(usable, 0)
     for place in air_defenses if usable else []:
         facing[sides_plan.nearest_side(edges, usable, place)] += 1
+    near = targets_by_side(list(targets), edges, usable, center)
     return {
-        "sides": {s: {"points": len(edges[s]), "air_defenses": facing[s] if air_defenses else None} for s in usable},
+        "sides": {s: {"points": len(edges[s]), "air_defenses": facing[s] if air_defenses else None,
+                      "targets": near.get(s)} for s in usable},
+        "targets": target_facts(list(targets), edges, usable, center),
         "footprint": starlog.footprint(outline, width) or UNKNOWN,
         "air_defenses": len(air_defenses) or None,
         "ad_layout": starlog.ad_layout(air_defenses, center, outline) or UNKNOWN,
@@ -282,7 +429,10 @@ def plan_menus(state: dict, attack, known: list[dict]) -> dict[str, list[Choice]
         menus["waves"] = [Choice(str(n), f"{n} wave{'s' if n > 1 else ''}") for n in (1, 2, 3)]
     else:
         told = lambda n: "Air Defenses near it unknown" if n is None else f"{n} Air Defense(s) near it"  # noqa: E731
-        menus["side"] = [Choice(s, f"{SIDE_TEXT[s]}: {v['points']} deploy points, {told(v['air_defenses'])}")
+        strong = lambda s: ", ".join(TARGET_TEXT[t["name"]] for t in state["base"].get("targets") or []  # noqa: E731
+                                     if t["side"] == s and t["name"] != "air_defense")
+        menus["side"] = [Choice(s, f"{SIDE_TEXT[s]}: {v['points']} deploy points, {told(v['air_defenses'])}"
+                                   + (f", nearest to: {strong(s)}" if strong(s) else ""))
                          for s, v in state["base"]["sides"].items()] or [Choice("", "no side was found on the base")]
         ranks = {roles.troop_rank(u) if u in roles.TROOP_ROLES else roles.MELEE for u in army.units}
         kinds = len(army.units) + army.unknown
@@ -335,6 +485,10 @@ def plan_text(state: dict, menus: dict[str, list[Choice]], known: list[dict]) ->
              f"Heroes: {', '.join(h.replace('_', ' ') for h in army['heroes']) or UNKNOWN}.",
              f"Base: outline {base['footprint']}; Air Defenses found: {_known(base['air_defenses'])}, "
              f"placed: {base['ad_layout']}; Clan Castle nearest side: {SIDE_TEXT.get(base['castle_side'], UNKNOWN)}."]
+    if base.get("targets"):
+        lines.append("Strong defenses seen (others may be there), the most dangerous to this army first: " + "; ".join(
+            f"{TARGET_TEXT[t['name']]} ({t['depth']}, {SIDE_TEXT.get(t['side'], UNKNOWN)})" for t in base["targets"])
+            + ". Come in from a side near the worst of them, so they fall early.")
     for e in suits(Army(**army), state["town_hall"], state["mode"], known):
         lines.append(f"About {e['name']}: works when: {e['works']} Fails when: {e['fails']} Entry: {e['entry']} "
                      f"Waves: {e['waves']} Spells: {e['spells']} Heroes: {e['heroes']}")
@@ -427,9 +581,12 @@ def score_plan(state: dict, menus: dict[str, list[Choice]], known: list[dict], a
         v = base["sides"].get(c.key)
         if v is None:
             return 0.0
-        value = v["points"] / most
+        value, strong = v["points"] / most, 1.5
         if v["air_defenses"] and defenses and (state["army"]["kind"] == "air" or prefer.get("side") == "air_defenses"):
             value += 2.0 * v["air_defenses"] / defenses
+            strong = 0.7  # (an air army: the Air Defenses before anything else)
+        # (the worst defenses early, while the army is whole; in the middle of the base they're as near from anywhere)
+        value += strong * (v.get("targets") or 0.0)
         return value
 
     offered = [c.key for c in menus["waves"]]
@@ -455,6 +612,9 @@ def score_plan(state: dict, menus: dict[str, list[Choice]], known: list[dict], a
         out[part] = next((i for i, c in enumerate(menus[part]) if c.key == wanted), 0)
     if entry:
         why.append(f"{entry['name']}: {entry['entry'].rstrip('.')}")
+    worst = next(iter(base.get("targets") or []), None)
+    if worst:
+        why.append(f"first target {TARGET_TEXT[worst['name']]} ({worst['depth']})")
     if out["side"] < len(menus["side"]) and menus["side"][out["side"]].key:
         why.append(menus["side"][out["side"]].text)
     return {**{k: v + 1 for k, v in out.items()}, "why": "; ".join(why)[:160]}
@@ -660,6 +820,8 @@ class Commander:
         self.began: float | None = None  # the first units down, by the game's clock
         self.done: list[str] = []
         self.battle = getattr(game, "commander_battle", "")
+        self.targets: list[Target] = []  # the strong defenses seen before the battle
+        self.frozen: dict[Point, float] = {}  # when each was last frozen
 
     # .. asking ..
     def failed(self, why: str) -> None:
@@ -861,9 +1023,18 @@ class Commander:
             due = max(due, self.last_cast[step.card] + SPELLS.get(self._role(step.card), SPELLS[None])[2])
         return due - self.game.clock()
 
+    def _target(self) -> Target | None:
+        """The most dangerous defense still standing near where the push is taken to be."""
+        now, screen = self.game.clock(), self.game.screen
+        if not self.targets or screen is None:
+            return None
+        push, near = self.spot(AHEAD, roles.FREEZE), NEAR_PUSH * screen.shape[1]
+        return next((t for t in self.targets if math.dist(t.at, push) <= near
+                     and now - self.frozen.get(t.at, -math.inf) >= FROZEN_FOR and standing(screen, t)), None)
+
     def _zones(self, card: Card) -> list[str]:
         have = {ENTRY, AHEAD, CORE} | ({CASTLE} if self.f.castle else set()) | (
-            {AIR_DEFENSE} if self.f.air_defense else set())
+            {AIR_DEFENSE} if self.f.air_defense else set()) | ({TARGET} if self._target() else set())
         return [z for z in SPELLS.get(self._role(card), SPELLS[None])[0] if z in have] or [CORE]
 
     def _sides(self) -> list[str]:
@@ -899,7 +1070,9 @@ class Commander:
                 for rank, zone in enumerate(self._zones(card)):
                     key = f"spell {i}" if rank == 0 else f"spell {i} {zone}"
                     out.append({"kind": "spell", "key": key, "card": card, "zone": zone, "role": self._role(card),
-                                "text": f"Cast 1 {self._name(card)} {ZONE_TEXT[zone]}"})
+                                "text": f"Cast 1 {self._name(card)} " + (
+                                    f"on the {TARGET_TEXT[self._target().name]} by the push (estimated)"
+                                    if zone == TARGET else ZONE_TEXT[zone])})
         if self.cfg.attack.hero_abilities and screen is not None:
             for card, health in self._abilities():
                 shown = "health unknown" if health is None else f"health {health:.0%}"
@@ -1125,6 +1298,12 @@ class Commander:
         _, troop_edges, center, _, _ = self.f.view()
         if zone == CASTLE and self.f.castle:
             return self.f.castle
+        if zone == TARGET:
+            target = self._target()
+            if target is None:  # (gone since the order was listed)
+                return self.spot(CORE, role)
+            self.frozen[target.at] = self.game.clock()
+            return target.at
         if zone == AIR_DEFENSE and self.f.air_defense:
             return self.f.air_defense
         since = 0.0 if self.troops_at is None else self.game.clock() - self.troops_at
@@ -1251,8 +1430,14 @@ def _begin(game, cfg, mode, how, edges, center, started) -> Commander | None:
                                                     buildings.AIR_DEFENSE_LIKENESS)
     counts = {c: attack.read_count(game, c, cfg) for c in cards if c.kind in ("troop", "spell")}
     army = read_army(game, screen, cards, counts, cfg, head.read.kind if head.read else None)
+    defenses = head.read.air_defenses if head.read else []
+    if mode != FARMING:
+        head.targets = find_targets(game.vision, screen, edges, center, army, defenses)
     base = base_facts(edges, game.deploy_origins or {}, center, list(game.deploy_outline or []), game.size[0],
-                      head.read.air_defenses if head.read else [], head.read.castle if head.read else None)
+                      defenses, head.read.castle if head.read else None, head.targets)
+    if base["targets"]:
+        log.info("Commander: strong defenses, the worst for this army first: %s", "; ".join(
+            f"{TARGET_TEXT[t['name']]} ({t['depth']}, {SIDE_TEXT.get(t['side'], UNKNOWN)})" for t in base["targets"]))
     state = plan_state(mode, head.town_hall, army, base,
                        [] if mode == FARMING else similar(cfg, army, head.town_hall))
     menus = plan_menus(state, cfg.attack, known)

@@ -20,12 +20,15 @@ def _past(strategy, waves, *stars):
 
 
 def plan_case(name, th, units, sides, good, bad, spells=None, heroes=(), kind=None, layout="unknown", unknown=0,
-              mode="war", past=()):
-    """``sides``: side -> (deploy points, Air Defenses near it or None).
+              mode="war", past=(), targets=(), near=None):
+    """``targets``: the strong defenses seen (name, side, depth); ``near``: side -> how near it they stand (0-1).
+    ``sides``: side -> (deploy points, Air Defenses near it or None).
     ``good``: part -> the choices that are fine; ``bad``: the mistakes."""
     army = commander.Army(units=units, spells=spells or {}, heroes=list(heroes), unknown=unknown, kind=kind)
     defenses = sum(v[1] or 0 for v in sides.values()) or None
-    base = {"sides": {s: {"points": p, "air_defenses": a} for s, (p, a) in sides.items()}, "footprint": "unknown",
+    base = {"sides": {s: {"points": p, "air_defenses": a, "targets": (near or {}).get(s)}
+                      for s, (p, a) in sides.items()}, "footprint": "unknown",
+            "targets": [{"name": n, "side": s, "depth": d} for n, s, d in targets],
             "air_defenses": defenses, "ad_layout": layout, "castle_side": "unknown"}
     state = commander.plan_state(mode, th, army, base, list(past))
     return {"name": name, "state": state, "good": good, "bad": bad,
@@ -83,6 +86,19 @@ PLANS = [
               RAGE, ["royal_champion", "grand_warden"], "air", "spread"),
     plan_case("TH16 Yetis, no Champion brought", 16, {"yeti": 14}, EVEN,
               {"strategy": [AS_SET], "hero_walk": ["off"]}, {}, RAGE, ["barbarian_king"], "ground"),
+    plan_case("TH15 Yetis, the Monolith and an Inferno by one side", 15, {"yeti": 14, "bowler": 6}, EVEN,
+              {"side": ["se"], "waves": ["all", "tanks_first"]}, {"side": ["nw"]}, RAGE, ["barbarian_king"], "ground",
+              targets=[("monolith", "se", "middle"), ("inferno_tower", "se", "middle"), ("scattershot", "nw", "core")],
+              near={"nw": 0.25, "ne": 0.45, "sw": 0.45, "se": 0.75}),
+    plan_case("TH14 Dragons: the Air Defenses before the Eagle", 14, {"dragon": 13}, AIR_NE,
+              {"side": ["ne"], "waves": ["all"]}, {"side": ["se", "nw"]}, RAGE, ["grand_warden"], "air", "spread",
+              targets=[("air_defense", "ne", "middle"), ("eagle_artillery", "sw", "middle")],
+              near={"nw": 0.5, "ne": 0.3, "sw": 0.7, "se": 0.5}),
+    plan_case("TH15, the strong defenses all in the middle", 15, {"yeti": 14},
+              {"nw": (8, None), "ne": (22, None), "sw": (9, None), "se": (7, None)},
+              {"side": ["ne"]}, {"side": ["se", "nw"]}, RAGE, ["barbarian_king"], "ground",
+              targets=[("eagle_artillery", "ne", "core"), ("monolith", "sw", "core")],
+              near={"nw": 0.5, "ne": 0.51, "sw": 0.52, "se": 0.5}),
     plan_case("TH9 Hog Riders", 9, {"hog_rider": 26, "wizard": 6}, EVEN,
               {"strategy": [AS_SET], "waves": ["halves", "all"]}, {"waves": ["reserve"]},
               {"healing_spell": 3}, ["barbarian_king", "archer_queen"], "ground"),
@@ -117,7 +133,7 @@ ZAPS = ("Lightning Spell", roles.ZAP)
 
 
 def order_case(name, elapsed, good, bad, due=None, wave=None, heroes=0, spells=(), abilities=(), used=(), damage=None,
-               stalled=False, stars=0, castle=False, defense=False, done=()):
+               stalled=False, stars=0, castle=False, defense=False, done=(), target=""):
     """``due``: (key, s) of the plan's next step. ``wave``: (number, of, the
     cards). ``abilities``: (hero, health or None), still to use."""
     side, options = "nw", [{"kind": "wait", "key": "wait", "text": "Wait"}]
@@ -131,11 +147,13 @@ def order_case(name, elapsed, good, bad, due=None, wave=None, heroes=0, spells=(
                      "text": f"Bring in the heroes and siege ({heroes}) from the {commander.SIDE_TEXT[s]} side"}
                     for s, k in ways]
     have = {commander.ENTRY, commander.AHEAD, commander.CORE} | ({commander.CASTLE} if castle else set()) | (
-        {commander.AIR_DEFENSE} if defense else set())
+        {commander.AIR_DEFENSE} if defense else set()) | ({commander.TARGET} if target else set())
     for i, ((spell, role), _) in enumerate(spells):
         for rank, zone in enumerate(z for z in commander.SPELLS[role][0] if z in have):
             options.append({"kind": "spell", "key": f"spell {i}" + (f" {zone}" if rank else ""), "zone": zone,
-                            "role": role, "text": f"Cast 1 {spell} {commander.ZONE_TEXT[zone]}"})
+                            "role": role, "text": f"Cast 1 {spell} " + (
+                                f"on the {target} by the push (estimated)" if zone == commander.TARGET
+                                else commander.ZONE_TEXT[zone])})
     for i, (hero, health) in enumerate(abilities):
         shown = "health unknown" if health is None else f"health {health:.0%}"
         options.append({"kind": "ability", "key": f"ability {i}", "health": health,
@@ -190,6 +208,10 @@ ORDERS = [
                spells=[(POISONS, 1)], castle=True, damage=14),
     order_case("a Freeze is due in 12 s", 9, ["wait"], ["spell 0", "spell 0 ahead"], ("spell 0", 12),
                spells=[(FREEZES, 2)], damage=8),
+    order_case("a Freeze is due and the Monolith is by the push", 21, ["spell 0"], ["wait", "spell 0 ahead"],
+               ("spell 0", 0), spells=[(FREEZES, 3)], damage=24, target="Monolith"),
+    order_case("a Freeze is not due yet, though an Inferno Tower is near", 8, ["wait"], ["spell 0 core"],
+               ("spell 0", 12), spells=[(FREEZES, 2)], damage=7, target="Inferno Tower"),
     order_case("a Lightning is due", 2, ["spell 0"], ["wait"], ("spell 0", 0), spells=[(ZAPS, 4)], defense=True,
                castle=True, damage=0),
     order_case("the first wave only just went, everything else waits", 2, ["wait"],

@@ -8,6 +8,7 @@ import threading
 from dataclasses import asdict, replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+import cv2
 import numpy as np
 import pytest
 
@@ -16,6 +17,7 @@ from farmbot.config import Config
 from farmbot.game import T
 from farmbot.result import Result
 from farmbot.tasks import attack
+from farmbot.vision import TemplateLibrary, Vision
 
 from conftest import draw_button, fixture
 from test_plan import AIR_TROOPS, GROUND_TROOPS, CountingBattle, _bar_860, facing, one_side
@@ -361,6 +363,101 @@ def test_an_air_armys_heroes_wait_for_its_last_wave(make_game, monkeypatch, tmp_
     monkeypatch.setattr(commander, "score_plan", _with_waves(commander.score_plan, "tanks_first"))
     b = Fought(make_game, monkeypatch, settings(by="scorer"))
     assert b.all_out() and made[0][-1][0] == "heroes" and len(made[0]) == 3
+
+
+# -- the strong defenses -----------------------------------------------------
+EDGES = {"nw": [(590, 60), (80, 430)], "ne": [(590, 60), (1100, 430)],
+         "sw": [(80, 430), (590, 780)], "se": [(1100, 430), (590, 780)]}
+BIG, SMALL = commander.Army(units={"yeti": 12, "healer": 5}), commander.Army(units={"valkyrie": 37})
+
+
+def base_with(*placed):
+    """An empty field with building pictures of the bot's own on it: (folder, picture, middle)."""
+    screen = np.random.default_rng(3).integers(90, 130, (920, 1177, 3), np.uint8)
+    for folder, name, (x, y) in placed:
+        picture = cv2.imread(f"templates/buildings/{folder}/{name}.png")
+        h, w = picture.shape[:2]
+        screen[y - h // 2:y - h // 2 + h, x - w // 2:x - w // 2 + w] = picture
+    return screen
+
+
+def seen(screen, army):
+    vision = Vision(TemplateLibrary("templates"))
+    return commander.find_targets(vision, screen, EDGES, (590, 420), army, [])
+
+
+@pytest.mark.parametrize("army, first", [(BIG, "monolith"), (SMALL, "scattershot")])
+def test_the_strong_defenses_are_ranked_by_the_army(army, first):
+    screen = base_with(("monolith", "15a", (700, 420)), ("scattershot", "14a", (500, 420)),
+                       ("inferno_tower", "14a", (590, 300)), ("eagle_artillery", "14a", (590, 520)),
+                       ("monolith", "15a", (60, 860)))  # (the last one off the base)
+    found = seen(screen, army)
+    assert sorted(t.name for t in found) == ["eagle_artillery", "inferno_tower", "monolith", "scattershot"]
+    assert found[0].name == first
+    facts = commander.target_facts(found, EDGES, list(EDGES), (590, 420))
+    assert {f["name"]: f["depth"] for f in facts}["monolith"] in ("core", "middle")
+
+
+def test_high_level_defenses_are_known_too():
+    found = seen(base_with(("super_wizard_tower", "th183", (500, 420)), ("revenge_tower", "th191", (700, 420)),
+                           ("monolith_th16", "th174", (590, 300))), SMALL)
+    assert [t.name for t in found] == ["super_wizard_tower", "revenge_tower", "monolith"]
+
+
+def test_every_target_has_pictures_a_name_and_a_rank():
+    library = TemplateLibrary("templates")
+    for name, looks in commander.TARGETS.items():
+        assert name in commander.TARGET_TEXT and all(name in d for d in commander.DANGER.values())
+        assert all(library.has(f"buildings/{folder}") for folder, _ in looks)
+
+
+def test_an_empty_field_has_no_strong_defenses():
+    assert seen(base_with(), BIG) == []
+
+
+def test_a_side_cut_short_leaves_no_defense_out():
+    """Live (21 Dec): few points on the south sides, and the Eagle there was taken for scenery."""
+    short = {**EDGES, "sw": [(80, 430), (300, 560)], "se": [(1100, 430), (900, 560)]}
+    screen = base_with(("eagle_artillery", "14a", (590, 700)))
+    found = commander.find_targets(Vision(TemplateLibrary("templates")), screen, short, (590, 420), BIG, [])
+    assert [t.name for t in found] == ["eagle_artillery"]
+
+
+def test_looking_for_the_strong_defenses_never_takes_long(monkeypatch):
+    monkeypatch.setattr(commander, "LOOK_FOR", -1.0)
+    assert seen(base_with(("monolith", "15a", (700, 420))), BIG) == []
+
+
+def test_a_destroyed_defense_is_no_target():
+    screen = base_with(("monolith", "15a", (700, 420)))
+    target = seen(screen, BIG)[0]
+    assert commander.standing(screen, target) and not commander.standing(base_with(), target)
+
+
+def test_the_side_near_the_worst_defenses_scores_higher():
+    near = [commander.Target("monolith", (900, 600), 3.0), commander.Target("inferno_tower", (850, 560), 2.5)]
+    share = commander.targets_by_side(near, EDGES, list(EDGES), (590, 420))
+    assert max(share, key=share.get) == "se" and share["nw"] < share["se"]
+    assert commander.targets_by_side([], EDGES, list(EDGES), (590, 420)) == {}
+
+
+def test_a_freeze_goes_on_the_strong_defense_by_the_push(make_game, monkeypatch, tmp_path):
+    """The Freeze lands on it while it stands; no order ever carries a point."""
+    names = [*NAMES[:-1], "freeze_spell"]
+    real, spots = commander.Commander.spot, []
+
+    def spot(self, zone, role):
+        at = real(self, zone, role)
+        if zone == commander.TARGET:
+            spots.append(at)
+        return at
+
+    monkeypatch.setattr(commander.Commander, "spot", spot)
+    monkeypatch.setattr(commander, "standing", lambda screen, target: True)
+    monkeypatch.setattr(commander, "NEAR_PUSH", 1.0)
+    monkeypatch.setattr(commander, "find_targets", lambda *a: [commander.Target("monolith", (610, 390), 3.0)])
+    b = Fought(make_game, monkeypatch, settings(by="scorer"), names=names)
+    assert b.all_out() and b.once() and spots and set(spots) == {(610, 390)}
 
 
 def test_the_queens_healers_go_with_her_only_when_commanding(monkeypatch):
