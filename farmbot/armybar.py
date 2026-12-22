@@ -54,6 +54,11 @@ RED_HUE = 8  # a super troop's red frame: hue within this of red
 SQUAD_HUE = (44, 66)
 SQUAD_SATURATION = (80, 175)
 SQUAD_VALUE = 120
+# An event troop's pale blue frame (the Ice Minion, 21 Dec: hue ~106, saturation ~50): only with a count on the
+# card, as snow and water behind the bar are pale blue too.
+PALE_HUE = (98, 114)
+PALE_SATURATION = (30, 100)
+PALE_VALUE = 140
 COUNT_FROM = 0.6  # the "xN" count sits in the right part of the header (a siege picture can reach the middle)
 WIDTH_PENALTY = 20.0  # score lost per card width of size mismatch
 MAX_OVERLAP = 10  # px two cards may share (touching cards share an edge)
@@ -88,11 +93,17 @@ def _background_hue(hsv: np.ndarray, rect: Rect) -> float:
     return float(np.median(coloured[:, 0])) if len(coloured) > len(pixels) // 3 else -1.0
 
 
-def _classify(hsv: np.ndarray, rect: Rect, cfg: BarConfig, *, no_level: bool = False) -> str:
+def _has_count(hsv: np.ndarray, rect: Rect, cfg: BarConfig) -> bool:
+    """The card shows a white "xN" in its top right corner."""
     header_h = max(6, int(rect.h * cfg.header_share))
     corner = hsv[rect.y:rect.y + header_h, rect.x + int(rect.w * COUNT_FROM):rect.x + rect.w - 4]
     white = ((corner[:, :, 1] < 50) & (corner[:, :, 2] > 215)).mean() if corner.size else 0.0
-    if white < cfg.count_white_share:
+    return bool(white >= cfg.count_white_share)
+
+
+def _classify(hsv: np.ndarray, rect: Rect, cfg: BarConfig, *, no_level: bool = False) -> str:
+    header_h = max(6, int(rect.h * cfg.header_share))
+    if not _has_count(hsv, rect, cfg):
         lo, hi = cfg.siege_hue
         if lo <= _background_hue(hsv, rect) <= hi:
             if no_level and min(_frame_sides(hsv, rect, cfg)) >= CASTLE_FRAME:
@@ -122,6 +133,21 @@ def _frame_sides(hsv: np.ndarray, rect: Rect, cfg: BarConfig) -> tuple[float, fl
         framed |= ((hue >= SQUAD_HUE[0]) & (hue <= SQUAD_HUE[1]) & (sat >= SQUAD_SATURATION[0])
                    & (sat <= SQUAD_SATURATION[1]) & (value > SQUAD_VALUE))  # (green: a squad)
         shares.append(float(framed.mean()) if side.size else 0.0)
+    return shares[0], shares[1]
+
+
+def _pale_sides(hsv: np.ndarray, rect: Rect, cfg: BarConfig) -> tuple[float, float]:
+    """As ``_frame_sides``, for an event troop's pale frame: both sides must show it, and the card a count."""
+    rows = slice(rect.y + 15, rect.y + rect.h - 15)
+    shares = []
+    for cols in (slice(rect.x + 2, rect.x + 9), slice(rect.x + rect.w - 9, rect.x + rect.w - 2)):
+        side = hsv[rows, cols]
+        hue, sat, value = side[:, :, 0], side[:, :, 1], side[:, :, 2]
+        pale = ((hue >= PALE_HUE[0]) & (hue <= PALE_HUE[1]) & (sat >= PALE_SATURATION[0])
+                & (sat <= PALE_SATURATION[1]) & (value > PALE_VALUE))
+        shares.append(float(pale.mean()) if side.size else 0.0)
+    if min(shares) < cfg.min_frame_share or not _has_count(hsv, rect, cfg):
+        return 0.0, 0.0
     return shares[0], shares[1]
 
 
@@ -171,6 +197,8 @@ def find_cards(screen: np.ndarray, cfg: BarConfig) -> list[Card]:
                 continue
             rect = Rect(band.x + left, band.y, right - left, band.h)
             sides = _frame_sides(hsv, rect, cfg)
+            if max(sides) < cfg.min_frame_share:
+                sides = _pale_sides(hsv, rect, cfg)
             empty = is_empty_slot(screen, rect)
             kind = _classify(hsv, rect, cfg, no_level=_no_level_badge(screen, rect))
             if max(sides) < cfg.min_frame_share or (empty and kind != "castle"):

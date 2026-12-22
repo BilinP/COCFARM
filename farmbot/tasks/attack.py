@@ -2306,6 +2306,7 @@ def scroll_bar(game: Game, cfg: Config, forward: bool = True) -> bool:
     game.wait(0.8)
     moved = bar_scrolled(before, _bar_strip(game, cfg))
     if moved:
+        game.bar_looks = ()  # (the cards kept from before are elsewhere now)
         try:  # (where the bar is: swipes on from its start)
             game.bar_page = max(0, getattr(game, "bar_page", 0) + (1 if forward else -1))
         except AttributeError:  # (a stand-in game that takes no new attributes)
@@ -2592,6 +2593,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     game.reward_cards = []
     game.during_wait = None
     game.reward_closed_at = game.reward_used_at = game.reward_pending = None
+    game.bar_looks = ()
     game.bar_shift, game.bar_top = (), None
     game.star_plan = {"times": {"start": game.clock()}} if for_stars else {}
     started, last_result = game.clock(), getattr(game, "last_result", None)
@@ -3111,6 +3113,9 @@ REWARD_BAR_WAIT = 3.0  # s a picked troop's card is waited for, the battle held 
 REWARD_BAR_LATE = 5.0  # s more it is looked for while the battle goes on (seen: 5 s in all, at 74%, 12 Dec)
 BAR_ROWS_ABOVE = 32  # px over the cards read with them (the heroes' health bars), moved with them
 REWARD_USED_LOOK = 3.0  # s after a reward card's use to see it used up
+BAR_LOOKS = 4  # the last screens without a popup kept, to read the bar from as it was before one
+BAR_LOOKS_AGE = 8.0  # s: an older one says nothing about the bar now
+BAR_DIMMED = 0.85  # of the brightest one's bar: a screen darker than this has a popup fading in
 CARD_MOVED = 8  # px a card's left edge may differ between two looks and still be the same place
 
 
@@ -3127,6 +3132,7 @@ def _reward_watch(game: Game, cfg: Config) -> Callable[[], None]:
             if game.has(T.PICK_REWARD) and game.find(T.PICK_REWARD) is not None:
                 took_reward(game, cfg, saved[1])
             else:
+                _keep_look(game)
                 check_late_reward(game, cfg)
         finally:
             game.in_reward = False
@@ -3138,29 +3144,39 @@ def took_reward(game: Game, cfg: Config, prior: np.ndarray | None = None) -> boo
     """A reward popup on screen: its card taken (``pick_reward``) and, if it put a
     card in the bar, the bar followed at once (``follow_bar``). True if one showed.
     ``prior``: the screenshot from before this look (the bar without the popup)."""
-    before = _bar_under_popup(game, cfg) or _bar_on(game, cfg, prior)
+    popup = getattr(game, "raw", None)
     if not pick_reward(game):
+        _keep_look(game)
         return False
+    before = _bar_before(game, cfg) or _bar_on(game, cfg, popup) or _bar_on(game, cfg, prior)
+    game.bar_looks = ()
     if getattr(game, "reward_picked", False):
         follow_bar(game, cfg, before)
         place_reward_troops(game, cfg)  # (at once: not after the army, by which time the battle has moved on)
     return True
 
 
-def _bar_under_popup(game: Game, cfg: Config) -> list[tuple[Card, bool]] | None:
-    """The bar as it shows under a reward popup on the screen now (before its card
-    is taken): what a new card is told from. None if no popup shows."""
-    if getattr(game, "raw", None) is None or not (game.has(T.PICK_REWARD) and game.find(T.PICK_REWARD)):
+def _keep_look(game: Game) -> None:
+    """Remember the screenshot just looked at, no popup on it (``_bar_before``)."""
+    raw = getattr(game, "raw", None)
+    if raw is not None:
+        game.bar_looks = (*getattr(game, "bar_looks", ()), (game.clock(), raw))[-BAR_LOOKS:]
+
+
+NOTHING_LEFT = [(Card(-1000, -999, 0, 0, "single", 0.0), True)]  # a bar seen with every card used up
+
+
+def _bar_before(game: Game, cfg: Config) -> list[tuple[Card, bool]] | None:
+    """The bar as it was before the popup, from the last looks without one. With
+    every card used up it reads empty: that is ``NOTHING_LEFT``, and a card after
+    the popup is new (live, 21 Dec: the reward's troops stayed on the bar). None:
+    too few looks to tell that from a bar the popup had begun to darken."""
+    looks = [raw for at, raw in getattr(game, "bar_looks", ()) if game.clock() - at <= BAR_LOOKS_AGE]
+    light = [float(raw[int(raw.shape[0] * 0.85):].mean()) for raw in looks]
+    looks = [raw for raw, bright in zip(looks, light) if bright >= BAR_DIMMED * max(light)]
+    if len(looks) < 2:
         return None
-    shift, game.bar_shift = game.bar_shift, ()
-    try:
-        screen = game._rescale()  # (the same screenshot, as it really is)
-        # (the popup darkens the whole screen: the bar's cards mostly read as empty slots, so none are
-        # found, 12 Dec 2026; then None, never [], which would make every card after it look new)
-        return [(c, armybar.is_spent(screen, c, cfg.bar)) for c in armybar.find_cards(screen, cfg.bar)] or None
-    finally:
-        game.bar_shift = shift
-        game._rescale()
+    return next((bar for raw in reversed(looks) if (bar := _bar_on(game, cfg, raw))), NOTHING_LEFT)
 
 
 def _bar_on(game: Game, cfg: Config, raw: np.ndarray | None) -> list[tuple[Card, bool]] | None:
@@ -3206,7 +3222,7 @@ def came_in(before: list[tuple[Card, bool]], after: list[tuple[Card, bool]]) -> 
     if i is None:
         return None
     moved = 0
-    if len(after) == len(before) + 1 and i < len(before):
+    if len(after) == len(before) + 1 and i < len(before) and before is not NOTHING_LEFT:
         moved = after[i + 1][0].left - before[i][0].left
     return i, moved
 
