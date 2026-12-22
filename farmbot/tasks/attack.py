@@ -8,7 +8,7 @@ import math
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Iterator
+from typing import TYPE_CHECKING, Callable, Iterator, Sequence
 
 import cv2
 import numpy as np
@@ -2593,7 +2593,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     game.reward_cards = []
     game.during_wait = None
     game.reward_closed_at = game.reward_used_at = game.reward_pending = None
-    game.bar_looks = ()
+    game.bar_looks = game.bar_known = ()
     game.bar_shift, game.bar_top = (), None
     game.star_plan = {"times": {"start": game.clock()}} if for_stars else {}
     started, last_result = game.clock(), getattr(game, "last_result", None)
@@ -3116,6 +3116,7 @@ REWARD_USED_LOOK = 3.0  # s after a reward card's use to see it used up
 BAR_LOOKS = 4  # the last screens without a popup kept, to read the bar from as it was before one
 BAR_LOOKS_AGE = 8.0  # s: an older one says nothing about the bar now
 BAR_DIMMED = 0.85  # of the brightest one's bar: a screen darker than this has a popup fading in
+SAME_PLACE = 40  # px: a card this near one of its kind seen before is that one (a slot is ~95 wide; read 19 px off, 21 Dec)
 CARD_MOVED = 8  # px a card's left edge may differ between two looks and still be the same place
 
 
@@ -3174,9 +3175,12 @@ def _bar_before(game: Game, cfg: Config) -> list[tuple[Card, bool]] | None:
     looks = [raw for at, raw in getattr(game, "bar_looks", ()) if game.clock() - at <= BAR_LOOKS_AGE]
     light = [float(raw[int(raw.shape[0] * 0.85):].mean()) for raw in looks]
     looks = [raw for raw, bright in zip(looks, light) if bright >= BAR_DIMMED * max(light)]
+    game.bar_known = ()
     if len(looks) < 2:
         return None
-    return next((bar for raw in reversed(looks) if (bar := _bar_on(game, cfg, raw))), NOTHING_LEFT)
+    bars = [bar for raw in reversed(looks) if (bar := _bar_on(game, cfg, raw))]
+    game.bar_known = tuple({(c.left, c.kind) for bar in bars[1:] for c, spent in bar if not spent})
+    return bars[0] if bars else NOTHING_LEFT
 
 
 def _bar_on(game: Game, cfg: Config, raw: np.ndarray | None) -> list[tuple[Card, bool]] | None:
@@ -3208,17 +3212,19 @@ def _raw_bar(game: Game, cfg: Config) -> list[tuple[Card, bool]]:
         game.screen = None
 
 
-def came_in(before: list[tuple[Card, bool]], after: list[tuple[Card, bool]]) -> tuple[int, int] | None:
+def came_in(before: list[tuple[Card, bool]], after: list[tuple[Card, bool]],
+            known: Sequence[tuple[int, str]] = ()) -> tuple[int, int] | None:
     """Where a reward's troop or spell card came into the bar between two looks
     (each card with whether it is spent): its place among ``after``'s cards and how
     far the cards right of it moved (px; 0 when the bar kept its length: the game
-    can drop an empty troop card as the new one comes in). None: no new card, or no
+    can drop an empty troop card as the new one comes in). ``known``: the places and
+    kinds of cards seen in other looks before the popup (one look can miss a card). None: no new card, or no
     card seen before to tell one from (every card would look new: the popup darkens the bar)."""
     if not before:
         return None
-    had = [(c.left, c.kind) for c, spent in before if not spent]
+    had = [(c.left, c.kind) for c, spent in before if not spent] + list(known)
     i = next((k for k, (c, spent) in enumerate(after) if not spent and c.kind in ("troop", "spell")
-              and not any(abs(c.left - left) <= CARD_MOVED and c.kind == kind for left, kind in had)), None)
+              and not any(abs(c.left - left) <= SAME_PLACE and c.kind == kind for left, kind in had)), None)
     if i is None:
         return None
     moved = 0
@@ -3251,7 +3257,7 @@ def follow_bar(game: Game, cfg: Config, before: list[tuple[Card, bool]] | None =
             before = after
             if game.clock() < until:
                 continue
-        new = came_in(before, after)
+        new = came_in(before, after, getattr(game, "bar_known", ()))
         if new is not None:
             break
         if game.clock() >= until:
@@ -3269,7 +3275,7 @@ def check_late_reward(game: Game, cfg: Config) -> None:
         return
     before, until = pending
     after = _raw_bar(game, cfg)
-    new = came_in(before, after)
+    new = came_in(before, after, getattr(game, "bar_known", ()))
     if new is None and game.clock() < until:
         return
     game.reward_pending = None

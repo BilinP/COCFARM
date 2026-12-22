@@ -343,6 +343,22 @@ def test_the_bar_before_the_popup_is_no_look_darkened_by_it(monkeypatch):
     assert game.look("popup") and game.reward_cards == []
 
 
+def test_a_card_measured_a_little_off_is_no_new_card(monkeypatch):
+    # One and the same Earthquake card, read at x=638 before the popup and at x=657 after it (a desert behind the
+    # bar): all ten were cast on one spot as the reward's (live, 21 Dec).
+    before, after = (_bar((30, "troop", False), (147, "single", False), (x, "spell", False)) for x in (638, 657))
+    game = _Battle(monkeypatch, {"bar": (before, 200), "popup": ([], 80)}, after)
+    assert not game.look("bar") and not game.look("bar")
+    assert game.look("popup") and game.reward_cards == []
+
+
+def test_a_card_one_look_missed_is_no_new_card(monkeypatch):
+    whole = _bar((30, "troop", False), (147, "single", False), (638, "spell", False))
+    game = _Battle(monkeypatch, {"bar": (whole, 200), "missed": (whole[:2], 200), "popup": ([], 80)}, whole)
+    assert not game.look("bar") and not game.look("missed")  # (the last look before the popup lacks the spell)
+    assert game.look("popup") and game.reward_cards == []
+
+
 def test_one_empty_look_is_not_enough_to_call_the_bar_empty(monkeypatch):
     game = _Battle(monkeypatch, {"dim": ([], 110), "popup": ([], 80)}, _bar((200, "spell", False)))
     assert not game.look("dim")
