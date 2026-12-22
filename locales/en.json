@@ -1229,7 +1229,7 @@
       "most_emulators_open_at_once": "Most emulators open at once",
       "farms_past_the_limit_wait": "Farms past the limit wait their turn. 0: no limit.",
       "once_an_account_s_storages_2": "Once an account's storages are full, it plays the emulator's next one.",
-      "once_an_account_s_storages": "Once an account's storages are full, a farm whose emulator holds more accounts (the game's Settings → Switch ID) plays the next one, until every one is full.",
+      "once_an_account_s_storages_3": "Once an account's storages are full, a farm whose emulator holds more accounts (the game's Settings → Switch ID) plays the next one, until every one is full. On, it can also switch every few attacks.",
       "also_switch_every": "Also switch every",
       "plays_each_account_this_many": "Plays each account this many attacks, then the next, in turn (for achievements counted per account). 0: only when full.",
       "tell_accounts_apart_by_name": "Tell accounts apart by name",

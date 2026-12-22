@@ -1153,6 +1153,19 @@ class FoundMenu(CompleterMenu):
         self.adjustSize()
         super().popup()
 
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 (Qt's name)
+        """Enter: the result picked with the arrows, else the first. (The
+        library's list would do both, and stay open.)"""
+        if event.type() == QEvent.KeyPress and event.key() in (Qt.Key_Return, Qt.Key_Enter):
+            row = self.view.currentRow()
+            self.close()
+            if row >= 0:
+                self.activated.emit(self.items[row])
+            else:
+                self.lineEdit.returnPressed.emit()
+            return True
+        return super().eventFilter(obj, event)
+
     def exec(self, pos, ani=True, aniType=MenuAnimationType.DROP_DOWN):  # noqa: N803 (the library's names)
         box, edge = self.lineEdit, self.layout().contentsMargins()
         left = box.mapToGlobal(QPoint(0, 0)).x() - edge.left()
@@ -3650,7 +3663,8 @@ class FarmsPage(Page):
                                 "Once an account's storages are full, it plays the emulator's next one.",
                                 self.switching)
         self.switch_card.setToolTip("Once an account's storages are full, a farm whose emulator holds more accounts "
-                                    "(the game's Settings → Switch ID) plays the next one, until every one is full.")
+                                    "(the game's Settings → Switch ID) plays the next one, until every one is full. "
+                                    "On, it can also switch every few attacks.")
         self.add(self.switch_card)
         self.every = LineEdit()  # (a text field, as number() explains)
         self.every.setFixedWidth(110)
@@ -9697,8 +9711,9 @@ class FarmbotWindow(FluentWindow):
             on = self._holds(form, controller, when)
             for card in filter(None, map(self._thing, things)):
                 shows[id(card)] = (card, shows.get(id(card), (card, True))[1] and on)
-        for card, on in shows.values():
-            _show_card(card, on, "switch")
+        wrong = [card for card in map(self._card_of, errors) if card is not None]
+        for card, on in shows.values():  # (a setting with a mistake stays in view, to be put right: Start waits for it)
+            _show_card(card, on or any(card is w or card.isAncestorOf(w) for w in wrong), "switch")
         for controller, bindings, when in self.dependents:
             on = self._holds(form, controller, when)
             for b in bindings:
@@ -10010,8 +10025,8 @@ class FarmbotWindow(FluentWindow):
                 for card in body.findChildren(QWidget):
                     if not isinstance(card, (Card, ListCard, FoldCard)) or isinstance(card, MoreCard):
                         continue
-                    if getattr(card, "hidden_for", set()) - {"switch"}:
-                        continue  # (hidden until something's known or unlocked: no switch shows it)
+                    if card.isHidden() and getattr(card, "hidden_for", None) != {"switch"}:
+                        continue  # (hidden until something's known, unlocked or running: no switch to go to)
                     if card in (self.fix_card, self.loot_row, self.army_row):
                         continue
                     title = card_title(card)

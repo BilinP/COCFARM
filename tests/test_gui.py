@@ -764,6 +764,74 @@ def test_the_search_box_finds_settings_on_pages_not_opened_yet(app, tmp_path, mo
         window.close()
 
 
+def test_the_search_box_works_from_the_keyboard(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    window, _ = _lazy_window(tmp_path, monkeypatch)
+    try:
+        window.show()
+        window.build_all_pages()
+        _pump(app, 0.3)  # (a window just shown opens its side bar)
+        went = []
+        monkeypatch.setattr(window, "go_to_card", went.append)
+        find = window.find_setting
+        window.navigationInterface.panel.collapse()  # collapsed: Ctrl+F opens the side bar
+        _pump(app, 0.5)
+        assert find.isCompacted
+        window.activateWindow()
+        QTest.keyClick(window, Qt.Key_F, Qt.ControlModifier)
+        _pump(app, 0.3)
+        assert not find.isCompacted and find.box.isVisible() and find.box.hasFocus()
+
+        for downs, row in ((2, 1), (0, 0)):  # the one picked with the arrows, else the first: that one alone
+            QTest.keyClicks(find.box, "wall")
+            _pump(app, 0.3)
+            menu, cards = find.box._completerMenu, list(find.found.values())
+            assert menu.isVisible()
+            for _ in range(downs):
+                QTest.keyClick(menu, Qt.Key_Down)
+            QTest.keyClick(menu, Qt.Key_Return)
+            _pump(app, 0.3)
+            assert went == [cards[row]] and not menu.isVisible() and find.box.text() == ""
+            went.clear()
+        find.search("also switch every")  # hidden while Farms' switching is off: nowhere to go
+        assert window.farms_page.every_card not in find.found.values()
+    finally:
+        window.close()
+
+
+def test_a_setting_with_a_mistake_stays_in_view_with_its_switch_off(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("Home village", "attacking")
+        card = window.cards["attack.no_loot_seconds"]
+        window.bindings["attack.no_loot_seconds"].set("lots")
+        window.bindings["attack.end_when_no_loot"].set(False)
+        window._changed(save=False)
+        assert window.has_errors and not card.isHidden()
+        window.bindings["attack.no_loot_seconds"].set("20")
+        window._changed(save=False)
+        assert not window.has_errors and card.isHidden()
+    finally:
+        window.close()
+
+
+def test_picking_a_mode_shows_what_it_uses(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        names = [window.mode_box.itemText(i) for i in range(window.mode_box.count())]
+        for mode, hidden in (("Donate only", True), ("Farm", False)):
+            window.mode_box.setCurrentIndex(names.index(mode))
+            assert window.cards["search.min_gold"].isHidden() is hidden, mode
+    finally:
+        window.close()
+
+
 def test_links_to_the_pages_of_before_still_open(app, tmp_path, monkeypatch):
     from farmbot import diag
 
