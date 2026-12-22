@@ -1233,6 +1233,7 @@ class FindSetting(NavigationWidget):
         self.box.setToolTip("Type a word of the setting you're after (Ctrl+F)")
         self.box.addAction(QAction(FIF.SEARCH.qicon(), "", self.box), LineEdit.ActionPosition.LeadingPosition)
         self.box.leftButtons[0].setFocusPolicy(Qt.NoFocus)
+        _mirror_text_margins(self.box)
         self.model = QStringListModel(self)
         completer = QCompleter(self.model, self.box)
         completer.setCompletionMode(QCompleter.UnfilteredPopupCompletion)  # (search() has picked them)
@@ -1820,6 +1821,13 @@ def _mirror_margins(line: QHBoxLayout | QVBoxLayout) -> None:
         line.setContentsMargins(margins.right(), margins.top(), margins.left(), margins.bottom())
 
 
+def _mirror_text_margins(box: LineEdit) -> None:
+    """The same for the room a text box keeps for the icon in it."""
+    if QApplication.isRightToLeft():
+        margins = box.textMargins()
+        box.setTextMargins(margins.right(), margins.top(), margins.left(), margins.bottom())
+
+
 class FoldCard(ExpandSettingCard):
     """An :class:`ExpandSettingCard` that measures what's inside at its real
     width. The stock card asks for the inside's preferred height, which is
@@ -2231,7 +2239,8 @@ class CropCanvas(QWidget):
         painter.fillRect(self.rect(), QColor(255, 255, 255, 10))
         if self._pixmap is None:
             painter.setPen(QColor(str(MUTED)))
-            painter.drawText(self.rect(), Qt.AlignCenter, "Take a screenshot or open one, then drag a box around the button.")
+            painter.drawText(self.rect(), Qt.AlignCenter,
+                             tr("Take a screenshot or open one, then drag a box around the button."))
             return
         frame, scale = self._frame()
         painter.setRenderHint(QPainter.SmoothPixmapTransform)
@@ -2456,7 +2465,7 @@ class RedactEditor(QWidget):
         painter.fillRect(self.rect(), QColor(255, 255, 255, 10))
         if self._pixmap is None:
             painter.setPen(QColor(str(MUTED)))
-            painter.drawText(self.rect(), Qt.AlignCenter, self._empty)
+            painter.drawText(self.rect(), Qt.AlignCenter, tr(self._empty))
             return
         frame, _ = self._frame()
         painter.setRenderHint(QPainter.SmoothPixmapTransform)
@@ -9345,8 +9354,10 @@ class FarmbotWindow(FluentWindow):
         self.error_screen_status = CaptionLabel("")
         self.error_screen_status.setWordWrap(True)
         right.addWidget(self.error_screen_status)
-        buttons = QHBoxLayout()
-        buttons.setSpacing(6)
+        buttons = FlowLayout(needAni=False)  # (a second row where a language's words are long)
+        buttons.setContentsMargins(0, 0, 0, 0)
+        buttons.setHorizontalSpacing(6)
+        buttons.setVerticalSpacing(6)
         self.copy_screen_button = PushButton(FIF.COPY, "Copy picture")
         self.copy_screen_button.setToolTip("Shows the picture just as it will go, to check, then copies it: paste it "
                                            "into the bug report's Screenshots box with Ctrl+V")
@@ -9361,7 +9372,6 @@ class FarmbotWindow(FluentWindow):
         self.reset_boxes_button.setToolTip("Back to the boxes COCFARM put there by itself")
         self.reset_boxes_button.clicked.connect(self._reset_boxes)
         buttons.addWidget(self.copy_screen_button)
-        buttons.addStretch(1)
         for w in (self.remove_box_button, self.undo_block_button, self.reset_boxes_button):
             buttons.addWidget(w)
             yield

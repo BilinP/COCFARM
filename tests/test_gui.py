@@ -4072,6 +4072,20 @@ def test_a_settings_icon_keeps_its_room_in_a_mirrored_window(app):
         app.setLayoutDirection(Qt.LeftToRight)
 
 
+def test_the_search_icon_keeps_its_room_in_a_mirrored_window(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+    from PySide6.QtCore import Qt
+
+    app.setLayoutDirection(Qt.RightToLeft)
+    try:
+        window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+        margins = window.find_setting.box.textMargins()
+        assert margins.right() >= 30 > margins.left()  # the icon's on the right there
+        window.close()
+    finally:
+        app.setLayoutDirection(Qt.LeftToRight)
+
+
 def test_history_says_when_theres_nothing_yet(app, tmp_path):
     from farmbot.gui import FarmbotWindow
 
