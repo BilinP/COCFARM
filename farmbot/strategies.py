@@ -117,6 +117,11 @@ def for_level(town_hall: int | None, kind: str) -> Strategy | None:
     return next((s for s in STRATEGIES if s.kind == kind and town_hall in s.levels), None)
 
 
+def matching(attack: AttackConfig) -> Strategy | None:
+    """The strategy whose settings ``attack`` holds just as they are, or None."""
+    return next((s for s in STRATEGIES if all(getattr(attack, k) == v for k, v in s.settings.items())), None)
+
+
 def applied(attack: AttackConfig, strategy: Strategy) -> AttackConfig:
     """``attack`` with ``strategy``'s settings over it (a copy)."""
     attack = replace(attack, sides=list(attack.sides), deploy_lines={k: list(v) for k, v in

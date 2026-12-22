@@ -1,0 +1,1297 @@
+"""Optional: a commander that plans home village attacks and directs them.
+
+It gives orders; the battle code (``farmbot/tasks/attack.py``) does every
+tap. Each order is one of a numbered list made here from what is possible at
+that moment, never a coordinate. Two pickers choose from the same lists:
+
+- "scorer" (the default): Clash only, no model: what suits the army
+  (``attack_knowledge.json``), what was measured on the base, and how
+  similar battles went (star_battles.csv). It answers at once, needs no
+  Ollama and runs on a phone.
+- "ollama": the model set under ``ai`` (:mod:`farmbot.ai`). Words and
+  numbers only are sent: no pictures and no names.
+
+``ai.commander``: "off", "suggest" (the plan is only written to the log),
+"plan" (the battle follows the plan's own schedule) or "full" (an order is
+asked for at every checkpoint too). A farming battle is planned at most, and
+one plan serves several.
+
+A battle never waits on a picker: it is asked off the bot's thread with a
+hard time limit, a late answer is dropped, and the plan's own next step goes
+on time instead. After ``MOST_FAILURES`` the normal battle code finishes.
+The settings are never changed: a plan is a copy of them for one battle.
+
+Every battle is written to commander.jsonl beside the attack history (state,
+orders, result; with the commander off, how it was fought and how it went),
+so a model made for this can be trained on it later.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import logging
+import math
+import threading
+from dataclasses import dataclass, field, replace
+from datetime import datetime
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Callable
+
+from farmbot import ai, plan as sides_plan, roles, starlog, strategies
+from farmbot.roles import identify as tell  # (each card's unit, by its picture)
+
+if TYPE_CHECKING:
+    from farmbot.armybar import Card
+    from farmbot.config import Config
+    from farmbot.game import Game
+    from farmbot.geometry import Point
+
+log = logging.getLogger(__name__)
+
+KNOWLEDGE = Path(__file__).with_name("attack_knowledge.json")
+NAME = "commander.jsonl"
+LOG_MOST = 20_000_000  # bytes of commander.jsonl before it's set aside as commander.old.jsonl
+
+WAR, RANKED, FARMING = "war", "ranked", "farming"
+UNKNOWN = "unknown"
+
+PREPARE = 30.0  # s from the base showing to the battle's own clock starting
+PLAN_TIMEOUT = 12.0  # s a plan may take at most...
+PLAN_SPARE = 8.0  # ...leaving this much of PREPARE for the taps
+PLAN_LEAST = 3.0  # less than this left: not asked at all
+ORDER_TIMEOUT = 3.0  # s an order may take
+MOST_FAILURES = 3  # answers wrong, late or missing before the normal code finishes the battle
+CHECK = 2.0  # s between checkpoints
+BATTLE = 180.0  # s a battle lasts (its clock isn't read: counted from the first units down)
+TROOPS_BY = 80.0  # s into the battle by which every troop and hero is sent, whatever is ordered
+COMMAND_END = 150.0  # s into the battle after which nothing more is held back
+SLACK = 12.0  # s past its time a step of the plan may be put off by orders to wait
+STALLED = 12.0  # s without more damage: the push has stopped
+FARM_REUSE = 10  # farming battles fought with one plan
+PAST_MOST = 5  # similar battles told to a model
+
+KEEP_SHARE = {"halves": 0.5, "reserve": 0.25}  # of each card, held for the second wave
+WAVE_GAP = {"tanks_first": 5.0, "roles": 5.0, "halves": 14.0, "reserve": 35.0}  # s between one wave and the next
+WAVE_TEXT = {
+    "all": "the whole army together",
+    "tanks_first": "tanks first, the rest 5 s behind them",
+    "roles": "tanks, then close fighters and Wall Breakers, then ranged troops, 5 s apart",
+    "halves": "half of every card, the other half 14 s later",
+    "reserve": "three quarters now, a quarter kept 35 s for what is left standing",
+}
+SPELL_SHIFT = {"early": -3.0, "with_push": 0.0, "late": 7.0}  # s on every spell's usual time
+SPELL_TEXT = {
+    "early": "a little early, as the troops reach the first buildings",
+    "with_push": "with the push, as it breaks in",
+    "late": "later, once the troops are past the outer ring",
+}
+SIDE_TEXT = {"nw": "north-west", "ne": "north-east", "sw": "south-west", "se": "south-east"}
+
+ENTRY, AHEAD, CORE, CASTLE, AIR_DEFENSE = "entry", "ahead", "core", "castle", "air defense"
+ZONE_TEXT = {ENTRY: "at the entry", AHEAD: "ahead of the push (estimated)", CORE: "on the core",
+             CASTLE: "on the Clan Castle", AIR_DEFENSE: "on the nearest Air Defense"}
+# Each kind of spell: where it may go, best first; s after the troops are down; s between two of a card.
+SPELLS: dict[str | None, tuple[tuple[str, ...], float, float]] = {
+    roles.PUSH: ((AHEAD, ENTRY, CORE), 5.0, 9.0),
+    roles.JUMP: ((ENTRY, AHEAD), 1.0, 8.0),
+    roles.CLONE: ((ENTRY, AHEAD), 5.0, 3.0),
+    roles.SKELETON: ((AHEAD, CORE), 5.0, 3.0),
+    roles.HEAL: ((AHEAD, ENTRY), 14.0, 7.0),
+    roles.HEROIC: ((AHEAD, ENTRY), 18.0, 7.0),
+    roles.FREEZE: ((CORE, AHEAD, CASTLE), 20.0, 6.0),  # (never at the entry: the army stands there)
+    roles.ICE: ((CORE, AHEAD, CASTLE), 26.0, 8.0),
+    roles.POISON: ((CASTLE, CORE, AHEAD), 15.0, 4.0),
+    roles.ZAP: ((AIR_DEFENSE, CASTLE, CORE), 1.0, 3.0),
+    None: ((AHEAD, CORE), 12.0, 6.0),
+}
+
+
+# -- what suits an army ------------------------------------------------------
+def knowledge(path: Path | None = None) -> list[dict]:
+    """The armies of ``attack_knowledge.json`` ([] if it isn't there)."""
+    try:
+        found = json.loads((path or KNOWLEDGE).read_text(encoding="utf-8")).get("armies", [])
+        return [a for a in found if isinstance(a, dict)]
+    except (OSError, ValueError, AttributeError) as exc:
+        log.info("Commander: no attack knowledge (%s)", exc)
+        return []
+
+
+@dataclass
+class Army:
+    """What is known of the army on the bar: a unit's count is None when unread."""
+    units: dict[str, int | None] = field(default_factory=dict)
+    spells: dict[str, int | None] = field(default_factory=dict)
+    heroes: list[str] = field(default_factory=list)
+    unknown: int = 0  # troop cards no picture tells
+    kind: str | None = None  # "air", "ground" or None
+
+    def has(self, name: str) -> bool:
+        return name in self.units or name in self.heroes or name in self.spells
+
+
+def playable(entry: dict, army: Army) -> bool:
+    """Every unit the army of ``entry`` can't do without is seen in ``army``
+    (one of each group). A card not told apart counts for nothing."""
+    needs = entry.get("needs") or []
+    return bool(needs) and all(any(army.has(u) for u in group) for group in needs)
+
+
+def suits(army: Army, town_hall: int | None, mode: str, known: list[dict]) -> list[dict]:
+    """The entries of ``known`` for this army, Town Hall and kind of battle."""
+    want = FARMING if mode == FARMING else WAR
+    return [e for e in known if e.get("mode") == want and playable(e, army)
+            and (town_hall is None or e["town_halls"][0] <= town_hall <= e["town_halls"][1])]
+
+
+HERO_SLUGS = {"king": "barbarian_king", "queen": "archer_queen", "warden": "grand_warden",
+              "champion": "royal_champion", "prince": "minion_prince", "duke": "dragon_duke"}
+
+
+def _troop_pictures(library) -> dict[str, list]:
+    """Every troop there's a card picture of, by its name: the units' own
+    folder, and the air and ground ones (named after their troop too)."""
+    from farmbot.game import T
+
+    found = {n: p for n, p in roles.pictures(library).items() if not n.endswith("_spell")}
+    for folder in (T.AIR_CARDS, T.GROUND_CARDS):
+        for name, picture in (library.get(folder) if library.has(folder) else []):
+            slug = Path(str(name)).stem.rstrip("0123456789").rstrip("_")
+            found.setdefault(slug, []).append(picture)
+    return found
+
+
+def read_army(game: Game, screen, cards: list[Card], counts: dict[Card, int | None], cfg: Config,
+              kind: str | None = None) -> Army:
+    """The army on ``screen``, by its cards' pictures (nothing is tapped)."""
+    from farmbot import army as army_settings, units
+    from farmbot.tasks import attack
+
+    library = game.vision.library
+    known = _troop_pictures(library)
+    troops = [c for c in cards if c.kind == "troop"]
+    told = tell(screen, cards, {**known, **{n: p for n, p in roles.pictures(library).items()
+                                                      if n.endswith("_spell")}})
+    army = Army(kind=kind)
+    for card in cards:
+        name = told.get(card)
+        if card.kind == "troop":
+            if name:
+                army.units[name] = counts.get(card)
+            else:
+                army.unknown += 1
+        elif card.kind == "spell":
+            army.spells[name or "unknown_spell"] = counts.get(card)
+    if army.unknown and army_settings.ENABLED and cfg.attack.army:
+        # (the army set in COCFARM, made in the game by the bot: it says what the cards don't)
+        for entry in cfg.attack.army:
+            if army_settings.kind_of(entry["id"]) == "troop":
+                army.units.setdefault(units.slug(army_settings.name_of(entry["id"])), entry["count"])
+        army.unknown = max(0, len(troops) - len(army.units))
+    heroes = attack.name_heroes(screen, [c for c in cards if c.kind == "single"], attack.hero_pictures(game))
+    army.heroes = [HERO_SLUGS[h] for h in heroes]
+    return army
+
+
+# -- the plan ----------------------------------------------------------------
+@dataclass
+class Choice:
+    """One line of a numbered list."""
+    key: str
+    text: str
+    info: dict = field(default_factory=dict)
+
+
+@dataclass
+class Plan:
+    strategy: str = ""
+    side: str = ""  # "" when the army isn't sent in from one side
+    waves: str = "all"
+    hero_walk: str = "off"
+    funnel: str = "off"
+    spells: str = "with_push"
+    why: str = ""
+    by: str = "scorer"
+
+    def line(self) -> str:
+        """The plan in a line, for the log."""
+        side = f" from the {SIDE_TEXT.get(self.side, self.side)} side" if self.side else ""
+        return (f"{self.strategy}{side}; waves: {WAVE_TEXT.get(self.waves, self.waves)}; hero walk {self.hero_walk}; "
+                f"funnel {self.funnel}; spells {self.spells.replace('_', ' ')}. {self.why}".strip())
+
+
+PLAN_PARTS = ("strategy", "side", "waves", "hero_walk", "funnel", "spells")
+
+
+def base_facts(edges: dict, origins: dict, center: Point | None, outline: list, width: int,
+               air_defenses: list, castle: Point | None) -> dict:
+    """What was measured on the base, in words and numbers."""
+    usable = [s for s in sides_plan.RING if edges.get(s) and origins.get(s) in sides_plan.TRUSTED]
+    facing = dict.fromkeys(usable, 0)
+    for place in air_defenses if usable else []:
+        facing[sides_plan.nearest_side(edges, usable, place)] += 1
+    return {
+        "sides": {s: {"points": len(edges[s]), "air_defenses": facing[s] if air_defenses else None} for s in usable},
+        "footprint": starlog.footprint(outline, width) or UNKNOWN,
+        "air_defenses": len(air_defenses) or None,
+        "ad_layout": starlog.ad_layout(air_defenses, center, outline) or UNKNOWN,
+        "castle_side": sides_plan.nearest_side(edges, usable, castle) if castle and usable else UNKNOWN,
+    }
+
+
+def plan_menus(state: dict, attack, known: list[dict]) -> dict[str, list[Choice]]:
+    """The numbered lists a plan is picked from: only what this army, this
+    base and the bot can do. ``state``: see :func:`plan_state`."""
+    army = Army(**state["army"])
+    mode = state["mode"]
+    fits = suits(army, state["town_hall"], mode, known)
+    now = strategies.matching(attack)
+    menus = {"strategy": [Choice("as set", f"as set in COCFARM{f' ({now.name})' if now else ''}")]}
+    for entry in fits:
+        named = [s for s in strategies.STRATEGIES if s.name == entry.get("strategy")]
+        if mode == FARMING:
+            named = [s for s in (strategies.for_level(state["town_hall"], strategies.FARM),) if s]
+        for s in named:
+            if s is not now:
+                menus["strategy"].append(Choice(s.name, f"{s.name}: {s.how}", {"entry": entry["name"]}))
+    if mode == FARMING:
+        menus["side"] = [Choice("", "round the base, as farming is set")]
+        menus["waves"] = [Choice(str(n), f"{n} wave{'s' if n > 1 else ''}") for n in (1, 2, 3)]
+    else:
+        told = lambda n: "Air Defenses near it unknown" if n is None else f"{n} Air Defense(s) near it"  # noqa: E731
+        menus["side"] = [Choice(s, f"{SIDE_TEXT[s]}: {v['points']} deploy points, {told(v['air_defenses'])}")
+                         for s, v in state["base"]["sides"].items()] or [Choice("", "no side was found on the base")]
+        ranks = {roles.troop_rank(u) if u in roles.TROOP_ROLES else roles.MELEE for u in army.units}
+        kinds = len(army.units) + army.unknown
+        layouts = ["all"]
+        if roles.TANK in ranks and kinds > 1:
+            layouts.append("tanks_first")
+        if roles.TANK in ranks and roles.RANGED in ranks and kinds > 2:
+            layouts.append("roles")
+        if any((n or 0) >= 4 for n in army.units.values()):  # (a count that isn't read can't be split)
+            layouts += ["halves", "reserve"]
+        menus["waves"] = [Choice(k, WAVE_TEXT[k]) for k in layouts]
+    walks = [Choice("off", "none")]
+    if "archer_queen" in army.heroes and "healer" in army.units:
+        walks.append(Choice("queen", "the Archer Queen and her Healers go first"))
+    if "royal_champion" in army.heroes:
+        walks.append(Choice("champion", "the Royal Champion goes first"))
+    menus["hero_walk"] = walks
+    quakes = army.spells.get("earthquake_spell", 0)
+    opens = "earthquake_spell" in army.spells and (quakes is None or quakes >= attack.quakes_per_spot)
+    menus["funnel"] = [Choice("off", "none")]
+    if opens and mode != FARMING:  # (the bot opens a funnel only where Earthquakes open the walls)
+        menus["funnel"].append(Choice("troops", "two troops at each end of the way in"))
+        if army.heroes:
+            menus["funnel"].append(Choice("heroes", "the heroes, either side of the way in"))
+    menus["spells"] = [Choice(k, t) for k, t in SPELL_TEXT.items()] if army.spells and mode != FARMING else \
+        [Choice("with_push", "as set" if army.spells else "no spells")]
+    return menus
+
+
+def plan_state(mode: str, town_hall: int | None, army: Army, base: dict, past: list[dict]) -> dict:
+    """Everything a plan is made from (plain values: it is logged as it is)."""
+    return {"mode": mode, "town_hall": town_hall, "army": dict(vars(army)), "base": base, "past": past}
+
+
+def _counted(units: dict) -> str:
+    return ", ".join(f"{n.replace('_', ' ')} x{c if c is not None else ' unknown'}" for n, c in units.items())
+
+
+def _known(value: Any) -> str:
+    return UNKNOWN if value is None or value == "" else str(value)
+
+
+def plan_text(state: dict, menus: dict[str, list[Choice]], known: list[dict]) -> str:
+    """The question for a model: the state, what suits the army, the lists."""
+    army, base = state["army"], state["base"]
+    lines = [f"Battle: {state['mode']}. Town Hall: {_known(state['town_hall'])}.",
+             f"Troops: {_counted(army['units']) or 'none told apart'}"
+             + (f"; {army['unknown']} card(s) unknown" if army["unknown"] else "") + ".",
+             f"Army kind: {_known(army['kind'])}. Spells: {_counted(army['spells']) or 'none'}. "
+             f"Heroes: {', '.join(h.replace('_', ' ') for h in army['heroes']) or UNKNOWN}.",
+             f"Base: outline {base['footprint']}; Air Defenses found: {_known(base['air_defenses'])}, "
+             f"placed: {base['ad_layout']}; Clan Castle nearest side: {SIDE_TEXT.get(base['castle_side'], UNKNOWN)}."]
+    for e in suits(Army(**army), state["town_hall"], state["mode"], known):
+        lines.append(f"About {e['name']}: works when: {e['works']} Fails when: {e['fails']} Entry: {e['entry']} "
+                     f"Waves: {e['waves']} Spells: {e['spells']} Heroes: {e['heroes']}")
+    if state["past"]:
+        lines.append("Similar battles before: " + "; ".join(
+            f"{p['strategy'] or 'as set'}, waves {p['waves'] or UNKNOWN}: {p['stars']} stars, {_known(p['damage'])}%"
+            for p in state["past"][-PAST_MOST:]))
+    for part in PLAN_PARTS:
+        lines.append(f"{part}:")
+        lines += [f"  {i}. {c.text}" for i, c in enumerate(menus[part], 1)]
+    return "\n".join(lines)
+
+
+PLAN_SYSTEM = (
+    "You plan a Clash of Clans attack for the most stars. Pick one number from each list, using the army, the base "
+    "and what is said about the army. \"unknown\" means it could not be read: don't guess it. Answer with JSON only: "
+    "{\"strategy\": number, \"side\": number, \"waves\": number, \"hero_walk\": number, \"funnel\": number, "
+    "\"spells\": number, \"why\": one short sentence}.")
+ORDER_SYSTEM = (
+    "You direct a Clash of Clans battle that is under way. You are given how it stands and the orders possible now, "
+    "numbered. Troops can't be followed on the field: only the time, damage, stars, cards and the heroes' health are "
+    "known. Follow the plan's next step when it is due, unless something is more urgent: a hero low on health (their "
+    "ability, or a Heal), damage that has stopped (send troops), or time running out (send everything). Wait when "
+    "nothing is due. Answer with JSON only: {\"order\": number, \"why\": a few words}.")
+
+
+def _picked(answer: Any, menu: list) -> int | None:
+    """``answer`` as a place in ``menu`` (from 0), or None if it isn't one of its numbers."""
+    if isinstance(answer, str) and answer.strip().isdigit():
+        answer = int(answer)
+    if isinstance(answer, bool) or not isinstance(answer, (int, float)) or answer != int(answer):
+        return None
+    return int(answer) - 1 if 1 <= answer <= len(menu) else None
+
+
+def read_plan(data: dict | None, menus: dict[str, list[Choice]], by: str) -> Plan | None:
+    """A picker's answer as a plan; None if any number isn't on its list."""
+    if not isinstance(data, dict):
+        return None
+    picked = {}
+    for part in PLAN_PARTS:
+        i = _picked(data.get(part), menus[part])
+        if i is None and len(menus[part]) == 1:
+            i = 0  # (nothing to choose: left out, most likely)
+        if i is None:
+            return None
+        picked[part] = menus[part][i].key
+    return Plan(**picked, why=" ".join(str(data.get("why") or "").split())[:160], by=by)
+
+
+# -- the pickers -------------------------------------------------------------
+def _prefers(known: list[dict], state: dict) -> dict:
+    """The first matching army entry ({} without one)."""
+    found = suits(Army(**state["army"]), state["town_hall"], state["mode"], known)
+    return found[0] if found else {}
+
+
+def _went(past: list[dict], part: str, key: str) -> float:
+    """How much better or worse than usual similar battles with ``key`` went,
+    in stars; a few battles count for little."""
+    stars = [p["stars"] for p in past if isinstance(p.get("stars"), int)]
+    mine = [p["stars"] for p in past if isinstance(p.get("stars"), int) and p.get(part) == key]
+    if not mine:
+        return 0.0
+    return (sum(mine) / len(mine) - sum(stars) / len(stars)) * len(mine) / (len(mine) + 4)
+
+
+def score_plan(state: dict, menus: dict[str, list[Choice]], known: list[dict], attack=None) -> dict:
+    """The scorer's plan, as a model would answer: a number for each list."""
+    entry, base, past = _prefers(known, state), state["base"], state["past"]
+    prefer = entry.get("prefer", {})
+    by_name = {e["name"]: e for e in known}
+    why = []
+
+    def strategy(c: Choice) -> float:
+        if c.key == "as set":
+            return 1.0 + _went(past, "strategy", "")
+        e = by_name.get(c.info.get("entry"), {})
+        value = 1.5 + _went(past, "strategy", c.key)
+        for name, wanted in e.get("good_on", {}).items():
+            value += 0.4 * (base.get(name) == wanted)
+        for name, bad in e.get("bad_on", {}).items():
+            value -= 0.4 * (base.get(name) == bad)
+        return value
+
+    most = max((v["points"] for v in base["sides"].values()), default=1) or 1
+    defenses = base["air_defenses"] or 0
+
+    def side(c: Choice) -> float:
+        v = base["sides"].get(c.key)
+        if v is None:
+            return 0.0
+        value = v["points"] / most
+        if v["air_defenses"] and defenses and (state["army"]["kind"] == "air" or prefer.get("side") == "air_defenses"):
+            value += 2.0 * v["air_defenses"] / defenses
+        return value
+
+    def waves(c: Choice) -> float:
+        if state["mode"] == FARMING:
+            return float(c.key == (str(attack.waves) if attack is not None and not prefer else prefer.get("waves")))
+        value = 1.0 * (c.key == prefer.get("waves")) + _went(past, "waves", c.key)
+        if not prefer:
+            value += 0.5 * (c.key == "tanks_first") + 0.3 * (c.key == "all")
+        return value
+
+    out = {}
+    for part, score in (("strategy", strategy), ("side", side), ("waves", waves)):
+        out[part] = max(range(len(menus[part])), key=lambda i, p=part, f=score: f(menus[p][i]))
+    chosen = menus["strategy"][out["strategy"]].key
+    settings = strategies.BY_NAME[chosen].settings if chosen in strategies.BY_NAME else vars(attack) if attack else {}
+    for part, wanted in (("hero_walk", settings.get("hero_walk", "off")), ("funnel", settings.get("funnel", "off")),
+                         ("spells", prefer.get("spells", "with_push"))):
+        out[part] = next((i for i, c in enumerate(menus[part]) if c.key == wanted), 0)
+    if entry:
+        why.append(f"{entry['name']}: {entry['entry'].rstrip('.')}")
+    if out["side"] < len(menus["side"]) and menus["side"][out["side"]].key:
+        why.append(menus["side"][out["side"]].text)
+    return {**{k: v + 1 for k, v in out.items()}, "why": "; ".join(why)[:160]}
+
+
+def score_orders(state: dict, options: list[dict]) -> list[float]:
+    """How good each of ``options`` is right now, by the scorer's rules."""
+    left, elapsed = state["left"], state["elapsed"]
+    due = state["next"]["due_in"] if state["next"] else None
+    hurt = min((h["health"] for h in state["heroes"] if h["health"] is not None), default=1.0)
+    stalled = state["stalled"]
+    late = elapsed >= TROOPS_BY - 10
+    out = []
+    for o in options:
+        kind = o["kind"]
+        planned = bool(state["next"]) and o["key"] == state["next"]["key"]
+        value = 0.0
+        if kind == "wait":
+            value = 1.0
+        elif planned and due is not None and due <= 0:
+            value = 3.0
+        if kind == "wave":
+            value = max(value, 6.0 if late else 4.0 if stalled else 0.0) - (0.5 if o["side"] != state["side"] else 0.0)
+        elif kind == "heroes":
+            value = max(value, 5.5 if late else 3.5 if stalled else 0.0) - (0.5 if o["side"] != state["side"] else 0.0)
+        elif kind == "ability":
+            health = o.get("health")
+            if health is not None:
+                value = 8.0 if health <= 0.35 else 5.0 if health <= 0.55 else min(value, 2.0) if health > 0.9 else value
+            if left <= 25:
+                value = max(value, 4.0)
+        elif kind == "spell":
+            role, zone = o["role"], o["zone"]
+            zones = SPELLS.get(role, SPELLS[None])[0]
+            if role in roles.HURT and state["heroes_out"]:
+                value = max(value, 4.5 if hurt <= roles.HEAL_HURT else 0.0)
+            if left <= 40:
+                value = max(value, 3.2)  # (a spell kept to the end is a spell not cast)
+            if value > 0:
+                rank = zones.index(zone) if zone in zones else len(zones)
+                value -= 0.2 * rank
+        out.append(value)
+    return out
+
+
+class Scorer:
+    """Picks by the rules above: at once, on the bot's own thread."""
+    name = "scorer"
+    instant = True
+
+    def __init__(self, known: list[dict]):
+        self.known = known
+
+    def plan(self, state: dict, menus: dict, timeout: float, attack=None) -> dict:
+        return score_plan(state, menus, self.known, attack)
+
+    def order(self, state: dict, options: list[dict], timeout: float) -> dict:
+        scores = score_orders(state, options)
+        best = max(range(len(options)), key=scores.__getitem__)
+        return {"order": best + 1, "why": ""}
+
+
+class Ollama:
+    """Asks the model of the ``ai`` settings (:func:`farmbot.ai.chat`)."""
+    name = "ollama"
+    instant = False
+    CONTEXT = 4096
+
+    def __init__(self, known: list[dict], base: str, model: str):
+        self.known, self.base, self.model = known, base, model
+
+    def _ask(self, system: str, text: str, timeout: float) -> dict:
+        self.model = ai.pick_model(self.base, self.model)
+        answer = ai.chat(self.base, self.model, [{"role": "system", "content": system},
+                                                 {"role": "user", "content": text}],
+                         timeout, json_answer=True, context=self.CONTEXT, temperature=0.0)
+        found = ai.json_object(answer)
+        if found is None:
+            raise ai.AIError("the model's answer wasn't JSON")
+        return found
+
+    def plan(self, state: dict, menus: dict, timeout: float, attack=None) -> dict:
+        return self._ask(PLAN_SYSTEM, plan_text(state, menus, self.known), timeout)
+
+    def order(self, state: dict, options: list[dict], timeout: float) -> dict:
+        return self._ask(ORDER_SYSTEM, order_text(state, options), timeout)
+
+
+def picker(cfg: Config, known: list[dict]) -> Scorer | Ollama:
+    """Who picks: Ollama only when it's chosen and "Use your Ollama" is on."""
+    if cfg.ai.commander_by == "ollama" and cfg.ai.enabled:
+        return Ollama(known, cfg.ai.ollama_url, cfg.ai.model)
+    return Scorer(known)
+
+
+def start_thread(work: Callable[[], None]) -> None:
+    """Runs ``work`` off the bot's thread (a test puts its own in place)."""
+    threading.Thread(target=work, name="commander", daemon=True).start()
+
+
+class Asker:
+    """One question at a time, off the bot's thread, never past its time."""
+
+    def __init__(self, game: Game):
+        self.game = game
+        self.asked = 0
+
+    def ask(self, work: Callable[[], dict], timeout: float) -> tuple[dict | None, str, float]:
+        """``work``'s answer, or None and what went wrong; and the seconds it
+        took. An answer that comes later is dropped."""
+        self.asked += 1
+        mine, box, began = self.asked, {}, self.game.clock()
+
+        def run() -> None:
+            try:
+                answer, wrong = work(), ""
+            except Exception as exc:  # noqa: BLE001 - whatever goes wrong, the plan's own step goes on time
+                answer, wrong = None, f"missing: {exc}"
+            if self.asked != mine or box.get("over"):
+                log.debug("Commander: an answer came too late and was dropped")
+                return
+            box["answer"] = (answer, wrong)
+
+        start_thread(run)
+        while "answer" not in box:
+            if self.game.clock() - began >= timeout:
+                box["over"] = True
+                return None, f"late: nothing after {timeout:.0f} s", self.game.clock() - began
+            self.game.wait(0.05, exact=True)
+        answer, wrong = box["answer"]
+        return answer, wrong, self.game.clock() - began
+
+
+# -- the battle --------------------------------------------------------------
+@dataclass
+class Step:
+    """One step of the plan: ``at`` s after the first wave is down."""
+    kind: str  # wave | heroes | spell
+    at: float
+    card: Card | None = None
+
+
+@dataclass
+class Field:
+    """What the battle code hands over for the held-back part of a deploy.
+    ``view``: the edges, the troops' edges, the centre, the deploy points and
+    the fixed ones as they are now (a view zoomed out again changes them)."""
+    troops: list[Card]
+    singles: list[Card]
+    spells: list[Card]
+    counts: dict[Card, int | None]
+    found: dict[Card, str]
+    view: Callable[[], tuple]
+    out: list[Card] = field(default_factory=list)  # heroes out already, their ability still to use
+    castle: Point | None = None
+    air_defense: Point | None = None
+    first: Callable[[], None] = lambda: None  # straight after the first wave (Totems, Earthquakes)
+    rescue: Callable | None = None
+    names: dict[Card, str] = field(default_factory=dict)  # heroes, by card
+
+
+@dataclass
+class Left:
+    """What the normal battle code still has to do."""
+    troops: list[Card]
+    singles: list[Card]
+    spells: list[Card]
+    out: list[Card]
+    placed: int = 0
+    landed: bool = False
+    ended: bool = False
+    heroes_at: float | None = None
+
+
+def order_text(state: dict, options: list[dict]) -> str:
+    """The question for a model at a checkpoint."""
+    heroes = "; ".join(f"{h['name']}: health {'unknown' if h['health'] is None else format(h['health'], '.0%')}, "
+                       f"ability {'ready' if h['ready'] else 'used'}" for h in state["heroes"])
+    due = state["next"]
+    lines = [f"{state['mode'].capitalize()} battle. {state['elapsed']:.0f} s since the first troops, about "
+             f"{state['left']:.0f} s left (counted, not read).",
+             f"Damage: {_known(state['damage'])}{'%' if state['damage'] is not None else ''}"
+             f"{' (not rising)' if state['stalled'] else ''}. Stars: {_known(state['stars'])}.",
+             f"Entry side: {SIDE_TEXT.get(state['side'], UNKNOWN)}.",
+             f"Heroes on the field: {heroes or 'none'}.",
+             f"Cards left: {state['cards'] or 'none'}.",
+             f"Done: {'; '.join(state['done'][-8:]) or 'nothing yet'}.",
+             "The plan's next step: " + (f"{due['text']}, " + ("due now" if due["due_in"] <= 0 else
+                                                               f"in {due['due_in']:.0f} s") if due else "none") + ".",
+             "Orders possible now:"]
+    return "\n".join(lines + [f"{i}. {o['text']}" for i, o in enumerate(options, 1)])
+
+
+class Commander:
+    """One battle's plan and orders."""
+
+    def __init__(self, game: Game, cfg: Config, mode: str, by: Scorer | Ollama, live: bool):
+        self.game, self.cfg, self.mode, self.by, self.live = game, cfg, mode, by, live
+        self.asker = Asker(game)
+        self.failures = 0
+        self.plan = Plan()
+        self.town_hall: int | None = None
+        self.read = None  # the attack's BaseRead, when it was made for the plan
+        self.began: float | None = None  # the first units down, by the game's clock
+        self.done: list[str] = []
+        self.battle = getattr(game, "commander_battle", "")
+
+    # .. asking ..
+    def failed(self, why: str) -> None:
+        self.failures += 1
+        log.info("Commander: %s (%d of %d); the plan's own step goes on", why, self.failures, MOST_FAILURES)
+
+    def given_up(self) -> bool:
+        return self.failures >= MOST_FAILURES
+
+    def make_plan(self, state: dict, menus: dict, attack, known: list[dict], timeout: float) -> Plan:
+        """The picker's plan, or the scorer's when it's wrong, late or missing."""
+        spare = read_plan(score_plan(state, menus, known, attack), menus, "scorer")
+        found, wrong, took, data = None, "", 0.0, None
+        if self.by.instant:
+            found = spare
+        elif timeout < PLAN_LEAST:
+            wrong = "late: no time left to ask for a plan"
+        else:
+            data, wrong, took = self.asker.ask(lambda: self.by.plan(state, menus, timeout, attack), timeout)
+            found = read_plan(data, menus, self.by.name) if data is not None else None
+            wrong = wrong or ("" if found else "wrong: not all of the plan's numbers are on its lists")
+        if wrong:
+            self.failed(f"no plan from the model ({wrong})")
+        self.plan = found or spare
+        write(self.cfg, {"what": "plan", "battle": self.battle, "by": self.by.name, "state": state,
+                         "options": {k: [c.key for c in v] for k, v in menus.items()}, "answer": data,
+                         "wrong": wrong, "seconds": round(took, 2), "used": vars(self.plan)})
+        return self.plan
+
+    # .. the held-back deploy ..
+    def command(self, field_: Field) -> Left:
+        """Send the army in waves, with its heroes, spells and abilities, by
+        the plan's schedule or by orders, until nothing is left to order.
+        Whatever is left (given up, or out of time) goes back to the normal
+        battle code, which deploys it all at once."""
+        self.f = field_
+        self.waves = split_waves(self.plan.waves, field_.troops, field_.counts, field_.found)
+        self.sent = 0
+        self.tries = 0
+        self.troops_at: float | None = None
+        self.heroes_at: float | None = None
+        self.placed_at: dict[Card, float] = {}
+        self.refused: set[str] = set()
+        self.heroes_left = list(field_.singles)
+        self.hero_tries = 0
+        self.placed = 0
+        self.last_damage: tuple[int | None, float] = (None, self.game.clock())
+        self.start = self.game.clock()
+        now = self.game.clock()
+        for card in field_.out:
+            self.placed_at[card] = now
+        ended = False
+        try:
+            while not self.given_up():
+                if self._over():
+                    ended = True
+                    break
+                state, options = self._look()
+                if len(options) < 2:  # (only "wait": nothing left to order)
+                    break
+                if self.elapsed() >= COMMAND_END:
+                    log.info("Commander: time is running short; the rest goes now")
+                    break
+                must = self._must(state, options)
+                order = must if must is not None else self._choose(state, options)
+                if order is not None and order["kind"] != "wait":
+                    if not self._carry_out(order):
+                        break
+                else:
+                    self.game.wait(CHECK, exact=True)
+        finally:
+            f = self.f
+            left = Left([c for c in f.troops if self._holds(c)], list(self.heroes_left),
+                        [c for c in f.spells if f.counts.get(c) != 0], list(f.out), self.placed,
+                        self.troops_at is not None or bool(self.placed), ended, self.heroes_at)
+        if ended:
+            left.troops, left.singles, left.spells, left.out = [], [], [], []
+        elif self.given_up():
+            log.info("Commander: %d failures; the normal battle code finishes this one", self.failures)
+        return left
+
+    def elapsed(self) -> float:
+        """s since the first units went down (0 before that)."""
+        return 0.0 if self.began is None else self.game.clock() - self.began
+
+    def _holds(self, card: Card) -> bool:
+        return any(c is card for wave in self.waves[self.sent:] for c, _ in wave)
+
+    def _over(self) -> bool:
+        """The battle has ended (its result shows); popups and later spells
+        are seen to on the way, as the normal code does."""
+        from farmbot.game import T
+        from farmbot.tasks import attack
+
+        game = self.game
+        game.check_in_front()
+        game.refresh()
+        if attack.took_reward(game, self.cfg):
+            attack.place_reward_troops(game, self.cfg)
+            game.refresh()
+        if game.has(T.RETURN_HOME) and game.find(T.RETURN_HOME):
+            log.info("Commander: the battle is over")
+            return True
+        attack.slow_down(game, self.cfg)
+        attack.cast_due(game, self.cfg)
+        attack.ability_again(game, self.cfg)
+        return False
+
+    # .. what is possible ..
+    def steps(self) -> list[Step]:
+        """What is left of the plan, soonest first."""
+        f, out = self.f, []
+        gap = WAVE_GAP.get(self.plan.waves, 0.0)
+        for i in range(self.sent, len(self.waves)):
+            out.append(Step("wave", i * gap))
+        if self.heroes_left:
+            leads = getattr(self.read, "kind", None) == "ground"  # (they open the way for a ground army)
+            out.append(Step("heroes", -1.0 if leads else 0.5))
+        shift = SPELL_SHIFT.get(self.plan.spells, 0.0)
+        for card in f.spells:
+            count = f.counts.get(card)
+            if count == 0:
+                continue
+            _, at, apart = SPELLS.get(self._role(card), SPELLS[None])
+            out.append(Step("spell", max(1.0, at + shift) + apart * self.cast.get(card, 0), card))
+        return sorted(out, key=lambda s: s.at)
+
+    @property
+    def cast(self) -> dict[Card, int]:
+        return self.__dict__.setdefault("_cast", {})
+
+    def _role(self, card: Card) -> str | None:
+        return roles.spell_role(card, self.f.found)
+
+    def _name(self, card: Card) -> str:
+        name = self.f.found.get(card)
+        return name.replace("_", " ").title() if name else f"{'Spell' if card.kind == 'spell' else 'Troop'} (unknown)"
+
+    def _due_in(self, step: Step) -> float:
+        """s until ``step`` is due (below 0: past it). The first wave is the clock's start."""
+        if step.kind == "heroes" and step.at < 0:
+            return self.start - self.game.clock()
+        if self.troops_at is None:
+            if step.kind == "wave" and (self.sent == 0):
+                lead = 0.0
+                if self.heroes_at is not None:  # (heroes that led: the troops follow them)
+                    lead = self.heroes_at + self.cfg.attack.star_ground_lead - self.game.clock()
+                return max(0.0, lead) if lead > 0 else 0.0
+            return step.at + 5.0
+        return self.troops_at + step.at - self.game.clock()
+
+    def _zones(self, card: Card) -> list[str]:
+        have = {ENTRY, AHEAD, CORE} | ({CASTLE} if self.f.castle else set()) | (
+            {AIR_DEFENSE} if self.f.air_defense else set())
+        return [z for z in SPELLS.get(self._role(card), SPELLS[None])[0] if z in have] or [CORE]
+
+    def _sides(self) -> list[str]:
+        """The sides troops can still be sent from: the plan's, then its two neighbours."""
+        edges = self.f.view()[0]
+        origins = getattr(self.game, "deploy_origins", None) or {}
+        side = self.plan.side
+        ring = sides_plan.RING
+        near = [ring[(ring.index(side) + d) % 4] for d in (1, -1)] if side in ring else []
+        return [s for s in [side, *near] if edges.get(s) and s not in self.refused
+                and (s == side or origins.get(s) in sides_plan.TRUSTED)]
+
+    def _options(self) -> list[dict]:
+        """Every order possible right now, "wait" first."""
+        f, screen = self.f, self.game.screen
+        out = [{"kind": "wait", "key": "wait", "text": "Wait"}]
+        sides = self._sides()
+        if self.sent < len(self.waves):
+            what = ", ".join(self._name(c) for c, _ in self.waves[self.sent])
+            for s in sides:
+                out.append({"kind": "wave", "key": "wave" if s == self.plan.side else f"wave {s}", "side": s,
+                            "text": f"Send wave {self.sent + 1} of {len(self.waves)} ({what}) from the "
+                                    f"{SIDE_TEXT[s]} side"})
+        if self.heroes_left:
+            for s in sides:
+                out.append({"kind": "heroes", "key": "heroes" if s == self.plan.side else f"heroes {s}", "side": s,
+                            "text": f"Bring in the heroes and siege ({len(self.heroes_left)}) from the "
+                                    f"{SIDE_TEXT[s]} side"})
+        if self.troops_at is not None:
+            for i, card in enumerate(f.spells):
+                if f.counts.get(card) == 0:
+                    continue
+                for rank, zone in enumerate(self._zones(card)):
+                    key = f"spell {i}" if rank == 0 else f"spell {i} {zone}"
+                    out.append({"kind": "spell", "key": key, "card": card, "zone": zone, "role": self._role(card),
+                                "text": f"Cast 1 {self._name(card)} {ZONE_TEXT[zone]}"})
+        if self.cfg.attack.hero_abilities and screen is not None:
+            for card, health in self._abilities():
+                shown = "health unknown" if health is None else f"health {health:.0%}"
+                out.append({"kind": "ability", "key": f"ability {card.left}", "card": card, "health": health,
+                            "text": f"Use the {self._hero(card)}'s ability ({shown})"})
+        return out
+
+    def _hero(self, card: Card) -> str:
+        return self.f.names.get(card, "hero")
+
+    def _abilities(self) -> list[tuple[Card, float | None]]:
+        from farmbot import armybar
+
+        return [(c, armybar.hero_health(self.game.screen, c)) for c in self.f.out if c.kind == "single"]
+
+    def _look(self) -> tuple[dict, list[dict]]:
+        """How the battle stands, and the orders possible."""
+        from farmbot import result
+        from farmbot.tasks import attack
+
+        game, now = self.game, self.game.clock()
+        font = attack.damage_font(game)
+        damage = result.overall_damage(game.screen, font) if font is not None else None
+        lit = result.battle_stars(game.screen)
+        if damage is not None and damage != self.last_damage[0]:
+            self.last_damage = (damage, now)
+        stalled = (damage is not None and self.troops_at is not None and self.elapsed() > 20
+                   and now - max(self.last_damage[1], self.troops_at) >= STALLED)
+        options = self._options()
+        steps = self.steps()
+        after = None
+        if steps:
+            step = min(steps, key=self._due_in)
+            key = {"wave": "wave", "heroes": "heroes"}.get(step.kind) or f"spell {self.f.spells.index(step.card)}"
+            text = next((o["text"] for o in options if o["key"] == key), None) or {
+                "wave": "send the next wave", "heroes": "bring in the heroes"}.get(step.kind) or \
+                f"cast {self._name(step.card)}"
+            after = {"key": key, "text": text, "due_in": round(self._due_in(step), 1)}
+        ability = self._ability_due(now)
+        if ability is not None and (after is None or after["due_in"] > 0):
+            after = {"key": f"ability {ability.left}", "text": f"use the {self._hero(ability)}'s ability", "due_in": 0.0}
+        cards = [f"wave {i + 1}: " + ", ".join(self._name(c) for c, _ in w)
+                 for i, w in enumerate(self.waves) if i >= self.sent]
+        cards += [f"{len(self.heroes_left)} hero/siege card(s)"] if self.heroes_left else []
+        cards += [f"{self._name(c)} x{_known(self.f.counts.get(c))}" for c in self.f.spells if self.f.counts.get(c) != 0]
+        fired = [c for c in self.placed_at if c.kind == "single" and c not in self.f.out]
+        state = {"mode": self.mode, "town_hall": self.town_hall, "elapsed": round(self.elapsed(), 1),
+                 "left": round(max(0.0, BATTLE - self.elapsed()), 1), "damage": damage, "stalled": stalled,
+                 "stars": None if lit is None else result.stars_earned(lit), "side": self.plan.side,
+                 "heroes": [{"name": self._hero(c), "health": h, "ready": True} for c, h in self._abilities()]
+                 + [{"name": self._hero(c), "health": None, "ready": False} for c in fired],
+                 "heroes_out": bool(self.placed_at), "cards": "; ".join(cards), "done": list(self.done), "next": after}
+        return state, options
+
+    def _ability_due(self, now: float) -> Card | None:
+        """A hero whose ability the settings would use by now."""
+        acfg = self.cfg.attack
+        if not acfg.hero_abilities:
+            return None
+        wait = acfg.ability_max_wait if acfg.ability_health > 0 else acfg.hero_ability_delay
+        return next((c for c in self.f.out if c.kind == "single" and now - self.placed_at.get(c, now) >= wait), None)
+
+    # .. choosing ..
+    def _must(self, state: dict, options: list[dict]) -> dict | None:
+        """What goes without asking: a hero about to fall uses their ability,
+        and nothing is held past its time."""
+        by_key = {o["key"]: o for o in options}
+        limit = max(0.3, self.cfg.attack.ability_health)
+        low = [o for o in options if o["kind"] == "ability" and o["health"] is not None and o["health"] <= limit]
+        if low:
+            return min(low, key=lambda o: o["health"])
+        if self.elapsed() >= TROOPS_BY:
+            for kind in ("wave", "heroes"):
+                held = next((o for o in options if o["kind"] == kind), None)
+                if held:
+                    log.info("Commander: %.0f s in; nothing more is held back", self.elapsed())
+                    return held
+        if self.troops_at is None and self.sent == 0 and self.game.clock() - self.start >= SLACK:
+            return next((o for o in options if o["kind"] == "wave"), None)
+        due = state["next"]
+        if due and due["due_in"] <= -SLACK:
+            return by_key.get(due["key"])
+        return None
+
+    def _choose(self, state: dict, options: list[dict]) -> dict | None:
+        """The order picked, or the plan's own step (None: wait) without a good answer."""
+        due = state["next"]
+        own = next((o for o in options if due and due["due_in"] <= 0 and o["key"] == due["key"]), None)
+        if not self.live:
+            return own
+        plain = [{k: v for k, v in o.items() if k != "card"} for o in options]
+        if self.by.instant:
+            data, wrong, took = self.by.order(state, plain, 0.0), "", 0.0
+        else:
+            data, wrong, took = self.asker.ask(lambda: self.by.order(state, plain, ORDER_TIMEOUT), ORDER_TIMEOUT)
+        i = _picked(data.get("order"), options) if isinstance(data, dict) else None
+        order = options[i] if i is not None else None
+        if order is None and not wrong:
+            wrong = "wrong: not one of the orders possible"
+        elif order is not None and not self.by.instant:
+            # (the battle went on while it was asked: only what can still be done)
+            self.game.refresh()
+            order = next((o for o in self._options() if o["key"] == order["key"]), None)
+            if order is None:
+                wrong = "late: that can't be done any more"
+        if wrong:
+            self.failed(f"no order from the model ({wrong})")
+            order = own
+        write(self.cfg, {"what": "order", "battle": self.battle, "by": self.by.name, "state": state,
+                         "options": [o["key"] for o in options], "texts": [o["text"] for o in options],
+                         "answer": data, "wrong": wrong, "seconds": round(took, 2),
+                         "used": order["key"] if order else "wait"})
+        return order
+
+    # .. doing ..
+    def _points(self, side: str):
+        """Deploy points along ``side``, and the fixed ones for when it's refused."""
+        from farmbot.tasks import attack
+
+        edges, troop_edges, _, points, fixed = self.f.view()
+        if side == self.plan.side:
+            return points, fixed
+        return attack.cycle_points(edges, [side], self.game.rng, False), fixed
+
+    def _carry_out(self, order: dict) -> bool:
+        """Do ``order``. False: the game keeps refusing it, so the normal
+        code (with every way it has round a refusal) takes over."""
+        log.info("Commander: %s", order["text"])
+        note = f"{self.elapsed():.0f} s: {order['text']}"
+        fine = {"wave": self._send, "heroes": self._heroes, "spell": self._spell, "ability": self._ability}[
+            order["kind"]](order)
+        if fine:
+            self.done.append(note)
+        return self.tries < 2
+
+    def _start_clock(self) -> None:
+        if self.began is None:
+            self.began = self.game.clock()
+
+    def _send(self, order: dict) -> bool:
+        from farmbot.tasks import attack
+
+        game, f = self.game, self.f
+        points, fixed = self._points(order["side"])
+        self._start_clock()
+        went_all = True
+        for card, keep in list(self.waves[self.sent]):
+            aim = roles.grouped(points) if roles.is_breaker(card, f.found) else points
+            rescue = f.rescue if order["side"] == self.plan.side else None
+            went = attack.deploy_card(game, card, aim, self.cfg, fixed, f.counts.get(card), rescue=rescue, keep=keep)
+            if went is None or went is False:
+                went_all = False
+                continue
+            self.waves[self.sent] = [w for w in self.waves[self.sent] if w[0] is not card]
+            f.counts[card] = (attack.read_count(game, card, self.cfg) or keep) if keep else 0
+            if rescue is not None:
+                points, fixed = self._points(order["side"])
+        if not went_all:
+            self.tries += 1
+            if order["side"] != self.plan.side:
+                self.refused.add(order["side"])
+            return False
+        self.tries = 0
+        self.sent += 1
+        if self.troops_at is None:
+            self.troops_at = game.clock()
+            f.first()
+        return True
+
+    def _heroes(self, order: dict) -> bool:
+        from farmbot.tasks import attack
+
+        points, fixed = self._points(order["side"])
+        self._start_clock()
+        own = attack.warden_points(self.game, self.heroes_left, points)
+        if self.cfg.attack.hero_side == "troops" and self.troops_at is not None:
+            own = attack.troop_side_points(self.heroes_left, points, own)
+        out = attack.place_singles(self.game, self.heroes_left, points, self.cfg, fixed, own)
+        now = self.game.clock()
+        for card in out:
+            self.placed_at[card] = now
+        self.f.out += out
+        self.placed += len(out)
+        if out and self.heroes_at is None:
+            self.heroes_at = now
+        self.heroes_left = [c for c in self.heroes_left if c not in out]
+        self.hero_tries += 1
+        if self.heroes_left and self.hero_tries >= 2:
+            self.tries = 2  # (refused every way: the normal code has a last go at them)
+        return bool(out)
+
+    def spot(self, zone: str, role: str | None) -> Point:
+        """Where ``zone`` is on this base now (the only place a point is made)."""
+        _, troop_edges, center, _, _ = self.f.view()
+        if zone == CASTLE and self.f.castle:
+            return self.f.castle
+        if zone == AIR_DEFENSE and self.f.air_defense:
+            return self.f.air_defense
+        since = 0.0 if self.troops_at is None else self.game.clock() - self.troops_at
+        depth = {ENTRY: 0.2, CORE: 0.95}.get(zone)
+        if depth is None:  # (how far troops have got isn't seen: they're taken to go in steadily)
+            depth = min(self.cfg.attack.star_spell_depth - 0.05 + 0.007 * since, 0.75)
+            if role in roles.FROZEN:
+                depth = min(depth + roles.AHEAD, 0.9)
+        return sides_plan.push_spot(troop_edges, center, [self.plan.side], depth)
+
+    def _spell(self, order: dict) -> bool:
+        from farmbot.tasks import attack
+
+        game, f, card = self.game, self.f, order["card"]
+        at, count = self.spot(order["zone"], order["role"]), f.counts.get(card)
+        if count is None:  # (not read: the whole card at once, as the normal code casts it)
+            attack.cast_together(game, card, at, None, self.cfg)
+            f.counts[card] = 0
+        else:
+            attack.cast_one(game, card, at, self.cfg)
+            f.counts[card] = count - 1
+        self.cast[card] = self.cast.get(card, 0) + 1
+        return True
+
+    def _ability(self, order: dict) -> bool:
+        from farmbot.tasks import attack
+
+        card = order["card"]
+        self.game.tap(*card.center)
+        attack.watch_ability(self.game, card)
+        self.f.out = [c for c in self.f.out if c is not card]
+        self.placed_at.setdefault(card, self.game.clock())
+        return True
+
+
+def split_waves(layout: str, troops: list[Card], counts: dict[Card, int | None],
+                found: dict[Card, str]) -> list[list[tuple[Card, int]]]:
+    """``troops`` in waves: each wave's cards, and how many of each stay on
+    the card for a later one. The last wave always empties every card."""
+    if not troops:
+        return []
+    rank = {c: roles.troop_rank(found.get(c)) for c in troops}
+    if layout in KEEP_SHARE:
+        share = KEEP_SHARE[layout]
+        kept = {c: math.floor((counts.get(c) or 0) * share) for c in troops}
+        return [w for w in ([(c, kept[c]) for c in troops], [(c, 0) for c in troops if kept[c]]) if w]
+    groups = {"tanks_first": [(roles.TANK,), (roles.MELEE, roles.BREAKER, roles.RANGED)],
+              "roles": [(roles.TANK,), (roles.MELEE, roles.BREAKER), (roles.RANGED,)]}.get(layout)
+    if groups is None:
+        return [[(c, 0) for c in troops]]
+    return [w for w in ([(c, 0) for c in troops if rank[c] in g] for g in groups) if w]
+
+
+# -- from the battle code ----------------------------------------------------
+def mode_of(for_stars: bool, push: bool, war_map: bool) -> str:
+    """Which kind of battle ``attack.attack`` was asked for."""
+    return FARMING if not (for_stars and push) else WAR if war_map else RANKED
+
+
+def wanted(cfg: Config, mode: str) -> str:
+    """How far the commander goes in a ``mode`` battle: "off", "suggest",
+    "plan" or "full" (a farming battle: "plan" at most)."""
+    how = cfg.ai.commander
+    if how == "off" or not getattr(cfg.ai, f"commander_{mode}") or cfg.attack.league_bonus and mode == FARMING:
+        return "off"
+    return "plan" if how == "full" and mode == FARMING else how
+
+
+def warm(cfg: Config, mode: str) -> None:
+    """Have the model loaded before the battle's clock matters (nothing with
+    the scorer, or the commander off)."""
+    if wanted(cfg, mode) == "off":
+        return
+    by = picker(cfg, [])
+    if by.instant:
+        return
+
+    def work() -> None:
+        try:
+            by._ask("Answer with JSON only.", "{\"order\": 1}", 60)
+        except Exception as exc:  # noqa: BLE001 - the battle finds out by itself
+            log.info("Commander: the model isn't answering yet: %s", exc)
+
+    start_thread(work)
+
+
+def begin(game: Game, cfg: Config, mode: str, edges: dict, center: Point | None, started: float) -> Commander | None:
+    """The commander for the base on screen, its plan made; ``None`` when it
+    only suggests, or anything goes wrong (the battle is fought as usual)."""
+    how = wanted(cfg, mode)
+    if how == "off":
+        return None
+    try:
+        return _begin(game, cfg, mode, how, edges, center, started)
+    except Exception as exc:  # noqa: BLE001 - a plan is never worth a battle
+        from farmbot.game import Stopped
+
+        if isinstance(exc, Stopped):
+            raise
+        log.warning("Commander: no plan (%s); the battle is fought as usual", exc, exc_info=True)
+        return None
+
+
+def _begin(game, cfg, mode, how, edges, center, started) -> Commander | None:
+    from farmbot.tasks import attack
+
+    known = knowledge()
+    by = picker(cfg, known)
+    head = Commander(game, cfg, mode, by, live=how == "full")
+    head.town_hall = getattr(game, "town_hall", None)
+    if mode != FARMING:
+        head.read = attack.read_army_and_base(game, cfg)
+    cards = attack._bar_cards(game, cfg)
+    screen = game.screen
+    counts = {c: attack.read_count(game, c, cfg) for c in cards if c.kind in ("troop", "spell")}
+    army = read_army(game, screen, cards, counts, cfg, head.read.kind if head.read else None)
+    base = base_facts(edges, game.deploy_origins or {}, center, list(game.deploy_outline or []), game.size[0],
+                      head.read.air_defenses if head.read else [], head.read.castle if head.read else None)
+    state = plan_state(mode, head.town_hall, army, base,
+                       [] if mode == FARMING else similar(cfg, army, head.town_hall))
+    menus = plan_menus(state, cfg.attack, known)
+    if how == "suggest":
+        _suggest(head, state, menus, known)
+        return None
+    old = getattr(game, "farm_plan", None)
+    key = (head.town_hall, sorted(army.units), sorted(army.spells), repr(cfg.attack), by.name)
+    if mode == FARMING and old and old["key"] == key and old["left"] > 0:
+        old["left"] -= 1
+        head.plan = old["plan"]
+    else:
+        timeout = PLAN_TIMEOUT if mode == FARMING else min(PLAN_TIMEOUT, PREPARE - PLAN_SPARE
+                                                           - (game.clock() - started))
+        head.make_plan(state, menus, cfg.attack, known, timeout)
+        if mode == FARMING:
+            game.farm_plan = {"key": key, "plan": head.plan, "left": FARM_REUSE - 1}
+    log.info("Commander (%s): %s", head.plan.by, head.plan.line())
+    head.cfg = planned(cfg, head.plan, mode)
+    return head
+
+
+def _suggest(head: Commander, state: dict, menus: dict, known: list[dict]) -> None:
+    """The plan in the log only: nothing waits for it."""
+    cfg, attack = head.cfg, head.cfg.attack
+
+    def work() -> None:
+        data, wrong = None, ""
+        try:
+            data = head.by.plan(state, menus, PLAN_TIMEOUT * 5, attack)
+            found = read_plan(data, menus, head.by.name)
+            wrong = "" if found else "wrong: not all of the plan's numbers are on its lists"
+        except Exception as exc:  # noqa: BLE001 - only a suggestion
+            found, wrong = None, f"missing: {exc}"
+        log.info("Commander suggests: %s", found.line() if found else f"nothing ({wrong})")
+        write(cfg, {"what": "suggestion", "battle": head.battle, "by": head.by.name, "state": state,
+                    "options": {k: [c.key for c in v] for k, v in menus.items()}, "answer": data, "wrong": wrong})
+
+    work() if head.by.instant else start_thread(work)
+
+
+def planned(cfg: Config, plan: Plan, mode: str) -> Config:
+    """A copy of ``cfg`` for this battle, with the plan over it."""
+    chosen = strategies.named(plan.strategy)
+    attack = strategies.applied(cfg.attack, chosen) if chosen else replace(
+        cfg.attack, sides=list(cfg.attack.sides), deploy_lines={k: list(v) for k, v in cfg.attack.deploy_lines.items()})
+    attack.hero_walk, attack.funnel = plan.hero_walk, plan.funnel
+    if mode == FARMING:
+        attack.waves = int(plan.waves) if plan.waves.isdigit() else attack.waves
+    else:
+        attack.unit_roles, attack.waves = True, 1
+        if plan.side:
+            attack.star_focus = "side"
+        attack.star_spell_delay = max(0.0, attack.star_spell_delay + SPELL_SHIFT.get(plan.spells, 0.0))
+    return replace(cfg, attack=attack)
+
+
+# -- battles before, and the log ---------------------------------------------
+def similar(cfg: Config, army: Army, town_hall: int | None) -> list[dict]:
+    """The star battles fought before with an army like this one, at about
+    this Town Hall, oldest first."""
+    target = starlog.path(cfg)
+    if target is None or not target.is_file():
+        return []
+    mine, out = set(army.units), []
+    try:
+        with target.open(newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                theirs = set(filter(None, (r.get("units") or "").split("+")))
+                level = r.get("town_hall") or ""
+                if not (r.get("stars") or "").isdigit() or not mine or not theirs:
+                    continue
+                if len(mine & theirs) * 2 < len(mine | theirs):
+                    continue
+                if town_hall and level.isdigit() and abs(int(level) - town_hall) > 1:
+                    continue
+                damage = r.get("damage") or ""
+                out.append({"strategy": r.get("strategy") or "", "waves": r.get("waves") or "",
+                            "stars": int(r["stars"]), "damage": int(damage) if damage.isdigit() else None})
+    except (OSError, ValueError, csv.Error) as exc:
+        log.info("Commander: the battles before can't be read (%s)", exc)
+    return out
+
+
+def path(cfg: Config) -> Path | None:
+    """commander.jsonl, beside the attack history (None without one)."""
+    return Path(cfg.bot.history).with_name(NAME) if cfg.bot.history else None
+
+
+_WRITING = threading.Lock()  # (a suggestion is written from its own thread)
+
+
+def write(cfg: Config, line: dict) -> None:
+    """One line in commander.jsonl. Never fails the battle."""
+    try:
+        target = path(cfg)
+        if target is None:
+            return
+        with _WRITING:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.exists() and target.stat().st_size > LOG_MOST:
+                target.replace(target.with_name("commander.old.jsonl"))
+            with target.open("a", encoding="utf-8") as f:
+                f.write(json.dumps({"time": datetime.now().isoformat(timespec="seconds"), **line},
+                                   ensure_ascii=False, default=str) + "\n")
+    except Exception as exc:  # noqa: BLE001 - a record is never worth a battle
+        log.debug("Commander: couldn't write %s: %s", NAME, exc)
+
+
+FOUGHT_WITH = ("placement", "waves", "sides", "star_focus", "hero_walk", "funnel", "push_lead", "quake_aim", "spells",
+               "spell_placement", "star_spell_delay", "star_spell_depth", "rage_ahead", "unit_roles", "hero_side",
+               "hero_ability_delay", "ability_health")
+
+
+def new_battle(game: Game, village: Any = None) -> None:
+    """Before anything is looked at: this battle's name in the log, and the
+    account's Town Hall when its village export came along."""
+    game.commander_battle = datetime.now().isoformat(timespec="milliseconds")
+    game.commander_bar = None
+    if village is not None:
+        game.town_hall = getattr(village, "town_hall", None)
+
+
+def note_bar(game: Game, cards: list, counts: dict) -> None:
+    """Keep the bar as first seen, to tell the army by once the battle is
+    over (telling it now would take time the battle doesn't have)."""
+    game.commander_bar = (game.screen, list(cards), dict(counts))
+
+
+def finish(game: Game, cfg: Config, mode: str, head: Commander | None, before: Any, taken: float | None) -> None:
+    """Write how the battle was fought and how it went (with the commander
+    off too). ``before``: the last result read before it, so an old one
+    isn't taken for this battle's."""
+    try:
+        screen, cards, counts = getattr(game, "commander_bar", None) or (None, [], {})
+        game.commander_bar = None
+        kind = head.read.kind if head and head.read else None
+        army = read_army(game, screen, cards, counts, cfg, kind) if screen is not None else Army()
+        star_plan = getattr(game, "star_plan", None) or {}
+        star_plan.update(units=sorted(army.units), town_hall=getattr(game, "town_hall", None))
+        if head is not None:
+            star_plan["commander"] = vars(head.plan)
+        found = getattr(game, "last_result", None)
+        found = None if found is before else found
+        write(cfg, {
+            "what": "result", "battle": getattr(game, "commander_battle", ""), "mode": mode,
+            "town_hall": getattr(game, "town_hall", None), "army": vars(army),
+            "commander": vars(head.plan) if head else None, "failures": head.failures if head else 0,
+            "done": head.done if head else [],
+            "settings": {k: getattr((head.cfg if head else cfg).attack, k) for k in FOUGHT_WITH},
+            "push": star_plan.get("push") or [], "base": {
+                "footprint": starlog.footprint(getattr(game, "deploy_outline", None) or [], game.size[0]),
+                "origins": dict(getattr(game, "deploy_origins", None) or {})},
+            "stars": found.stars if found else None, "damage": found.damage if found else None,
+            "loot_taken": None if taken is None else round(taken, 3)})
+    except Exception as exc:  # noqa: BLE001 - a record is never worth a battle
+        log.debug("Commander: the battle wasn't written: %s", exc)

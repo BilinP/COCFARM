@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Callable, Iterator
 import cv2
 import numpy as np
 
-from farmbot import armybar, buildings, deployzone, diag, human, lootspots, plan, redline as rl, result, roles, text
+from farmbot import armybar, buildings, commander, deployzone, diag, human, lootspots, plan, redline as rl, result, roles, text
 from farmbot.armybar import Card
 from farmbot.config import HEROES, QUAKE_SPELLS, Config
 from farmbot.game import VIEW_STILL, Game, T, view_change
@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from farmbot.config import AttackConfig
     from farmbot.text import Font
     from farmbot.townhall import Village
+    from farmbot.vision import Match
 
 log = logging.getLogger(__name__)
 
@@ -177,13 +178,40 @@ def speed_up(game: Game, cfg: Config) -> bool:
         four = game.find(T.SPEED_ON, threshold=0.3, region=Rect(one.x - one.w, one.y - one.h, one.w * 2, one.h * 2))
         if four is not None and four.score >= one.score:
             return False  # already 4x
-    box = game.screen[max(one.y - one.h // 2, 0):one.y + one.h // 2, max(one.x - one.w // 2, 0):one.x + one.w // 2]
-    hsv = cv2.cvtColor(box, cv2.COLOR_BGR2HSV) if box.size else None
-    if hsv is None or float(((hsv[:, :, 0] >= 30) & (hsv[:, :, 0] <= 90) & (hsv[:, :, 1] >= 90)).mean()) < SPEED_GREEN:
+    if not _speed_green(game, one):
         return False  # grey: pressed a moment ago, changing
     game.tap_match(one)
     game.speed_tapped_at = game.clock()
     log.info("Battle speed: 4x")
+    return True
+
+
+def _speed_green(game: Game, button: Match) -> bool:
+    """The speed button found is green: it can be tapped (grey: just pressed)."""
+    box = game.screen[max(button.y - button.h // 2, 0):button.y + button.h // 2,
+                      max(button.x - button.w // 2, 0):button.x + button.w // 2]
+    hsv = cv2.cvtColor(box, cv2.COLOR_BGR2HSV) if box.size else None
+    return hsv is not None and float(((hsv[:, :, 0] >= 30) & (hsv[:, :, 0] <= 90)
+                                      & (hsv[:, :, 1] >= 90)).mean()) >= SPEED_GREEN
+
+
+def slow_down(game: Game, cfg: Config) -> bool:
+    """Back to 1x, while the commander still has orders to give: the speed
+    button is tapped only when it reads "4x" (:func:`speed_up`, the other way
+    round)."""
+    if not cfg.attack.speed_up or not (game.has(T.SPEED) and game.has(T.SPEED_ON)):
+        return False
+    if game.clock() - getattr(game, "speed_tapped_at", -SPEED_SETTLE) < SPEED_SETTLE:
+        return False
+    four = game.find(T.SPEED_ON)
+    if four is None:
+        return False
+    one = game.find(T.SPEED, threshold=0.3, region=Rect(four.x - four.w, four.y - four.h, four.w * 2, four.h * 2))
+    if (one is not None and one.score >= four.score) or not _speed_green(game, four):
+        return False
+    game.tap_match(four)
+    game.speed_tapped_at = game.clock()
+    log.info("Battle speed: 1x, while there are orders to give")
     return True
 
 
@@ -1471,14 +1499,16 @@ Rescue = Callable[[], "tuple[Iterator[Point], Iterator[Point] | None] | None"]
 
 def deploy_card(game: Game, card: Card, points: Iterator[Point], cfg: Config,
                 fallback: Iterator[Point] | None = None, count: int | None = None,
-                rescue: Rescue | None = None) -> bool | None:
+                rescue: Rescue | None = None, keep: int = 0) -> bool | None:
     """Select ``card`` and deploy until it greys out. True if it emptied,
     False if it was still deploying when its batches ran out, ``None`` if
     the game wouldn't take any more of it. If the game refuses ``points``,
     the ``fallback`` points are tried. ``count``: its units, when read (big
     cards get more batches). ``rescue``: asked once, the first time a
     batch goes nowhere: new points and fallback points to carry on with
-    (the view turned out zoomed in, and was zoomed out), or None.
+    (the view turned out zoomed in, and was zoomed out), or None. ``keep``:
+    that many units stay on the card for a later wave (True once only they
+    are left); a card whose count can't be read goes out whole.
 
     A batch is never more taps than the card has units left (its count is
     read again after each one), so the last units don't come with spare
@@ -1494,8 +1524,13 @@ def deploy_card(game: Game, card: Card, points: Iterator[Point], cfg: Config,
     round_sides = isinstance(points, DeployPoints) and points.all_round
     holding = (card.kind == "troop" and isinstance(points, DeployPoints) and not round_sides
                and game.uses("hold_deploy"))
+    if keep:
+        round_sides = holding = False  # (a held finger or a round of every side could send the ones kept)
+        keep = keep if left else 0
     batches = batches_for(left, cfg)
     for _ in range(batches):
+        if keep and left and left <= keep:
+            return True
         game.tap(*card.center)
         _wait(game, cfg, 0.15, SETTLE)
         if (holding and left and left >= human.HOLD_FROM and game.hold_misses < HOLD_MISSES
@@ -1511,7 +1546,7 @@ def deploy_card(game: Game, card: Card, points: Iterator[Point], cfg: Config,
         size = human.batch(game.rng, acfg.taps_per_batch, _rhythm(cfg))
         if round_sides and left:
             size = max(size, left)  # league bonus farming: the whole card in one go, round every side
-        taps = min(size, left) if left else size
+        taps = min(size, left - keep) if left else size
         went_round = round_sides
         if round_sides:
             side, batch = None, points.round(taps)  # every side in turn, a tap each: round the whole base
@@ -2558,6 +2593,9 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     game.reward_closed_at = game.reward_used_at = game.reward_pending = None
     game.bar_shift, game.bar_top = (), None
     game.star_plan = {"times": {"start": game.clock()}} if for_stars else {}
+    started, last_result = game.clock(), getattr(game, "last_result", None)
+    mode = commander.mode_of(for_stars, push, war_map)
+    commander.new_battle(game, village)
     game.later_spells = []
     game.hero_cards = {}  # (each screenful of the bar: where each hero's card is, read while they're lit)
     game.recharging = []  # (heroes whose ability may come back: ability_again)
@@ -2595,13 +2633,27 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         if center is None:
             log.warning("Deploy points: the base still wasn't found after zooming out (the view may be zoomed "
                         "in); dropping troops on the fixed lines")
+    # The commander (off unless ai.commander says so) plans the battle: from here on, by a copy of the settings.
+    head = None if league else commander.begin(game, cfg, mode, edges, center, started)
+    if head is not None:
+        cfg = head.cfg
+        acfg = cfg.attack
+        by_role = acfg.unit_roles
+        spells_by_role = by_role or acfg.spells == "auto"
+        known = roles.pictures(game.vision.library) if spells_by_role else {}
+        game.unit_pictures = known
     sides = acfg.sides
     # Fought for stars: the whole army in from one side (or corner), the rest kept as spares,
     # facing what the bot knows of the base (the Clan Castle to lure, an air army's Air Defenses).
     pushed = for_stars and push
-    read = read_army_and_base(game, cfg) if pushed and acfg.star_focus != "spread" else BaseRead()
+    if head is not None and head.read is not None:
+        read = head.read  # (read for the plan)
+    else:
+        read = read_army_and_base(game, cfg) if pushed and acfg.star_focus != "spread" else BaseRead()
     focus = plan.focus_sides(edges, game.deploy_origins, acfg.sides, acfg.star_focus, game.rng,
                              read.toward) if pushed else None
+    if pushed and head is not None and edges.get(head.plan.side):
+        focus = [head.plan.side]
     toward_loot = not pushed and acfg.placement in ("loot", "layout")
     by_base = acfg.placement == "layout"
     troop_edges = edges  # where troops and heroes go: toward the loot, each side's stretch nearest it
@@ -2710,6 +2762,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                                                                                          game.rng)
         return edge_points, fixed_points
 
+    if head is not None and (quakes_first or walking or (focus and read.lure is not None)):
+        head.began = game.clock()  # (whatever goes in first starts the battle's clock)
     if focus and read.lure is not None:
         side = plan.nearest_side(edges, [s for s in focus if edges.get(s)], read.castle)
         lure_out(game, cfg, read.lure, plan.nearest_point(edges, side, read.castle))
@@ -2740,6 +2794,10 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                   if card.kind not in ("single", "siege", "castle")}
         log.info("Troop bar%s: %s", f" (screen {page + 1})" if scrolls else "", ", ".join(
             f"{roles.label(c, found)} x{counts[c]}" if counts.get(c) else roles.label(c, found) for c in cards))
+        if page == 0:
+            commander.note_bar(game, cards, counts)
+        # The commander holds troops back in waves only with the whole bar on show, from one side.
+        commanding = head is not None and bool(focus) and mode != commander.FARMING and page == 0 and not scrolls
         troops = [c for c in cards if c.kind == "troop"]
         if found and by_role:
             troops = roles.troop_order(troops, found)  # tanks, up close, Wall Breakers, ranged
@@ -2820,7 +2878,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             here = open_funnel(game, cfg, ends, troops, singles, counts, edge_points)
             if here:
                 led_at = game.clock()
-        if lead and singles and not here:  # (heroes that opened a funnel led already: the Warden stays with the army)
+        if lead and singles and not here and not commanding:  # (heroes that opened a funnel led already: the Warden stays with the army)
             log.info("%s: the heroes and siege go first, to open the way",
                      "Behind the Earthquakes" if quakes_first else "Ground army")
             here = place_singles(game, singles, edge_points, cfg, fixed_points)
@@ -2899,6 +2957,33 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         if acfg.totem_timing == "before" and totems:
             log.info("Totem Spells first, before the troops: the defences are on them as the troops get there")
             cast_totems()
+        if commanding:
+            early = [c for c in spells if c in quakes or c in revives]  # (cast, or set waiting, as they always are)
+            spells = [c for c in spells if c not in early]
+
+            def after_first_wave() -> None:
+                nonlocal spells, early
+                cast_totems()
+                held, spells, early = spells, early, []
+                cast_spells()
+                spells = held
+
+            singles = [c for c in singles if c not in here]
+            out, brought = here + walked, len(singles)
+            left = head.command(commander.Field(
+                troops, singles, list(spells), counts, found, first=after_first_wave, rescue=rescue,
+                view=lambda: (edges, troop_edges, center, edge_points, fixed_points), out=list(out),
+                castle=read.castle, air_defense=nearest_air_defense(read, troop_edges, sides),
+                names={c: HERO_TITLES[h] for h, c in name_heroes(game.screen, singles + out,
+                                                                 hero_pictures(game)).items()}))
+            # What it left (all of it, had it given up at once) goes in the usual way, from here on.
+            troops, singles, here, walked = left.troops, left.singles, left.out, []
+            spells = [] if left.ended else early + left.spells
+            totems = [] if left.ended else totems
+            singles_seen += brought - len(singles)
+            placed_total += len(out) + left.placed - len(here)
+            troops_out = troops_out or left.landed
+            led_at = left.heroes_at if left.heroes_at is not None else led_at
         remaining = dict(counts)
         unfinished: list[Card] = []
         troops_at = None  # when the troops went down (the last wave)
@@ -3013,7 +3098,9 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     game.refresh()
     speed_up(game, cfg)  # everything is down: troops, spells, heroes and siege (and their abilities)
     try:
-        return finish_battle(game, cfg, target, room, for_stars, league)
+        taken = finish_battle(game, cfg, target, room, for_stars, league)
+        commander.finish(game, cfg, mode, head, last_result, taken)
+        return taken
     finally:
         game.bar_shift, game.bar_top = (), None  # (the village's buttons are where they are)
         game.during_wait = None
