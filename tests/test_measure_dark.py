@@ -10,7 +10,7 @@ import cv2
 import measure_dark
 import numpy as np
 from measure_dark import half, score
-from test_darkelixir import DRILL_PICTURE, OUTLINE, save, screen_with
+from test_darkelixir import DRILL_PICTURE, save, screen_with
 
 from farmbot import darkelixir
 from farmbot.darkelixir import Found
@@ -62,7 +62,7 @@ def measure(folder: Path, labels: dict, *options: str) -> subprocess.CompletedPr
 
 
 def base(drill=(), storage=(), source="scouted") -> dict:
-    return {"source": source, "town_hall": 13, "outline": [list(p) for p in OUTLINE],
+    return {"source": source, "town_hall": 13,
             "drill": [[*at, "full"] for at in drill], "storage": [list(at) for at in storage]}
 
 
@@ -87,13 +87,28 @@ def test_the_command_line_scores_each_kind_and_lists_the_wrong_matches(tmp_path)
     assert any(x.endswith("a.png  TH13  drill 1 0 0  storage 0 0 0") for x in by_base)
     assert any(x.endswith("b.png  TH13  drill 0 1 1  storage 0 0 0") for x in by_base)
     assert "median" in run.stdout and "longest" in run.stdout
-    assert "reached the 1.5 s limit: 0 of 2" in run.stdout
+    assert "reached the 3.0 s limit: 0 of 2" in run.stdout
 
 
-def test_a_missed_building_off_the_outline_is_told_apart(tmp_path):
-    assert cv2.imwrite(str(tmp_path / "a.png"), screen_with(drill=(260, 180)))
-    run = measure(tmp_path, {"a.png": base(drill=[(260, 180)])})
-    assert "a.png  drill  [260, 180]  outside the outline" in run.stdout
+def test_a_missed_building_off_the_area_is_told_apart(tmp_path):
+    assert cv2.imwrite(str(tmp_path / "a.png"), screen_with(drill=(60, 700)))
+    run = measure(tmp_path, {"a.png": base(drill=[(60, 700), (1400, 400)])})  # one label off the screen too
+    assert "a.png  drill  [60, 700]  outside the area" in run.stdout
+    assert "a.png  drill  [1400, 400]  outside the area" in run.stdout
+
+
+def test_a_label_may_still_have_an_outline_which_is_not_used(tmp_path):
+    assert cv2.imwrite(str(tmp_path / "a.png"), screen_with(drill=(500, 400)))
+    outlined = base(drill=[(500, 400)]) | {"outline": [[0, 0], [5, 0]]}
+    run = measure(tmp_path, {"a.png": outlined})
+    assert run.returncode == 0, run.stdout
+    assert next(x for x in run.stdout.splitlines() if x.startswith("drill")).split()[1:3] == ["100%", "(1/1)"]
+
+
+def test_visited_bases_are_said_not_to_be_what_the_area_is_for(tmp_path):
+    visited = measure(tmp_path, {}, "--source", "visited")
+    assert "fixed area isn't meant for visited bases" in visited.stdout
+    assert "fixed area" not in measure(tmp_path, {}, "--source", "scouted").stdout
 
 
 def test_an_unreadable_screenshot_is_named_and_fails_the_run(tmp_path):
@@ -126,10 +141,10 @@ def test_a_base_says_when_the_time_limit_left_pictures_untried(tmp_path, monkeyp
     save(tmp_path, T.DARK_DRILL, "1", DRILL_PICTURE)
     assert cv2.imwrite(str(tmp_path / "a.png"), screen_with(drill=(500, 400)))
     measure_dark._start(str(tmp_path))
-    found, took, untried = measure_dark._search((str(tmp_path / "a.png"), OUTLINE))
+    found, took, untried = measure_dark._search(str(tmp_path / "a.png"))[:3]
     assert [f.at for f in found] == [(500, 400)] and took > 0 and not untried
     monkeypatch.setattr(darkelixir, "LOOK_FOR", -1.0)  # out of time before the first picture
-    found, took, untried = measure_dark._search((str(tmp_path / "a.png"), OUTLINE))
+    found, took, untried = measure_dark._search(str(tmp_path / "a.png"))[:3]
     assert found == [] and untried
 
 
@@ -140,7 +155,7 @@ def test_running_long_on_the_last_picture_leaves_none_untried(tmp_path, monkeypa
     real = darkelixir.match_template
     monkeypatch.setattr(darkelixir, "match_template", lambda *args: time.sleep(1.5) or real(*args))
     monkeypatch.setattr(darkelixir, "LOOK_FOR", 1.0)
-    found, took, untried = measure_dark._search((str(tmp_path / "a.png"), OUTLINE))
+    found, took, untried = measure_dark._search(str(tmp_path / "a.png"))[:3]
     assert [f.at for f in found] == [(500, 400)] and took > 1.0 and not untried
 
 
@@ -149,20 +164,18 @@ def test_label_mistakes_are_all_named_and_nothing_is_scored(tmp_path):
     misspelled["drills"] = misspelled.pop("drill")
     unsourced = base()
     del unsourced["source"]
-    short = base()
-    short["outline"] = short["outline"][:2]
     state = base(drill=[(500, 400)])
     state["drill"][0][2] = "ful"
     stateless = base()
     stateless["drill"] = [[500, 400]]
     labels = {"good.png": base(), "key.png": misspelled, "source.png": base(source="scoutd"),
-              "nosource.png": unsourced, "outline.png": short, "state.png": state, "stateless.png": stateless}
+              "nosource.png": unsourced, "state.png": state, "stateless.png": stateless}
     run = measure(tmp_path, labels, "--source", "scouted")  # checked before any base is left out
     assert run.returncode != 0 and not run.stderr, run.stderr
     said = {name: [x for x in run.stdout.splitlines() if x.strip().startswith(f"{name}:")] for name in labels}
     assert said.pop("good.png") == []
     for name, wrong in [("key.png", ["no \"drill\"", "unknown \"drills\""]), ("source.png", ["scoutd"]),
-                        ("nosource.png", ["no \"source\""]), ("outline.png", ["outline"]),
+                        ("nosource.png", ["no \"source\""]),
                         ("state.png", ["ful"]), ("stateless.png", ["[500, 400]"])]:
         assert all(w in " ".join(said[name]) for w in wrong), (name, run.stdout)
     assert "precision" not in run.stdout

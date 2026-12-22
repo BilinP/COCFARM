@@ -11,9 +11,6 @@ from farmbot import darkelixir
 from farmbot.game import T
 from farmbot.vision import TemplateLibrary, Vision
 
-OUTLINE = [(590, 120), (990, 420), (590, 720), (190, 420)]  # a diamond round (590, 420)
-
-
 TEMPLATES = Path(__file__).resolve().parent.parent / "templates"
 
 
@@ -62,30 +59,39 @@ def vision(tmp_path):
     return Vision(TemplateLibrary(tmp_path))
 
 
+def test_the_area_is_the_map_s_diamond_on_a_1177_by_920_screen():
+    inside = darkelixir.area((920, 1177, 3))
+    for x, y in ((587, 413), (187, 413), (1020, 413), (587, 96), (587, 747)):  # the furthest buildings labelled
+        assert inside[y, x]
+    for x, y in ((20, 60), (1150, 60), (60, 700), (1120, 700), (587, 860)):  # loot panel, resources, End Battle, Next, troop bar
+        assert not inside[y, x]
+
+
+def test_the_area_stays_in_the_middle_of_a_wider_screen():
+    inside = darkelixir.area((920, 1636, 3))
+    assert inside[413, 1636 // 2] and not inside[413, 100] and not inside[413, 1536]
+
+
 def test_a_drill_and_the_storage_are_found_by_name(vision):
-    found = darkelixir.find(vision, screen_with(drill=(500, 400), storage=(650, 450)), OUTLINE)
+    found = darkelixir.find(vision, screen_with(drill=(500, 400), storage=(650, 450)))
     assert {(f.kind, f.at) for f in found} == {("drill", (500, 400)), ("storage", (650, 450))}
 
 
-@pytest.mark.parametrize("off", [
-    (60, 60),    # outside the outline's box
-    (260, 180),  # in the box, outside the outline: a rock, a tree
-])
-def test_nothing_off_the_base_is_reported(vision, off):
-    assert darkelixir.find(vision, screen_with(drill=off), OUTLINE) == []
+def test_nothing_off_the_base_is_reported(vision):
+    assert darkelixir.find(vision, screen_with(drill=(60, 700))) == []  # where End Battle is
 
 
 def test_one_building_is_reported_once_as_the_likelier(vision, tmp_path):
     worse = cv2.addWeighted(DRILL_PICTURE, 0.75, building(3), 0.25, 0)
     save(tmp_path, T.DARK_STORAGE, "2", worse)
-    found = darkelixir.find(vision, screen_with(drill=(500, 400)), OUTLINE)
+    found = darkelixir.find(vision, screen_with(drill=(500, 400)))
     assert [(f.kind, f.at) for f in found] == [("drill", (500, 400))]
 
 
 def test_the_best_match_comes_first(vision):
     screen = screen_with(drill=(500, 400), storage=(650, 450))
     screen[380:400, 480:520] = 128  # half the drill is hidden
-    found = darkelixir.find(vision, screen, OUTLINE)
+    found = darkelixir.find(vision, screen)
     assert [f.kind for f in found] == ["storage", "drill"]
     assert found[0].score > found[1].score
 
@@ -96,7 +102,7 @@ def test_only_the_surest_storage_and_the_three_surest_drills_are_kept(vision):
     drills = {(400, 420): 1.0, (500, 420): 0.9, (600, 420): 0.8, (700, 420): 0.7}  # and three drills at most
     for at, share in drills.items():
         paste(screen, like(DRILL_PICTURE, share), at)
-    found = darkelixir.find(vision, screen, OUTLINE)
+    found = darkelixir.find(vision, screen)
     assert [f.at for f in found if f.kind == "storage"] == [(650, 300)]
     assert [f.at for f in found if f.kind == "drill"] == [(400, 420), (500, 420), (600, 420)]
 
@@ -105,20 +111,19 @@ def test_a_second_storage_doesnt_come_back_as_a_drill(vision, tmp_path):
     save(tmp_path, T.DARK_DRILL, "2", like(STORAGE_PICTURE, 0.7))  # a drill picture that takes storages for drills
     screen = screen_with(storage=(650, 300))
     paste(screen, like(STORAGE_PICTURE, 0.95), (480, 300))
-    assert [(f.kind, f.at) for f in darkelixir.find(vision, screen, OUTLINE)] == [("storage", (650, 300))]
+    assert [(f.kind, f.at) for f in darkelixir.find(vision, screen)] == [("storage", (650, 300))]
 
 
-def test_no_outline_or_no_pictures_finds_nothing(vision, tmp_path):
+def test_no_screen_or_no_pictures_finds_nothing(vision, tmp_path):
     screen = screen_with(drill=(500, 400))
-    assert darkelixir.find(vision, screen, OUTLINE[:2]) == []
-    assert darkelixir.find(Vision(TemplateLibrary(tmp_path / "none")), screen, OUTLINE) == []
-    assert darkelixir.find(vision, None, OUTLINE) == []
+    assert darkelixir.find(Vision(TemplateLibrary(tmp_path / "none")), screen) == []
+    assert darkelixir.find(vision, None) == []
 
 
 def test_it_stops_at_its_time_limit(vision):
     ticks = itertools.count(0, 10)  # every look at the clock is 10 s on
     screen = screen_with(drill=(500, 400))
-    assert darkelixir.find(vision, screen, OUTLINE, clock=lambda: next(ticks)) == []
+    assert darkelixir.find(vision, screen, clock=lambda: next(ticks)) == []
 
 
 @pytest.mark.parametrize("in_time, kinds", [(1, {"storage"}), (2, {"storage", "drill"})])
@@ -128,7 +133,7 @@ def test_what_was_found_before_the_time_limit_is_returned(vision, tmp_path, in_t
         save(tmp_path, folder, "2", building(7))
     ticks = iter([0] + [1] * in_time)  # in time for the first pictures only
     screen = screen_with(drill=(500, 400), storage=(650, 450))
-    found = darkelixir.find(vision, screen, OUTLINE, clock=lambda: next(ticks, 10))
+    found = darkelixir.find(vision, screen, clock=lambda: next(ticks, 10))
     assert {f.kind for f in found} == kinds
 
 
@@ -140,5 +145,5 @@ def test_every_shipped_picture_finds_its_own_kind(kind):
     for name, picture in pictures:
         screen = noise(920, 1177, 0)
         paste(screen, picture, (500, 400))
-        found = darkelixir.find(vision, screen, OUTLINE, clock=lambda: 0)  # (however slow the PC)
+        found = darkelixir.find(vision, screen, clock=lambda: 0)  # (however slow the PC)
         assert [(f.kind, f.at) for f in found] == [(kind, (500, 400))], name

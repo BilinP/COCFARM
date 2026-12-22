@@ -1,9 +1,14 @@
 """Dark Elixir Drills and Storages on an enemy base, from their pictures.
 
 As with the strong defenses (``commander.find_targets``), each building is a
-folder of pictures (``buildings/dark_elixir_drill/<level>.png``), one look
-each, looked for inside the base's outline only: off it, a dark rock or tree
-can pass for one. With no picture of a building, it's simply never found.
+folder of pictures (``buildings/dark_elixir_drill/<name>.png``), one look
+each. A picture is named for where it was cut from (``s`` a scouted base,
+``v`` a visited one), then that base's Town Hall and a number: ``s14_1``.
+With no picture of a building, it's simply never found.
+
+They're looked for in one fixed diamond of the screen: the zoomed-out battle
+view always centres the map, and the bot's own outline of the base cut
+buildings off. Off the diamond is only scenery and buttons.
 """
 
 from __future__ import annotations
@@ -18,7 +23,7 @@ from typing import TYPE_CHECKING
 import cv2
 import numpy as np
 
-from farmbot import lootspots
+from farmbot.config import BarConfig
 from farmbot.game import T
 from farmbot.geometry import Point, Rect
 from farmbot.vision import match_template
@@ -35,8 +40,11 @@ MOST = {STORAGE: 1, DRILL: 3}  # how many a base has at most, at any Town Hall
 # matches right on the bases the pictures come from (tests/measure_dark.py, the "cut" half),
 # each base scored without its own pictures. Lower, storages are taken for much else.
 LIKENESS = {DRILL: 0.50, STORAGE: 0.66}
-LOOK_FOR = 1.5  # seconds at most for all the pictures: a battle is waiting, and a PC may be slow
+LOOK_FOR = 3.0  # seconds at most: it's one look a battle, before anything is dropped, and a slow PC should finish it
 SAME_SPOT = 20  # px: matches nearer than this are one building, whichever kind they took it for
+# Where a building can stand, as shares of the screen so other widths work: the map's
+# middle, and half the height of its diamond (whose half width is 4/3 of that).
+MIDDLE_Y, HALF_HEIGHT = 0.449, 0.436
 
 
 @dataclass(frozen=True)
@@ -46,14 +54,27 @@ class Found:
     score: float  # how like its picture it looks
 
 
-def find(vision: Vision, screen: np.ndarray, outline: list[Point], clock=time.monotonic) -> list[Found]:
-    """The drills and storages inside the base whose deploy points are
-    ``outline``, the likeliest first: the surest storage and the 3 surest
-    drills at most. Out of time, only what was found by then. [] without an
-    outline or pictures."""
-    if screen is None or len(outline) < 3:
+def area(shape: tuple) -> np.ndarray:
+    """Where on a screen of ``shape`` a building can stand: 255 there, else 0.
+    Fixed, since the zoomed-out battle view always centres the map (the
+    bot's outline of the base cut buildings off). Not the troop bar or below."""
+    h, w = shape[:2]
+    y, x = np.ogrid[:h, :w]
+    half_height = HALF_HEIGHT * h
+    inside = np.abs(x - (0.5 * w - 1)) / (half_height * 4 / 3) + np.abs(y - MIDDLE_Y * h) / half_height <= 1
+    mask = np.where(inside, 255, 0).astype(np.uint8)
+    mask[Rect.from_list(BarConfig().band).resolve(w, h).y:] = 0
+    return mask
+
+
+def find(vision: Vision, screen: np.ndarray, clock=time.monotonic) -> list[Found]:
+    """The drills and storages on a zoomed-out battle ``screen``, the
+    likeliest first: the surest storage and the 3 surest drills at most. Out
+    of time, only what was found by then. [] without a screen or pictures."""
+    if screen is None:
         return []
-    box = Rect(*cv2.boundingRect(np.array(outline, np.int32)))  # (no need to search the rest of the screen)
+    inside = area(screen.shape)
+    box = Rect(*cv2.boundingRect(inside))  # (no need to search the rest of the screen)
     matches: list[tuple[float, str, Point]] = []
     until = clock() + LOOK_FOR
     kinds = [[(kind, name, picture) for name, picture in vision.library.get(folder)]
@@ -64,7 +85,7 @@ def find(vision: Vision, screen: np.ndarray, outline: list[Point], clock=time.mo
             log.info("Dark elixir: no time to look for every picture (%s and on)", name)
             break
         matches += [(m.score, kind, m.point) for m in match_template(screen, picture, LIKENESS[kind], box, name)]
-    found = surest(matches, lootspots.base_mask(screen.shape, outline))
+    found = surest(matches, inside)
     if found:
         log.info("Dark elixir: %s", ", ".join(f"{f.kind} at {f.at} ({f.score:.2f})" for f in found))
     return found

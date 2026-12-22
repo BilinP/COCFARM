@@ -7,11 +7,13 @@ the counts of each base.
     python tests/measure_dark.py <labels.json> [--half test|cut] [--source scouted|visited]
 
 The labels, ``{"<screenshot>": {"source": "scouted"|"visited", "town_hall": 13,
-"outline": [[x, y], ...], "drill": [[x, y, "full"|"empty"|"?"], ...],
+"drill": [[x, y, "full"|"empty"|"?"], ...],
 "storage": [[x, y], ...]}}``, name screenshots beside the labels file (or by
-absolute path). Pictures are cut from the "cut" half only, so the "test" half
-says how it does on bases it has never seen. Not a test: the screenshots
-show other players and aren't published."""
+absolute path). A label may still have an "outline", which isn't used. The
+fixed area the finder searches is a scouted base's: visited ones sit
+elsewhere on the screen and are bigger. Pictures are cut from the "cut" half
+only, so the "test" half says how it does on bases it has never seen. Not a
+test: the screenshots show other players and aren't published."""
 
 import argparse
 import json
@@ -26,16 +28,18 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from farmbot import darkelixir, imagefile, lootspots  # noqa: E402
+from farmbot import darkelixir, imagefile  # noqa: E402
 from farmbot.vision import TemplateLibrary, Vision  # noqa: E402
 
 RIGHT = 20  # px from a label that still counts as that building
 WORKERS = 2  # (more would slow each other, and the times are part of the score)
-KEYS = ("source", "town_hall", "outline", "drill", "storage")  # all in every label; [] says there is none
+KEYS = ("source", "town_hall", "drill", "storage")  # all in every label; [] says there is none
+OLD_KEYS = ("outline",)  # may be in a label, not used
 SOURCES = ("scouted", "visited")
 STATES = ("full", "empty", "?")  # what a drill's label ends in
 
@@ -77,11 +81,9 @@ def mistakes(labels: dict) -> list[str]:
     wrong = []
     for name, truth in labels.items():
         said = [f'no "{key}"' for key in KEYS if key not in truth]
-        said += [f'unknown "{key}"' for key in truth if key not in KEYS]
+        said += [f'unknown "{key}"' for key in truth if key not in KEYS + OLD_KEYS]
         if "source" in truth and truth["source"] not in SOURCES:
             said.append(f'source "{truth["source"]}" is not {" or ".join(SOURCES)}')
-        if "outline" in truth and len(truth["outline"]) < 3:
-            said.append("the outline has under 3 points")
         said += [f"drill {drill} doesn't end in {', '.join(STATES)}" for drill in truth.get("drill", [])
                  if not (isinstance(drill, list) and len(drill) == 3 and drill[2] in STATES)]
         wrong += [f"{name}: {what}" for what in said]
@@ -97,10 +99,9 @@ def _start(templates: str) -> None:
             _vision.library.get(folder)  # or each worker's first base is charged for reading them
 
 
-def _search(job: tuple[str, list]):
-    """(matches, seconds, whether pictures were left untried) for one base,
-    or ``None`` if its screenshot can't be read."""
-    path, outline = job
+def _search(path: str):
+    """(matches, seconds, whether pictures were left untried, screen shape)
+    for one base, or ``None`` if its screenshot can't be read."""
     screen = imagefile.read(path)
     if screen is None:
         return None
@@ -111,16 +112,15 @@ def _search(job: tuple[str, list]):
         return looks[-1]
 
     began = time.perf_counter()
-    found = darkelixir.find(_vision, screen, [(x, y) for x, y in outline], clock=clock)
+    found = darkelixir.find(_vision, screen, clock=clock)
     took = time.perf_counter() - began
     # (find reads the clock once for its deadline, then before each picture)
-    return found, took, bool(looks) and looks[-1] > looks[0] + darkelixir.LOOK_FOR
+    return found, took, bool(looks) and looks[-1] > looks[0] + darkelixir.LOOK_FOR, screen.shape
 
 
-def _why_missed(at: tuple[int, int], outline: list) -> str:
-    x, y = at
-    inside = lootspots.base_mask((y + 1, x + 1), outline)[y, x]  # as find has it
-    return "not recognised" if inside else "outside the outline"
+def _why_missed(at: tuple[int, int], inside: np.ndarray) -> str:
+    (x, y), (h, w) = at, inside.shape
+    return "not recognised" if 0 <= x < w and 0 <= y < h and inside[y, x] else "outside the area"
 
 
 def _share(part: int, whole: int) -> str:
@@ -141,7 +141,7 @@ def main(argv: list[str]) -> int:
         return 1
     chosen = [(name, truth) for name, truth in sorted(labels.items())
               if args.half in (None, half(Path(name).name)) and args.source in (None, truth["source"])]
-    jobs = [(str(args.labels.parent / name), truth["outline"]) for name, truth in chosen]
+    jobs = [str(args.labels.parent / name) for name, truth in chosen]
     workers = min(WORKERS, os.cpu_count() or 1, len(jobs))
     results = []
     if jobs:
@@ -154,7 +154,8 @@ def main(argv: list[str]) -> int:
         if result is None:
             unreadable.append(name)
             continue
-        found, took, out_of_time = result
+        found, took, out_of_time, shape = result
+        inside = darkelixir.area(shape)
         times.append(took)
         late += out_of_time
         base_line = f"  {name}  TH{truth['town_hall']}"
@@ -162,12 +163,14 @@ def main(argv: list[str]) -> int:
             counts = (right, len(wrong), len(missed))
             totals[kind] = [a + b for a, b in zip(totals[kind], counts)]
             base_line += f"  {kind} {right} {len(wrong)} {len(missed)}"
-            missed_lines += [f"  {name}  {kind}  {list(at)}  {_why_missed(at, truth['outline'])}" for at in missed]
+            missed_lines += [f"  {name}  {kind}  {list(at)}  {_why_missed(at, inside)}" for at in missed]
             wrong_lines += [f"  {name}  {kind}  {f.at}  {f.score:.2f}" for f in wrong]
         base_lines.append(base_line)
 
     print(f"Half: {args.half or 'both'}. Source: {args.source or 'both'}.")
     print(f"{len(times)} of {len(labels)} labelled bases, {workers} workers at once (1 OpenCV thread each)")
+    if args.source == "visited":
+        print("The fixed area isn't meant for visited bases: they sit elsewhere on the screen and are bigger.")
     print(f"{'':<8} {'precision':<16} found")
     for kind, (right, wrong, missed) in totals.items():
         print(f"{kind:<8} {_share(right, right + wrong):<16} {_share(right, right + missed)}")
