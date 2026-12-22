@@ -14,6 +14,10 @@ wheel keeps the package's name, so ``pip install`` of it satisfies
 ``opencv-python-headless`` and the build's licence step finds it, and is
 built for Python's limited API (one wheel for any Python 3).
 
+OpenCV's binary keeps the paths it was built with, and the wheel is public:
+use a Python, TEMP and OPENCV_WORK outside your user folder (the build stops
+if your user folder's path is in the wheel).
+
 Build it once per OpenCV version and keep the wheel: every rebuild makes a
 different binary, so every user would download it again in the next update.
 It's kept as the asset of a pre-release of its own (tag ``opencv-<version>``,
@@ -41,6 +45,7 @@ import sys
 import tarfile
 import tempfile
 import urllib.request
+import zipfile
 from pathlib import Path
 
 VERSION = "5.1.0.95"  # what v1.14.0 shipped
@@ -65,7 +70,7 @@ CMAKE_ARGS = [
     # matches come out the other way, so the bot would read some screens differently.
 ]
 WHEEL = f"opencv_python_headless-{VERSION}-cp37-abi3-win_amd64.whl"
-WHEEL_SHA256 = ""  # filled in once the wheel is built and kept (see the docstring)
+WHEEL_SHA256 = "d268bb6bd0003fda91c617e24105b3ea59ca8b86e1ec2a8d4ee3ad7ea5dade64"
 
 
 def download(folder: Path) -> Path:
@@ -84,6 +89,14 @@ def download(folder: Path) -> Path:
     with (source / "setup.cfg").open("a", encoding="utf-8") as cfg:
         cfg.write("\n[bdist_wheel]\npy_limited_api = cp37\n")
     return source
+
+
+def private_paths(wheel: Path, home: str) -> list[str]:
+    """The wheel's files that hold ``home`` (OpenCV keeps where it was built, and
+    with which Python, in its binary): the wheel is public, so there must be none."""
+    name = home.replace("\\", "/").strip("/").lower().encode()
+    with zipfile.ZipFile(wheel) as z:
+        return [n for n in z.namelist() if name in z.read(n).replace(b"\\", b"/").lower()]
 
 
 def install(repo: str) -> int:
@@ -119,6 +132,9 @@ def main() -> int:
     finally:
         shutil.rmtree(work, ignore_errors=True)
     for wheel in out.glob(f"opencv_python_headless-{VERSION}-*.whl"):
+        if found := private_paths(wheel, str(Path.home())):
+            raise SystemExit(f"error: your user folder's path is in {wheel} ({', '.join(found)}): build it with a "
+                             "Python, TEMP and OPENCV_WORK outside your user folder")
         print(f"built {wheel} ({wheel.stat().st_size / 2**20:.1f} MB), "
               f"SHA-256 {hashlib.sha256(wheel.read_bytes()).hexdigest()}")
     return 0
