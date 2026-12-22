@@ -50,12 +50,12 @@ from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, Editabl
                             NavigationAvatarWidget, NavigationDisplayMode, NavigationItemPosition, NavigationWidget, PlainTextEdit, DropDownPushButton, PrimaryPushButton, ProgressBar, PushButton,
                             FlowLayout, IconWidget, MenuAnimationType, RoundMenu, SegmentedWidget,
                             SettingCard, SettingCardGroup, SimpleCardWidget, Slider, SmoothScrollArea,
-                            StrongBodyLabel, SubtitleLabel, SwitchButton, Theme, TitleLabel, TogglePushButton,
+                            StrongBodyLabel, SubtitleLabel, SwitchButton, TableWidget, Theme, TitleLabel, TogglePushButton, ToolButton,
                             TransparentPushButton, TransparentToolButton,
                             isDarkTheme, qconfig, setCustomStyleSheet, setTheme, setThemeColor)
 from qfluentwidgets.components.widgets.line_edit import CompleterMenu
 
-from farmbot import (__version__, accounts, catalog, diag, fluent, gamedata, icons, instances, look, motion, onboarding, open_now, skeleton, snapshots, splash, standard,
+from farmbot import (__version__, accounts, catalog, diag, fluent, gamedata, history_view, icons, instances, look, motion, onboarding, open_now, skeleton, snapshots, splash, standard,
                      townhall, upgradable, wakeup)
 from farmbot.config import EMULATORS, Config, DeviceConfig, ProfilesConfig, ensure_config, load_config, save_config, unreachable_minimums, unreachable_note
 from farmbot.form import BY_PATH, apply_form, form_values, parse_amount, plan_summary, validate
@@ -5542,27 +5542,6 @@ class FarmbotWindow(FluentWindow):
         return TemplateLibrary(self.config.bot.templates)
 
     # ------------------------------------------------------------ dashboard
-    def _stat(self, title: str, colour: str | None = None, big: bool = True) -> tuple[SimpleCardWidget, QLabel, QLabel]:
-        card = SimpleCardWidget()
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(20, 16, 20, 16)
-        layout.setSpacing(4)
-        head = StrongBodyLabel(title)
-        head.setWordWrap(True)
-        if colour:
-            tint(head, colour)
-        value = tabular(TitleLabel("—") if big else SubtitleLabel("0"))
-        note = _muted(CaptionLabel(""))
-        note.setWordWrap(True)  # stat tiles share a row: wrap rather than widen the page
-        for label in (head, value, note):
-            label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        card.setMinimumWidth(120)
-        layout.addWidget(head)
-        layout.addWidget(value)
-        layout.addWidget(note)
-        layout.addStretch(1)  # (beside a taller one, it still starts at the top)
-        return card, value, note
-
     @staticmethod
     def _divider(vertical: bool = False) -> QFrame:
         line = QFrame()
@@ -6755,224 +6734,274 @@ class FarmbotWindow(FluentWindow):
 
 
     # ------------------------------------------------------------ history
-    HISTORY_DAYS = 14  # days in the chart
-    HISTORY_ROWS = 300  # latest attacks in the table
-    # What the chart shows: label -> resources drawn.
-    HISTORY_VIEWS = {"All loot": ("gold", "elixir", "dark"), "Gold only": ("gold",),
-                     "Elixir only": ("elixir",), "Dark elixir only": ("dark",)}
+    # What the History page can show: key -> (its name, the days back it starts; None: the first attack).
+    HISTORY_PERIODS = {"today": ("Today", 0), "week": ("Last 7 days", 6), "month": ("Last 30 days", 29),
+                       "all": ("All time", None)}
+    HISTORY_ROWS = 25  # attacks listed at first, and more with each "Show more"
 
     def _history(self) -> Page:
-        page = Page("history", "History", "Every attack COCFARM has made: totals, loot per hour, the last two "
-                    "weeks, and each attack.")
+        page = Page("history", "History", "What COCFARM has earned, and every attack it made.")
         top = QHBoxLayout()
+        top.setSpacing(8)
+        periods = SegmentedWidget()
+        self.history_period = bind_segments(periods, {k: name for k, (name, _) in self.HISTORY_PERIODS.items()})
+        self.history_period.set("week")
+        self.history_period.connect(self._pick_history_period)
+        top.addWidget(periods)
         top.addStretch(1)
-        refresh = PushButton(FIF.SYNC, "Refresh")
-        refresh.clicked.connect(self._show_history)
-        open_file = PushButton(FIF.DOCUMENT, "Open in a spreadsheet")
-        open_file.setToolTip("Opens every attack in your spreadsheet app, e.g. Excel")
-        open_file.clicked.connect(self._open_history_file)
+        refresh = ToolButton(FIF.SYNC)
+        refresh.setToolTip("Refresh")
+        refresh.setAccessibleName(tr("Refresh"))
+        refresh.clicked.connect(lambda *_: self._show_history())
         top.addWidget(refresh)
-        top.addWidget(open_file)
-        page.layout_.addLayout(top)
+        self.history_top = QWidget()
+        self.history_top.setLayout(top)
+        top.setContentsMargins(0, 0, 0, 0)
+        page.layout_.addWidget(self.history_top)
 
-        grid = QGridLayout()
-        grid.setSpacing(16)
-        self.history_value: dict[str, QLabel] = {}
-        self.history_note: dict[str, QLabel] = {}
-        for col, (key, name) in enumerate((("today", "Today"), ("week", "Last 7 days"), ("all", "All time"),
-                                           ("hour", "Per hour of play"))):
-            card, value, note = self._stat(name, big=False)
-            self.history_value[key], self.history_note[key] = value, note
-            grid.addWidget(card, 0, col)
-        # How the battles went (last 7 days): older attacks have no stars or searches logged.
-        for col, (key, name) in enumerate((("wins", "Wins"), ("stars", "Stars and damage"),
-                                           ("each", "Average per attack"), ("searches", "Bases searched"))):
-            card, value, note = self._stat(name, big=False)
-            self.history_value[key], self.history_note[key] = value, note
-            grid.addWidget(card, 1, col)
-        page.layout_.addLayout(grid)
-
-        from qfluentwidgets import TableWidget
-
-        # Each account set beside the others (last 7 days), every farm's attacks: shown with two or more.
-        self.compare_title = StrongBodyLabel("Accounts side by side (last 7 days)")
-        page.layout_.addWidget(self.compare_title)
-        self.compare_table = TableWidget()
-        headers = ["Account", "Attacks", "Won", "Stars", "Damage", "Bases\nsearched", "Gold + elixir\nper hour",
-                   "Dark\nper hour"]
-        self.compare_table.setColumnCount(len(headers))
-        self.compare_table.setHorizontalHeaderLabels(headers)
-        self.compare_table.verticalHeader().hide()
-        self.compare_table.setEditTriggers(TableWidget.NoEditTriggers)
-        self.compare_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.compare_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
-        self.compare_table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.compare_table.setWordWrap(False)
-        page.add(self.compare_table)
-
-        from PySide6.QtCharts import QChart, QChartView
-        from PySide6.QtGui import QPainter
-
-        self.history_chart = QChart()
-        self.history_chart.legend().setAlignment(Qt.AlignBottom)
-        self.history_chart.setTitle(f"Loot gained per day (last {self.HISTORY_DAYS} days)")
-        view = QChartView(self.history_chart)
-        view.setRenderHint(QPainter.Antialiasing)
-        view.setMinimumHeight(300)
-        view.setStyleSheet("background: transparent;")
-        self.history_none = _muted(_wrapping(BodyLabel("No attacks yet. Once COCFARM has made some, the loot of each "
-                                                       "day and every attack show here.")))
-        page.layout_.addWidget(self.history_none, 1, Qt.AlignTop)  # (it or the chart takes the room left, not the tiles)
-        self.history_some = QWidget()  # (the chart and the table: once there's an attack to show)
+        self.history_none = _muted(_wrapping(BodyLabel("")))
+        page.layout_.addWidget(self.history_none, 0, Qt.AlignTop)
+        self.history_some = QWidget()  # everything below the choice of time: once there's an attack to show
         some = QVBoxLayout(self.history_some)
         some.setContentsMargins(0, 0, 0, 0)
         some.setSpacing(look.PART_GAP)
-        show = QHBoxLayout()
-        show.addWidget(BodyLabel("Show"))
-        self.history_view = ComboBox()
-        self.history_view.addItems(list(self.HISTORY_VIEWS))
-        self.history_view.setMinimumWidth(170)
-        self.history_view.currentTextChanged.connect(lambda *_: self._show_history())
-        show.addWidget(self.history_view)
-        show.addStretch(1)
-        some.addLayout(show)
-        some.addWidget(view)
-
-        from qfluentwidgets import TableWidget
-
-        self.history_table = TableWidget()
-        headers = ["Time", "Offered\ngold", "Offered\nelixir", "Offered\ndark", "Gained\ngold", "Gained\nelixir",
-                   "Gained\ndark", "Stars"]  # two lines: narrower columns, so the amounts fit at the smallest
-        self.history_table.setColumnCount(len(headers))
-        self.history_table.setHorizontalHeaderLabels(headers)
-        self.history_table.verticalHeader().hide()
-        self.history_table.setEditTriggers(TableWidget.NoEditTriggers)
-        self.history_table.setMinimumHeight(360)
-        # The columns share the page's width: it all fits at the window's smallest (no sideways scrolling).
-        header = self.history_table.horizontalHeader()
-        header.setMinimumSectionSize(50)
-        header.setSectionResizeMode(QHeaderView.Stretch)  # even columns, filling the page's width
-        # ...but the time, the gains (their "+" makes them the widest) and the stars as wide as they are:
-        # nothing is cut short, the offered amounts taking what's left.
-        for column in (0, 4, 5, 6, 7):
-            header.setSectionResizeMode(column, QHeaderView.ResizeToContents)
-        self.history_table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.history_table.setWordWrap(False)
-        some.addWidget(self.history_table)
-        page.layout_.addWidget(self.history_some, 1)
+        some.addWidget(self._history_loot())
+        some.addWidget(self._history_accounts())
+        some.addWidget(self._history_attacks())
+        page.layout_.addWidget(self.history_some)
         self._show_history()
         return page
 
-    def _show_history(self) -> None:
-        from datetime import date, timedelta
+    def _history_loot(self) -> SimpleCardWidget:
+        """Each resource's total over its own bars (dark elixir comes in
+        hundredths of the others: on their scale it couldn't be seen), and how
+        the battles went under them."""
+        card = SimpleCardWidget()
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(18, 16, 18, 14)
+        layout.setSpacing(12)
+        columns = QHBoxLayout()
+        columns.setSpacing(28)
+        self.history_value: dict[str, QLabel] = {}
+        self.history_note: dict[str, QLabel] = {}
+        self.history_bars: dict[str, history_view.LootBars] = {}
+        for key, name in RESOURCES:
+            column = QVBoxLayout()
+            column.setSpacing(12)
+            figure, value, note = self._loot_figure(key, name)
+            note.setWordWrap(True)
+            self.history_value[key], self.history_note[key] = value, note
+            bars = self.history_bars[key] = history_view.LootBars(RESOURCE_COLOURS[key])
+            column.addWidget(figure)
+            column.addStretch(1)  # (a note on two lines: the bars still stand on one line)
+            column.addWidget(bars)
+            columns.addLayout(column, 1)
+        for bars in self.history_bars.values():
+            for other in self.history_bars.values():
+                if other is not bars:
+                    bars.pointed.connect(other.point_at)
+        layout.addLayout(columns)
+        layout.addWidget(self._divider())
+        row = QHBoxLayout()
+        row.setSpacing(28)
+        for key, name in (("attacks", "Attacks"), ("wins", "Wins"), ("stars", "Stars"),
+                          ("searches", "Bases searched")):
+            metric, value, note = self._metric(name)
+            note.setWordWrap(True)
+            self.history_value[key], self.history_note[key] = value, note
+            row.addWidget(metric, 1, Qt.AlignTop)
+        layout.addLayout(row)
+        return card
 
-        from PySide6.QtCharts import QBarCategoryAxis, QBarSeries, QBarSet, QValueAxis
+    @staticmethod
+    def _history_table(headers: list[str], left: int = 1) -> TableWidget:
+        """A table that's part of its panel: as tall as its rows (the page
+        scrolls, not the table), its first ``left`` columns from the left and
+        the numbers' headings over the numbers' ends."""
+        table = history_view.FlatTable()
+        table.setColumnCount(len(headers))
+        table.setHorizontalHeaderLabels(headers)
+        for c in range(len(headers)):
+            side = Qt.AlignLeft if c < left else Qt.AlignRight
+            table.horizontalHeaderItem(c).setTextAlignment(side | Qt.AlignVCenter)
+        table.verticalHeader().hide()
+        table.setEditTriggers(TableWidget.NoEditTriggers)
+        table.setSelectionMode(TableWidget.NoSelection)
+        table.setFocusPolicy(Qt.NoFocus)
+        table.setAlternatingRowColors(False)
+        table.setWordWrap(False)
+        table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        table.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        qss = ("QTableView {{ background: transparent; border: none; }} QHeaderView {{ background: transparent; }} "
+               "QHeaderView::section {{ background: transparent; border: none; color: {}; font-size: 12px; "
+               "padding: 4px 12px; }}")
+        setCustomStyleSheet(table, qss.format(MUTED.light), qss.format(MUTED.dark))
+        return table
+
+    @staticmethod
+    def _fit_rows(table: TableWidget) -> None:
+        table.setFixedHeight(table.horizontalHeader().sizeHint().height()
+                             + sum(table.rowHeight(i) for i in range(table.rowCount())) + 2)
+
+    def _history_accounts(self) -> SimpleCardWidget:
+        """Each account beside the others, every farm's attacks: shown with two or more."""
+        self.compare_card = SimpleCardWidget()
+        layout = QVBoxLayout(self.compare_card)
+        layout.setContentsMargins(6, 14, 6, 8)
+        layout.setSpacing(6)
+        head = QHBoxLayout()
+        head.setContentsMargins(12, 0, 12, 0)
+        head.addWidget(_heading("Accounts side by side"))
+        layout.addLayout(head)
+        self.compare_table = self._history_table(["Account", "Attacks", "Wins", "Stars", "Damage",
+                                                  "Gold + elixir\nper hour", "Dark\nper hour"])
+        header = self.compare_table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.Stretch)
+        layout.addWidget(self.compare_table)
+        return self.compare_card
+
+    def _history_attacks(self) -> SimpleCardWidget:
+        """Every attack, newest first under its day."""
+        card = SimpleCardWidget()
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(6, 14, 6, 12)
+        layout.setSpacing(6)
+        head = QHBoxLayout()
+        head.setContentsMargins(12, 0, 12, 0)
+        head.addWidget(_heading("Attacks"))
+        head.addStretch(1)
+        open_file = PushButton(FIF.DOCUMENT, "Open in a spreadsheet")
+        open_file.setToolTip("Opens every attack in your spreadsheet app, e.g. Excel")
+        open_file.clicked.connect(self._open_history_file)
+        head.addWidget(open_file)
+        layout.addLayout(head)
+        self.history_table = self._history_table(["Time", "Account", "Gold", "Elixir", "Dark elixir", "Stars",
+                                                  "Damage"], left=2)
+        header = self.history_table.horizontalHeader()
+        header.setMinimumSectionSize(50)
+        header.setSectionResizeMode(QHeaderView.Stretch)
+        for column in (0, 1, 5, 6):
+            header.setSectionResizeMode(column, QHeaderView.Fixed)  # (as wide as what's listed: _list_attacks)
+        layout.addWidget(self.history_table)
+        self.history_more = PushButton("Show more")
+        self.history_more.clicked.connect(self._more_history)
+        layout.addWidget(self.history_more, 0, Qt.AlignHCenter)
+        self._history_listed = self.HISTORY_ROWS
+        return card
+
+    def _pick_history_period(self) -> None:
+        self._history_listed = self.HISTORY_ROWS
+        self._show_history()
+
+    def _more_history(self) -> None:
+        self._history_listed += self.HISTORY_ROWS
+        self._list_attacks()
+
+    def _show_history(self) -> None:
+        from datetime import timedelta
+
+        from farmbot import history
+
+        path = instances.resolve(self.config, self.config.bot.history) if self.config.bot.history else None
+        # By when they happened: the file can hold several accounts' or runs' attacks out of order.
+        rows = sorted(history.read_all(path) if path else [], key=lambda row: row.time)
+        now = datetime.now()
+        back = self.HISTORY_PERIODS[self.history_period.get()][1]
+        # (all time: a week at least, so a first day isn't one bar on its own)
+        first = now.date() - timedelta(days=back) if back is not None else \
+            min([row.time.date() for row in rows[:1]] + [now.date() - timedelta(days=6)])
+        chosen = [row for row in rows if row.time.date() >= first]
+        self.history_top.setVisible(bool(rows))
+        self.history_none.setVisible(not chosen)
+        self.history_some.setVisible(bool(chosen))
+        self._history_rows = chosen
+        if not chosen:
+            self.history_none.setText("No attacks in this time. Pick a longer one above." if rows else
+                                      "No attacks yet. Once COCFARM has made some, the loot of each day and every "
+                                      "attack show here.")
+            return
+        stats, hourly = history.summary(chosen), history.per_hour(chosen)
+        total = history.sum_loot(row.gained for row in chosen)
+        spans = history.spans(chosen, first, now)
+        for key, name in RESOURCES:
+            self.history_value[key].setText(_short(getattr(total, key)))
+            each = _short(getattr(stats.gained, key)) if stats.gained else "—"
+            self.history_note[key].setText(f"{_short(getattr(hourly, key))} an hour · {each} an attack" if hourly
+                                           else f"{each} an attack")
+            amounts = [getattr(span.gained, key) for span in spans]
+            self.history_bars[key].show_values(
+                amounts, [span.name for span in spans],
+                [f"{span.name}\n{tr(name)}: {amount:,}\n{tr('Attacks')}: {span.attacks:,}"
+                 for span, amount in zip(spans, amounts)])
+        self._show_battle_stats(stats)
+        self._show_accounts(first)
+        self._list_attacks()
+
+    def _list_attacks(self) -> None:
+        """The attack list: the newest of the time chosen, each day under its heading."""
+        from datetime import date, timedelta
+        from itertools import groupby
+
         from PySide6.QtWidgets import QTableWidgetItem
 
         from farmbot import history
-        from farmbot.tasks.search import Loot
 
-        path = instances.resolve(self.config, self.config.bot.history) if self.config.bot.history else None
-        rows = history.read_all(path) if path else []
-        self.history_none.setVisible(not rows)
-        self.history_some.setVisible(bool(rows))
+        rows, table = self._history_rows, self.history_table
+        listed = rows[::-1][:self._history_listed]
         days = history.daily_totals(rows)
         today = date.today()
+        names = {today: tr("Today"), today - timedelta(days=1): tr("Yesterday")}
+        table.setUpdatesEnabled(False)
+        table.clearSpans()
+        table.setRowCount(0)
+        table.setRowCount(len(listed) + len({row.time.date() for row in listed}))
+        table.setColumnHidden(1, len({row.account for row in rows if row.account}) < 2)
+        # The longest "of 1.1M" of each column: every row leaves room for it, so the gains line up.
+        def amount(key: str, value: int) -> str:
+            return f"{value:,}" if key == "dark" else _short(value)  # (dark: "2k of 2k" would say nothing)
 
-        def total(since: date | None) -> tuple[int, Loot]:
-            count, sum_ = 0, Loot(0, 0, 0)
-            for day, (n, loot) in days.items():
-                if since is None or day >= since:
-                    count, sum_ = count + n, history.add(sum_, loot)
-            return count, sum_
-
-        def loot_text(loot: Loot) -> str:
-            # No-break spaces: a narrow tile wraps between the amounts, not inside one.
-            return " · ".join(f"{name} {_short(value)}" for name, value in
-                              (("gold", loot.gold), ("elixir", loot.elixir), ("dark", loot.dark)))
-
-        for key, since in (("today", today), ("week", today - timedelta(days=6)), ("all", None)):
-            count, loot = total(since)
-            self.history_value[key].setText(f"{count:,} attacks")
-            self.history_note[key].setText(loot_text(loot) if count else "Nothing yet")
-        recent = [r for r in rows if r.time.date() >= today - timedelta(days=6)]
-        hourly = history.per_hour(recent)
-        self.history_value["hour"].setText(_short(hourly.gold + hourly.elixir) if hourly else "—")
-        self.history_note["hour"].setText(loot_text(hourly) + " (last 7 days)" if hourly
-                                          else "Needs a few attacks in a row")
-        self._show_battle_stats(history.summary(recent), loot_text)
-        self._show_accounts(today - timedelta(days=6))
-
-        from PySide6.QtCharts import QChart
-
-        chart = self.history_chart
-        chart.setTheme(QChart.ChartThemeDark if isDarkTheme() else QChart.ChartThemeLight)
-        chart.setBackgroundVisible(False)
-        chart.removeAllSeries()
-        for axis in chart.axes():
-            chart.removeAxis(axis)
-        span = [today - timedelta(days=i) for i in range(self.HISTORY_DAYS - 1, -1, -1)]
-        keys = list(self.HISTORY_VIEWS.values())[max(self.history_view.currentIndex(), 0)]  # (its text may be translated)
-        names = {"gold": "Gold", "elixir": "Elixir", "dark": "Dark elixir"}
-        values = {k: [max(getattr(days.get(day, (0, Loot(0, 0, 0)))[1], k), 0) for day in span] for k in keys}
-        peak = max((v for vs in values.values() for v in vs), default=0)
-        # Millions, or thousands when the bars are small (dark elixir on its own).
-        scale, unit = (1_000_000, "Millions") if peak >= 1_000_000 or peak == 0 else (1_000, "Thousands")
-        series = QBarSeries()
-        for key in keys:
-            bars = QBarSet(names[key])
-            bars.setColor(QColor(str(RESOURCE_COLOURS[key])))
-            for value in values[key]:
-                bars.append(value / scale)
-            series.append(bars)
-        top = peak / scale
-
-        def hovered(on: bool, index: int, bars) -> None:
-            # The real amount under the mouse, not the rounded axis.
-            from PySide6.QtGui import QCursor
-            from PySide6.QtWidgets import QToolTip
-
-            if not on:
-                QToolTip.hideText()
-                return
-            key = next(k for k in keys if names[k] == bars.label())
-            QToolTip.showText(QCursor.pos(), f"{span[index]:%a %d %b}\n{names[key]}: {values[key][index]:,}")
-
-        series.hovered.connect(hovered)
-        chart.addSeries(series)
-        x = QBarCategoryAxis()
-        x.append([str(d.day) for d in span])  # day of the month: fits at the window's smallest
-        x.setTitleText(f"{span[0]:%b %d} – {span[-1]:%b %d}")
-        y = QValueAxis()
-        y.setRange(0, max(top, 0.1) * 1.1)
-        y.setLabelFormat("%.1f" if scale == 1_000_000 else "%.0f")
-        y.setLabelsVisible(peak > 0)  # (nothing gained: 0.0, 0.0, 0.1, 0.1 up the side said nothing)
-        y.setTitleText(unit)
-        chart.addAxis(x, Qt.AlignBottom)
-        chart.addAxis(y, Qt.AlignLeft)
-        series.attachAxis(x)
-        series.attachAxis(y)
-
-        table = self.history_table
-        # Newest first, by when they happened (the file can hold several
-        # accounts' or runs' attacks out of order).
-        latest = sorted(rows, key=lambda row: row.time, reverse=True)[:self.HISTORY_ROWS]
-        table.setRowCount(len(latest))
-        for r, row in enumerate(latest):
-            gained = row.gained
-            cells = [f"{row.time:%b %d  %H:%M}", f"{row.target.gold:,}", f"{row.target.elixir:,}",
-                     f"{row.target.dark:,}"] + ([f"{gained.gold:+,}", f"{gained.elixir:+,}", f"{gained.dark:+,}"]
-                                                if gained else ["—", "—", "—"])
-            cells.append("—" if row.stars is None else f"{row.stars}★")
-            for c, text in enumerate(cells):
-                item = QTableWidgetItem(text)
-                if c:
+        widest = {key: max((tr(f"of {amount(key, getattr(row.target, key))}") for row in listed), key=len)
+                  for key, _ in RESOURCES}
+        r = 0
+        for day, attacks in groupby(listed, key=lambda row: row.time.date()):
+            count, loot = days[day]
+            name = names.get(day, f"{day:%a %d %b}")
+            earned = " · ".join([tr(f"{count:,} attacks") if count != 1 else tr("1 attack")]
+                                + [f"{tr(label)} {_short(getattr(loot, key))}" for key, label in RESOURCES])
+            item = QTableWidgetItem(f"{name}: {earned}")
+            item.setData(history_view.DAY, (name, earned))
+            table.setItem(r, 0, item)
+            table.setSpan(r, 0, 1, table.columnCount())
+            table.setRowHeight(r, 52 if r else 40)
+            r += 1
+            for row in attacks:
+                table.setItem(r, 0, QTableWidgetItem(f"{row.time:%H:%M}"))
+                table.setItem(r, 1, QTableWidgetItem(row.account or "—"))
+                for c, (key, _) in enumerate(RESOURCES, 2):
+                    offered = getattr(row.target, key)
+                    gained = getattr(row.gained, key) if row.gained else None
+                    item = QTableWidgetItem("—" if gained is None else f"{gained:,}")
+                    item.setData(history_view.LOOT, ("—" if gained is None else amount(key, gained),
+                                                     tr(f"of {amount(key, offered)}"), widest[key]))
+                    item.setToolTip("Not known: the loot screen after this attack couldn't be read"
+                                    if gained is None else f"Gained {gained:,} of the {offered:,} the base offered")
+                    table.setItem(r, c, item)
+                tip = _battle_tip(row.stars, row.damage, row.searches)
+                stars = QTableWidgetItem("—" if row.stars is None else f"{row.stars}★")
+                if row.stars is not None:
+                    stars.setData(history_view.STARS, min(row.stars, 3))
+                damage = QTableWidgetItem("—" if row.damage is None else f"{row.damage}%")
+                for c, item in ((5, stars), (6, damage)):
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-                if 4 <= c <= 6 and not gained:
-                    item.setToolTip("Not known: the loot screen after this attack couldn't be read")
-                elif c == 7:
-                    item.setToolTip(_battle_tip(row.stars, row.damage, row.searches))
-                table.setItem(r, c, item)
+                    item.setToolTip(tip)
+                    table.setItem(r, c, item)
+                table.setRowHeight(r, 34)
+                r += 1
+        for column in (0, 1, 5, 6):
+            history_view.fit_column(table, column, history_view.STARS_WIDTH if column == 5 else 0)
+        table.setUpdatesEnabled(True)
+        self._fit_rows(table)
+        self.history_more.setVisible(len(listed) < len(rows))
 
     def _histories(self) -> list[tuple[str, list]]:
         """Every farm's attacks: ("Farm N", its rows), this farm's from its settings
@@ -7001,8 +7030,7 @@ class FarmbotWindow(FluentWindow):
         standings = history.by_account([r for _, rows in self._histories() for r in rows if r.time.date() >= since])
         table = self.compare_table
         shown = len(standings) >= 2
-        table.setVisible(shown)
-        self.compare_title.setVisible(shown)
+        self.compare_card.setVisible(shown)
         if not shown:
             return
         table.setRowCount(len(standings))
@@ -7011,42 +7039,29 @@ class FarmbotWindow(FluentWindow):
             cells = [st.account, f"{s.attacks:,}", "—" if s.win_rate is None else f"{s.win_rate:.0%}",
                      "—" if s.stars is None else f"{s.stars:.1f} ★",
                      "—" if s.damage is None else f"{s.damage:.0f}%",
-                     "—" if s.searches is None else f"{s.searches:.1f}",
                      _short(hour.gold + hour.elixir) if hour else "—", _short(hour.dark) if hour else "—"]
             for c, text in enumerate(cells):
                 item = QTableWidgetItem(text)
                 if c:
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 table.setItem(r, c, item)
-        table.setFixedHeight(table.horizontalHeader().height() + sum(table.rowHeight(i) for i in range(len(standings)))
-                             + 4)
+            table.setRowHeight(r, 34)
+        self._fit_rows(table)
 
-    def _show_battle_stats(self, s, loot_text) -> None:
-        """The History page's second row: wins, stars, the average gain and
-        searches over the last 7 days (``s``: a ``history.Summary``)."""
-        week = " (last 7 days)"
-        if s.win_rate is not None:
-            self.history_value["wins"].setText(f"{s.win_rate:.0%}")
-            self.history_note["wins"].setText(f"{s.wins:,} won · {s.losses:,} lost{week}")
-        else:
-            self.history_value["wins"].setText("—")
-            self.history_note["wins"].setText("No stars read yet (older attacks have none)")
+    def _show_battle_stats(self, s) -> None:
+        """How the battles of the time chosen went (``s``: a ``history.Summary``):
+        older attacks have no stars or searches logged."""
+        unread = "Not read yet (older attacks have none)"
+        self.history_value["attacks"].setText(f"{s.attacks:,}")
+        won = s.win_rate is not None
+        self.history_value["wins"].setText(f"{s.win_rate:.0%}" if won else "—")
+        self.history_note["wins"].setText(f"{s.wins:,} won · {s.losses:,} lost" if won else unread)
         self.history_value["stars"].setText("—" if s.stars is None else f"{s.stars:.1f} ★")
-        self.history_note["stars"].setText(f"{s.damage:.0f}% damage on average{week}" if s.damage is not None
-                                           else "Stars on average" + week if s.stars is not None
-                                           else "Not read yet (older attacks have none)")
-        if s.gained is None:
-            self.history_value["each"].setText("—")
-            self.history_note["each"].setText("Nothing yet")
-        else:
-            self.history_value["each"].setText(_short(s.gained.gold + s.gained.elixir))
-            self.history_note["each"].setText(loot_text(s.gained) + week)
-        if s.searches is None:
-            self.history_value["searches"].setText("—")
-            self.history_note["searches"].setText("Not read yet (older attacks have none)")
-        else:
-            self.history_value["searches"].setText(f"{s.searches:.1f}")
-            self.history_note["searches"].setText(f"per attack · {s.total_searches:,} in all{week}")
+        self.history_note["stars"].setText(f"{s.damage:.0f}% damage on average" if s.damage is not None
+                                           else "Stars on average" if s.stars is not None else unread)
+        self.history_value["searches"].setText("—" if s.searches is None else f"{s.searches:.1f}")
+        self.history_note["searches"].setText(unread if s.searches is None
+                                              else f"per attack · {s.total_searches:,} in all")
 
     def _open_history_file(self) -> None:
         import os
@@ -11870,8 +11885,6 @@ class FarmbotWindow(FluentWindow):
         if hasattr(self, "big_state"):
             self._show_status(self.status_now)
             self._verdict(self._verdict_kind)
-        if hasattr(self, "history_chart"):
-            self._show_history()
         if hasattr(self, "picture_list") and self.picture_list.count():
             for i in range(self.picture_list.count()):
                 item = self.picture_list.item(i)

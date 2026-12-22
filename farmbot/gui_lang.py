@@ -76,13 +76,6 @@ def _qt_setters() -> None:
     _wrap(QComboBox, "addItems", 0)
     _wrap(QComboBox, "setItemText", 1)
     _wrap(QTableWidget, "setHorizontalHeaderLabels", 0)
-    try:
-        from PySide6.QtCharts import QAbstractAxis, QAbstractSeries, QChart
-    except ImportError:  # pragma: no cover
-        return
-    _wrap(QChart, "setTitle", 0)
-    _wrap(QAbstractAxis, "setTitleText", 0)
-    _wrap(QAbstractSeries, "setName", 0)
 
 
 def _fluent_setters() -> None:

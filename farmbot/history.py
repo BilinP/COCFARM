@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Iterable
 
@@ -273,3 +273,48 @@ def by_account(rows: list[Row]) -> list[Standing]:
         standings.append(Standing(account, summary(rows), per_hour(rows)))
     standings.sort(key=lambda s: (-s.summary.attacks, s.account.lower()))
     return standings
+
+
+@dataclass
+class Span:
+    """A stretch of time on the History page's bars, and what it brought."""
+
+    name: str
+    attacks: int
+    gained: Loot
+
+
+DAYS_SHOWN = 31  # up to this many days: a bar each; longer, a bar a week
+WEEKS_SHOWN = 27  # ...and past this many weeks, a bar a month
+
+
+def spans(rows: list[Row], first: date, now: datetime) -> list[Span]:
+    """``rows`` (from ``first`` on) summed by hour when ``first`` is today
+    (from the first attack's hour), else by day, week or month: whichever
+    keeps the bars few enough to read. Stretches with no attack are there
+    too, with nothing."""
+    today = now.date()
+    days = (today - first).days + 1
+    keys: list = []
+    if days <= 1:
+        start = min((r.time.hour for r in rows if r.time.date() == today), default=now.hour)
+        keys, key, name = list(range(start, now.hour + 1)), lambda t: t.hour, lambda k: f"{k:02}:00"
+    elif days <= DAYS_SHOWN:
+        keys = [first + timedelta(days=i) for i in range(days)]
+        key, name = lambda t: t.date(), lambda k: f"{k:%d %b}"
+    elif days <= WEEKS_SHOWN * 7:
+        monday = first - timedelta(days=first.weekday())
+        keys = [monday + timedelta(days=i) for i in range(0, (today - monday).days + 1, 7)]
+        key = lambda t: t.date() - timedelta(days=t.weekday())  # noqa: E731
+        name = lambda k: f"{k:%d %b} – {k + timedelta(days=6):%d %b}"  # noqa: E731
+    else:
+        month = first.replace(day=1)
+        while month <= today:
+            keys.append(month)
+            month = (month + timedelta(days=32)).replace(day=1)
+        key, name = lambda t: t.date().replace(day=1), lambda k: f"{k:%b %Y}"
+    grouped: dict = {k: [] for k in keys}
+    for row in rows:
+        if first <= row.time.date() <= today and key(row.time) in grouped:
+            grouped[key(row.time)].append(row)
+    return [Span(name(k), len(found), sum_loot(r.gained for r in found)) for k, found in grouped.items()]

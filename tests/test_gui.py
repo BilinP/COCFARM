@@ -4126,6 +4126,135 @@ def test_history_says_when_theres_nothing_yet(app, tmp_path):
         window.close()
 
 
+def _attacks(path, ages, account="Ava", stars=2):
+    """An attack logged each of ``ages`` days back from now."""
+    from datetime import datetime, timedelta
+
+    from farmbot import history
+    from farmbot.tasks.search import Loot
+
+    for age in ages:
+        history.append(path, history.AttackRecord(
+            datetime.now() - timedelta(days=age), Loot(800_000, 600_000, 5_848), Loot(0, 0, 0),
+            Loot(465_361, 330_265, 4_862), searches=7, stars=stars, damage=83, account=account))
+
+
+def test_history_shows_the_time_picked_everywhere_on_the_page(app, tmp_path, monkeypatch):
+    from farmbot import history_view
+    from farmbot.gui import FarmbotWindow
+
+    monkeypatch.chdir(tmp_path)
+    _attacks(tmp_path / "attacks.csv", [40, 20, 3, 1, 0])
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("History")
+        table = window.history_table
+
+        def attacks():
+            return [r for r in range(table.rowCount()) if table.item(r, 0).data(history_view.DAY) is None]
+
+        for period, count, bars in (("today", 1, 1), ("week", 3, 7), ("month", 4, 30), ("all", 5, None)):
+            window.history_period.set(period)
+            window._pick_history_period()
+            assert window.history_value["attacks"].text() == str(count) and len(attacks()) == count
+            shown = window.history_bars["gold"]
+            assert bars is None or len(shown.values) == bars
+            assert sum(shown.values) == count * 465_361
+            assert sum(window.history_bars["dark"].values) == count * 4_862
+        assert table.item(0, 0).data(history_view.DAY)[0] == "Today"
+        assert table.item(1, 2).data(history_view.LOOT)[:2] == ("465k", "of 800k")
+        assert table.item(1, 4).data(history_view.LOOT)[:2] == ("4,862", "of 5,848")
+        assert "465,361" in table.item(1, 2).toolTip() and table.isColumnHidden(1)  # (one account)
+        assert window.compare_card.isHidden()
+    finally:
+        window.close()
+
+
+def test_history_with_nothing_in_the_time_picked_says_so(app, tmp_path, monkeypatch):
+    from farmbot.gui import FarmbotWindow
+
+    monkeypatch.chdir(tmp_path)
+    _attacks(tmp_path / "attacks.csv", [20])
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("History")
+        assert window.history_some.isHidden() and "longer" in window.history_none.text()
+        assert not window.history_top.isHidden()
+        window.history_period.set("month")
+        window._pick_history_period()
+        assert not window.history_some.isHidden() and window.history_none.isHidden()
+    finally:
+        window.close()
+
+
+def test_history_lists_more_attacks_when_asked_and_names_the_accounts(app, tmp_path, monkeypatch):
+    from farmbot import history_view
+    from farmbot.gui import FarmbotWindow
+
+    monkeypatch.chdir(tmp_path)
+    _attacks(tmp_path / "attacks.csv", [n / 10 for n in range(30)])
+    _attacks(tmp_path / "attacks.csv", [1], account="Max")
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("History")
+        table = window.history_table
+
+        def listed():
+            return sum(table.item(r, 0).data(history_view.DAY) is None for r in range(table.rowCount()))
+
+        assert listed() == 25 and not window.history_more.isHidden() and not table.isColumnHidden(1)
+        window.history_more.click()
+        assert listed() == 31 and window.history_more.isHidden()
+        assert not window.compare_card.isHidden() and window.compare_table.rowCount() == 2
+    finally:
+        window.close()
+
+
+def test_pointing_at_a_bar_lights_the_same_day_up_in_all_three(app, tmp_path, monkeypatch):
+    from farmbot.gui import FarmbotWindow
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+
+    monkeypatch.chdir(tmp_path)
+    _attacks(tmp_path / "attacks.csv", [0, 1])
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("History")
+        window.show()
+        app.processEvents()
+        gold = window.history_bars["gold"]
+        QTest.mouseMove(gold, QPoint(round(gold.bar(5).center().x()), 40))
+        app.processEvents()
+        assert {bars.at for bars in window.history_bars.values()} == {5}
+        assert "Gold: 465,361" in gold.tips[5]
+    finally:
+        window.close()
+
+
+def test_the_wheel_over_the_attack_list_turns_the_page(app, tmp_path, monkeypatch):
+    from farmbot.gui import FarmbotWindow
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QWheelEvent
+
+    monkeypatch.chdir(tmp_path)
+    _attacks(tmp_path / "attacks.csv", [n / 10 for n in range(30)])
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.resize(1000, 640)
+        window.show()
+        window.show_page("History")
+        app.processEvents()
+        table = window.history_table.viewport()
+        assert window.history_table.verticalScrollBar().maximum() == 0  # (all its rows show: nothing to scroll in it)
+        spot = QPoint(100, 60)
+        turn = QWheelEvent(QPointF(spot), QPointF(table.mapToGlobal(spot)), QPoint(), QPoint(0, -120), Qt.NoButton,
+                           Qt.NoModifier, Qt.NoScrollPhase, False)
+        app.sendEvent(table, turn)
+        assert not turn.isAccepted()  # (Qt hands it on to the page)
+    finally:
+        window.close()
+
+
 def test_moving_with_the_keyboard_shows_where_it_is(app, tmp_path):
     from farmbot.gui import FarmbotWindow
     from PySide6.QtCore import QPoint, Qt

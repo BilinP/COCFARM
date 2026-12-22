@@ -27,6 +27,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Improved", "Some pages have new names",
          "When to play and Like a person are now tabs of How it plays, Advanced is now Settings, the Village tabs are "
          "now Collecting, and Farms has its own place in the side bar."),
+        ("Improved", "A History you can read at a glance",
+         "Pick today, 7 days, 30 days or all time. Gold, elixir and dark elixir each have their own bars, and the "
+         "attacks are listed day by day."),
         ("Improved", "A much quicker window",
          "Pages, settings and the theme change without the window freezing. A page that takes a moment shows its "
          "outline meanwhile."),

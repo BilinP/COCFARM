@@ -1476,6 +1476,25 @@ def test_an_ability_fires_when_a_seen_bar_goes(make_game):
     assert game.clock() - start < 6
 
 
+def test_history_bars_cover_the_time_picked_without_too_many():
+    from datetime import date, datetime
+
+    from farmbot import history
+    from farmbot.tasks.search import Loot
+
+    now = datetime(2026, 12, 22, 14, 30)
+    rows = [history.Row(when, Loot(0, 0, 0), Loot(100, 10, 1)) for when in
+            (datetime(2026, 1, 5, 9), datetime(2026, 12, 20, 9), datetime(2026, 12, 22, 11), datetime(2026, 12, 22, 14))]
+    hours = history.spans(rows, date(2026, 12, 22), now)
+    assert [(s.name, s.attacks) for s in hours] == [("11:00", 1), ("12:00", 0), ("13:00", 0), ("14:00", 1)]
+    days = history.spans(rows, date(2026, 12, 16), now)
+    assert len(days) == 7 and days[-1].attacks == 2 and days[4].gained.gold == 100
+    weeks = history.spans(rows, date(2026, 10, 1), now)
+    assert len(weeks) == 13 and sum(s.attacks for s in weeks) == 3
+    months = history.spans(rows, date(2026, 1, 5), now)
+    assert len(months) == 12 and months[0].attacks == 1 and months[-1].attacks == 3
+
+
 def test_history_totals_and_loot_per_hour(tmp_path):
     from datetime import datetime, timedelta
 
