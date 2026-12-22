@@ -5,7 +5,7 @@ good, bad, late or missing. Whatever it answers, everything is deployed."""
 import csv
 import json
 import threading
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import numpy as np
@@ -18,7 +18,7 @@ from farmbot.result import Result
 from farmbot.tasks import attack
 
 from conftest import draw_button, fixture
-from test_plan import GROUND_TROOPS, AIR_TROOPS, CountingBattle, _bar_860, one_side
+from test_plan import AIR_TROOPS, GROUND_TROOPS, CountingBattle, _bar_860, facing, one_side
 from test_roles import screen_with
 
 BAR = [("troop", 8), ("troop", 6), ("troop", 10), ("single", 1), ("single", 1), ("spell", 2), ("spell", 1)]
@@ -78,7 +78,7 @@ class Fought:
     """A simulated battle, and what went down when."""
 
     def __init__(self, make_game, monkeypatch, cfg, bar=BAR, names=NAMES, for_stars=True, start=None, ends_at=None,
-                 unread=(), push=True):
+                 unread=(), push=True, known=None):
         self.bar = bar
         self.sim = sim = CountingBattle(bar)
         self.line = redline.detect(screen_with(CountingBattle(bar)), Config().redline)
@@ -107,7 +107,9 @@ class Fought:
                          if abs(c["left"] - card.left) < 20 and c["count"] and i not in unread), None)
 
         monkeypatch.setattr(roles, "pictures", lambda library: {"giant": [np.zeros((4, 4, 3), np.uint8)]})
-        monkeypatch.setattr(roles, "identify", identify)
+        # (``known``: the only units the battle code's own pictures tell; the commander's tell them all)
+        monkeypatch.setattr(roles, "identify", identify if known is None else lambda *a: {
+            c: n for c, n in identify(*a).items() if n in known or n.endswith("_spell")})
         monkeypatch.setattr(commander, "tell", identify)
         monkeypatch.setattr(attack, "read_count", count)
         monkeypatch.setattr(commander, "start_thread", start or (lambda work: work()))
@@ -274,6 +276,113 @@ def test_4x_waits_until_nothing_is_left_to_order(make_game, monkeypatch):
     monkeypatch.setattr(attack, "speed_up", lambda game, cfg: sped.append(game.clock()) or False)
     b = Fought(make_game, monkeypatch, settings(by="scorer"))
     assert sped and min(sped) >= max(t for _, _, t in b.drops)
+
+
+def test_a_spell_the_game_didnt_take_is_cast_again(make_game, monkeypatch, tmp_path):
+    """Live (21 Dec): a Freeze counted as cast was still on the bar at the end."""
+    real, lost = CountingBattle.tap, []
+
+    def tap(self, x, y):
+        if self.selected == 6 and y < 700 and not lost:  # the Heal's tap on the base goes nowhere, once
+            lost.append((x, y))
+            return
+        real(self, x, y)
+
+    monkeypatch.setattr(CountingBattle, "tap", tap)
+    b = Fought(make_game, monkeypatch, settings(by="scorer"))
+    assert lost and b.all_out() and b.once()
+
+
+def test_the_rest_follows_the_troops_when_the_game_refuses_their_side(make_game, monkeypatch, tmp_path):
+    """Live (21 Dec): the north-east side was refused, the army went in from
+    the south-west, and the Rages still went to the north-east."""
+    real, line = CountingBattle.tap, redline.detect(screen_with(CountingBattle(BAR)), Config().redline)
+    planned = []
+    begin = commander.begin
+
+    def begun(*a):
+        head = begin(*a)
+        planned.append(head.plan.side)
+        return head
+
+    def tap(self, x, y):
+        if self.selected is not None and self.cards[self.selected]["kind"] != "spell" and planned and y < 740 \
+                and facing((x, y), line) == planned[0]:
+            return  # (red area)
+        real(self, x, y)
+
+    monkeypatch.setattr(commander, "begin", begun)
+    monkeypatch.setattr(CountingBattle, "tap", tap)
+    b = Fought(make_game, monkeypatch, settings(by="scorer"))
+    assert b.all_out()
+    spots = [facing(p, line) for c, p, _ in b.drops if c == 5]  # the Rages
+    assert spots and planned[0] not in spots
+
+
+def test_a_walking_hero_isnt_sent_out_with_the_others():
+    """Live (21 Dec): "heroes" leading, the Queen went out beside them and her walk never came."""
+    cfg = Config()
+    cfg.attack.push_lead = "heroes"
+    plan = commander.Plan(strategy="", side="ne", waves="all", hero_walk="queen", funnel="off", spells="with_push")
+    assert commander.planned(cfg, plan, commander.RANKED).attack.push_lead == "quakes"
+    assert commander.planned(cfg, replace(plan, hero_walk="off"), commander.RANKED).attack.push_lead == "heroes"
+    assert cfg.attack.push_lead == "heroes"
+
+
+def test_spells_behind_time_still_go_one_after_another(make_game, monkeypatch, tmp_path):
+    """Live (21 Dec): a reward popup held the first Rage up, and the second went out a second after it."""
+    real, held = commander.Commander._spell, []
+
+    def spell(self, order):
+        if not held:
+            held.append(self.game.wait(15, exact=True))
+        return real(self, order)
+
+    monkeypatch.setattr(commander.Commander, "_spell", spell)
+    b = Fought(make_game, monkeypatch, settings(by="scorer"))
+    rages = sorted(b.times(5))
+    assert b.all_out() and len(rages) > 1
+    assert min(after - before for before, after in zip(rages, rages[1:])) > 5
+
+
+def test_an_air_armys_heroes_wait_for_its_last_wave(make_game, monkeypatch, tmp_path):
+    """Live (21 Dec): they went in behind the Lava Hounds, alone, 6 s before the Balloons."""
+    made = []
+    real = commander.Commander.steps
+
+    def steps(self):
+        self.read = None  # (not a ground army)
+        self.plan = replace(self.plan, waves="tanks_first")
+        out = real(self)
+        made.append([(s.kind, s.at) for s in out if s.kind in ("wave", "heroes")])
+        return out
+
+    monkeypatch.setattr(commander.Commander, "steps", steps)
+    monkeypatch.setattr(commander, "score_plan", _with_waves(commander.score_plan, "tanks_first"))
+    b = Fought(make_game, monkeypatch, settings(by="scorer"))
+    assert b.all_out() and made[0][-1][0] == "heroes" and len(made[0]) == 3
+
+
+def test_the_queens_healers_go_with_her_only_when_commanding(monkeypatch):
+    from farmbot.tasks import walk
+    from farmbot.vision import TemplateLibrary
+
+    library = TemplateLibrary("templates")
+    assert library.has(walk.HEALER_TOO) and not library.has(T.HEALER_CARD)  # (without the commander: as it was)
+    assert "healer" in commander._troop_pictures(library) and "healer" not in roles.pictures(library)
+
+
+def test_troops_only_the_plan_could_name_still_go_tanks_first(make_game, monkeypatch, tmp_path):
+    names = ["archer", "wall_breaker", "yeti", None, None, "rage_spell", "healing_spell"]
+    monkeypatch.setattr(commander, "score_plan", _with_waves(commander.score_plan, "tanks_first"))
+    b = Fought(make_game, monkeypatch, settings(by="scorer"), names=names, known=("archer", "wall_breaker"))
+    assert b.all_out() and b.once() and max(b.times(2)) < min(b.times(0) + b.times(1))
+
+
+def _with_waves(real, waves):
+    def plan(state, menus, known, attack=None):
+        return {**real(state, menus, known, attack), "waves": [c.key for c in menus["waves"]].index(waves) + 1}
+    return plan
 
 
 @pytest.mark.parametrize("broken", ["_look", "_send", "_spell", "_hero_names", "_sides", "steps"])

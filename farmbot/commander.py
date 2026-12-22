@@ -49,6 +49,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+CARDS = "cards/commander"  # card pictures only the commander goes by (the battle code plays on as without them)
 KNOWLEDGE = Path(__file__).with_name("attack_knowledge.json")
 NAME = "commander.jsonl"
 LOG_MOST = 20_000_000  # bytes of commander.jsonl before it's set aside as commander.old.jsonl
@@ -67,6 +68,8 @@ BATTLE = 180.0  # s a battle lasts (its clock isn't read: counted from the first
 TROOPS_BY = 80.0  # s into the battle by which every troop and hero is sent, whatever is ordered
 COMMAND_END = 150.0  # s into the battle after which nothing more is held back
 SLACK = 12.0  # s past its time a step of the plan may be put off by orders to wait
+RECOUNT = 1.2  # s after a cast before the card's count is read again (it changes a moment later)
+MOST_MISSED = 3  # times a card's count is put right: more, and it's the reading that's wrong
 STALLED = 12.0  # s without more damage: the push has stopped
 FARM_REUSE = 10  # farming battles fought with one plan
 PAST_MOST = 5  # similar battles told to a model
@@ -155,24 +158,43 @@ def _troop_pictures(library) -> dict[str, list]:
     from farmbot.game import T
 
     found = {n: p for n, p in roles.pictures(library).items() if not n.endswith("_spell")}
-    for folder in (T.AIR_CARDS, T.GROUND_CARDS):
+    for folder in (T.AIR_CARDS, T.GROUND_CARDS, CARDS):
         for name, picture in (library.get(folder) if library.has(folder) else []):
             slug = Path(str(name)).stem.rstrip("0123456789").rstrip("_")
             found.setdefault(slug, []).append(picture)
     return found
 
 
-def read_army(game: Game, screen, cards: list[Card], counts: dict[Card, int | None], cfg: Config,
-              kind: str | None = None) -> Army:
-    """The army on ``screen``, by its cards' pictures (nothing is tapped)."""
-    from farmbot import army as army_settings, armybar, units
+def tell_troops(library, screen, cards: list[Card]) -> dict[Card, str]:
+    """The unit on each troop and spell card a picture clearly matches."""
+    spells = {n: p for n, p in roles.pictures(library).items() if n.endswith("_spell")}
+    return tell(screen, cards, {**_troop_pictures(library), **spells})
+
+
+def tell_heroes(game: Game, screen, cards: list[Card]) -> dict[Card, str]:
+    """Which hero (``config.HEROES``) each card is, where a picture tells."""
+    from farmbot import armybar
     from farmbot.tasks import attack, walk
 
     library = game.vision.library
-    known = _troop_pictures(library)
+    singles = [c for c in cards if c.kind == "single"]
+    found = {c: h for h, c in attack.name_heroes(screen, singles, attack.hero_pictures(game)).items()}
+    for hero, picture in walk.PICTURES.items():  # (another look of the two who can walk)
+        if library.has(picture) and hero not in found.values():
+            card = next((c for c in singles if c not in found
+                         and any(armybar.card_is(screen, c, p) for _, p in library.get(picture))), None)
+            if card is not None:
+                found[card] = hero
+    return found
+
+
+def read_army(game: Game, screen, cards: list[Card], counts: dict[Card, int | None], cfg: Config,
+              kind: str | None = None) -> Army:
+    """The army on ``screen``, by its cards' pictures (nothing is tapped)."""
+    from farmbot import army as army_settings, units
+
     troops = [c for c in cards if c.kind == "troop"]
-    told = tell(screen, cards, {**known, **{n: p for n, p in roles.pictures(library).items()
-                                                      if n.endswith("_spell")}})
+    told = tell_troops(game.vision.library, screen, cards)
     army = Army(kind=kind)
     for card in cards:
         name = told.get(card)
@@ -189,12 +211,7 @@ def read_army(game: Game, screen, cards: list[Card], counts: dict[Card, int | No
             if army_settings.kind_of(entry["id"]) == "troop":
                 army.units.setdefault(units.slug(army_settings.name_of(entry["id"])), entry["count"])
         army.unknown = max(0, len(troops) - len(army.units))
-    singles = [c for c in cards if c.kind == "single"]
-    heroes = set(attack.name_heroes(screen, singles, attack.hero_pictures(game)))
-    for hero, picture in walk.PICTURES.items():  # (another look of the two who can walk)
-        if library.has(picture) and any(armybar.card_is(screen, c, p) for _, p in library.get(picture)
-                                        for c in singles):
-            heroes.add(hero)
+    heroes = set(tell_heroes(game, screen, cards).values())
     army.heroes = [slug for hero, slug in HERO_SLUGS.items() if hero in heroes]
     return army
 
@@ -279,7 +296,7 @@ def plan_menus(state: dict, attack, known: list[dict]) -> dict[str, list[Choice]
         menus["waves"] = [Choice(k, WAVE_TEXT[k]) for k in layouts]
     walks = [Choice("off", "none")]
     if "archer_queen" in army.heroes and "healer" in army.units:
-        walks.append(Choice("queen", "the Archer Queen and her Healers go first"))
+        walks.append(Choice("queen", "the Archer Queen goes first, her Healers behind her"))
     if "royal_champion" in army.heroes:
         walks.append(Choice("champion", "the Royal Champion goes first"))
     menus["hero_walk"] = walks
@@ -683,6 +700,10 @@ class Commander:
         self.f = field_
         self.waves = [[(c, 0) for c in field_.troops]]
         self.names: dict[Card, str] = {}
+        self.uncounted: set[Card] = set()  # spell cards cast from since their count was last read
+        self.missed: dict[Card, int] = {}
+        self.cast_at = -math.inf
+        self.last_cast: dict[Card, float] = {}
         self.sent = 0
         self.tries = 0
         self.troops_at: float | None = None
@@ -700,12 +721,18 @@ class Commander:
         ended = False
         try:
             self.names = self._hero_names()
+            # (the battle code tells few troops apart: with every picture, the tanks are known as the plan knew them)
+            field_.found = {**tell_troops(self.game.vision.library, self.game.screen, field_.troops), **field_.found}
             self.waves = split_waves(self.plan.waves, field_.troops, field_.counts, field_.found)
             while not self.given_up():
                 if self._over():
                     ended = True
                     break
+                self._recount()
                 state, options = self._look()
+                if len(options) < 2 and self._just_cast():
+                    self.game.wait(RECOUNT, exact=True)  # (the last spell: seen to have gone before it's left)
+                    continue
                 if len(options) < 2:  # (only "wait": nothing left to order)
                     break
                 if (self.sent < len(self.waves) or self.heroes_left) and not self._sides():
@@ -766,6 +793,26 @@ class Commander:
         attack.ability_again(game, self.cfg)
         return False
 
+    def _just_cast(self) -> bool:
+        return self.game.clock() - self.cast_at < RECOUNT
+
+    def _recount(self) -> None:
+        """A spell the game didn't take is still on its card (live, 21 Dec: a
+        Freeze counted as cast stayed on the bar): its count is read again a
+        moment after each cast, and put right."""
+        from farmbot.tasks import attack
+
+        if self._just_cast():
+            return
+        for card in list(self.uncounted):
+            self.uncounted.discard(card)
+            left, kept = attack.read_count(self.game, card, self.cfg), self.f.counts.get(card)
+            if left and kept is not None and left > kept and self.missed.get(card, 0) < MOST_MISSED:
+                log.info("Commander: %s didn't go down; %d left on its card", self._name(card), left)
+                self.missed[card] = self.missed.get(card, 0) + 1
+                self.cast[card] = max(0, self.cast.get(card, 0) - (left - kept))
+                self.f.counts[card] = left
+
     # .. what is possible ..
     def steps(self) -> list[Step]:
         """What is left of the plan, soonest first."""
@@ -775,7 +822,8 @@ class Commander:
             out.append(Step("wave", i * gap))
         if self.heroes_left:
             leads = getattr(self.read, "kind", None) == "ground"  # (they open the way for a ground army)
-            out.append(Step("heroes", -1.0 if leads else 0.5))
+            # (behind the last wave otherwise: live, 21 Dec, they fought alone between the Lava Hounds and the Balloons)
+            out.append(Step("heroes", -1.0 if leads else max(0, len(self.waves) - 1) * gap + 0.5))
         shift = SPELL_SHIFT.get(self.plan.spells, 0.0)
         for card in f.spells:
             count = f.counts.get(card)
@@ -807,7 +855,11 @@ class Commander:
                     lead = self.heroes_at + self.cfg.attack.star_ground_lead - self.game.clock()
                 return max(0.0, lead) if lead > 0 else 0.0
             return step.at + 5.0
-        return self.troops_at + step.at - self.game.clock()
+        due = self.troops_at + step.at
+        if step.kind == "spell" and step.card in self.last_cast:
+            # (behind time, after a reward popup say: still one after another, not all at once)
+            due = max(due, self.last_cast[step.card] + SPELLS.get(self._role(step.card), SPELLS[None])[2])
+        return due - self.game.clock()
 
     def _zones(self, card: Card) -> list[str]:
         have = {ENTRY, AHEAD, CORE} | ({CASTLE} if self.f.castle else set()) | (
@@ -861,9 +913,8 @@ class Commander:
     def _hero_names(self) -> dict[Card, str]:
         from farmbot.tasks import attack
 
-        cards = [c for c in [*self.f.singles, *self.f.out] if c.kind == "single"]
-        named = attack.name_heroes(self.game.screen, cards, attack.hero_pictures(self.game))
-        return {c: attack.HERO_TITLES.get(h, h) for h, c in named.items()}
+        named = tell_heroes(self.game, self.game.screen, [*self.f.singles, *self.f.out])
+        return {c: attack.HERO_TITLES.get(h, h) for c, h in named.items()}
 
     def _abilities(self) -> list[tuple[Card, float | None]]:
         from farmbot import armybar
@@ -1026,10 +1077,26 @@ class Commander:
             return False
         self.tries = 0
         self.sent += 1
+        self._landed(points, order["side"])
         if self.troops_at is None:
             self.troops_at = game.clock()
             f.first()
         return True
+
+    def _landed(self, points, side: str) -> None:
+        """The side most troops really went out on, when the game refused the
+        one they were sent to: the spells and the rest follow them there
+        (live, 21 Dec: the army went in from the south-west, the Rages north-east)."""
+        from farmbot.tasks import attack
+
+        if side != self.plan.side or not isinstance(points, attack.DeployPoints):
+            return
+        heart = points.heart()
+        went = heart[0] if heart else points.busiest()
+        if went and went != side:
+            log.info("Commander: the troops went in from the %s side; the rest follows them", SIDE_TEXT[went])
+            self.refused.add(side)
+            self.plan = replace(self.plan, side=went)
 
     def _heroes(self, order: dict) -> bool:
         from farmbot.tasks import attack
@@ -1079,6 +1146,8 @@ class Commander:
         else:
             attack.cast_one(game, card, at, self.cfg)
             f.counts[card] = count - 1
+            self.uncounted.add(card)
+        self.cast_at = self.last_cast[card] = game.clock()
         self.cast[card] = self.cast.get(card, 0) + 1
         return True
 
@@ -1162,6 +1231,8 @@ def begin(game: Game, cfg: Config, mode: str, edges: dict, center: Point | None,
 
 
 def _begin(game, cfg, mode, how, edges, center, started) -> Commander | None:
+    from farmbot import buildings
+    from farmbot.game import T
     from farmbot.tasks import attack
 
     known = knowledge()
@@ -1172,6 +1243,12 @@ def _begin(game, cfg, mode, how, edges, center, started) -> Commander | None:
         head.read = attack.read_army_and_base(game, cfg)
     cards = attack._bar_cards(game, cfg)
     screen = game.screen
+    if head.read is not None and head.read.kind is None:
+        # (told by the troops alone: two kinds of troop beside five heroes and siege machines weren't "most cards")
+        head.read.kind = attack.army_kind(game, cards)
+        if head.read.kind == "air":
+            head.read.air_defenses = buildings.find(game.vision, screen, T.AIR_DEFENSE,
+                                                    buildings.AIR_DEFENSE_LIKENESS)
     counts = {c: attack.read_count(game, c, cfg) for c in cards if c.kind in ("troop", "spell")}
     army = read_army(game, screen, cards, counts, cfg, head.read.kind if head.read else None)
     base = base_facts(edges, game.deploy_origins or {}, center, list(game.deploy_outline or []), game.size[0],
@@ -1195,6 +1272,7 @@ def _begin(game, cfg, mode, how, edges, center, started) -> Commander | None:
             game.farm_plan = {"key": key, "plan": head.plan, "left": FARM_REUSE - 1}
     log.info("Commander (%s): %s", head.plan.by, head.plan.line())
     head.cfg = planned(cfg, head.plan, mode)
+    game.commanding = True  # (a walking Queen's Healers are known by the commander's picture too: tasks/walk.py)
     return head
 
 
@@ -1223,6 +1301,9 @@ def planned(cfg: Config, plan: Plan, mode: str) -> Config:
     attack = strategies.applied(cfg.attack, chosen) if chosen else replace(
         cfg.attack, sides=list(cfg.attack.sides), deploy_lines={k: list(v) for k, v in cfg.attack.deploy_lines.items()})
     attack.hero_walk, attack.funnel = plan.hero_walk, plan.funnel
+    if plan.hero_walk != "off":
+        # (live, 21 Dec: with the heroes leading, the Queen went out beside them and never walked)
+        attack.push_lead = "quakes"
     if mode == FARMING:
         attack.waves = int(plan.waves) if plan.waves.isdigit() else attack.waves
     else:
@@ -1293,6 +1374,7 @@ FOUGHT_WITH = ("placement", "waves", "sides", "star_focus", "hero_walk", "funnel
 def new_battle(game: Game, village: Any = None) -> None:
     """Before anything is looked at: this battle's name in the log, and the
     account's Town Hall when its village export came along."""
+    game.commanding = False
     game.commander_battle = datetime.now().isoformat(timespec="milliseconds")
     game.commander_bar = None
     if village is not None:

@@ -34,6 +34,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 PICTURES = {"queen": T.QUEEN_CARD, "champion": T.CHAMPION_CARD}
+HEALER_TOO = "cards/commander/healer"  # her Healers' card, when the attack commander plans the battle
 NAMES = {"queen": "Archer Queen", "champion": "Royal Champion"}
 
 FRAME_WIDTH = 1177  # px wide the sizes below are for (the bot's frames on MuMu)
@@ -442,6 +443,8 @@ def walk(game: Game, cfg: Config, singles: list[Card], troops: list[Card], spell
              name, start, side, acfg.walk_time)
     if acfg.hero_walk == "queen":
         done.healers = _like(game, troops, T.HEALER_CARD)
+        if not done.healers and getattr(game, "commanding", False):
+            done.healers = _like(game, troops, HEALER_TOO)
         for card in done.healers:
             taps = counts.get(card) or HEALERS_UNREAD
             log.info("%s walk: %d Healer(s) behind her", name, taps)
