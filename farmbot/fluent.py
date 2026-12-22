@@ -6,15 +6,18 @@ quicker ones are put in its functions' place, as COCFARM starts (:func:`speed_up
 from __future__ import annotations
 
 import math
+import sys
 from collections import OrderedDict
 from functools import lru_cache
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QPropertyAnimation, QRectF, Qt
 from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from qfluentwidgets.common import icon as _icon
 from qfluentwidgets.common import style_sheet as _sheets
 from qfluentwidgets.common.config import qconfig
+
+from farmbot import motion
 
 MOST_ICONS = 600  # drawn icons kept (some 25 px square each: a few MB)
 BIGGEST = 128  # px: anything larger isn't an icon, and is drawn each time
@@ -72,6 +75,31 @@ def speed_up() -> None:
         return filled(qss, look)
 
     _sheets.renderQss = render
+    _follow_windows()
+
+
+class _Animation(QPropertyAnimation):
+    """The library's own animations (a switch's knob, the side bar's mark,
+    menus): over at once with Windows' animations off."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._ms = self.duration()
+
+    def setDuration(self, ms: int) -> None:  # noqa: N802 (Qt's name)
+        self._ms = ms
+        super().setDuration(ms)
+
+    def start(self, *args) -> None:
+        # (1 ms, not none: some of the library waits for an animation's end only after starting it)
+        super().setDuration(self._ms if motion.enabled() else min(self._ms, 1))
+        super().start(*args)
+
+
+def _follow_windows() -> None:
+    for name, module in list(sys.modules.items()):
+        if name.startswith("qfluentwidgets.") and getattr(module, "QPropertyAnimation", None) is QPropertyAnimation:
+            module.QPropertyAnimation = _Animation
 
 
 def left_to_restyle() -> list:

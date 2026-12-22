@@ -34,16 +34,17 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
 import numpy as np
-from PySide6.QtCore import (QAbstractAnimation, QEasingCurve, QEvent, QFileInfo, QObject, QPoint, QPropertyAnimation, QRect, QRectF,
+from PySide6.QtCore import (QAbstractAnimation, QEvent, QFileInfo, QObject, QPoint, QRect, QRectF,
                             QSize, QStringListModel, Qt, QTimer, QVariantAnimation)
 from PySide6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap, QShortcut
-from PySide6.QtWidgets import (QAbstractButton, QApplication, QCompleter, QFileDialog, QFileIconProvider, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
+from PySide6.QtWidgets import (QAbstractButton, QAbstractScrollArea, QApplication, QCompleter, QFileDialog, QFileIconProvider, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QFrame, QListWidgetItem, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 # Loading QFluentWidgets prints an ad for its Pro version, which the windowed
 # exe would write to farmbot.log: load it with printing switched off.
 with contextlib.redirect_stdout(io.StringIO()):
     import qfluentwidgets  # noqa: F401
+from shiboken6 import isValid
 from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, EditableComboBox, ElevatedCardWidget, ExpandSettingCard,
                             Action, FluentIcon as FIF, FluentWindow, InfoBadge, InfoBadgePosition, InfoBar, InfoBarIcon, InfoBarPosition, LineEdit, ListWidget, MessageBox, MessageBoxBase,
                             NavigationAvatarWidget, NavigationDisplayMode, NavigationItemPosition, NavigationWidget, PlainTextEdit, PrimaryDropDownPushButton, PrimaryPushButton, ProgressBar, PushButton,
@@ -153,6 +154,14 @@ def notice(icon: InfoBarIcon, title: str, content: str, duration: int, parent: Q
     if button is not None:
         bar.addWidget(button)
     bar.show()
+    return bar
+
+
+def undo_notice(title: str, undo: Callable[[], None], parent: QWidget) -> InfoBar:
+    """Says what was just deleted or cleared, with an Undo that puts it back."""
+    button = PushButton(FIF.RETURN, "Undo")
+    bar = notice(InfoBarIcon.INFORMATION, title, "", duration=10000, parent=parent, button=button)
+    button.clicked.connect(lambda: (bar.close(), undo()))
     return bar
 
 
@@ -302,6 +311,20 @@ class Binding:
             w.setEnabled(on)
 
 
+def _shown_value(binding: Binding) -> str:
+    """A setting's value in the window's words ("" for one that isn't a word or a number)."""
+    w = binding.widgets[0] if binding.widgets else None
+    if isinstance(w, (SwitchButton, TogglePushButton)):
+        return tr("On") if w.isChecked() else tr("Off")
+    if isinstance(w, LineEdit):
+        return w.text()
+    if isinstance(w, ComboBox):
+        return w.currentText()
+    if isinstance(w, SegmentedWidget) and w.currentRouteKey() in w.items:
+        return w.items[w.currentRouteKey()].text()
+    return ""
+
+
 def bind_switch(w: SwitchButton) -> Binding:
     w.setOnText("On")
     w.setOffText("Off")
@@ -406,6 +429,52 @@ def _fade_in(w: QWidget, ms: int = motion.SWAP, start: float = 0.0) -> None:
     w.setGraphicsEffect(effect)
     motion.run(lambda x: effect.setOpacity(start + (1 - start) * x), ms,
                lambda: w.graphicsEffect() is effect and w.setGraphicsEffect(None), effect)
+
+
+class FocusRing(QWidget):
+    """A line around what the keyboard is on, while it's moved with the
+    keyboard (Fluent's controls hardly show it). It sits beside the control
+    in its parent, so it scrolls with it."""
+
+    KEYS = (Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Up, Qt.Key_Down, Qt.Key_Left, Qt.Key_Right)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.on: QWidget | None = None
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setFocusPolicy(Qt.NoFocus)
+
+    def follow(self, widget: QWidget | None) -> None:
+        if self.on is not None:
+            with contextlib.suppress(RuntimeError):  # (deleted meanwhile)
+                self.on.removeEventFilter(self)
+        self.on = widget
+        parent = widget.parentWidget() if widget is not None else None
+        if parent is None:
+            self.hide()
+            return
+        self.setParent(parent)
+        widget.installEventFilter(self)
+        self._place()
+        self.show()
+        self.raise_()
+
+    def _place(self) -> None:
+        self.setGeometry(self.on.geometry().adjusted(-3, -3, 3, 3))
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802 (Qt's name)
+        if obj is self.on:
+            if event.type() in (QEvent.Move, QEvent.Resize):
+                self._place()
+            elif event.type() == QEvent.Hide:
+                self.hide()
+        return False
+
+    def paintEvent(self, event) -> None:  # noqa: N802 (Qt's name)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(QPen(QColor(str(INK)), 2))
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), 7, 7)
 
 
 class _ResizeWatch(QObject):
@@ -1352,7 +1421,6 @@ def badged(group: SettingCardGroup, badge: str = "Beta") -> SettingCardGroup:
 
 
 WHEEL_LINE_PX = 33  # one of Windows' "lines to scroll" per wheel notch (3 by default: about 100 px)
-WHEEL_SETTLE_MS = 180  # a notch's glide: done well before the next turn of the wheel
 
 
 class WheelScroll(QObject):
@@ -1370,8 +1438,7 @@ class WheelScroll(QObject):
         self.target = 0
         self.placed = None  # the value the glide last set (anything else: the page was moved meanwhile)
         self.glide = QVariantAnimation(self)
-        self.glide.setEasingCurve(QEasingCurve.OutCubic)
-        self.glide.setDuration(WHEEL_SETTLE_MS)
+        self.glide.setEasingCurve(motion.EASE)
         self.glide.valueChanged.connect(self._place)
         area.viewport().installEventFilter(self)  # (after Fluent's own: this one sees the wheel first)
 
@@ -1404,9 +1471,13 @@ class WheelScroll(QObject):
             start = self.target if gliding else bar.value()
             self.target = max(bar.minimum(), min(bar.maximum(), round(start - turned / 120 * self.notch(bar.pageStep()))))
             self.glide.stop()
+            self.glide.setDuration(motion.SWAP)  # (done well before the next turn of the wheel)
             self.glide.setStartValue(bar.value())
             self.glide.setEndValue(self.target)
-            self.glide.start()
+            if motion.enabled():
+                self.glide.start()
+            else:
+                self._place(self.target)
         event.accept()
         return True
 
@@ -1838,6 +1909,7 @@ class MoreCard(FoldCard):
 
     def __init__(self, title: str, content: str):
         super().__init__(FIF.MORE, title, content)
+        self.help_text = content
         self.viewLayout.setContentsMargins(24, 2, 0, 6)
         self.viewLayout.setSpacing(2)
         # A card inside may grow taller once it has the open view's width.
@@ -1913,6 +1985,18 @@ class Card(SettingCard):
         for w in self.controls:
             if isinstance(w, QLabel) and w.wordWrap():
                 w.installEventFilter(self)
+
+    def _only_switch(self) -> SwitchButton | None:
+        """Its switch, if that's all there is to press on it: the whole row turns it."""
+        pressed = [w for w in self.controls if not isinstance(w, QLabel)]
+        return pressed[0] if len(pressed) == 1 and isinstance(pressed[0], SwitchButton) else None
+
+    def mouseReleaseEvent(self, event) -> None:  # noqa: N802 (Qt's name)
+        switch = self._only_switch()
+        if (switch is not None and switch.isEnabled() and event.button() == Qt.LeftButton
+                and self.rect().contains(event.position().toPoint())):
+            switch.setChecked(not switch.isChecked())
+        super().mouseReleaseEvent(event)
 
     def eventFilter(self, obj, event) -> bool:
         if event.type() == QEvent.Resize:
@@ -2326,7 +2410,7 @@ STAR = Tone("#f5c542", "#8a6100")
 AVATARS = ("#2f6fdf", "#0f8a5f", "#b5530f", "#8b3fbf", "#c42b6a", "#00838f", "#5b5fc7")  # white text reads on each
 
 
-GOOD_FILL, BAD_FILL = "rgba(16,124,16,0.16)", "rgba(196,43,28,0.16)"  # behind a green or a red pill
+GOOD_FILL, BAD_FILL = "rgba(16,124,16,0.10)", "rgba(196,43,28,0.10)"  # behind a green or a red pill
 
 
 def here_colours(here: bool) -> tuple[Tone, str]:
@@ -4177,6 +4261,8 @@ class FarmbotWindow(FluentWindow):
         # Theme first: set once every widget exists, it would restyle them all again (seconds).
         self._theme = None
         self._applying_theme = False
+        self._folds_of, self._in_folds = -1, {}  # fold -> the settings in it, worked out for so many settings
+        self._usual: dict[str, Any] | None = None  # every setting as it comes
         self._opening = 0  # pages about to be opened, once the click that asked is drawn
         if hub is not None and hub._theme == self.config.bot.theme:  # set already: restyling every window takes seconds
             self._theme = hub._theme
@@ -4271,6 +4357,9 @@ class FarmbotWindow(FluentWindow):
         if farm == 1:  # one filter for every farm's window: each event passes through all of them
             QApplication.instance().installEventFilter(self)  # Enter presses the focused button
             self._app_filter = True
+            self._by_keys = False  # the keyboard was last used to move about, not the mouse
+            self._ring: FocusRing | None = None
+            QApplication.instance().focusChanged.connect(self._show_focus)
         if self.LAZY_PAGES:
             QTimer.singleShot(1500, self._build_pages_idle)
         else:
@@ -4282,12 +4371,30 @@ class FarmbotWindow(FluentWindow):
         kind = event.type()
         if kind in self._INPUT:
             self.last_input = time.monotonic()
+            if kind == QEvent.KeyPress and event.key() in FocusRing.KEYS:
+                self._by_keys = True
+            elif kind == QEvent.MouseButtonPress and self._by_keys:
+                self._by_keys = False
+                self._show_focus(None, None)
             if (kind == QEvent.KeyPress and event.key() in (Qt.Key_Return, Qt.Key_Enter)
                     and obj is QApplication.focusWidget() and isinstance(obj, QAbstractButton) and obj.isEnabled()
                     and isinstance(obj.window(), FarmbotWindow)):
                 obj.animateClick()
                 return True
         return super().eventFilter(obj, event)
+
+    def _show_focus(self, _old: QWidget | None, now: QWidget | None) -> None:
+        if self._closing:
+            return
+        if now is not None and (not self._by_keys or isinstance(now, QAbstractScrollArea)):
+            now = None
+        if self._ring is not None and not isValid(self._ring):  # (gone with the page it was on)
+            self._ring = None
+        if self._ring is None:
+            if now is None:
+                return
+            self._ring = FocusRing()
+        self._ring.follow(now)
 
     # ------------------------------------------------------------ chrome
     TITLE_ICON = 28  # px; Fluent's own title bar icon is 18, too small for a detailed emblem
@@ -4948,9 +5055,17 @@ class FarmbotWindow(FluentWindow):
             yield
 
         def clear() -> None:
+            before, account = {p: self.bindings[p].get() for p in (*paths, read)}, self.config.profiles.active
+
+            def undo() -> None:
+                if self.config.profiles.active == account:  # (not onto the account switched to since)
+                    for path, value in before.items():
+                        self.bindings[path].set(value)
+
             for path in paths:
                 self.bindings[path].set("")
             self.bindings[read].set(True)
+            undo_notice("Storage sizes cleared", undo, self)
 
         button = PushButton(FIF.DELETE, "Clear")
         button.clicked.connect(clear)
@@ -5146,15 +5261,23 @@ class FarmbotWindow(FluentWindow):
     def _delete_mode(self, name: str) -> None:
         from farmbot import playmodes
 
-        box = Confirm(f'Delete "{name}"?', "Its settings are gone for good: the other modes stay.", self)
-        if not box.exec():
-            return
+        file = self._modes_file()
+        before = playmodes.load(file).modes
         try:
-            playmodes.delete(self._modes_file(), name)
+            playmodes.delete(file, name)
         except (ValueError, OSError) as exc:
             notice(InfoBarIcon.ERROR, "Not deleted", str(exc), duration=5000, parent=self)
             return
         self._show_modes()
+
+        def undo() -> None:
+            store = playmodes.load(file)
+            store.modes = {**{n: store.modes.get(n, kept) for n, kept in before.items()
+                              if n in store.modes or n == name}, **store.modes}
+            store.save()
+            self._show_modes()
+
+        undo_notice(f'"{name}" deleted', undo, self)
 
     def _copy_mode(self, name: str, target: str) -> None:
         """The mode ``name`` copied to the account ``target``'s modes; if
@@ -7291,6 +7414,37 @@ class FarmbotWindow(FluentWindow):
             yield
         _add_expanding(self.attack_group, self.more_battle)
 
+    FOLD_SAYS = 3  # settings named on a closed fold's line
+
+    def _show_folds(self, form: dict[str, Any]) -> None:
+        """Each fold's line: what's set in it other than usual, else what's in it."""
+        if len(self.cards) != self._folds_of:  # (more settings made since)
+            self._folds_of, self._in_folds = len(self.cards), {}
+            for path, card in self.cards.items():
+                fold = _fold_of(card)
+                if fold is not None and fold is not getattr(self, "battle_end", None) and path in self.bindings:
+                    self._in_folds.setdefault(fold, []).append(path)
+        if self._usual is None:
+            self._usual = form_values(Config())
+        for fold, paths in self._in_folds.items():
+            said, seen = [], set()
+            for path in paths:
+                card = self.cards[path]
+                title = getattr(card, "titleLabel", None)
+                if (str(form.get(path)) == str(self._usual.get(path)) or title is None or id(card) in seen
+                        or getattr(card, "hidden_for", None)):
+                    continue
+                seen.add(id(card))
+                value = _shown_value(self.bindings[path])
+                said.append(f"{title.text()}: {value}" if value else title.text())
+            line = "  ·  ".join(said[:self.FOLD_SAYS])
+            more = len(said) - self.FOLD_SAYS
+            if more > 0:
+                line = tr(f"{line}  ·  and {more} more")
+            if (line or fold.help_text) != fold.__dict__.get("said"):
+                fold.said = line or fold.help_text
+                fold.card.setContent(fold.said)
+
     def _show_battle_end(self, form: dict[str, Any]) -> None:
         """The line on the "When to end the battle" fold: what ends one, as set."""
         fold = getattr(self, "battle_end", None)
@@ -7524,8 +7678,16 @@ class FarmbotWindow(FluentWindow):
             changed()
 
         def remove_plan() -> None:
+            before, account = held["plans"], self.config.profiles.active
             held["plans"] = thplans.with_plan(held["plans"], chosen(), [], [])
             changed()
+
+            def undo() -> None:
+                if self.config.profiles.active == account:
+                    held["plans"] = before
+                    changed()
+
+            undo_notice("Plan removed", undo, self)
 
         keep.clicked.connect(keep_picks)
         remove.clicked.connect(remove_plan)
@@ -7765,9 +7927,15 @@ class FarmbotWindow(FluentWindow):
         self._changed()
 
     def _clear_army(self) -> None:
-        self.config.attack.army = []
-        self._show_army()
-        self._changed()
+        def give(army: list) -> None:
+            self.config.attack.army = army
+            self._show_army()
+            self._changed()
+
+        before, account = self.config.attack.army, self.config.profiles.active
+        give([])
+        if before:
+            undo_notice("Army cleared", lambda: self.config.profiles.active == account and give(before), self)
 
     def _watch_army_file(self) -> Path | None:
         """The army file of the account in use, looked at once so only a
@@ -7960,15 +8128,15 @@ class FarmbotWindow(FluentWindow):
         name = self.setup_name.text().strip()
         if name not in setups.load_all(self._setups_file()):
             return
-        box = Confirm(f"Delete {name}?", "The setup is deleted for good. Your current settings stay as "
-                         "they are.", self)
-        if box.exec():
-            try:
-                setups.delete(self._setups_file(), name)
-            except OSError as exc:  # (the file in use, or read-only)
-                notice(InfoBarIcon.WARNING, "Not deleted", str(exc), duration=4000, parent=self)
-                return
-            self._show_setups()
+        file = self._setups_file()
+        kept = setups.load_all(file)[name]
+        try:
+            setups.delete(file, name)
+        except OSError as exc:  # (the file in use, or read-only)
+            notice(InfoBarIcon.WARNING, "Not deleted", str(exc), duration=4000, parent=self)
+            return
+        self._show_setups()
+        undo_notice(f'"{name}" deleted', lambda: (setups.put_back(file, name, kept), self._show_setups()), self)
 
     def _amounts_card(self, group, prefix: str, empty: str, tip: str, icon, title: str, help_text: str) -> None:
         """One card with an amount per resource (``prefix`` + gold/elixir/dark);
@@ -8434,7 +8602,9 @@ class FarmbotWindow(FluentWindow):
         card.viewLayout.addWidget(_muted(_wrapping(CaptionLabel(
             "Each request gets the army of the requester's Clan Castle level, the first given first. A unit "
             "the request doesn't ask for, isn't boosted (a super troop) or doesn't fit is passed over."))))
+        yield
         levels = CastleArmies(CASTLES, units)
+        yield
         card.viewLayout.addWidget(levels)
 
         def fit() -> None:
@@ -9034,7 +9204,7 @@ class FarmbotWindow(FluentWindow):
         from farmbot import redact
 
         ask = page.add(Group("Get help"))
-        discord = PrimaryPushButton(Glyph.DISCORD, "Open Discord")
+        discord = PushButton(Glyph.DISCORD, "Open Discord")
         discord.clicked.connect(self._open_discord)
         self._card(ask, None, Glyph.DISCORD, "COCFARM on Discord",
                    "Questions, news and other farmers. Opens in your browser.", discord)
@@ -9076,7 +9246,7 @@ class FarmbotWindow(FluentWindow):
         right.addWidget(self.error_screen_status)
         buttons = QHBoxLayout()
         buttons.setSpacing(6)
-        self.copy_screen_button = PrimaryPushButton(FIF.COPY, "Copy picture")
+        self.copy_screen_button = PushButton(FIF.COPY, "Copy picture")
         self.copy_screen_button.setToolTip("Shows the picture just as it will go, to check, then copies it: paste it "
                                            "into the bug report's Screenshots box with Ctrl+V")
         self.copy_screen_button.clicked.connect(self._copy_error_screen)
@@ -9240,7 +9410,7 @@ class FarmbotWindow(FluentWindow):
         right.addLayout(current)
 
         buttons = QHBoxLayout()
-        self.capture_button = PrimaryPushButton(FIF.CAMERA, "Take screenshot")
+        self.capture_button = PushButton(FIF.CAMERA, "Take screenshot")
         self.capture_button.setToolTip("Grab the game screen from the device")
         self.capture_button.clicked.connect(self._capture_screen)
         open_button = PushButton(FIF.FOLDER, "Open image…")
@@ -9504,11 +9674,6 @@ class FarmbotWindow(FluentWindow):
             self.onboarding_dialog.done_ = True
         new.setWindowOpacity(0.0)
         new.show()  # (shown before this one closes: COCFARM stays open)
-        fade = QPropertyAnimation(new, b"windowOpacity", new)
-        fade.setDuration(220)
-        fade.setStartValue(0.0)
-        fade.setEndValue(1.0)
-        fade.setEasingCurve(QEasingCurve.OutCubic)
 
         def swapped() -> None:
             if self.onboarding_dialog is not None:
@@ -9517,8 +9682,7 @@ class FarmbotWindow(FluentWindow):
             self.close()
             self.deleteLater()
 
-        fade.finished.connect(swapped)
-        fade.start()
+        motion.run(new.setWindowOpacity, motion.MOVE, swapped, new)
         return new
 
     def _mirror(self, path: str, binding: Binding, card: Card) -> None:
@@ -10272,6 +10436,7 @@ class FarmbotWindow(FluentWindow):
             for card in cards:
                 card.show_error(errors.get(path))
         self._show_human(form)
+        self._show_folds(form)
         self._show_battle_end(form)
         self._show_plan(form, validate(form)[0])
         if hasattr(self, "preset_error"):  # (on pages built when first opened)
@@ -11823,7 +11988,7 @@ class FarmbotWindow(FluentWindow):
         self._card(ai, "ai.model", FIF.TILES, "Model",
                    "Gemma, Qwen, Llama or any other you downloaded with Ollama (\"ollama pull gemma3\"). "
                    "Smaller ones answer sooner.", self.ai_model, refresh)
-        self.ai_button = PrimaryPushButton(FIF.QUESTION, "Explain")
+        self.ai_button = PushButton(FIF.QUESTION, "Explain")
         self.ai_button.clicked.connect(self._ask_ai)
         self.ai_status = CaptionLabel("")
         wrong = self._card(ai, None, FIF.CHAT, "What went wrong?",
@@ -11846,7 +12011,7 @@ class FarmbotWindow(FluentWindow):
         self.ai_command.setPlaceholderText("e.g. only bases with 600k gold, and a break every hour")
         self.ai_command.setMinimumWidth(320)
         self.ai_command.returnPressed.connect(self._ask_ai_command)
-        self.ai_command_button = PrimaryPushButton(FIF.SEND, "Ask")
+        self.ai_command_button = PushButton(FIF.SEND, "Ask")
         self.ai_command_button.clicked.connect(self._ask_ai_command)
         card = self._card(group, None, FIF.EDIT, "Change settings in words",
                    "Say what you want; your Ollama works out which settings that is. You see what would "

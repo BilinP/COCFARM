@@ -110,8 +110,7 @@
       "mode_saved": "Mode saved",
       "name_has_your_settings_now": "\"{name}\" has your settings now, and is in use.",
       "rename_name": "Rename \"{name}\"",
-      "delete_name": "Delete \"{name}\"?",
-      "its_settings_are_gone_for": "Its settings are gone for good: the other modes stay.",
+      "name_deleted": "\"{name}\" deleted",
       "mode_copied": "Mode copied",
       "target_has_name_now": "{target} has \"{name}\" now.",
       "missing_pictures_add_them_under_2": "Missing pictures (add them under Settings → Pictures): ",
@@ -379,7 +378,6 @@
       "restored": "Restored",
       "start_the_game_on_this": "Start the game on this account first",
       "the_army_window_didn_t": "The army window didn't open: try again",
-      "the_setup_is_deleted_for": "The setup is deleted for good. Your current settings stay as they are.",
       "no_target": "no target",
       "when_you_have_this_much": "When you have this much",
       "stop_once_every_amount_you": "Stop once every amount you filled in is reached (e.g. 8m gold for an upgrade). Empty: no target.",
@@ -763,6 +761,7 @@
       "name_storages_hold": "{name} storages hold",
       "wrong_type_the_right_amount": "Wrong? Type the right amount (reading then turns off).",
       "not_known_yet": "not known yet",
+      "storage_sizes_cleared": "Storage sizes cleared",
       "every_base_league_bonus_farming": "Every base: League bonus farming is on.",
       "your_saved_recipe_recipe": "Your saved recipe: {recipe}",
       "the_army_you_have_now": "The army you have now in the game",
@@ -900,6 +899,7 @@
       "only_this_equipment": "Only this equipment",
       "town_hall_n": "Town Hall {n}",
       "th_lvnow_describe": "TH {lv}{now}: {describe}",
+      "plan_removed": "Plan removed",
       "either": "Either",
       "upgrading_walls": "Upgrading walls",
       "no_such_setup": "No such setup",
@@ -915,6 +915,7 @@
       "the_settings_are_back_as": "The settings are back as they were.",
       "summary_the_army_recipe_above": "{summary}\nThe Army recipe above isn't used while an army is set.",
       "none_the_army_is_left": "None: the army is left as it is (or the recipe above makes it)",
+      "army_cleared": "Army cleared",
       "the_bot_couldn_t_read": "The bot couldn't read your army: the log says why",
       "the_bot_reads_it_on": "The bot reads it on its next visit home",
       "the_game_is_on_another": "The game is on another account: switch it to {profile} first",
@@ -1087,6 +1088,7 @@
       "gain_unknown_the_resource_bar": "Gain unknown: the resource bar couldn't be read.",
       "collected": "Collected",
       "ranked_battles": "Ranked battles",
+      "line_and_more_more": "{line}  ·  and {more} more",
       "at_damage_damage": "at {damage}% damage",
       "when_the_loot_stops": "when the loot stops",
       "once_share_of_the_loot": "once {share}% of the loot is taken",
@@ -1267,6 +1269,13 @@
     "instance_name": {
       "name_instance_int": "{name} (instance {int})"
     },
+    "share_dialog": {
+      "undo": "Undo",
+      "remove_box": "Remove box",
+      "back": "Back",
+      "check_it_before_you_share": "Check it before you share it",
+      "this_is_the_picture_that": "This is the picture that goes. Drag on it to block more; drag a box to move or resize it; right-click a box to take it off."
+    },
     "level_tile": {
       "lv_level": "Lv {level}",
       "lv_99": "Lv 99"
@@ -1369,13 +1378,6 @@
     "priority_list": {
       "earlier": "Earlier",
       "later": "Later"
-    },
-    "share_dialog": {
-      "remove_box": "Remove box",
-      "undo": "Undo",
-      "back": "Back",
-      "check_it_before_you_share": "Check it before you share it",
-      "this_is_the_picture_that": "This is the picture that goes. Drag on it to block more; drag a box to move or resize it; right-click a box to take it off."
     },
     "name_dialog": {
       "rename": "Rename"

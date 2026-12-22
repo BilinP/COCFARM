@@ -3826,3 +3826,144 @@ def test_the_window_picks_an_account_by_its_switch_id_card(app, tmp_path):
         assert window.config.profiles.active == first
     finally:
         window.close()
+
+
+def test_a_whole_switch_row_turns_its_switch(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show()
+        window.show_page("Home village", "army")
+        card, siege = window.cards["attack.use_siege"], window.bindings["attack.use_siege"]
+        before = siege.get()
+        QTest.mouseClick(card, Qt.LeftButton, pos=QPoint(60, card.height() // 2))
+        assert siege.get() != before
+        siege.widgets[0].setEnabled(False)  # greyed out: nothing to turn
+        QTest.mouseClick(card, Qt.LeftButton, pos=QPoint(60, card.height() // 2))
+        assert siege.get() != before
+        waves = window.cards["attack.recipe"]  # not a switch: a click beside its box does nothing
+        QTest.mouseClick(waves, Qt.LeftButton, pos=QPoint(60, waves.height() // 2))
+        assert window.bindings["attack.recipe"].get() == ""
+    finally:
+        window.close()
+
+
+def test_a_closed_fold_says_whats_set_in_it(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show()
+        window.show_page("Home village", "attacking")
+        fold = window.more_battle
+        assert fold.card.contentLabel.text() == fold.help_text  # all as usual: what's in it
+        window.bindings["attack.waves"].set("3")
+        window._changed()
+        said = fold.card.contentLabel.text()
+        assert said.endswith(": 3") and window.cards["attack.waves"].titleLabel.text() in said
+        window.bindings["attack.waves"].set(str(window._usual["attack.waves"]))
+        window._changed()
+        assert fold.card.contentLabel.text() == fold.help_text
+    finally:
+        window.close()
+
+
+def test_clearing_the_storage_sizes_can_be_undone(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+    from qfluentwidgets import InfoBar, PushButton
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show()
+        window.show_page("Home village", "village")
+        gold = window.bindings["storage.gold"]
+        gold.set("4,000,000")
+        clear = next(b for b in window.pages["Home village"].tab_pages["village"].findChildren(PushButton)
+                     if b.text() == "Clear")
+        clear.click()
+        assert gold.get() == ""
+        undo = [b for bar in window.findChildren(InfoBar) for b in bar.findChildren(PushButton) if b.text() == "Undo"]
+        undo[-1].click()
+        assert gold.get() == "4,000,000"
+    finally:
+        window.close()
+
+
+def test_moving_with_the_keyboard_shows_where_it_is(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show()
+        window.activateWindow()
+        window.show_page("Home village", "army")
+        _pump(app, 0.1)
+        box = window.bindings["attack.recipe"].widgets[0]
+        box.setFocus()
+        assert window._ring is None  # not by the keyboard: nothing drawn
+        QTest.keyClick(box, Qt.Key_Tab)
+        ring = window._ring
+        assert ring is not None and ring.isVisible() and ring.on is app.focusWidget()
+        QTest.mouseClick(window.cards["attack.recipe"], Qt.LeftButton, pos=QPoint(60, 10))
+        assert not ring.isVisible()
+    finally:
+        window.close()
+
+
+def test_the_window_has_no_animations_when_windows_has_none(app, monkeypatch):
+    from farmbot import fluent, motion
+
+    monkeypatch.setattr(motion, "enabled", lambda: False)
+    seen, done = [], []
+    motion.run(seen.append, motion.MOVE, lambda: done.append(1))
+    assert seen[-1:] == [1.0] and done == [1]  # at its end at once
+    knob = fluent._Animation()
+    knob.setDuration(200)
+    knob.start()
+    assert knob.duration() == 1
+    monkeypatch.setattr(motion, "enabled", lambda: True)
+    knob.start()
+    assert knob.duration() == 200
+
+
+@pytest.mark.parametrize("moving", [True, False])
+def test_the_wheel_and_folds_work_with_windows_animations_on_or_off(app, tmp_path, monkeypatch, moving):
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QWheelEvent
+
+    from farmbot import motion
+    from farmbot.gui import FarmbotWindow
+
+    monkeypatch.setattr(motion, "enabled", lambda: moving)
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show()
+        window.show_page("Home village", "army")
+        body = window.pages["Home village"].tab_pages["army"]
+        fold = window.more_battle.__class__
+        first = next(f for f in body.findChildren(fold) if f.isVisible())
+        first.toggleExpand()
+        first_inside = first.scrollWidget
+        for _ in range(60):
+            _pump(app, 0.01)
+        assert first.isExpand and first.height() > first.card.height() + 100 and first_inside.isVisible()
+        bar = body.verticalScrollBar()
+        turn = QWheelEvent(QPointF(20, 20), QPointF(20, 20), QPoint(), QPoint(0, -120), Qt.NoButton, Qt.NoModifier,
+                           Qt.NoScrollPhase, False)
+        app.sendEvent(body.viewport(), turn)
+        _pump(app, 0.4)
+        assert bar.value() > 50
+        first.toggleExpand()
+        _pump(app, 0.02)
+        first.toggleExpand()  # changed their mind part-way: it goes back from where it is
+        _pump(app, 0.5)
+        assert first.isExpand and first.height() > first.card.height() + 100
+        first.toggleExpand()
+        _pump(app, 0.5)
+        assert not first.isExpand and first.height() == first.card.height()
+    finally:
+        window.close()

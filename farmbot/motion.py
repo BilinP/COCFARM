@@ -37,13 +37,18 @@ def length(ms: int) -> int:
 
 
 def run(step: Callable[[float], None], ms: int = MOVE, done: Callable[[], None] | None = None,
-        owner: QObject | None = None) -> QVariantAnimation:
+        owner: QObject | None = None) -> QVariantAnimation | None:
     """Call ``step`` with 0 to 1 over ``ms``, then ``done``. With an
     ``owner`` it ends (without ``done``) when that's deleted."""
+    if not enabled():  # (Qt never gives the end of one that takes no time)
+        step(1.0)
+        if done is not None:
+            done()
+        return None
     animation = QVariantAnimation(owner)
     animation.setStartValue(0.0)
     animation.setEndValue(1.0)
-    animation.setDuration(length(ms))
+    animation.setDuration(ms)
     animation.setEasingCurve(EASE)
     animation.valueChanged.connect(step)
 
