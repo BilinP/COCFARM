@@ -280,7 +280,7 @@ def test_the_window_shows_the_language_and_still_works(tmp_path):
             w.show()
             app.processEvents()
             assert w.big_primary.text() == "Démarrer"
-            w.show_page("Advanced", "app")  # (a page's text is translated as it first shows)
+            w.show_page("Settings", "app")  # (a page's text is translated as it first shows)
             app.processEvents()
             assert w.cards["bot.theme"].titleLabel.text() == "Thème"
             started = []

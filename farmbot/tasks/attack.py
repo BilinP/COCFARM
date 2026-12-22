@@ -1854,7 +1854,7 @@ def storages_filled(target: Loot, left: Loot, room: dict[str, int]) -> bool:
 
 
 STAR_BATTLE = 240.0  # s a battle fought for stars may take: its 3 min, the 30 s before it, and a margin
-END_SETTINGS = "Attacking → Ending the battle"  # where the rules that end a battle are set, for the log
+END_SETTINGS = "Attacking → When to end the battle"  # where the rules that end a battle are set, for the log
 
 
 def end_reason(acfg, *, bonus: bool = False, at_end_damage: bool = False, at_stars: bool = False,
@@ -1889,10 +1889,10 @@ def end_reason(acfg, *, bonus: bool = False, at_end_damage: bool = False, at_sta
     if stalled:
         what = "no loot or damage gained" if league_damage else "no loot gained"
         varied = "" if round(no_loot) == round(acfg.no_loot_seconds) else ", varied a little each battle"
-        return ("%s for %ds (%s → Leave when the loot stops, with When exactly to leave → No loot for: %ds%s; "
+        return ("%s for %ds (%s → Leave when the loot stops, with Leave after no loot for: %ds%s; "
                 "raise it to stay longer, or turn Leave when the loot stops off)"
                 % (what, no_loot, where, acfg.no_loot_seconds, varied),
-                (("Leave when the loot stops", "attack.end_when_no_loot"), ("No loot for", "attack.no_loot_seconds")))
+                (("Leave when the loot stops", "attack.end_when_no_loot"), ("Leave after no loot for", "attack.no_loot_seconds")))
     return "the bot's time limit for a battle (%ds) ran out" % elapsed, ()
 
 

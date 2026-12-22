@@ -1,7 +1,7 @@
 """COCFARM (farmbot) control window, built with PySide6 (Qt 6) and Fluent Widgets.
 
 * Pages are grouped by what the player wants to do (Dashboard, each village,
-  Wars & raids, When to play, Like a person, History, Advanced), most in tabs; a new install gets the onboarding (farmbot/tour.py).
+  Wars & raids, How it plays, History, Settings, Farms), most in tabs; a new install gets the onboarding (farmbot/tour.py).
 * The Dashboard and the title bar always show what the bot is doing in plain words
   (farmbot/friendly.py), and problems come with a button for the fix.
 * Every setting is a Fluent setting card with its explanation underneath,
@@ -23,6 +23,7 @@ import io
 import json
 import logging
 import queue
+import re
 import sys
 import threading
 import time
@@ -33,17 +34,17 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 import numpy as np
-from PySide6.QtCore import (QAbstractAnimation, QEasingCurve, QEvent, QFileInfo, QObject, QPoint, QPropertyAnimation, QRect,
+from PySide6.QtCore import (QStringListModel, QAbstractAnimation, QEasingCurve, QEvent, QFileInfo, QObject, QPoint, QPropertyAnimation, QRect,
                             QSize, Qt, QTimer, QVariantAnimation)
-from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap, QShortcut
-from PySide6.QtWidgets import (QAbstractButton, QApplication, QFileDialog, QFileIconProvider, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
+from PySide6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap, QShortcut
+from PySide6.QtWidgets import (QCompleter, QAbstractButton, QApplication, QFileDialog, QFileIconProvider, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QFrame, QListWidgetItem, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 # Loading QFluentWidgets prints an ad for its Pro version, which the windowed
 # exe would write to farmbot.log: load it with printing switched off.
 with contextlib.redirect_stdout(io.StringIO()):
     import qfluentwidgets  # noqa: F401
-from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, EditableComboBox, ElevatedCardWidget, ExpandSettingCard,
+from qfluentwidgets import (NavigationWidget, BodyLabel, CaptionLabel, CheckBox, ComboBox, EditableComboBox, ElevatedCardWidget, ExpandSettingCard,
                             Action, FluentIcon as FIF, FluentWindow, InfoBadge, InfoBadgePosition, InfoBar, InfoBarIcon, InfoBarPosition, LineEdit, ListWidget, MessageBox, MessageBoxBase,
                             NavigationAvatarWidget, NavigationDisplayMode, NavigationItemPosition, PlainTextEdit, PrimaryDropDownPushButton, PrimaryPushButton, ProgressBar, PushButton,
                             FlowLayout, IconWidget, MenuAnimationType, RoundMenu, SegmentedWidget,
@@ -74,10 +75,10 @@ DISCORD_BLURPLE = "#5865F2"  # Discord's own colour, for its logo
 LOGO = ASSETS / "cocfarm.png"
 ICON_TOOLS = getattr(FIF, "DEVELOPER_TOOLS", FIF.SETTING)
 ICON_SCREEN = getattr(FIF, "FIT_PAGE", FIF.ZOOM)
-UPGRADE_HELP = ("Spends full storages on the dearest upgrades while builders are free. Off by default: "
+UPGRADE_HELP = ("Spends full storages on the most expensive upgrades while builders are free. Off by default: "
                 "it spends loot.")
 ORDER_HELP = ("Top first: each takes what it can before the next. The arrows move one; the switch turns it off.")
-FIRST_HELP = ("Then the rest. Army: camps, barracks, the laboratory and the like. Any: the dearest of any kind. "
+FIRST_HELP = ("Then the rest. Army: camps, barracks, the laboratory and the like. Any: the most expensive of any kind. "
               "Off while buildings are picked below.")
 ONLY_HELP = ("Pick buildings and put them in order: the first gets a builder first. None picked: any building.")
 EQUIPMENT_HELP = ("Pick equipment and put it in order: the Blacksmith upgrades the first your ore covers. "
@@ -221,10 +222,17 @@ def _sync_accent() -> None:
 # Top-level pages, most used first; Ctrl+1... follow this order.
 # The modes an account starts with (farmbot/playmodes.py), named here so the languages have them.
 MODE_NAMES = ("Farm", "War", "Ranked", "Donate only", "Builder only", "Both villages")
-MODE_HELP = ("How this account plays: its army, attack and search settings, and what it does (farm, war, ranked, "
-             "donate). Your changes are kept in the mode in use. Each account has its own modes.")
-PAGES = ("Dashboard", "Home village", "Builder base", "Wars & raids", "When to play", "Like a person", "History",
-         "Advanced")
+MODE_HELP = "A saved way to play: farm, war, ranked or donate. Your changes are kept in it."
+PAGES = ("Dashboard", "Home village", "Builder base", "Wars & raids", "How it plays", "History", "Settings", "Farms")
+# Pages of before 1.16, still named by older log links and notes: (page, tab) -> where it is now (None: any tab).
+MOVED_PAGES = {("Advanced", None): ("Settings", None), ("When to play", None): ("How it plays", "hours"),
+               ("Like a person", None): ("How it plays", "person")}
+
+
+def place_now(name: str, tab: str | None = None) -> tuple[str, str | None]:
+    """The page and tab that ``name`` and ``tab`` are now (a page renamed or joined to another)."""
+    new, new_tab = MOVED_PAGES.get((name, None), (name, tab))
+    return new, new_tab or tab
 
 
 class _OneLineFormatter(logging.Formatter):
@@ -1134,6 +1142,97 @@ def bind_toggles(buttons: dict[Any, TogglePushButton]) -> Binding:
 
 
 # ====================================================================== pages
+class FindSetting(NavigationWidget):
+    """The side bar's search box: type a word or two of any setting, pick it,
+    and the window goes to it. With the side bar collapsed: a button that opens it."""
+
+    MOST = 8  # settings listed at once
+
+    def __init__(self, window: FarmbotWindow):
+        super().__init__(isSelectable=False)
+        self.window_ = window
+        self.found: dict[str, QWidget] = {}
+        self.box = LineEdit(self)
+        self.box.setPlaceholderText("Find a setting")
+        self.box.setToolTip("Type a word of the setting you're after (Ctrl+F)")
+        self.box.addAction(QAction(FIF.SEARCH.icon(), "", self.box), LineEdit.ActionPosition.LeadingPosition)
+        self.box.leftButtons[0].setFocusPolicy(Qt.NoFocus)
+        self.model = QStringListModel(self)
+        completer = QCompleter(self.model, self.box)
+        completer.setCompletionMode(QCompleter.UnfilteredPopupCompletion)  # (search() has picked them)
+        completer.setMaxVisibleItems(self.MOST)
+        completer.activated[str].connect(self._picked)
+        self.box.setCompleter(completer)
+        self.box.textEdited.connect(self.search)
+        self.box.returnPressed.connect(self._first)
+        self.button = TransparentToolButton(FIF.SEARCH, self)
+        self.button.setToolTip("Find a setting (Ctrl+F)")
+        self.button.setFixedSize(40, 36)
+        self.button.clicked.connect(self.open)
+        self._fit()
+
+    def setCompacted(self, isCompacted: bool) -> None:  # noqa: N802, N803 (Qt's names)
+        super().setCompacted(isCompacted)
+        self._fit()
+
+    def _fit(self) -> None:
+        self.box.setGeometry(4, 1, max(self.width() - 8, 0), 33)
+        self.box.setVisible(not self.isCompacted)
+        self.button.setVisible(self.isCompacted)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 (Qt's name)
+        super().resizeEvent(event)
+        self._fit()
+
+    def paintEvent(self, event) -> None:  # noqa: N802 (Qt's name)
+        pass  # (the box draws itself)
+
+    def open(self) -> None:
+        if self.isCompacted:
+            self.window_._dock_side_bar()
+        self.box.setFocus()
+        self.box.selectAll()
+
+    def search(self, text: str) -> None:
+        """List the settings that hold every word of ``text``: in their title first, then in their explanation."""
+        words = text.lower().split()
+        ranked = []
+        for title, place, more, card in self.window_.settings_index() if words else ():
+            name = title.lower()
+            if all(w in name for w in words):
+                rank = 0 if name.startswith(words[0]) else 1
+            elif all(w in f"{name} {more}" for w in words):
+                rank = 2
+            else:
+                continue
+            ranked.append((rank, len(ranked), f"{title}  ·  {place}", card))
+        self.found = {}
+        for _rank, _n, label, card in sorted(ranked, key=lambda r: r[:2]):
+            if len(self.found) < self.MOST:
+                self.found.setdefault(label, card)
+        self.model.setStringList(list(self.found) or ([tr("No setting found")] if words else []))
+        if words and self.window_.build_next():  # (pages not opened yet: made one by one, listed as they come)
+            QTimer.singleShot(20, self, self._again)
+
+    def _again(self) -> None:
+        if self.box.text() and self.box.isVisible():
+            self.search(self.box.text())
+            self.box._showCompleterMenu()
+
+    def _first(self) -> None:
+        if self.box.text() and not self.found:
+            self.window_.build_all_pages()
+            self.search(self.box.text())
+        if self.found:
+            self._picked(next(iter(self.found)))
+
+    def _picked(self, label: str) -> None:
+        card = self.found.get(label)
+        QTimer.singleShot(0, self.box, self.box.clear)  # (after the list has put its text in the box)
+        if card is not None:
+            self.window_.go_to_card(card)
+
+
 class LockBanner(SimpleCardWidget):
     """At the top of a page or tab: what this account's Town Hall hasn't
     unlocked there yet. Hidden while there's nothing to say."""
@@ -1377,11 +1476,6 @@ class TabbedPage(QWidget):
 
 
 CARD_HEIGHT = 70  # a setting card's usual height
-# Advanced settings shown only for the emulator picked (Advanced → Emulator).
-EMULATOR_ONLY = {"device.ldplayer": "ldplayer", "device.ldplayer_index": "ldplayer", "device.mumu_index": "mumu",
-                 "device.serial": "manual"}
-
-
 def emulator_defaults() -> dict[str, dict[str, str]]:
     """Emulator -> setting -> what COCFARM sets it to, read from what each
     emulator's set-up writes (``farmbot/standard.py`` in its own terms)."""
@@ -1439,6 +1533,45 @@ def _relayout_group(group: "SettingCardGroup") -> None:
     group.updateGeometry()
 
 
+def _refit(card: QWidget) -> None:
+    """Measure again what holds ``card``, now it's shown, hidden or another
+    height: every fold it's in, then the group they're in."""
+    parent = card.parentWidget()
+    while parent is not None:
+        if isinstance(parent, FoldCard):
+            parent._adjustViewSize()
+        elif isinstance(parent, SettingCardGroup):
+            _relayout_group(parent)
+            return
+        parent = parent.parentWidget()
+
+
+def _refit_soon(card: QWidget) -> None:
+    """:func:`_refit` once Qt is done with what it's doing (once, however often it's asked)."""
+    if not getattr(card, "_refit_due", False):
+        card._refit_due = True
+
+        def refit() -> None:
+            card._refit_due = False
+            _refit(card)
+
+        QTimer.singleShot(0, card, refit)  # (``card`` gone meanwhile: nothing to do)
+
+
+def _show_card(card: QWidget, on: bool, why: str = "") -> None:
+    """Show or hide a card (or a fold). It can be hidden for several reasons
+    (``why``) at once, and shows again only when none of them is left."""
+    reasons = card.__dict__.setdefault("hidden_for", set())
+    was = bool(reasons)
+    (reasons.discard if on else reasons.add)(why)
+    if was == bool(reasons):
+        return
+    if reasons and isinstance(card, FoldCard) and card.isExpand:
+        card.setExpand(False)
+    card.setVisible(not reasons)
+    _refit_soon(card)
+
+
 def _all(*builds: Callable[[Page], None]) -> Callable[[Page], None]:
     """One tab's settings made by several builders, one after the other."""
     def build(page: Page) -> None:
@@ -1447,12 +1580,14 @@ def _all(*builds: Callable[[Page], None]) -> Callable[[Page], None]:
     return build
 
 
-def _add_expanding(group: "SettingCardGroup", card: ExpandSettingCard) -> None:
+def _add_expanding(group: "SettingCardGroup | MoreCard", card: ExpandSettingCard) -> None:
     """Add a card that opens and closes to ``group``. Once it's done moving,
     the group is measured again: a height it was held at while the card was
     open would otherwise leave a gap when it closes."""
     group.addSettingCard(card)
-    card.expandAni.finished.connect(lambda: _relayout_group(group))
+    if isinstance(group, MoreCard):  # a fold in a fold: the outer one grows and shrinks along with it
+        card.expandAni.valueChanged.connect(lambda *_: group._adjustViewSize())
+    card.expandAni.finished.connect(lambda: _refit(card))
 
 
 class FoldCard(ExpandSettingCard):
@@ -1516,12 +1651,14 @@ class MoreCard(FoldCard):
         self._adjustViewSize()
 
 
-def _folded_in(card: QWidget) -> MoreCard | None:
-    """The closed :class:`MoreCard` hiding ``card``, if any."""
-    parent = card.parentWidget()
-    while parent is not None and not isinstance(parent, MoreCard):
+def _folded_in(card: QWidget) -> list[FoldCard]:
+    """The closed folds hiding ``card``, the outermost first."""
+    closed, parent = [], card.parentWidget()
+    while parent is not None:
+        if isinstance(parent, FoldCard) and not parent.isExpand:
+            closed.insert(0, parent)
         parent = parent.parentWidget()
-    return parent if parent is not None and not parent.isExpand else None
+    return closed
 
 
 def _fold_of(card: QWidget) -> MoreCard | None:
@@ -1539,15 +1676,7 @@ def _hide_locked_folds(folds: dict[MoreCard | None, list[bool]]) -> None:
         if fold is None:
             continue
         hide = all(offs) and len(offs) >= fold.viewLayout.count()
-        if fold.isVisibleTo(fold.parentWidget()) == hide:
-            if hide and fold.isExpand:
-                fold.setExpand(False)
-            fold.setVisible(not hide)
-            group = fold.parentWidget()
-            while group is not None and not isinstance(group, SettingCardGroup):
-                group = group.parentWidget()
-            if group is not None:
-                QTimer.singleShot(0, lambda g=group: _relayout_group(g))
+        _show_card(fold, not hide, "locked")
 
 
 HELP_WIDTH = 560  # px: a card's explanation wraps here rather than running across a wide window
@@ -1633,6 +1762,8 @@ class Card(SettingCard):
             if isinstance(group, SettingCardGroup) and not getattr(group, "_relayout_due", False):
                 group._relayout_due = True
                 QTimer.singleShot(0, lambda: _relayout_group(group))
+            elif _fold_of(self) is not None:
+                _refit_soon(self)
 
     def show_error(self, message: str | None) -> None:
         if message:
@@ -2155,7 +2286,8 @@ class ListCard(FitCard):
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(16, 12, 16, 14)
         self.column.setSpacing(8)
-        self.column.addWidget(StrongBodyLabel(title))
+        self.titleLabel = StrongBodyLabel(title)
+        self.column.addWidget(self.titleLabel)
         self.hint = _muted(_wrapping(CaptionLabel(help_text)))
         self.column.addWidget(self.hint)
 
@@ -2236,6 +2368,11 @@ class PriorityList(QWidget):
         if event.type() == QEvent.EnabledChange and obj in self.rows.values():
             _fade(obj, not obj.isEnabled())
         return False
+
+    def switch_elsewhere(self, key: str) -> None:
+        """Row ``key`` without its switch: saying where that is instead."""
+        self.switches[key].hide()
+        self.rows[key].layout().addWidget(_muted(CaptionLabel("Switch below")))
 
     def lock(self, key: str, off: bool, why: str = "") -> None:
         """Row ``key`` greyed out (``off``), saying ``why`` when pointed at."""
@@ -3490,9 +3627,10 @@ class FarmsPage(Page):
         self.switching.setChecked(instances.switching())
         self.switching.checkedChanged.connect(self.hub.set_switching)
         self.switch_card = Card(FIF.SYNC, "Switch accounts when full",
-                                "Once an account's storages are full, a farm whose emulator holds more accounts "
-                                "(the game's Settings → Switch ID) plays the next one, until every one is full.",
+                                "Once an account's storages are full, it plays the emulator's next one.",
                                 self.switching)
+        self.switch_card.setToolTip("Once an account's storages are full, a farm whose emulator holds more accounts "
+                                    "(the game's Settings → Switch ID) plays the next one, until every one is full.")
         self.add(self.switch_card)
         self.every = LineEdit()  # (a text field, as number() explains)
         self.every.setFixedWidth(110)
@@ -3512,10 +3650,11 @@ class FarmsPage(Page):
         self.detect.setChecked(instances.detect_accounts())
         self.detect.checkedChanged.connect(self.hub.set_detect_accounts)
         self.detect_card = Card(FIF.PEOPLE, "Tell accounts apart by name",
-                                "Each account gets its own profile, made the first time the bot sees its name. "
-                                "Off: a farm plays with the profile you pick for it (at the bottom of the side bar) "
-                                "and makes none. Switching accounts needs this on.",
+                                "Each account gets its own profile. Switching accounts needs this on.",
                                 self.detect)
+        self.detect_card.setToolTip("Each account gets its own profile, made the first time the bot sees its name. "
+                                    "Off: a farm plays with the profile you pick for it (at the bottom of the side "
+                                    "bar) and makes none. Switching accounts needs this on.")
         self.add(self.detect_card)
         self._show_detect()
         self.rows: dict[int, FarmRow] = {}
@@ -3569,7 +3708,7 @@ class FarmsPage(Page):
         """Switching accounts tells them apart by name: off with it."""
         on = self.detect.isChecked()
         self.switch_card.setEnabled(on)
-        self.every_card.setEnabled(on and self.switching.isChecked())
+        self.every_card.setVisible(on and self.switching.isChecked())
 
     def _every_changed(self, text: str) -> None:
         value = int(text) if text.isdecimal() and len(text) <= 3 else -1
@@ -3632,7 +3771,7 @@ class FarmsPage(Page):
         if busy:
             self.footer.setText(busy)
         elif not self.hub.found_emulators:
-            self.footer.setText("No emulator found: install BlueStacks, LDPlayer or MuMu Player (Advanced → Emulator).")
+            self.footer.setText("No emulator found: install BlueStacks, LDPlayer or MuMu Player (Settings → Emulator).")
         elif not room:
             self.footer.setText(f"COCFARM runs {instances.MOST} farms at most.")
         else:
@@ -3801,7 +3940,10 @@ class FarmbotWindow(FluentWindow):
         self.cards: dict[str, Card] = {}
         self.dependents: list[tuple[str, list[Binding], Any]] = []
         # Settings shown only while another has a value (see shown_when): hidden, not greyed out.
-        self.shown: list[tuple[str, list[str], Any]] = []
+        # What shows only while a setting says so: (its path, or several: any of them), the cards' paths
+        # (or the cards and folds themselves), and the value it needs (see shown_when).
+        self.shown: list[tuple[str | tuple[str, ...], list[str | QWidget], Any]] = []
+        self.fold_cards: dict[str, FoldCard] = {}  # settings that are a fold of their own (the pickers)
         # Share sliders: (path, the storage size it's a share of, its label, the resource's name)
         self.shares: list[tuple[str, str, QLabel, str]] = []
         self.has_errors = False
@@ -3836,7 +3978,7 @@ class FarmbotWindow(FluentWindow):
         self._build_title_bar()
         self.pages: dict[str, QWidget] = {}
         self.mirrors: dict[str, list[Binding]] = {}  # a setting shown on two pages
-        self.fight_choices: list[Binding] = []  # war's and ranked's "Fight with" dropdowns (the modes listed)
+        self.fight_choices: list[Binding] = []  # war's and ranked's "Army and attack to use" dropdowns (the modes listed)
         self._showing_modes = False  # (the Mode dropdown being filled: not a pick)
         self.mirror_cards: dict[str, list[Card]] = {}
         # Red badges on the side bar's pages and the tabs holding a setting with a mistake.
@@ -3859,28 +4001,25 @@ class FarmbotWindow(FluentWindow):
         self.fill_later: list[FoldCard] = []  # cards with insides made when first opened (see _unfilled)
         self._shells: dict[str, QWidget] = {}  # page -> what's in the side bar's stack for it
         self._page_order: list[str] = []
+        self.find_setting = FindSetting(self)
+        self.navigationInterface.addWidget("find", self.find_setting, None, NavigationItemPosition.TOP)
+        QShortcut(QKeySequence("Ctrl+F"), self, activated=self.find_setting.open)
         self._add_page(self._home(), FIF.PIE_SINGLE, "Dashboard")
         self._lazy_page(self._home_village, "home_village", FIF.HOME, "Home village")
         self._lazy_page(self._builder_base, "builder_base", Glyph.HAMMER, "Builder base")
         self._lazy_page(self._wars_and_raids, "wars_and_raids", Glyph.SWORDS, "Wars & raids")
-        self._lazy_page(self._when_to_play_page, "when_to_play", FIF.CALENDAR, "When to play")
-        self._lazy_page(self._like_a_person_page, "like_a_person", FIF.FINGERPRINT, "Like a person")
+        self._lazy_page(self._how_it_plays, "how_it_plays", FIF.CALENDAR, "How it plays")
         self._add_page(self._history(), FIF.HISTORY, "History")
-        self.farms_page = FarmsPage(self)  # every farm, and every account's profile: opened by the account
-        self.farms_page.setObjectName("profile")  # (bottom left), which shows as picked while it's open
-        # As addSubInterface marks its pages: unmarked, every switch to or from it restyles the whole window.
-        self.farms_page.setProperty("isStackedTransparent", False)
-        self.stackedWidget.addWidget(self.farms_page)
-        self.pages["Farms"] = self.farms_page
-        self._page_order.append("Farms")
-        self._add_page(self._advanced(), FIF.SETTING, "Advanced", NavigationItemPosition.BOTTOM)
+        self._add_page(self._settings(), FIF.SETTING, "Settings", NavigationItemPosition.BOTTOM)
+        self.farms_page = FarmsPage(self)  # every farm, and every account's profile
+        self._add_page(self.farms_page, FIF.APPLICATION, "Farms", NavigationItemPosition.BOTTOM)
         # This farm's account; a click lists the accounts (pick one to change its settings) and the
         # Farms page: every farm and every account.
         self.profile_nav = NavigationAvatarWidget("")
         self.navigationInterface.addWidget("profile", self.profile_nav, self._profile_menu,
                                            NavigationItemPosition.BOTTOM, tooltip="Accounts, farms")
         self._show_profiles()
-        self._find_bluestacks()  # fills Advanced → Emulator
+        self._find_bluestacks()  # fills Settings → Emulator
         self._dock_side_bar()
         self.stackedWidget.currentChanged.connect(self._page_shown)  # (back and forth too, not only clicks)
 
@@ -4222,6 +4361,7 @@ class FarmbotWindow(FluentWindow):
         return next((key for key, w in {**self.pages, **self._shells}.items() if w is current), "Dashboard")
 
     def show_page(self, name: str, tab: str | None = None) -> None:
+        name, tab = place_now(name, tab)
         self.build_page(name)
         page = self.pages[name]
         if tab is not None:
@@ -4254,6 +4394,10 @@ class FarmbotWindow(FluentWindow):
         if path:
             self.cards[path] = card
         return card
+
+    def _explain(self, path: str, text: str) -> None:
+        """The whole story of a setting whose card says it in one line: its tooltip."""
+        self._card_of(path).setToolTip(text)
 
     def switch(self, group, path: str, icon, title: str, help_text: str = "") -> Card:
         w = SwitchButton()
@@ -4364,20 +4508,20 @@ class FarmbotWindow(FluentWindow):
             label.setText(f"{share}%  ·  {round(share / 100 * most):,} {noun}" if most else
                           f"{share}%  ·  size not known yet")
 
-    def _storage_group(self, page: Page, village: str) -> None:
-        """What the storages hold: filled in by the bot, editable by hand
-        (editing one turns reading it from the game off, so it's kept)."""
+    def _storage_group(self, group, village: str) -> MoreCard:
+        """What it reads from the game, folded under ``group``: what the
+        storages hold, filled in by the bot, editable by hand (editing one
+        turns reading it from the game off, so it's kept)."""
         prefix = "builder_" if village == "builder" else ""
         read = f"storage.{prefix}read"
-        group = page.add(SettingCardGroup("Storages"))
-        self.switch(group, read, FIF.SYNC, "Read from the game",
+        amounts = MoreCard("What it reads from the game", "Your storage sizes and village data, and reading them again"
+                           if village == "home" else "Your storage sizes, and reading them again")
+        self.switch(amounts, read, FIF.SYNC, "Read storage sizes",
                     "Once a day it taps your loot (top right) to see what the storages hold. Off: it keeps the "
-                    "amounts under What they hold.")
+                    "amounts below.")
         kinds = {"gold": "Gold", "elixir": "Elixir"}
         if village == "home":
             kinds["dark"] = "Dark elixir"
-        # The amounts: read by the bot, rarely typed by hand.
-        amounts = MoreCard("What they hold", "As read from the game; type to correct one, or clear them all")
         paths = []
         for kind, name in kinds.items():
             path = f"storage.{prefix}{kind}"
@@ -4398,6 +4542,7 @@ class FarmbotWindow(FluentWindow):
         self._card(amounts, None, FIF.BROOM, "Read them again",
                    "Clears the amounts so they're read again. Do it when you switch accounts.", button)
         _add_expanding(group, amounts)
+        return amounts
 
     def fight_choice(self, group, path: str, icon, title: str, help_text: str) -> Card:
         """What war or ranked battles are fought with (``path``): the mode in
@@ -4426,6 +4571,25 @@ class FarmbotWindow(FluentWindow):
 
         return playmodes.beside_village(self.village_file(self.config.profiles.active or None))
 
+    def _show_plan(self, form: dict[str, Any], values: dict[str, Any]) -> None:
+        """The Dashboard's "Loot to look for" and "Army": what's set."""
+        def least(kind: str) -> str:
+            amount = values.get(f"search.min_{kind}") or 0
+            return f"{amount:,}" if amount else tr("any")
+
+        gold, elixir, dark = least("gold"), least("elixir"), least("dark")
+        if form.get("search.maintain_only"):
+            loot = "Attacks are off: it only looks after the village."
+        elif form.get("attack.league_bonus"):
+            loot = "Every base: League bonus farming is on."
+        elif form.get("search.match_any"):
+            loot = f"One of these is enough: gold {gold}, elixir {elixir}, dark elixir {dark}"
+        else:
+            loot = f"At least: gold {gold}, elixir {elixir}, dark elixir {dark}"
+        self.loot_row.setContent(loot)
+        recipe = str(form.get("attack.recipe") or "").strip()
+        self.army_row.setContent(f"Your saved recipe: {recipe}" if recipe else "The army you have now in the game")
+
     def _mode_card(self, group) -> Card:
         self.mode_box = ComboBox()
         self.mode_box.setMinimumWidth(200)
@@ -4433,7 +4597,10 @@ class FarmbotWindow(FluentWindow):
         more = TransparentToolButton(FIF.MORE)
         more.setToolTip("Save, rename, delete or copy modes")
         more.clicked.connect(lambda: self._mode_menu(more))
-        return self._card(group, None, FIF.PLAY, "Mode", MODE_HELP, self.mode_box, more)
+        card = self._card(group, None, FIF.PLAY, "Mode", MODE_HELP, self.mode_box, more)
+        card.setToolTip("How this account plays: its army, attack and search settings, and what it does (farm, war, "
+                        "ranked, donate). Your changes are kept in the mode in use. Each account has its own modes.")
+        return card
 
     def _show_modes(self) -> None:
         """The account's modes in the Mode dropdown (the starting ones made
@@ -4644,32 +4811,45 @@ class FarmbotWindow(FluentWindow):
 
     def priority(self, group, path: str, title: str, hint: str,
                  rows: dict[str, tuple[str, Any, str, tuple[str, ...]]],
-                 mirrored: tuple[str, ...] = ()) -> PriorityList:
+                 elsewhere: tuple[str, ...] = ()) -> PriorityList:
         """An ordered list (``path``) of things to switch on and off, each
         row: key -> (its switch's path, icon, title, resources it spends).
-        ``mirrored``: rows whose switch is a setting with its own card
-        elsewhere (the walls'), shown here too."""
+        ``elsewhere``: rows whose switch is a setting with its own card on
+        the page (the walls'): here only their place in the order."""
         box = ListCard(title, hint)
         listing = PriorityList({k: (icon, name, spends) for k, (_, icon, name, spends) in rows.items()})
         box.column.addWidget(listing)
         self._bind(path, listing.binding())
         self.cards[path] = box
         for key, (switch_path, *_rest) in rows.items():
-            if key in mirrored:
-                self._mirror(switch_path, bind_switch(listing.switches[key]), box)
+            if key in elsewhere:
+                listing.switch_elsewhere(key)
                 continue
             self._bind(switch_path, bind_switch(listing.switches[key]))
             self.cards[switch_path] = box
         group.addSettingCard(box)
         return listing
 
-    def shown_when(self, controller: str, *paths: str, when: Any = True) -> None:
-        """Show the cards of ``paths`` only while ``controller`` is on (or,
-        with ``when``, equals that value, or is one of a tuple of them; False:
-        while it's off). For settings that mean nothing otherwise: hidden,
-        the page is shorter than with them greyed out."""
-        self.shown.append((controller, list(paths), when))
-        self.depends(controller, *paths, when=when)
+    def shown_when(self, controller: str | tuple[str, ...], *things: str | QWidget, when: Any = True) -> None:
+        """Show ``things`` (settings' paths, or cards and folds) only while
+        ``controller`` is on (or, with ``when``, equals that value, or is one
+        of a tuple of them; False: while it's off; several controllers: any
+        of them). For settings that mean nothing otherwise: hidden, the page
+        is shorter than with them greyed out."""
+        self.shown.append((controller, list(things), when))
+
+    def _thing(self, thing: str | QWidget) -> QWidget | None:
+        """What :meth:`shown_when` shows and hides: the card itself, or a path's."""
+        return self._card_of(thing) if isinstance(thing, str) else thing
+
+    @staticmethod
+    def _holds(form: dict[str, Any], controller: str | tuple[str, ...], when: Any) -> bool:
+        """Whether ``controller`` is what :meth:`shown_when` and :meth:`depends` ask for."""
+        def one(value: Any) -> bool:
+            return (bool(value) if when is True else not value if when is False
+                    else value in when if isinstance(when, tuple) else value == when)
+
+        return any(one(form.get(c)) for c in ((controller,) if isinstance(controller, str) else controller))
 
     def depends(self, controller: str, *paths: str, when: Any = True) -> None:
         """Enable the controls of ``paths`` only while ``controller`` is on
@@ -4680,7 +4860,7 @@ class FarmbotWindow(FluentWindow):
         missing = [p.title for p in catalog.missing(self.library()) if p.feature in features]
         if not missing:
             return ""  # nothing to say
-        return "Missing pictures (add them under Advanced → Pictures): " + ", ".join(missing)
+        return "Missing pictures (add them under Settings → Pictures): " + ", ".join(missing)
 
     def library(self) -> TemplateLibrary:
         return TemplateLibrary(self.config.bot.templates)
@@ -5762,19 +5942,23 @@ class FarmbotWindow(FluentWindow):
         page = Page("home", "Dashboard", "What COCFARM is doing right now, and what it has earned.")
         self.status_card = page.add(self._status_panel())
 
-        farm = self.farm_group = page.add(SettingCardGroup("What to farm"))
+        farm = self.farm_group = page.add(SettingCardGroup("What to do"))
+        self._mode_card(farm)
         self.segments(farm, "bot.mode", FIF.HOME, "Village",
-                      "Its settings are on the page of the same name. Auto switch: one village until its "
-                      "storages are full, then the other.",
+                      "Auto switch: one until its storages are full, then the other.",
                       {"home": "Home village", "builder": "Builder base", "auto": "Auto switch"}, width=120)
         self.segments(farm, "bot.auto_first", FIF.PIN, "Start with",
-                      "The village Auto switch farms first. It stops once both villages' storages (picked on "
-                      "When to play) are full.",
+                      "The village Auto switch farms first. It stops once both villages' storages (picked under "
+                      "How it plays → When to stop) are full.",
                       {"home": "Home village", "builder": "Builder base"}, width=130)
-        self.depends("bot.mode", "bot.auto_first", when="auto")
-        modes = self.mode_group = page.add(SettingCardGroup("Mode"))
-        self._mode_card(modes)
-        modes.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        self.shown_when("bot.mode", "bot.auto_first", when="auto")
+        # What it's set to look for and fight with, each a click from where it's set.
+        look, fight = PushButton(FIF.EDIT, "Change"), PushButton(FIF.EDIT, "Change")
+        look.clicked.connect(lambda: self.show_page("Home village", "bases"))
+        fight.clicked.connect(lambda: self.show_page("Home village", "army"))
+        self.loot_row = self._card(farm, None, FIF.SEARCH, "Loot to look for", " ", look)
+        self.army_row = self._card(farm, None, FIF.PEOPLE, "Army", " ", fight)
+        self.shown_when("bot.mode", self.loot_row, self.army_row, when=("home", "auto"))
         # The builder panel is shorter than the page: keep this group from stretching into the gap.
         farm.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         # Builders above the battle's cards, so the scouting, the session and the log stay together.
@@ -5787,7 +5971,9 @@ class FarmbotWindow(FluentWindow):
         page.add(self.home_panel)
         self.builder_panel = self._builder_dashboard()
         page.add(self.builder_panel)
-        home.addWidget(self._scout_card())
+        self.scout_card = self._scout_card()
+        self.scout_card.hide()  # (while it plays: _show_big_buttons)
+        home.addWidget(self.scout_card)
         home.addWidget(self._session_card())
 
         details = QHBoxLayout()
@@ -5795,7 +5981,7 @@ class FarmbotWindow(FluentWindow):
         self.error_count = 0
         self.error_ticker = QLabel()
         self.error_ticker.setToolTip("Errors in the step-by-step log since COCFARM was opened (Clear starts again). "
-                                     "To report one: Advanced → Help.")
+                                     "To report one: Settings → Help.")
         details.addSpacing(8)
         details.addWidget(self.error_ticker, 0, Qt.AlignVCenter)
         self._show_error_count()
@@ -6324,7 +6510,7 @@ class FarmbotWindow(FluentWindow):
         self.bb_note["cart"].setText(f"Every {self.config.builder.cart_every_min}"
                                      + (f"-{self.config.builder.cart_every_max}"
                                         if self.config.builder.cart_every_max != self.config.builder.cart_every_min else "")
-                                     + " battles" if self.config.builder.collect_cart else "Turn it on: Builder base → Village")
+                                     + " battles" if self.config.builder.collect_cart else "Turn it on: Builder base → Collecting")
         self.bb_value["walls"].setText(f"{s['walls']:,}")
         self.bb_note["walls"].setText("This session" if self.config.builder.walls else "Off (Builder base → Upgrades)")
 
@@ -6335,8 +6521,8 @@ class FarmbotWindow(FluentWindow):
         page.tab("bases", "Bases to attack", "Amounts accept 500k, 1.5m or 1,500,000.", self._bases_tab)
         page.tab("attacking", "Attacking", build=_all(self._attacking_tab, self._attacking_end))
         page.tab("army", "Army", build=self._army_tab)
-        page.tab("village", "Village", build=self._village_tab)
-        page.tab("upgrades", "Upgrades", "Upgrades and walls, in the order under What to upgrade first (walls last by default).",
+        page.tab("village", "Collecting", build=self._village_tab)
+        page.tab("upgrades", "Upgrades", "Both spend loot, so both start off. Turn one on to see its options.",
                  _all(self._upgrades_tab, self._walls_tab))
         page.tab("clan", "Clan", build=self._clan_tab)
         return page
@@ -6371,12 +6557,12 @@ class FarmbotWindow(FluentWindow):
         table.clicked.connect(self.show_suggested_table)
         self.suggested_card = self._card(loot, None, FIF.CERTIFICATE, "Suggested amounts", " ",
                                          self.suggested_switch, table)
-        self.switch(loot, "search.match_any", FIF.FILTER, "Any one is enough",
+        more = MoreCard("More search options", "Which bases to skip, and when to stop looking")
+        self.switch(more, "search.match_any", FIF.FILTER, "Any one is enough",
                     "On: one amount above is enough. Off: a base must have them all.")
-        self.number(loot, "search.min_loot_reach", FIF.ZOOM_OUT, "Skip bases whose loot sits deep",
+        self.number(more, "search.min_loot_reach", FIF.ZOOM_OUT, "Skip bases whose loot sits deep",
                     "How far out the loot must sit, from the middle (0%) to the edge (100%). 0%: off.",
                     "% out")
-        more = page.add(SettingCardGroup("While searching"))
         self.share(more, "search.min_own_gold_share", icons.icon("gold", 28), "Don't search while my gold is below",
                    "A share of your gold storages: each Next costs gold. 0% always searches.",
                    "storage.gold", "gold")
@@ -6387,13 +6573,13 @@ class FarmbotWindow(FluentWindow):
                           "starts from them again. 0 bases never lowers them.", "% each time", "bases, by")
         self.switch(more, "search.sound_on_match", FIF.RINGER, "Sound on match",
                     "Beeps when it finds a base worth attacking.")
-        self.depends("search.maintain_only", "search.min_gold", "search.min_elixir", "search.min_dark",
-                     "search.match_any", "search.min_loot_reach", "search.min_own_gold_share",
-                     "search.sound_on_match", "search.max_searches", "search.lower_after", when=False)
+        _add_expanding(loot, more)
+        self.shown_when("search.maintain_only", "search.min_gold", "search.min_elixir", "search.min_dark",
+                        self.suggested_card, more, when=False)
         self.depends("search.lower_after", "search.lower_by")
 
     def _attacking_tab(self, page: Page) -> None:
-        saved = page.add(SettingCardGroup("Saved setups"))
+        saved = page.add(SettingCardGroup("Saved attacks"))
         self.setup_name = EditableComboBox()
         self.setup_name.setFixedWidth(200)
         self.setup_name.setPlaceholderText("Name a setup")
@@ -6424,7 +6610,7 @@ class FarmbotWindow(FluentWindow):
         self._card(saved, None, FIF.SHARE, "Share codes",
                    "Settings as one line of text to share. Your emulator, alerts and storages never go in one.",
                    self.share_part, copy_code, paste_code, history)
-        deploy = page.add(SettingCardGroup("Deploying"))
+        deploy = self.attack_group = page.add(SettingCardGroup("Your attack"))
         grid = QWidget()
         grid.setLayoutDirection(Qt.LayoutDirection.LeftToRight)  # laid out like the map, in any language
         g = QGridLayout(grid)
@@ -6446,26 +6632,26 @@ class FarmbotWindow(FluentWindow):
                       "Spread: all round. Toward the loot: next to the biggest loot. By the base: picked "
                       "for each base.",
                       {"spread": "Spread", "loot": "Toward the loot", "layout": "By the base"}, width=120)
-        line = MoreCard("Where on a side", "Along the red line, or around the buildings")
-        self.switch(line, "redline.enabled", Glyph.CROSSHAIR, "Follow the red line",
+        self.switch(deploy, "attack.star_bonus", Glyph.TROPHY, "Earn the daily Star Bonus",
+                    "Battles are fought for stars until the day's five Star Bonus stars are lit.")
+        more = self.more_battle = MoreCard("More battle options", "Waves, speeds, the red line and event rewards")
+        self.switch(more, "redline.enabled", Glyph.CROSSHAIR, "Follow the red line",
                     "Along the thin boundary the game draws around a base.")
-        self.switch(line, "zone.enabled", FIF.LAYOUT, "Otherwise go around the buildings",
+        self.switch(more, "zone.enabled", FIF.LAYOUT, "Otherwise go around the buildings",
                     "Where there's no red line. Off: along fixed lines at the map's edges.")
-        _add_expanding(deploy, line)
-        self.segments(deploy, "attack.waves", FIF.ALIGNMENT, "Waves", "Split each troop type into this many waves.",
+        self.segments(more, "attack.waves", FIF.ALIGNMENT, "Waves", "Split each troop type into this many waves.",
                       ["1", "2", "3"])
-        pace = MoreCard("Deploy speeds", "How quickly troops and waves go down")
-        self.speed(pace, "attack.troop_speed", FIF.SPEED_HIGH, "Troop speed", "How quickly single troops go down.")
-        self.speed(pace, "attack.wave_speed", FIF.SPEED_MEDIUM, "Wave speed", "How quickly one wave follows another.")
-        _add_expanding(deploy, pace)
-        self.switch(deploy, "attack.speed_up", Glyph.FAST, "Play battles at 4x",
+        self.speed(more, "attack.troop_speed", FIF.SPEED_HIGH, "Troop speed", "How quickly single troops go down.")
+        self.speed(more, "attack.wave_speed", FIF.SPEED_MEDIUM, "Wave speed", "How quickly one wave follows another.")
+        self.switch(more, "attack.speed_up", Glyph.FAST, "Play battles at 4x",
                     "Presses the 1x button as soon as it shows, while the army goes down.")
 
     def _army_tab(self, page: Page) -> None:
         yours = page.add(SettingCardGroup("Your army"))
         self.text(yours, "attack.recipe", FIF.PEOPLE, "Army recipe",
-                  "One of the game's saved recipes (Battle, Edit Army, Saved Recipes), by its name: the bot makes "
-                  "it your army, and a setup keeps it. Empty: the army is left as it is.", 200)
+                  "The name of a recipe saved in the game. Empty: uses the army you have now.", 200)
+        self._explain("attack.recipe", "One of the game's saved recipes (Battle, Edit Army, Saved Recipes), by its "
+                      "name: the bot makes it your army, and a setup keeps it. Empty: the army is left as it is.")
         from farmbot import army
 
         if army.ENABLED:  # (off until the next release: no Army card)
@@ -6477,24 +6663,22 @@ class FarmbotWindow(FluentWindow):
             clear_army.clicked.connect(self._clear_army)
             self.army_card = self._card(yours, None, FIF.PEOPLE, "Army", "", self.read_army_button, clear_army)
             self._show_army()
-        heroes = page.add(SettingCardGroup("Troops, heroes and siege machines"))
-        self.switch(heroes, "attack.super_troops", FIF.ASTERISK, "Activate super troops",
+        heroes = MoreCard("Hero options", "Abilities, hero walks, the Grand Warden and Revive Spells")
+        self.switch(yours, "attack.super_troops", FIF.ASTERISK, "Activate super troops",
                     "Before a battle, boosts the super troops in your army for 25,000 dark elixir each. Never "
                     "with a Super Potion or gems.")
-        self.switch(heroes, "attack.use_siege", FIF.CAR, "Use siege machines",
+        self.switch(yours, "attack.use_siege", FIF.CAR, "Use siege machines",
                     "Off: they stay in the bar, and so do your Clan Castle troops, which ride inside one.")
         self.switch(heroes, "attack.hero_abilities", Glyph.BOLT, "Use hero abilities",
                     "Fires each hero's special ability once during the battle.")
-        timing = MoreCard("Ability timing", "When each hero's ability fires")
-        self.number(timing, "attack.hero_ability_delay", FIF.STOP_WATCH, "Ability after",
+        self.number(heroes, "attack.hero_ability_delay", FIF.STOP_WATCH, "Use abilities after",
                     "Seconds after the heroes land.", "s")
-        self.number(timing, "attack.ability_health", FIF.HEART, "Or when health drops to",
+        self.number(heroes, "attack.ability_health", FIF.HEART, "Or when health drops to",
                     "Fires a hero's ability once it's this hurt instead of after the time above. 0% uses the time.", "%")
-        self.number(timing, "attack.ability_max_wait", FIF.STOP_WATCH, "At the latest after",
+        self.number(heroes, "attack.ability_max_wait", FIF.STOP_WATCH, "At the latest after",
                     "Heroes still unhurt by then fire anyway.", "s")
-        _add_expanding(heroes, timing)
-        self.depends("attack.hero_abilities", "attack.hero_ability_delay", "attack.ability_health",
-                     "attack.ability_max_wait")
+        self.shown_when("attack.hero_abilities", "attack.hero_ability_delay", "attack.ability_health",
+                        "attack.ability_max_wait")
         self.segments(heroes, "attack.hero_walk", FIF.PEOPLE, "Hero walk",
                       "The Queen or the Royal Champion walks round the base first; the army follows her in.",
                       {"off": "Off", "queen": "Queen", "champion": "Champion"}, width=90)
@@ -6516,60 +6700,66 @@ class FarmbotWindow(FluentWindow):
         self._card(heroes, "attack.revive_heroes", FIF.HEART, "Revive Spells bring back",
                    "Once a hero you pick falls, a Revive Spell brings them back, one spell each time. None "
                    "picked: whichever hero falls.", revive)
-        walking = MoreCard("Walk timing", "How long she walks, and when she's hidden")
-        self.number(walking, "attack.walk_time", FIF.STOP_WATCH, "The army follows at most after",
+        self.number(heroes, "attack.walk_time", FIF.STOP_WATCH, "The army follows at most after",
                     "Seconds after she goes down; the army goes in sooner if she falls.", "s")
-        self.number(walking, "attack.walk_invisibility_health", FIF.HEART, "Invisibility from health",
+        self.number(heroes, "attack.walk_invisibility_health", FIF.HEART, "Invisibility from health",
                     "Once her health drops to this, Invisibility Spells keep her hidden, one after another.", "%")
-        self.segments(walking, "attack.walk_fox", FIF.HIDE, "Her Spirit Fox",
+        self.segments(heroes, "attack.walk_fox", FIF.HIDE, "Her Spirit Fox",
                       "Its level: it hides her every so often, and the spells fill the gaps between.",
                       {"off": "None", "1-4": "1-4", "5-9": "5-9", "10": "10"}, width=55)
-        self.switch(walking, "attack.walk_spear_early", FIF.SEND, "Rocket Spear ability at once",
+        self.switch(heroes, "attack.walk_spear_early", FIF.SEND, "Rocket Spear ability at once",
                     "With the Rocket Spear, her ability fires as she goes in. Off: it waits for her last stand.")
-        _add_expanding(heroes, walking)
-        self.depends("attack.hero_walk", "attack.walk_time", "attack.walk_invisibility_health",
-                     "attack.walk_fox", when=("queen", "champion"))
-        self.depends("attack.hero_walk", "attack.walk_spear_early", when=("champion",))
+        _add_expanding(yours, heroes)
+        self.shown_when("attack.hero_walk", "attack.walk_time", "attack.walk_invisibility_health",
+                        "attack.walk_fox", when=("queen", "champion"))
+        self.shown_when("attack.hero_walk", "attack.walk_spear_early", when=("champion",))
 
-        spells = page.add(SettingCardGroup("Spells"))
+        spells = MoreCard("Spell options", "Which spells to cast, and where they land")
         self.segments(spells, "attack.spells", Glyph.FLASK, "Spells to cast",
-                      "Auto: every spell in the bar, each played its own way (Earthquakes on the walls, Rage with "
-                      "the troops, a Heal when a hero is hurt). Bat Spells only: the others stay in the bar.",
+                      "Auto: every spell in the bar, each in its own way. Bat Spells only: the others stay in the bar.",
                       {"auto": "Auto", "bat": "Bat Spells only"}, width=112)
-        self.switch(spells, "attack.unit_roles", Glyph.TARGET, "Troops and spells by role",
+        self._explain("attack.spells", "Auto: every spell in the bar, each played its own way (Earthquakes on the "
+                      "walls, Rage with the troops, a Heal when a hero is hurt). Bat Spells only: the others stay "
+                      "in the bar.")
+        self.switch(spells, "attack.unit_roles", Glyph.TARGET, "Tanks first, then damage",
                     "Plays each troop and spell for its role: tanks first, then damage, with healers and spells "
                     "where they help.")
         self.number(spells, "attack.quakes_per_spot", Glyph.TARGET, "Earthquakes on one spot",
                     "Earthquake Spells go this many at a time on one spot (4 open the walls there for the troops); "
                     "the rest on another spot.")
         self.segments(spells, "attack.quake_aim", Glyph.TARGET, "Earthquakes go",
-                      "Way in: on the walls before the troops go in. Middle: after the troops, round the middle. "
-                      "Ring: one on a spot for damage, where the Totems go.",
+                      "On the walls before the troops, round the middle after them, or in a ring for damage.",
                       {"path": "Way in", "spots": "Middle", "ring": "Ring"}, width=90)
+        self._explain("attack.quake_aim", "Way in: on the walls before the troops go in. Middle: after the troops, "
+                      "round the middle. Ring: one on a spot for damage, where the Totems go.")
         self.segments(spells, "attack.funnel", Glyph.SPREAD, "Funnel first",
                       "Troops or heroes clear the way in before the army, so it walks straight in.",
                       {"troops": "Troops", "heroes": "Heroes", "off": "Off"}, width=80)
-        self.segments(spells, "attack.push_lead", Glyph.SPREAD, "Who leads",
+        self.segments(spells, "attack.push_lead", Glyph.SPREAD, "Goes in first",
                       "Which goes first behind the Earthquakes: the troops or the heroes.",
-                      {"quakes": "Earthquakes", "heroes": "Heroes"}, width=100)
+                      {"quakes": "Troops", "heroes": "Heroes"}, width=100)
         self.shown_when("attack.spells", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel",
                         "attack.push_lead", when=("auto",))
-        self.depends("attack.quake_aim", "attack.quakes_per_spot", "attack.funnel", "attack.push_lead",
-                     when=("path", "spots"))
-        self.number(spells, "attack.totem_reach", Glyph.SPREAD, "Totems this far out",
-                    "From the base's middle (0%) to the red line (100%), a little more or less each time. Troops "
-                    "from every side: all round the base. From fewer: along those sides. Ring Earthquakes too.",
-                    "% out")
+        self.shown_when("attack.quake_aim", "attack.quakes_per_spot", "attack.funnel", "attack.push_lead",
+                        when=("path", "spots"))
+        self.number(spells, "attack.totem_reach", Glyph.SPREAD, "Totem Spell distance",
+                    "How far out they land, from the base's middle (0%) to the red line (100%).", "% out")
+        self._explain("attack.totem_reach", "From the base's middle (0%) to the red line (100%), a little more or "
+                      "less each time. Troops from every side: all round the base. From fewer: along those sides. "
+                      "Ring Earthquakes too.")
         self.switch(spells, "attack.rage_ahead", Glyph.TARGET, "Rage ahead of the troops",
-                    "When the army goes in from one side: Rage (and Haste) Spells one at a time just ahead of the "
-                    "troops as they get there, each further in, not all at once round the base.")
-        self.segments(spells, "attack.spell_placement", Glyph.SPREAD, "Spells go",
+                    "From one side: Rage and Haste Spells one at a time just ahead of the troops, not all at once.")
+        self._explain("attack.rage_ahead", "When the army goes in from one side: Rage (and Haste) Spells one at a "
+                      "time just ahead of the troops as they get there, each further in, not all at once round the "
+                      "base.")
+        self.segments(spells, "attack.spell_placement", Glyph.SPREAD, "Drop spells",
                       "One spot: every spell at once, on one spot. Spread: over the base.",
                       {"together": "One spot", "spread": "Spread"}, width=90)
-        self.segments(spells, "attack.spell_spot", Glyph.TARGET, "The spot",
+        self.segments(spells, "attack.spell_spot", Glyph.TARGET, "Which spot",
                       "Middle: the centre of the base. Random: a new spot each battle, in the middle half.",
                       {"middle": "Middle", "random": "Random"}, width=90)
         self.shown_when("attack.spell_placement", "attack.spell_spot", when="together")
+        _add_expanding(yours, spells)
 
     def _ranked_tab(self, page: Page) -> None:
         ranked = page.add(badged(SettingCardGroup("Ranked battles")))
@@ -6577,12 +6767,14 @@ class FarmbotWindow(FluentWindow):
                     "Make the day's ranked attacks",
                     "Plays your ranked attacks for stars before farming. Sign up for the tournament in the game.")
         # Usable with the attacks off: another mode fights them all the same.
-        self.fight_choice(ranked, "ranked.strategy", FIF.ROBOT, "Fight with",
-                          "Another mode: the day's ranked attacks are fought with its army and attack settings, "
-                          "whatever mode this one is. This mode: they're made only if ranked attacks are on in it.")
+        self.fight_choice(ranked, "ranked.strategy", FIF.ROBOT, "Army and attack to use",
+                          "This mode's, or always another mode's, whatever mode you're in.")
+        self._explain("ranked.strategy", "Another mode: the day's ranked attacks are fought with its army and attack "
+                      "settings, whatever mode this one is. This mode: they're made only if ranked attacks are on "
+                      "in it.")
 
     def _attacking_end(self, page: Page) -> None:
-        end = page.add(SettingCardGroup("Ending the battle"))
+        end = self.battle_end = MoreCard("When to end the battle", " ")  # (its line says what's set: _show_battle_end)
         self.switch(end, "attack.end_when_full", FIF.HOME, "End when storages are full",
                     "Ends the battle once the loot fills your storages. Off: it keeps attacking.")
         self.switch(end, "attack.league_bonus", Glyph.TROPHY, "League bonus farming",
@@ -6591,8 +6783,6 @@ class FarmbotWindow(FluentWindow):
         self.number(end, "attack.league_bonus_damage", FIF.COMPLETED, "Leave at this damage",
                     "Overall Damage to reach before leaving (70% pays the full league bonus).", "%")
         self.shown_when("attack.league_bonus", "attack.league_bonus_damage")
-        self.switch(end, "attack.star_bonus", Glyph.TROPHY, "Earn the daily Star Bonus",
-                    "Battles are fought for stars until the day's five Star Bonus stars are lit.")
         self.number(end, "attack.end_at_damage", FIF.COMPLETED, "End at this damage",
                     "Overall Damage to end the battle at; what's earned is kept. 0: off.", "%")
         self.number(end, "attack.end_at_stars", Glyph.TROPHY, "End at this many stars",
@@ -6601,56 +6791,80 @@ class FarmbotWindow(FluentWindow):
         self.shown_when("attack.league_bonus", "attack.end_at_damage", "attack.end_at_stars", when=False)
         self.switch(end, "attack.end_when_no_loot", FIF.RETURN, "Leave when the loot stops",
                     "Ends the battle early once no more loot is coming in.")
-        leaving = MoreCard("When exactly to leave", "How long without loot, or how much loot is enough")
-        self.number(leaving, "attack.no_loot_seconds", FIF.STOP_WATCH, "No loot for",
+        self.number(end, "attack.no_loot_seconds", FIF.STOP_WATCH, "Leave after no loot for",
                     "Seconds without any loot before leaving.", "s")
-        self.depends("attack.end_when_no_loot", "attack.no_loot_seconds")
-        self.number(leaving, "attack.end_at_loot_share", FIF.COMPLETED, "Leave once this much loot is taken",
+        self.shown_when("attack.end_when_no_loot", "attack.no_loot_seconds")
+        self.number(end, "attack.end_at_loot_share", FIF.COMPLETED, "Leave once this much loot is taken",
                     "Share of the base's loot to take before leaving. 0 waits for the rules above.", "%")
-        _add_expanding(end, leaving)
+        _add_expanding(self.attack_group, end)
 
-        # (only some special events have them: folded, so the tab reads as usual the rest of the time)
-        events = page.add(SettingCardGroup("Special events"))
-        rewards = MoreCard("Reward popups", "Only in special events with \"Pick a Reward!\" popups")
+        # (only some special events have them)
         picks = {"left": "Left", "middle": "Middle", "right": "Right", "recommended": "Recommended"}
         for path, title in (("attack.reward_first", "First reward popup"),
                             ("attack.reward_second", "Second reward popup"),
                             ("attack.reward_final", "Final reward popup (100%)")):
-            self.segments(rewards, path, FIF.CHECKBOX, title,
+            self.segments(self.more_battle, path, FIF.CHECKBOX, title,
                           "Event battles offer cards to pick: the one taken here (Recommended: the game's "
                           "thumbs-up). A troop picked is placed, a spell cast.",
                           picks, width=105)
-        _add_expanding(events, rewards)
+        _add_expanding(self.attack_group, self.more_battle)
+
+    def _show_battle_end(self, form: dict[str, Any]) -> None:
+        """The line on the "When to end the battle" fold: what ends one, as set."""
+        fold = getattr(self, "battle_end", None)
+        if fold is None:
+            return
+        said = []
+        if form.get("attack.league_bonus"):
+            damage = form.get("attack.league_bonus_damage")
+            said.append(tr(f"at {damage}% damage"))
+        else:
+            damage, stars = form.get("attack.end_at_damage"), form.get("attack.end_at_stars")
+            if str(damage or 0) not in ("0", "0.0"):
+                said.append(tr(f"at {damage}% damage"))
+            if str(stars or 0) != "0":
+                said.append(tr(f"at {stars} stars"))
+        if form.get("attack.end_when_no_loot"):
+            said.append(tr("when the loot stops"))
+        share = form.get("attack.end_at_loot_share")
+        if str(share or 0) not in ("0", "0.0"):
+            said.append(tr(f"once {share}% of the loot is taken"))
+        if form.get("attack.end_when_full"):
+            said.append(tr("when storages are full"))
+        ends = ", ".join(said)
+        fold.card.setContent(tr(f"It ends early: {ends}") if said else "Every battle is fought to its end")
 
     def _village_tab(self, page: Page) -> None:
         village = page.add(SettingCardGroup("Collecting"))
         self.switch(village, "bot.collect_resources", Glyph.COLLECT, "Collect resources",
                     "Empties full collectors between attacks.")
-        self.toggle_row(village, Glyph.COIN_DROP, "Collectors", "Which kinds it empties.",
+        self.switch(village, "bot.use_snacks", FIF.CAFE, "Use snacks and potions",
+                    "Uses every item marked Use in the box left of Build.")
+        when = MoreCard("More collecting options", "Which collectors and when, the loot cart, gravestones and "
+                        "Craft Event orders")
+        self.toggle_row(when, Glyph.COIN_DROP, "Collectors", "Which kinds it empties.",
                         {"bot.collect_gold": "Gold", "bot.collect_elixir": "Elixir", "bot.collect_dark": "Dark",
                          "bot.collect_ice": "Ice"})
-        when = MoreCard("When to collect", "Every few rounds or minutes, at Start and after a break")
-        self.number(when, "bot.collect_every", FIF.DATE_TIME, "Every",
+        self.number(when, "bot.collect_every", FIF.DATE_TIME, "Collect every",
                     "1 = every round (a round is an attack, or a wait with attacking off).", "rounds")
         self.number_range(when, "bot.collect_minutes_min", "bot.collect_minutes_max", FIF.STOP_WATCH,
-                          "And every", "Minutes, picked at random each time, whatever the rounds say. With "
-                          "attacking off, this is the timer to use. 0 to 0 = not by time.", "min")
+                          "Also collect every", "The timer to use with attacking off. 0 to 0 = not by time.", "min")
+        self._explain("bot.collect_minutes_min", "Minutes, picked at random each time, whatever the rounds say. With "
+                      "attacking off, this is the timer to use. 0 to 0 = not by time.")
         self.switch(when, "bot.collect_on_start", FIF.PLAY, "Collect when it starts",
                     "The first round after Start empties the collectors.")
         self.switch(when, "bot.collect_after_break", FIF.CAFE, "Collect after a break",
                     "The first round after a break, or after the schedule's off hours, empties them too.")
-        _add_expanding(village, when)
         self.depends("bot.collect_resources", "bot.collect_gold", "bot.collect_elixir", "bot.collect_dark",
                      "bot.collect_ice", "bot.collect_every", "bot.collect_minutes_min", "bot.collect_minutes_max",
                      "bot.collect_on_start", "bot.collect_after_break")
-        self.switch(village, "bot.collect_loot_cart", FIF.SHOPPING_CART, "Collect the loot cart",
+        self.switch(when, "bot.collect_loot_cart", FIF.SHOPPING_CART, "Collect the loot cart",
                     "Empties the loot cart when it shows \"Collect\".")
-        self.switch(village, "bot.craft_event", ICON_TOOLS, "Craft Event orders",
-                    "While the Crafting Station is in the village: once a material is full, crafts every "
-                    "free order it can. Never Refresh, Trade or the Craft Pass.")
-        self.switch(village, "bot.use_snacks", FIF.CAFE, "Use snacks and potions",
-                    "Uses every item marked Use in the box left of Build.")
-        self.switch(village, "bot.clear_gravestones", FIF.BROOM, "Clear gravestones",
+        self.switch(when, "bot.craft_event", ICON_TOOLS, "Craft Event orders",
+                    "Crafts every free order once a material is full, while the Crafting Station is there.")
+        self._explain("bot.craft_event", "While the Crafting Station is in the village: once a material is full, "
+                      "crafts every free order it can. Never Refresh, Trade or the Craft Pass.")
+        self.switch(when, "bot.clear_gravestones", FIF.BROOM, "Clear gravestones",
                     "After someone attacks you, taps a gravestone once: that clears them all.")
         obstacle_help = "Targets ordinary obstacles and Gem Boxes. Seasonal decorations are unsupported."
         obstacles = FoldCard(FIF.BROOM, "Remove obstacles", obstacle_help)
@@ -6671,20 +6885,23 @@ class FarmbotWindow(FluentWindow):
         )):
             box = CheckBox(label)
             reserve = tr(reserve)
-            box.setToolTip(f"{reserve} Add local obstacle pictures in Advanced → Pictures.")
+            box.setToolTip(f"{reserve} Add local obstacle pictures in Settings → Pictures.")
             self._bind(f"bot.remove_{kind}", Binding(box.isChecked, box.setChecked, box.toggled.connect, [box]))
             choices.addWidget(box, index // 3, index % 3)
         obstacles.viewLayout.addLayout(choices)
         _add_expanding(village, obstacles)
+        for path in ("bot.remove_obstacles", *(f"bot.remove_{kind}" for kind in (
+                "trees", "bushes", "trunks", "mushrooms", "stones", "gem_boxes"))):
+            self.fold_cards[path] = obstacles
         self.switch(village, "bot.collect_treasury", Glyph.CASTLE, "Collect the Clan Castle treasury",
                     "Collects the Clan Castle's treasury every few hours, unless the storages are full.")
-        self._storage_group(page, "home")
-        village = page.add(SettingCardGroup("Village data"))
-        self.switch(village, "bot.read_village", FIF.DICTIONARY, "Read the village data once a day",
+        _add_expanding(village, when)
+        reads = self._storage_group(village, "home")
+        self.switch(reads, "bot.read_village", FIF.DICTIONARY, "Read the village data once a day",
                     "Reads your Town Hall and buildings from the game's Data Export, once a day.")
         look = PushButton(FIF.VIEW, "Show")
         look.clicked.connect(self.show_village)
-        self.village_card = self._card(village, None, FIF.DOCUMENT, "Your village data",
+        self.village_card = self._card(reads, None, FIF.DOCUMENT, "Your village data",
                                        "What the game's export says: your Town Hall, buildings and army.", look)
         self._note(page, self._template_note("Collecting resources", "Collecting the loot cart"))
 
@@ -6692,7 +6909,6 @@ class FarmbotWindow(FluentWindow):
         self._advice_panel(page)
         ups = page.add(SettingCardGroup("Upgrades"))
         self.switch(ups, "upgrade.enabled", FIF.UP, "Upgrade automatically", UPGRADE_HELP)
-        self._start_amounts(ups)
         self.upgrade_list = self.priority(ups, "upgrade.order", "What to upgrade first",
                       ORDER_HELP,
                       {"pets": ("upgrade.pets", FIF.LEAF, "Pets", ("dark",)),
@@ -6701,8 +6917,17 @@ class FarmbotWindow(FluentWindow):
                        "equipment": ("upgrade.equipment", ICON_TOOLS, "Hero equipment", ("ore",)),
                        "building": ("upgrade.buildings", FIF.HOME, "Buildings", ("gold", "elixir", "dark")),
                        "walls": ("walls.enabled", FIF.TILES, "Walls", ("gold", "elixir"))},
-                      mirrored=("walls",))
-        self.segments(ups, "upgrade.first", FIF.PIN, "Buildings: this kind first",
+                      elsewhere=("walls",))
+        self.builders_card = self._builders(
+            ups, "upgrade.builders", "Builders upgrades may keep busy; the rest stay free for walls. "
+                                     "Default: all but one.")
+        self.switch(ups, "upgrade.town_hall", FIF.HOME_FILL, "Upgrade the Town Hall",
+                    "First among the buildings, once gold is full. While it can't be (the game wants other "
+                    "buildings built first), the next upgrade is started instead.")
+        self._when_builders_busy(ups)
+        exact = MoreCard("Pick exact upgrades", "Only the buildings, research and equipment you choose, and plans by "
+                         "Town Hall level")
+        self.segments(exact, "upgrade.first", FIF.PIN, "Buildings: this kind first",
                       FIRST_HELP,
                       {"none": "Any", "defense": "Defenses", "resource": "Resources", "army": "Army"}, width=90)
         from farmbot.tasks.row_names import HOME_BUILDINGS, HOME_EQUIPMENT, HOME_RESEARCH
@@ -6713,41 +6938,30 @@ class FarmbotWindow(FluentWindow):
         self.busy_timer.setInterval(60_000)
         self.busy_timer.timeout.connect(lambda: self._grey_done(self.current_village()))
         self.busy_timer.start()
-        self.pickers["upgrade.only"] = self._picker(ups, "upgrade.only", HOME_BUILDINGS, "Only these buildings",
+        self.pickers["upgrade.only"] = self._picker(exact, "upgrade.only", HOME_BUILDINGS, "Only these buildings",
                                                     ONLY_HELP, "buildings")
         self.pickers["upgrade.research_only"] = self._picker(
-            ups, "upgrade.research_only", HOME_RESEARCH, "Only this research", RESEARCH_HELP,
+            exact, "upgrade.research_only", HOME_RESEARCH, "Only this research", RESEARCH_HELP,
             "troops and spells", tiles=True)
-        self._plans_card(ups)
+        self._plans_card(exact)
         self.pickers["upgrade.equipment_only"] = self._picker(
-            ups, "upgrade.equipment_only", HOME_EQUIPMENT, "Only this equipment", EQUIPMENT_HELP, "equipment",
+            exact, "upgrade.equipment_only", HOME_EQUIPMENT, "Only this equipment", EQUIPMENT_HELP, "equipment",
             tiles=True)
-        self.switch(ups, "upgrade.new_buildings", FIF.ADD, "Build new buildings",
+        _add_expanding(ups, exact)
+        helpers = MoreCard("More upgrade options", "When to start, new buildings, the helpers and resting")
+        self._start_amounts(helpers)
+        self.switch(helpers, "upgrade.new_buildings", FIF.ADD, "Build new buildings",
                     "Builds what your Town Hall has unlocked before upgrading, new walls included.")
-        self.switch(ups, "upgrade.town_hall", FIF.HOME_FILL, "Upgrade the Town Hall",
-                    "First among the buildings, once gold is full. While it can't be (the game wants other "
-                    "buildings built first), the next upgrade is started instead.")
-        helpers = MoreCard("Helpers and resting", "The Builder's Apprentice, the Lab Assistant, and resting "
-                           "between upgrades")
         self.switch(helpers, "upgrade.wait_for_town_hall", Glyph.MOON, "Rest while the Town Hall upgrades",
                     "With nothing left to upgrade, closes the game until the Town Hall upgrade is done.")
         self.switch(helpers, "upgrade.apprentice", FIF.PEOPLE, "Put the Builder's Apprentice to work",
                     "Puts him on the upgrade with the most time left. Nothing is paid.")
         self.switch(helpers, "upgrade.lab_assistant", FIF.EDUCATION, "Put the Lab Assistant to work",
                     "Puts him on the research with the most time left. Nothing is paid.")
-        self._when_builders_busy(ups)  # (the bigger choice first, the helpers folded under it)
         _add_expanding(ups, helpers)
-        self.builders_card = self._builders(
-            ups, "upgrade.builders", "Builders upgrades may keep busy; the rest stay free for walls. "
-                                     "Default: all but one.")
-        self.depends("upgrade.enabled", "upgrade.start_gold", "upgrade.start_elixir", "upgrade.start_dark",
-                     "upgrade.order", "upgrade.pets", "upgrade.heroes", "upgrade.lab",
-                     "upgrade.buildings", "upgrade.first", "upgrade.only", "upgrade.research_only", "upgrade.plans",
-                     "upgrade.equipment", "upgrade.equipment_only",
-                     "upgrade.new_buildings",
-                     "upgrade.town_hall",
-                     "upgrade.wait_for_town_hall", "upgrade.apprentice", "upgrade.lab_assistant",
-                     "upgrade.builders")  # (not wake_up or pause_when_idle: the builder base's upgrades use it too)
+        self.shown_when("upgrade.enabled", "upgrade.order", "upgrade.builders", "upgrade.town_hall", exact, helpers)
+        # (the builder base's upgrades use it too)
+        self.shown_when(("upgrade.enabled", "builder.upgrade"), "upgrade.wake_up")
         self.depends("upgrade.only", "upgrade.first", when=[])  # (picked buildings: no kind goes first)
         self.depends("upgrade.buildings", "upgrade.only")
         self.depends("upgrade.lab", "upgrade.research_only")
@@ -6818,7 +7032,8 @@ class FarmbotWindow(FluentWindow):
         self.switch(walls, "walls.enabled", FIF.TILES, "Upgrade walls with spare loot",
                     "Between attacks, as many of the cheapest walls as the spare loot covers. Off by default: "
                     "it spends loot.")
-        self.segments(walls, "walls.use", FIF.TAG, "Pay with", "Which resource may go on walls.",
+        more = MoreCard("More wall options", "Gold or elixir, full storages only, and saving up for a builder")
+        self.segments(more, "walls.use", FIF.TAG, "Pay with", "Which resource may go on walls.",
                       {"gold": "Gold", "elixir": "Elixir", "both": "Either"}, width=90)
         self.share(walls, "walls.keep_gold", icons.icon("gold", 28), "Keep this much gold",
                    "A share of your gold storages; walls get only what's above it, and never the gold searching "
@@ -6826,12 +7041,12 @@ class FarmbotWindow(FluentWindow):
         self.share(walls, "walls.keep_elixir", icons.icon("elixir", 28), "Keep this much elixir",
                    "A share of your elixir storages; walls get only what's above it.", "storage.elixir",
                    "elixir")
-        self.switch(walls, "walls.only_when_full", FIF.SAVE, "Only when storage is full",
+        self.switch(more, "walls.only_when_full", FIF.SAVE, "Only when storage is full",
                     "Spends gold or elixir on walls only once its storages are full.")
-        self.number(walls, "walls.save_minutes", FIF.STOP_WATCH, "Save for a builder about to finish",
+        self.number(more, "walls.save_minutes", FIF.STOP_WATCH, "Save for a builder about to finish",
                     "While an upgrade ends within this time, walls only take from full storages. 0: off.", "min")
-        self.depends("walls.enabled", "walls.use", "walls.keep_gold", "walls.keep_elixir",
-                     "walls.only_when_full", "walls.save_minutes")
+        _add_expanding(walls, more)
+        self.shown_when("walls.enabled", "walls.keep_gold", "walls.keep_elixir", more)
         self._note(page, self._template_note("Upgrading walls", "Upgrades"))
 
     # ------------------------------------------------------------ attack setups
@@ -7455,7 +7670,7 @@ class FarmbotWindow(FluentWindow):
         def fit() -> None:
             if card.isExpand:
                 card._adjustViewSize()
-                _relayout_group(group)
+                _refit(card)
 
         def resized() -> None:
             none_yet.setVisible(order.isHidden())
@@ -7592,6 +7807,7 @@ class FarmbotWindow(FluentWindow):
 
         wrapped._enable = enable
         self._bind(path, wrapped)
+        self.fold_cards[path] = card
         _add_expanding(group, card)
         picks.on_done.append(lambda: card.card.setContent(summary(picks.names())))
         return picks
@@ -7631,44 +7847,44 @@ class FarmbotWindow(FluentWindow):
         def set_total(total: int) -> None:
             state["total"] = total
             show()
-            choice = total > 1  # (one builder: nothing to choose)
-            if card.isVisibleTo(card.parentWidget()) != choice:
-                card.setVisible(choice)
-                QTimer.singleShot(0, lambda g=card.parentWidget(): _relayout_group(g))
+            _show_card(card, total > 1, "builders")  # (one builder: nothing to choose)
 
         slider.valueChanged.connect(moved)  # (before the window's own handler: the value is set first)
         _OffFader(slider, shown)  # greyed out while what it depends on is off
         self._bind(path, Binding(lambda: state["value"], set_value, slider.valueChanged.connect, [slider, shown]))
         card = self._card(group, path, FIF.PEOPLE, "Builders to use", help_text, slider, shown)
         card.set_total = set_total
-        card.setVisible(False)  # until the village data is read
+        _show_card(card, False, "builders")  # until the village data is read
         return card
 
     def _clan_tab(self, page: Page) -> None:
         from farmbot.units import SIEGE_MACHINES, SPELLS, TROOPS
 
-        donate = page.add(SettingCardGroup("Donations"))
+        donate = page.add(SettingCardGroup("Donations and requests"))
         self.switch(donate, "clan.donate", FIF.SHARE, "Donate to requests",
                     "Fills every open request in clan chat. Units cost elixir or dark elixir, never gems.")
-        self.number_range(donate, "clan.donate_every_min", "clan.donate_every_max", FIF.DATE_TIME,
+        more = MoreCard("More donating and requesting options", "How often, filling up what's left, and emptying "
+                        "the Clan Castle")
+        self.number_range(more, "clan.donate_every_min", "clan.donate_every_max", FIF.DATE_TIME,
                           "Look for requests every", "Minutes, picked at random each time. With attacking off, "
                           "it waits in the village in between. 0 to 0 = every round.", "min")
-        self.switch(donate, "clan.idle_actions", FIF.VIEW, "Look around while waiting",
+        self.switch(more, "clan.idle_actions", FIF.VIEW, "Look around while waiting",
                     "With attacking off, now and then opens and closes a menu, as a person passing time does.")
         self.depends("clan.donate", "clan.donate_every_min", "clan.donate_every_max", "clan.idle_actions")
         self.depends("search.maintain_only", "clan.idle_actions")
         # What to give: one army for every request, or one for each Clan Castle level
         # (troops, spells and siege machines alike, either way).
         self.segments(donate, "clan.donate_by", FIF.LIBRARY, "What to give",
-                      "Same to everyone: one army for every request. By Clan Castle level: an army for each "
-                      "level, the requester's read from the room its request shows.",
+                      "One army for every request, or one for each Clan Castle level.",
                       {"same": "Same to everyone", "level": "By Clan Castle level"}, width=150)
+        self._explain("clan.donate_by", "Same to everyone: one army for every request. By Clan Castle level: an army "
+                      "for each level, the requester's read from the room its request shows.")
         names = [u.name for u in TROOPS]
         dark, supers = names.index("Minion"), names.index("Super Barbarian")
         units = {"Troops": TROOPS[:dark], "Dark troops": TROOPS[dark:supers], "Super troops": TROOPS[supers:],
                  "Spells": SPELLS, "Siege": SIEGE_MACHINES}
         space = {u.name: f"{u.housing} space" for kind in units.values() for u in kind}
-        army = self._picker(
+        self._picker(
             donate, "clan.donate_army", {h: tuple(u.name for u in us) for h, us in units.items()},
             "The army", "Click the units to give, in order. Ones the request doesn't want or that "
                         "don't fit are skipped.", "units", tiles=lambda name: UnitTile(name, space[name]),
@@ -7691,7 +7907,7 @@ class FarmbotWindow(FluentWindow):
         def fit() -> None:
             if card.isExpand:
                 card._adjustViewSize()
-                _relayout_group(donate)
+                _refit(card)
 
         levels.resized = lambda: QTimer.singleShot(0, fit)
         card_width = {"w": -1}
@@ -7716,32 +7932,25 @@ class FarmbotWindow(FluentWindow):
         presets.after_set(level_summary)
         self._bind("clan.donate_presets", presets)
         _add_expanding(donate, card)
-        by =self.bindings["clan.donate_by"]
-
-        def show_mode(*_) -> None:
-            """Only the chosen way's card: the other keeps its army, for switching back."""
-            same = by.get() == "same"
-            if army.card.isHidden() == same or card.isHidden() != same:
-                army.card.setVisible(same)
-                card.setVisible(not same)
-                QTimer.singleShot(0, lambda: _relayout_group(donate))
-
-        by.connect(show_mode)
-        by.after_set(show_mode)
-        show_mode()
-        self.switch(donate, "clan.donate_fill", FIF.ADD, "Fill the rest",
+        # Only the chosen way's card: the other keeps its army, for switching back.
+        self.fold_cards["clan.donate_presets"] = card
+        self.shown_when("clan.donate_by", "clan.donate_army", when="same")
+        self.shown_when("clan.donate_by", "clan.donate_presets", when="level")
+        self.switch(more, "clan.donate_fill", FIF.ADD, "Fill the rest",
                     "After the army, fills the space left with the biggest troops that still fit.")
-        # The lists stay usable with donating off, so the choice can be made first.
+        self.shown_when("clan.donate", "clan.donate_by", "clan.donate_army", "clan.donate_presets")
         self.depends("clan.donate", "clan.donate_fill")
 
-        request = page.add(SettingCardGroup("Requests"))
+        request = donate
         self.switch(request, "clan.request_troops", FIF.SEND, "Request Clan Castle troops",
                     "Asks the clan for troops, then again as soon as the game lets you.")
-        self.number(request, "clan.request_every_minutes", FIF.DATE_TIME, "If the timer can't be read",
+        self.number(more, "clan.request_every_minutes", FIF.DATE_TIME,
+                    "Ask again after (if the timer can't be read)",
                     "Minutes to wait between requests.", "min")
-        self.switch(request, "clan.empty_castle", FIF.DELETE, "Empty the Clan Castle to request again",
+        self.switch(more, "clan.empty_castle", FIF.DELETE, "Empty the Clan Castle to request again",
                     "Empties the Clan Castle before each request, so it can be filled again. "
                     "What's removed is gone.")
+        _add_expanding(donate, more)
         self.depends("clan.request_troops", "clan.request_every_minutes", "clan.empty_castle")
         self._note(page, self._template_note("Donating", "Requesting troops", "Emptying the Clan Castle"))
 
@@ -7751,46 +7960,53 @@ class FarmbotWindow(FluentWindow):
         self.segments(games, "clan_games.goal", FIF.FLAG, "Play up to",
                       "The score to stop at. 4,000 is the tier with the bonus reward, where many players stop; "
                       "10,000 is the most a player can earn.", {"4000": "4,000", "10000": "10,000"}, width=80)
-        stuck = MoreCard("Challenges it can't do", "Trade them in, clear them out, or trash a stuck one")
+        stuck = MoreCard("More Clan Games options", "Challenges it can't do, fighting on, and the rewards")
         self.switch(stuck, "clan_games.trade_in", FIF.SYNC, "Trade in a challenge it can't do",
-                    "If no challenge on the board can be played, starts the lowest one and trashes it (free, but "
-                    "no challenge can start for 10 minutes) so a new one comes in.")
+                    "With nothing playable on the board, trashes the lowest one (free) so a new one comes in.")
+        self._explain("clan_games.trade_in", "If no challenge on the board can be played, starts the lowest one and "
+                      "trashes it (free, but no challenge can start for 10 minutes) so a new one comes in.")
         self.switch(stuck, "clan_games.clear_out", FIF.DELETE, "Clear out challenges it can't do",
                     "Trades in a challenge the bot can't do when the board runs low. Needs \"Trade in\" on.")
         self.segments(stuck, "clan_games.stuck_after", FIF.HISTORY, "Trash a stuck challenge after",
                       "Trashes a challenge with no progress after this many battles. Needs \"Trade in\" on.",
                       {"0": "Never", "3": "3 battles", "5": "5 battles"}, width=90)
-        _add_expanding(games, stuck)
         self.depends("clan_games.trade_in", "clan_games.clear_out", "clan_games.stuck_after")
-        self.switch(games, "clan_games.fight_on", Glyph.SWORDS, "Fight on for the challenge",
+        self.switch(stuck, "clan_games.fight_on", Glyph.SWORDS, "Fight on for the challenge",
                     "During a stars or buildings challenge, battles are fought to the end.")
-        self.switch(games, "clan_games.rewards", FIF.CERTIFICATE, "Pick the rewards",
-                    "Once the games end, picks a reward in each tier you reached: magic items first, then gems, "
-                    "then the rest. New: check the picks in the game.")
-        self.depends("clan_games.enabled", "clan_games.goal", "clan_games.trade_in", "clan_games.clear_out", "clan_games.stuck_after", "clan_games.fight_on", "clan_games.rewards")
+        self.switch(stuck, "clan_games.rewards", FIF.CERTIFICATE, "Pick the rewards",
+                    "Once the games end, one in each tier you reached. New: check the picks in the game.")
+        self._explain("clan_games.rewards", "Once the games end, picks a reward in each tier you reached: magic items "
+                      "first, then gems, then the rest. New: check the picks in the game.")
+        _add_expanding(games, stuck)
+        self.shown_when("clan_games.enabled", "clan_games.goal", stuck)
         self._note(page, self._template_note(catalog.CLAN_GAMES))
 
     def _wars_tab(self, page: Page) -> None:
         war = page.add(badged(SettingCardGroup("Clan wars")))
         self.switch(war, "war.enabled", Glyph.SWORDS, "Make your war attacks",
-                    "As soon as battle day starts, each war attack you have left is made and fought for stars: "
-                    "the battle is never left early over loot.")
+                    "Each war attack you have left is made on battle day, and fought for stars.")
+        self._explain("war.enabled", "As soon as battle day starts, each war attack you have left is made and fought "
+                      "for stars: the battle is never left early over loot.")
         self.segments(war, "war.target", FIF.PIN, "Which base",
-                      "Recommended: the base the game marks \"Recommended target\" for you (about your own "
-                      "strength; the game doesn't show which base is your mirror), then the nearest to it. "
+                      "Recommended: the one the game marks for you. Bottom: from the bottom up. Most stars: where an "
+                      "attack adds the most.",
+                      {"mirror": "Recommended", "bottom": "Bottom", "gain": "Most stars"}, width=120)
+        self._explain("war.target", "Recommended: the base the game marks \"Recommended target\" for you (about your "
+                      "own strength; the game doesn't show which base is your mirror), then the nearest to it. "
                       "Bottom: from the bottom of the war map up. Most stars: the base where an attack is likely to "
                       "add the most stars (fewer above the recommended target, more below it, less the stars "
-                      "already taken); \"Attack bases with at most\" doesn't apply to it.",
-                      {"mirror": "Recommended", "bottom": "Bottom", "gain": "Most stars"}, width=120)
+                      "already taken); \"Attack bases with at most\" doesn't apply to it.")
         self.stars(war, "war.max_stars", FIF.FEEDBACK, "Attack bases with at most",
-                   "0: only bases nobody took a star from yet. 1 or 2: bases with that many stars or fewer "
-                   "may be attacked again. 3: any base.")
+                   "The stars already taken from a base. 0: only untouched bases. 3: any base.")
+        self._explain("war.max_stars", "0: only bases nobody took a star from yet. 1 or 2: bases with that many stars "
+                      "or fewer may be attacked again. 3: any base.")
         # Usable with the attacks off: another mode fights them all the same.
-        self.fight_choice(war, "war.strategy", FIF.ROBOT, "Fight with",
-                          "Another mode: on battle day the war attacks are fought with its army and attack "
-                          "settings, whatever mode this one is. This mode: they're made only if war attacks are "
-                          "on in it.")
-        self.depends("war.enabled", "war.target", "war.max_stars")
+        self.fight_choice(war, "war.strategy", FIF.ROBOT, "Army and attack to use",
+                          "This mode's, or always another mode's, whatever mode you're in.")
+        self._explain("war.strategy", "Another mode: on battle day the war attacks are fought with its army and "
+                      "attack settings, whatever mode this one is. This mode: they're made only if war attacks are "
+                      "on in it.")
+        self.shown_when("war.enabled", "war.target", "war.max_stars")
         self._note(page, self._template_note(catalog.WAR))
 
     def _raid_weekend_tab(self, page: Page) -> None:
@@ -7798,15 +8014,17 @@ class FarmbotWindow(FluentWindow):
         self.switch(raids, "capital.raid", Glyph.CASTLE, "Raid the Clan Capital on Raid Weekends",
                     "Friday to Monday (07:00 UTC): every raid attack, with the full capital army set in the game. "
                     "Never spends Capital Gold.")
-        self.segments(raids, "capital.district_order", FIF.PIN, "Which district first",
+        self.switch(raids, "capital.pick_army", Glyph.CASTLE, "Pick the army for each district",
+                    "Sets the army that suits it before each attack. Your own army isn't kept. Off: the army set in "
+                    "the game.")
+        self._explain("capital.pick_army", "Before each attack, the army that suits the district is set from the "
+                      "troops and spells your clan has unlocked, and the damage each army did there before. Your own "
+                      "army isn't kept. Off: the army set in the game.")
+        tuning = MoreCard("More raid options", "Which district first, when heals go down, and where spells land")
+        self.segments(tuning, "capital.district_order", FIF.PIN, "Which district first",
                       "Most destroyed: the open district nearest to falling, by the map's %; finishing one "
                       "earns a bonus attack. Most stars: by stars alone.",
                       {"destroyed": "Most destroyed", "stars": "Most stars"}, width=130)
-        self.switch(raids, "capital.pick_army", Glyph.CASTLE, "Pick the army for each district",
-                    "Before each attack, the army that suits the district is set from the troops and spells "
-                    "your clan has unlocked, and the damage each army did there before. Your own army isn't "
-                    "kept. Off: the army set in the game.")
-        tuning = MoreCard("Heals and spells", "When heals go down, and where spells land")
         self.number(tuning, "capital.miner_heal_at", FIF.HEART, "Heal Super Miners at",
                     "Heals go just ahead of the miners every 17 s from 25 s in; the first sooner once one "
                     "falls under this.", "%")
@@ -7823,9 +8041,7 @@ class FarmbotWindow(FluentWindow):
                     "On the buildings within reach of where the troops went down when there are any. "
                     "Off: the most packed buildings anywhere in view.")
         _add_expanding(raids, tuning)
-        self.depends("capital.raid", "capital.miner_heal_at", "capital.fortress_heal_at",
-                     "capital.district_order", "capital.pick_army", "capital.late_heal", "capital.heal_lead",
-                     "capital.spells_near_drop", "capital.lightning_near_drop")
+        self.shown_when("capital.raid", "capital.pick_army", tuning)
         self._note(page, self._template_note(catalog.CAPITAL))
 
     def _has_unit_picture(self, name: str) -> bool:
@@ -7834,16 +8050,16 @@ class FarmbotWindow(FluentWindow):
         return (Path(self.config.bot.templates) / "donate" / f"{slug(name)}.png").is_file()
 
     def _builder_base(self) -> TabbedPage:
-        page = TabbedPage("builder_base", "Builder base", "Builder battles: pick Builder base under What to farm on the Dashboard "
+        page = TabbedPage("builder_base", "Builder base", "Builder battles: pick Builder base as the Village on the Dashboard "
                           "to play them. An all Night Witch army works best.")
         page.tab("attacking", "Attacking", build=self._builder_attack_tab)
-        page.tab("village", "Village", build=self._builder_village_tab)
-        page.tab("upgrades", "Upgrades", "Upgrades and walls, in the order under What to upgrade first (walls last by default).",
+        page.tab("village", "Collecting", build=self._builder_village_tab)
+        page.tab("upgrades", "Upgrades", "Both spend loot, so both start off. Turn one on to see its options.",
                  _all(self._builder_upgrades_tab, self._builder_walls_tab))
         return page
 
     def _builder_attack_tab(self, page: Page) -> None:
-        deploy = page.add(SettingCardGroup("Deploying"))
+        deploy = page.add(SettingCardGroup("Your attack"))
         corner = self.segments(deploy, "builder.corner", FIF.MOVE, "Go in from",
                                "Auto picks the map corner farthest from the enemy buildings.",
                                {"auto": "Auto", "left": "Left", "top": "Top", "right": "Right"}, width=80)
@@ -7852,7 +8068,9 @@ class FarmbotWindow(FluentWindow):
         self.segments(deploy, "builder.first_hero", Glyph.CROWN, "First hero",
                       "The hero for the first base. Keep: whichever is set in the game.",
                       {"any": "Keep", "machine": "Battle Machine", "copter": "Battle Copter"}, width=120)
-        more = MoreCard("Hero swap and troop timing", "Swapping a hurt hero, and how quickly troops follow")
+        self.switch(deploy, "builder.second_base", FIF.SYNC, "Attack the second base too",
+                    "Off: ends the battle once the first base falls, a minute sooner (the second base's stars are given up).")
+        more = MoreCard("More battle options", "Hero swap, abilities, timing, and when to end the battle")
         self.switch(more, "builder.switch_hero", FIF.ROTATE, "Switch hero when hurt",
                     "Before a base, swaps to your other builder hero if this one's health is low.")
         self.number(more, "builder.switch_below", FIF.HEART,
@@ -7861,63 +8079,61 @@ class FarmbotWindow(FluentWindow):
                     "Seconds after the hero lands.", "s")
         self.speed(more, "builder.troop_speed", FIF.SPEED_HIGH, "Troop speed",
                    "How quickly the troops go down, one after another.")
-        _add_expanding(deploy, more)
-        self.depends("builder.use_hero", "builder.troop_delay", "builder.first_hero", "builder.switch_hero")
+        self.shown_when("builder.use_hero", "builder.first_hero")
+        self.depends("builder.use_hero", "builder.troop_delay", "builder.switch_hero")
         self.depends("builder.switch_hero", "builder.switch_below")
 
-        abilities = page.add(SettingCardGroup("Abilities"))
-        self.switch(abilities, "builder.hero_ability", Glyph.BOLT, "Hero ability",
+        self.switch(more, "builder.hero_ability", Glyph.BOLT, "Hero ability",
                     "Fired whenever the three charge bars over its card are full (and by the game when it's "
                     "about to die).")
-        self.switch(abilities, "builder.troop_abilities", Glyph.BOLT, "Troop abilities",
+        self.switch(more, "builder.troop_abilities", Glyph.BOLT, "Troop abilities",
                     "Taps the cards of troops still on the field, a few at a time.")
-        timing = MoreCard("Ability timing", "A fallback for the hero, and the pace of troop taps")
-        self.number(timing, "builder.hero_ability_after", FIF.STOP_WATCH, "If the bars can't be seen",
+        self.number(more, "builder.hero_ability_after", FIF.STOP_WATCH, "If the bars can't be seen",
                     "Fires the hero's ability once this many seconds after the hero lands instead.", "s")
         self.depends("builder.hero_ability", "builder.hero_ability_after")
-        self.number(timing, "builder.ability_delay", FIF.STOP_WATCH, "Between taps",
+        self.number(more, "builder.ability_delay", FIF.STOP_WATCH, "Between taps",
                     "Seconds from one round of troop ability taps to the next.", "s")
-        self.number(timing, "builder.ability_batch", FIF.ALBUM, "Cards per tap",
+        self.number(more, "builder.ability_batch", FIF.ALBUM, "Cards per tap",
                     "How many troop cards are tapped together.")
-        _add_expanding(abilities, timing)
         self.depends("builder.troop_abilities", "builder.ability_delay", "builder.ability_batch")
 
-        battle = page.add(SettingCardGroup("Battle"))
-        self.switch(battle, "builder.speed_up", Glyph.FAST, "Play battles at 4x",
+        self.switch(more, "builder.speed_up", Glyph.FAST, "Play battles at 4x",
                     "Presses the 1x button whenever it shows.")
-        self.switch(battle, "builder.second_base", FIF.SYNC, "Attack the second base too",
-                    "Off: ends the battle once the first base falls, a minute sooner (the second base's stars are given up).")
-        self.number(battle, "builder.stage_delay", FIF.STOP_WATCH, "Wait before the second base",
+        self.number(more, "builder.stage_delay", FIF.STOP_WATCH, "Wait before the second base",
                     "Seconds after the first base falls, while the second loads.", "s")
         self.depends("builder.second_base", "builder.stage_delay")
-        self.number(battle, "builder.end_at_damage", FIF.COMPLETED, "End at this damage",
+        self.number(more, "builder.end_at_damage", FIF.COMPLETED, "End at this damage",
                     "Overall Damage of both bases together (up to 200%) to end at; what's earned is kept. 0: off.",
                     "%")
-        self.number(battle, "builder.end_at_stars", Glyph.TROPHY, "End at this many stars",
+        self.number(more, "builder.end_at_stars", Glyph.TROPHY, "End at this many stars",
                     "Stars to end at: up to 3 a base, 6 in all. 0: off.")
+        self.switch(more, "builder.return_home_after", FIF.AIRPLANE, "Sail home when the bot stops",
+                    "Ends in the home village rather than the builder base.")
+        _add_expanding(deploy, more)
 
     def _builder_village_tab(self, page: Page) -> None:
         loot = page.add(SettingCardGroup("Collecting"))
         self.switch(loot, "builder.collect_resources", Glyph.COLLECT,
                     "Collect the gold mines, elixir collectors and gem mine",
                     "Looks over both bases, so it takes a trip to the second base and back.")
-        self.number(loot, "builder.collect_minutes", FIF.DATE_TIME, "Collect every",
-                    "Time since the last collection. 0 = before each battle. Always the first battle after Start.",
-                    "min")
-        self.depends("builder.collect_resources", "builder.collect_minutes")
-        self.switch(loot, "builder.collect_cart", FIF.SHOPPING_CART, "Collect the elixir cart",
-                    "The cart by the dock that holds your defense rewards.")
-        self.number_range(loot, "builder.cart_every_min", "builder.cart_every_max", FIF.DATE_TIME, "Collect it every",
-                          "A random number of battles in this range each time.",
-                          "battles")
-        self.depends("builder.collect_cart", "builder.cart_every_min", "builder.cart_every_max")
-        self.switch(loot, "builder.clock_tower", FIF.SPEED_HIGH, "Use the Clock Tower's free boost",
-                    "Whenever its clock shows (once a day). Never the Boost that uses a magic item.")
         self.switch(loot, "builder.remove_obstacles", FIF.BROOM, "Remove obstacles",
                     "Once a day, on both bases: trees, roots and ponds, paid with gold or elixir above the "
                     "walls' reserves. Never gems.")
-
-        self._storage_group(page, "builder")
+        more = MoreCard("More collecting options", "How often, the elixir cart and the Clock Tower's boost")
+        self.number(more, "builder.collect_minutes", FIF.DATE_TIME, "Collect every",
+                    "Time since the last collection. 0 = before each battle. Always the first battle after Start.",
+                    "min")
+        self.depends("builder.collect_resources", "builder.collect_minutes")
+        self.switch(more, "builder.collect_cart", FIF.SHOPPING_CART, "Collect the elixir cart",
+                    "The cart by the dock that holds your defense rewards.")
+        self.number_range(more, "builder.cart_every_min", "builder.cart_every_max", FIF.DATE_TIME, "Collect the cart every",
+                          "A random number of battles in this range each time.",
+                          "battles")
+        self.depends("builder.collect_cart", "builder.cart_every_min", "builder.cart_every_max")
+        self.switch(more, "builder.clock_tower", FIF.SPEED_HIGH, "Use the Clock Tower's free boost",
+                    "Whenever its clock shows (once a day). Never the Boost that uses a magic item.")
+        _add_expanding(loot, more)
+        self._storage_group(loot, "builder")
 
     def _builder_upgrades_tab(self, page: Page) -> None:
         ups = page.add(SettingCardGroup("Upgrades"))
@@ -7929,20 +8145,22 @@ class FarmbotWindow(FluentWindow):
                        "hero": ("builder.upgrade_heroes", Glyph.CROWN, "Heroes", ("elixir",)),
                        "building": ("builder.upgrade_buildings", FIF.HOME, "Buildings", ("gold", "elixir")),
                        "walls": ("builder.walls", FIF.TILES, "Walls", ("gold", "elixir"))},
-                      mirrored=("walls",))
-        self.segments(ups, "builder.upgrade_first", FIF.PIN, "Buildings: this kind first",
-                      FIRST_HELP,
-                      {"none": "Any", "defense": "Defenses", "resource": "Resources", "army": "Army"}, width=90)
-        self.switch(ups, "builder.toward_bob", FIF.PEOPLE, "Work toward B.O.B",
-                    "Upgrades what B.O.B, the home village's 6th builder, still needs first: B.O.B Control, a "
-                    "defense to level 9, a troop to 18, heroes to 45 levels together (heroes even if they're off "
-                    "above). Gear Ups are yours to do. Nothing changes once B.O.B is unlocked.")
+                      elsewhere=("walls",))
         self.builder_builders_card = self._builders(
             ups, "builder.upgrade_builders", "Builder base builders upgrades may keep busy; the rest stay free. "
                                              "Default: all but one.")
-        self.depends("builder.upgrade", "builder.upgrade_order", "builder.upgrade_heroes", "builder.upgrade_lab",
-                     "builder.upgrade_buildings", "builder.upgrade_first", "builder.toward_bob",
-                     "builder.upgrade_builders")
+        more = MoreCard("More upgrade options", "Which buildings go first, and unlocking B.O.B")
+        self.segments(more, "builder.upgrade_first", FIF.PIN, "Buildings: this kind first",
+                      "Then the rest. Army: camps, barracks, the laboratory and the like. Any: the most expensive "
+                      "of any kind.",
+                      {"none": "Any", "defense": "Defenses", "resource": "Resources", "army": "Army"}, width=90)
+        self.switch(more, "builder.toward_bob", FIF.PEOPLE, "Work toward B.O.B",
+                    "Upgrades what B.O.B, the home village's 6th builder, still needs before anything else.")
+        self._explain("builder.toward_bob", "Upgrades what B.O.B, the home village's 6th builder, still needs first: "
+                      "B.O.B Control, a defense to level 9, a troop to 18, heroes to 45 levels together (heroes even "
+                      "if they're off above). Gear Ups are yours to do. Nothing changes once B.O.B is unlocked.")
+        _add_expanding(ups, more)
+        self.shown_when("builder.upgrade", "builder.upgrade_order", more, "builder.upgrade_builders")
 
     def _builder_walls_tab(self, page: Page) -> None:
         walls = page.add(SettingCardGroup("Walls"))
@@ -7957,7 +8175,7 @@ class FarmbotWindow(FluentWindow):
         self.share(walls, "builder.walls_keep_elixir", icons.icon("elixir", 28), "Keep this much elixir",
                    "A share of your elixir storages; walls get only what's above it.",
                    "storage.builder_elixir", "elixir")
-        self.depends("builder.walls", "builder.walls_use", "builder.walls_keep_gold", "builder.walls_keep_elixir")
+        self.shown_when("builder.walls", "builder.walls_use", "builder.walls_keep_gold", "builder.walls_keep_elixir")
         self._note(page, self._template_note("Builder base upgrades", "Upgrades"))
 
     HABIT_ICONS = {"tap_spread": "MOVE", "tap_hold": "STOP_WATCH", "waits": "HISTORY", "swipes": "SCROLL",
@@ -7968,27 +8186,25 @@ class FarmbotWindow(FluentWindow):
                    "browse": "VIEW", "near_misses": "FILTER", "few_sides": "TILES",
                    "hold_deploy": "FINGERPRINT"}
 
-    def _when_to_play_page(self) -> Page:
-        page = Page("when_to_play", "When to play", "The hours it may play, its breaks, and when it stops by itself.")
-        self._when_to_play(page)
-        return page
-
-    def _like_a_person_page(self) -> TabbedPage:
-        page = TabbedPage("like_a_person", "Like a person", "How much like a person it plays.")
-        self.habit_cards: dict[str, Card] = {}
-        page.tab("person", "Overview", "Small habits that make it tap, wait and fight less like a machine. "
-                 "Each one is a switch: turn on the ones you want. Most cost a little time; the tables show how "
-                 "much.", self._like_a_person)
-        for key, label, title in (("touch", "Taps & swipes", "Taps, waits and swipes"),
-                                  ("village", "Village habits", "Village"), ("battle", "Battle habits", "Battles")):
-            page.tab(key, label, build=lambda tab, group=key, title=title: self._habits(tab, group, title))
+    def _how_it_plays(self) -> TabbedPage:
+        page = TabbedPage("how_it_plays", "How it plays", "The hours it may play, when it stops by itself, and how much "
+                          "like a person it plays.")
+        page.tab("hours", "Hours & breaks", build=self._hours_tab)
+        page.tab("stop", "When to stop", build=self._stop_tab)
+        page.tab("person", "Like a person", build=self._like_a_person)
         return page
 
     def _like_a_person(self, page: Page) -> None:
         top = page.add(SettingCardGroup("Like a person"))
         self.switch(top, "human.enabled", FIF.FINGERPRINT, "Play like a person",
-                    "Off: every habit (on the next three tabs) is off, and it plays the same way every time, as fast "
-                    "as it can.")
+                    "Small habits that make it tap, wait and fight less like a machine. Off: the same way every time, "
+                    "as fast as it can.")
+        self.habit_cards: dict[str, Card] = {}
+        choose = MoreCard("Choose the habits", "Turn on the ones you want: taps and swipes, in the village, in battles")
+        for group, title in (("touch", "Taps, waits and swipes"), ("village", "Village"), ("battle", "Battles")):
+            self._habits(choose, group, title)
+        _add_expanding(top, choose)
+        times = MoreCard("How much time they add", "A round with and without the habits, part by part")
         # A round's time, part by part: without the habits, what the ones on
         # add, and with them; for each village.
         self.human_tables: dict[str, dict[str, tuple[QLabel, QLabel, QLabel, QLabel]]] = {}
@@ -8019,22 +8235,26 @@ class FarmbotWindow(FluentWindow):
             grid.setColumnStretch(0, 1)
             self.human_tables[village] = rows
             self.human_notes[village] = note
-            page.add(card)
+            times.addSettingCard(card)
+        _add_expanding(top, times)
+        self.shown_when("human.enabled", choose, times)
 
-    def _habits(self, page: Page, group: str, title: str) -> None:
+    def _habits(self, fold: MoreCard, group: str, title: str) -> None:
         """One group of the Like a person habits: a switch each."""
-        box = page.add(SettingCardGroup(title))
+        head = StrongBodyLabel(title)
+        head.setContentsMargins(4, 10, 0, 4)
+        fold.addSettingCard(head)
         habits = [h for h in HABITS if h.group == group]
         for habit in habits:
             name = self.HABIT_ICONS.get(habit.key, "PEOPLE")
             icon = Glyph[name] if name in Glyph.__members__ else getattr(FIF, name, FIF.PEOPLE)
-            self.habit_cards[habit.key] = self.switch(box, f"human.{habit.key}", icon, habit.title, habit.text)
+            self.habit_cards[habit.key] = self.switch(fold, f"human.{habit.key}", icon, habit.title, habit.text)
         self.depends("human.enabled", *(f"human.{h.key}" for h in habits))
         if any(h.key == "odd_hours" for h in habits):
             self.depends("schedule.enabled", "human.odd_hours")  # (it shifts the playing hours: none, nothing to do)
 
     def timings(self) -> Timings:
-        """The round timings the "Like a person" page shows: typical ones."""
+        """The round timings the "Like a person" tab shows: typical ones."""
         if self._timings is None:
             self._timings = Timings()
         return self._timings
@@ -8067,14 +8287,16 @@ class FarmbotWindow(FluentWindow):
             else:
                 price = f"Adds about {cost(home).lstrip('+')} per home round, {cost(builder).lstrip('+')} per " \
                         "builder base round."
-            card.help_text = f"{habit.text} {price}"
+            # The card says what it does; the rest, and what it costs, when pointed at.
+            card.help_text = re.split(r"(?<=\.) ", habit.text, maxsplit=1)[0]
+            card.setToolTip(f"{habit.text} {price}")
             if not card.contentLabel.text().startswith("⚠"):
                 card.setContent(card.help_text)
 
-    def _when_to_play(self, page: Page) -> None:
+    def _hours_tab(self, page: Page) -> None:
         hours_group = page.add(SettingCardGroup("Playing hours"))
         self.switch(hours_group, "schedule.enabled", FIF.CALENDAR, "Only play at certain hours",
-                    "Off: plays whenever it's running. On: only in the hours lit up below (your PC's time).")
+                    "Off: plays whenever it's running. On: pick the hours (your PC's time).")
         grid_card = SimpleCardWidget()
         grid_card.setFixedHeight(150)
         grid = QGridLayout(grid_card)
@@ -8104,7 +8326,8 @@ class FarmbotWindow(FluentWindow):
         tint(self.hours_error, BAD)
         grid.addWidget(self.hours_error, 3, 0, 1, 12)
         hours_group.addSettingCard(grid_card)
-        self.depends("schedule.enabled", "schedule.active_hours")
+        self.fold_cards["schedule.active_hours"] = grid_card
+        self.shown_when("schedule.enabled", "schedule.active_hours")
 
         breaks = page.add(SettingCardGroup("Breaks"))
         self.switch(breaks, "schedule.breaks", FIF.CAFE, "Take breaks",
@@ -8114,29 +8337,30 @@ class FarmbotWindow(FluentWindow):
                       "not (the one to use with attacking off).", {"attacks": "Attacks", "minutes": "Minutes of play"},
                       width=130)
         self.number_range(breaks, "schedule.break_every_min", "schedule.break_every_max", FIF.DATE_TIME,
-                          "Every", "A new random number of attacks after each break.", "attacks")
+                          "Break every", "A new random number of attacks after each break.", "attacks")
         self.number_range(breaks, "schedule.break_play_min", "schedule.break_play_max", FIF.DATE_TIME,
-                          "Every", "Minutes of play, a new random number after each break.", "min of play")
+                          "Break every", "Minutes of play, a new random number after each break.", "min of play")
         self.number_range(breaks, "schedule.break_minutes_min", "schedule.break_minutes_max", FIF.STOP_WATCH,
-                          "For", "Minutes, picked at random.", "min")
-        self.depends("schedule.breaks", "schedule.break_by", "schedule.break_every_min", "schedule.break_every_max",
-                     "schedule.break_play_min", "schedule.break_play_max", "schedule.break_minutes_min",
-                     "schedule.break_minutes_max")
-        self.shown_when("schedule.break_by", "schedule.break_every_min", "schedule.break_every_max", when="attacks")
-        self.shown_when("schedule.break_by", "schedule.break_play_min", "schedule.break_play_max", when="minutes")
+                          "Break for", "Minutes, picked at random.", "min")
+        self.shown_when("schedule.breaks", "schedule.break_by", "schedule.break_every_min", "schedule.break_play_min",
+                        "schedule.break_minutes_min")
+        self.shown_when("schedule.break_by", "schedule.break_every_min", when="attacks")
+        self.shown_when("schedule.break_by", "schedule.break_play_min", when="minutes")
         self.number(breaks, "schedule.day_off_every", FIF.CALENDAR, "A day off about every",
                     "About one day in this many, it doesn't play at all. 0 = never.", "days")
 
         yours = page.add(SettingCardGroup("When you play it yourself"))
         self.segments(yours, "bot.other_device", FIF.PHONE, "Opened on another device",
-                      "When you open this account on your phone, the game here says \"Another device is "
-                      "connecting\". Take back: Reload at once (your phone is logged out). Wait: leave it to you "
-                      "for a while first. Pause: until you press Resume.",
+                      "Take the account back at once, leave it to you for a while, or pause until you press Resume.",
                       {"reload": "Take back", "wait": "Wait", "pause": "Pause"}, width=100)
+        self._explain("bot.other_device", "When you open this account on your phone, the game here says \"Another "
+                      "device is connecting\". Take back: Reload at once (your phone is logged out). Wait: leave it "
+                      "to you for a while first. Pause: until you press Resume.")
         self.number(yours, "bot.other_device_wait", FIF.STOP_WATCH, "Wait for",
                     "Then it takes the account back. If you're still playing, your phone is logged out.", "min")
         self.shown_when("bot.other_device", "bot.other_device_wait", when="wait")
 
+    def _stop_tab(self, page: Page) -> None:
         stop = page.add(SettingCardGroup("When to stop"))
         storages = QWidget()
         row = QHBoxLayout(storages)
@@ -8155,7 +8379,7 @@ class FarmbotWindow(FluentWindow):
         self.stop_full_buttons = buttons
         card = self._card(stop, "bot.stop_when_full", FIF.POWER_BUTTON, "When these storages are full",
                           "Stops once every resource picked is full. With Auto switch, moves to the "
-                          "other village first; to another account, if the Farms page says so.",
+                          "other village first.",
                           storages)
         card.setFixedHeight(96)
         self.switch(stop, "bot.keep_on_when_full", FIF.SYNC, "Keep donating and collecting when full",
@@ -8165,13 +8389,15 @@ class FarmbotWindow(FluentWindow):
         self.number_range(stop, "schedule.daily_attacks_min", "schedule.daily_attacks_max", FIF.FLAG,
                           "Attacks per day", "Randomly picks a number in this range each day, then waits for the "
                           "next day. 0 to 0 = no limit.", "attacks")
-        self.switch(stop, "builder.return_home_after", FIF.AIRPLANE, "Sail home when the bot stops",
-                    "Ends in the home village rather than the builder base.")
+        farms = PushButton(FIF.APPLICATION, "Open Farms")
+        farms.clicked.connect(lambda: self.show_page("Farms"))
+        self._card(stop, None, FIF.PEOPLE, "Play another account when full",
+                   "Farms has a switch for it: Switch accounts when full.", farms)
 
     PREVIEW_WIDTH = 360  # px: the Pictures tab's preview of the picture in use
 
     def _vision_group(self, tab: Page) -> None:
-        """Advanced → Help: what the bot finds on the screen, without attacking."""
+        """Settings → Help: what the bot finds on the screen, without attacking."""
         check = tab.add(SettingCardGroup("Check the bot's vision"))
         see = PushButton(FIF.VIEW, "What the bot sees")
         see.clicked.connect(self._inspect_screen)
@@ -8188,7 +8414,7 @@ class FarmbotWindow(FluentWindow):
             tab.add(w)
 
     def _bug_report(self, page: Page) -> None:
-        """Advanced → Help: Discord, the vision check, the log to copy, and the error screenshots
+        """Settings → Help: Discord, the vision check, the log to copy, and the error screenshots
         with names blocked out."""
         from farmbot import redact
 
@@ -8565,12 +8791,13 @@ class FarmbotWindow(FluentWindow):
         self._refresh_pictures(keep=picture.name)
 
     # ------------------------------------------------------------ emulator
-    def _emulator_cards(self, group: SettingCardGroup) -> None:
-        """Advanced → Emulator's first cards: the emulator, its instance, and
-        the connection and game check (the onboarding walks through these too)."""
+    def _emulator_cards(self, group: SettingCardGroup, more: MoreCard) -> None:
+        """Settings → Emulator's first cards: the emulator, its instance, and
+        the connection and game check (the onboarding walks through these too);
+        the ones rarely needed go in ``more``."""
         self.segments(group, "device.mode", FIF.PHONE, "Emulator",
                       "The Android emulator Clash of Clans runs in on this PC. Other: any device by its address "
-                      "(below).", {"bluestacks": "BlueStacks", "ldplayer": "LDPlayer", "mumu": "MuMu",
+                      "(its Device address).", {"bluestacks": "BlueStacks", "ldplayer": "LDPlayer", "mumu": "MuMu",
                                    "manual": "Other"}, width=90)
         self.bluestacks_info = BodyLabel("")
         self.bluestacks_info.setWordWrap(True)
@@ -8579,7 +8806,7 @@ class FarmbotWindow(FluentWindow):
         refresh = PushButton(FIF.SYNC, "Look again")
         refresh.setToolTip("Look for BlueStacks, LDPlayer and MuMu again, e.g. after installing one")
         refresh.clicked.connect(self._find_bluestacks)
-        self.found_card = self._card(group, None, FIF.VIEW, "On this PC", "", self.bluestacks_info, refresh)
+        self.found_card = self._card(more, None, FIF.VIEW, "On this PC", "", self.bluestacks_info, refresh)
         self.instance_box = EditableComboBox()
         self.instance_box.setFixedWidth(240)
         self.instance_box.setPlaceholderText("Main instance")
@@ -8587,8 +8814,17 @@ class FarmbotWindow(FluentWindow):
         self.instance_card = self._card(group, "device.bluestacks_instance", FIF.APPLICATION, "BlueStacks window",
                                         "Which BlueStacks instance plays the game. Empty uses the main one.",
                                         self.instance_box)
-        self.depends("device.mode", "device.bluestacks_instance", when="bluestacks")
-        self.switch(group, "device.launch_emulator", FIF.ROBOT, "Open the emulator automatically",
+        self.shown_when("device.mode", "device.bluestacks_instance", when="bluestacks")
+        self.number(group, "device.ldplayer_index", FIF.COPY, "LDPlayer instance number",
+                    "1 is the first instance in LDMultiPlayer.")
+        self.shown_when("device.mode", "device.ldplayer_index", when="ldplayer")
+        self.number(group, "device.mumu_index", FIF.COPY, "MuMu instance number",
+                    "1 is the first instance in MuMu Multi-instance.")
+        self.shown_when("device.mode", "device.mumu_index", when="mumu")
+        self.text(group, "device.serial", FIF.CONNECT, "Device address",
+                  "For Emulator = Other: the ADB address of any emulator or phone, e.g. 127.0.0.1:5555.", width=200)
+        self.shown_when("device.mode", "device.serial", when="manual")
+        self.switch(more, "device.launch_emulator", FIF.ROBOT, "Open the emulator automatically",
                     "When you press Start and it isn't open yet.")
 
         test = PushButton(FIF.SYNC, "Check now")
@@ -8791,13 +9027,13 @@ class FarmbotWindow(FluentWindow):
     def _do_fix(self, action: str, retry: Callable[[], None]) -> None:
         """The button under a problem: do the next step it names."""
         if action == "setup":  # the emulator or its instance
-            self.show_page("Advanced", "settings")
+            self.show_page("Settings", "settings")
         elif action == "autostart":
             self.bindings["device.launch_emulator"].set(True)
             self._autosave()
             retry()
         elif action == "pictures":
-            self.show_page("Advanced", "pictures")
+            self.show_page("Settings", "pictures")
         elif action == "logs":
             import os
 
@@ -8808,14 +9044,13 @@ class FarmbotWindow(FluentWindow):
             retry()
 
     # ------------------------------------------------------------ advanced
-    def _advanced(self) -> TabbedPage:
-        page = TabbedPage("advanced", "Advanced", "Technical settings most players never need, alerts on your "
-                          "phone, and the tools for teaching COCFARM new buttons.")
+    def _settings(self) -> TabbedPage:
+        page = TabbedPage("settings", "Settings", "Your emulator, how COCFARM looks, alerts on your phone, and help.")
         tab = page.tab("settings", "Emulator", "How COCFARM finds and controls the emulator: set once.")
         emulator = tab.add(SettingCardGroup("Emulator"))
-        self._emulator_cards(emulator)
         # Set once and rarely looked at again: folded.
-        link = MoreCard("ADB and sound", "Turning on ADB, which ADB program, and keeping the emulator muted")
+        link = MoreCard("More emulator options", "What's installed, opening it by itself, its sound, and ADB")
+        self._emulator_cards(emulator, link)
         self.switch(link, "device.enable_adb", ICON_TOOLS, "Turn on ADB",
                     "ADB is how COCFARM controls the emulator in the background. If it's off, COCFARM turns it on "
                     "(the emulator restarts once).")
@@ -8830,21 +9065,13 @@ class FarmbotWindow(FluentWindow):
         self.ldplayer_box.setFixedWidth(240)
         self.ldplayer_box.setPlaceholderText("Newest installed")
         self._bind("device.ldplayer", bind_combo(self.ldplayer_box))
-        self._card(emulator, "device.ldplayer", FIF.APPLICATION, "LDPlayer version",
+        self._card(link, "device.ldplayer", FIF.APPLICATION, "LDPlayer version",
                    "Which LDPlayer to use (9 or newer). Empty uses the newest one installed.", self.ldplayer_box)
-        self.number(emulator, "device.ldplayer_index", FIF.COPY, "LDPlayer instance number",
-                    "1 is the first instance in LDMultiPlayer.")
-        self.depends("device.mode", "device.ldplayer", "device.ldplayer_index", when="ldplayer")
-        self.number(emulator, "device.mumu_index", FIF.COPY, "MuMu instance number",
-                    "1 is the first instance in MuMu Multi-instance.")
-        self.depends("device.mode", "device.mumu_index", when="mumu")
-        self.text(emulator, "device.serial", FIF.CONNECT, "Device address",
-                  "For Emulator = Other: the ADB address of any emulator or phone, e.g. 127.0.0.1:5555.", width=200)
-        self.depends("device.mode", "device.serial", when="manual")
+        self.shown_when("device.mode", "device.ldplayer", when="ldplayer")
         self.text(link, "device.adb_path", ICON_TOOLS, "ADB program",
                   "\"adb\" uses the one that comes with the emulator; or the full path to adb.exe.", width=200)
-        _add_expanding(emulator, fixed)
         _add_expanding(emulator, link)
+        _add_expanding(emulator, fixed)
 
         tab = page.tab("app", "App", "COCFARM itself: how it looks, and its updates.")
         look = tab.add(SettingCardGroup("Appearance"))
@@ -8897,10 +9124,12 @@ class FarmbotWindow(FluentWindow):
                    self.telegram_chat, find_chat)
         self.switch(where, "notify.desktop", FIF.MEGAPHONE, "Windows notifications",
                     "The same messages as notifications on this PC (they show as from Windows PowerShell).")
-        notify = tab.add(SettingCardGroup("Progress and news"))
+        self.shown_when("notify.telegram_token", "notify.telegram_chat_id")
+        notify = problems = MoreCard("Which messages to send", "Storages, stops, upgrades, raids, a daily summary and "
+                                     "problems")
         self.switch(notify, "notify.on_storage_full", FIF.SAVE, "When storage is full",
-                    "A message when the storages you picked on When to play are full, or the amounts you set "
-                    "there are reached.")
+                    "A message when the storages you picked under How it plays → When to stop are full, or the "
+                    "amounts you set there are reached.")
         self.switch(notify, "notify.on_stopped", FIF.POWER_BUTTON, "When the bot stops",
                     "After a run, or when a problem stops it.")
         self.switch(notify, "notify.daily_summary", FIF.MAIL, "Daily summary",
@@ -8913,7 +9142,6 @@ class FarmbotWindow(FluentWindow):
                     "A message once a building, hero or research the village data showed under way is finished.")
         self.switch(notify, "notify.on_upgrade_started", FIF.CONSTRACT, "When an upgrade starts",
                     "A message when COCFARM starts an upgrade: what it is, and when it'll be done.")
-        problems = tab.add(SettingCardGroup("When something goes wrong"))
         self.switch(problems, "notify.on_critical_error", FIF.INFO, "When a round fails",
                     "An alert when an error makes COCFARM restart the game, or stops the bot.")
         self.switch(problems, "notify.on_deploy_failed", FIF.PEOPLE, "When troops won't deploy",
@@ -8922,11 +9150,12 @@ class FarmbotWindow(FluentWindow):
                     "A message when the game kept failing and COCFARM restarted the emulator.")
         self.number(problems, "notify.alert_cooldown_minutes", FIF.HISTORY, "Same alert at most every",
                     "Repeats inside this time aren't sent; the next alert says how many there were.", suffix="min")
-        test_notify = PushButton(FIF.SEND, "Send a test")
+        test_notify = PushButton(FIF.SEND, "Send")
         test_notify.clicked.connect(self._test_notify)
         self.notify_result = CaptionLabel("")
-        self._card(where, None, FIF.SEND, "Test", "Sends a message to each of the above that's set up.",
+        self._card(where, None, FIF.SEND, "Send a test message", "Sends a message to each of the above that's set up.",
                    self.notify_result, test_notify)
+        _add_expanding(where, notify)
         page.tab("report", "Help", "Ask on Discord, check what the bot sees, or copy what a bug report needs, with "
                  "your player name, your clan and other personal details taken out.", self._bug_report)
         page.on_show["report"] = self._refresh_error_screens
@@ -8953,8 +9182,9 @@ class FarmbotWindow(FluentWindow):
         self.web_buttons = (copy, open_page)
         for button in self.web_buttons:
             button.setEnabled(False)
-        self._card(group, None, FIF.LINK, "Address", "Open it in a browser.", self.web_address, copy, open_page)
-        self.depends("web.enabled", "web.port", "web.lan")
+        address = self._card(group, None, FIF.LINK, "Address", "Open it in a browser.", self.web_address, copy,
+                             open_page)
+        self.shown_when("web.enabled", "web.port", "web.lan", address)
 
     def _open_web(self) -> None:
         import webbrowser
@@ -9122,8 +9352,8 @@ class FarmbotWindow(FluentWindow):
 
     def _show_update_card(self) -> None:
         """Open the tab with the update's progress, scrolled down to it (it's at the bottom)."""
-        self.show_page("Advanced", "app")
-        body = self.pages["Advanced"].tab_pages["app"]
+        self.show_page("Settings", "app")
+        body = self.pages["Settings"].tab_pages["app"]
         QTimer.singleShot(50, lambda: body.ensureWidgetVisible(self.update_card, 0, 80))
 
     def _download_update(self) -> None:
@@ -9418,6 +9648,8 @@ class FarmbotWindow(FluentWindow):
             for card in cards:
                 card.show_error(errors.get(path))
         self._show_human(form)
+        self._show_battle_end(form)
+        self._show_plan(form, validate(form)[0])
         if hasattr(self, "preset_error"):  # (on pages built when first opened)
             self.preset_error.setText(f"⚠  {errors['clan.donate_presets']}" if "clan.donate_presets" in errors else "")
         if hasattr(self, "hours_error"):
@@ -9432,39 +9664,21 @@ class FarmbotWindow(FluentWindow):
                 for card in [self.cards.get(path), *self.mirror_cards.get(path, [])]:
                     if card is not None:
                         card.show_warning(note)
-        self.instance_card.setVisible(form.get("device.mode") == "bluestacks")
-        for path, mode in EMULATOR_ONLY.items():  # only the chosen emulator's settings
-            card = self.cards[path]
-            if card.isVisibleTo(card.parentWidget()) != (form.get("device.mode") == mode):
-                card.setVisible(form.get("device.mode") == mode)
-                QTimer.singleShot(0, lambda g=card.parentWidget(): _relayout_group(g))
         mode = form.get("bot.mode")
         builder_mode = mode == "builder" or (mode == "auto" and (self.auto_village or form.get("bot.auto_first"))
                                              == "builder")
-        start_with = self.cards["bot.auto_first"]
-        if start_with.isVisibleTo(self.farm_group) != (mode == "auto"):
-            start_with.setVisible(mode == "auto")
-            QTimer.singleShot(0, lambda: _relayout_group(self.farm_group))
         self.home_panel.setVisible(not builder_mode)
         self.builder_panel.setVisible(builder_mode)
         enabled: dict[int, tuple[Binding, bool]] = {}  # a control under several switches needs them all
-        for controller, paths, when in self.shown:
-            on = (bool(form.get(controller)) if when is True else not form.get(controller) if when is False
-                  else form.get(controller) in when if isinstance(when, tuple) else form.get(controller) == when)
-            for path in paths:
-                card = self.cards.get(path)
-                if card is not None and card.isVisibleTo(card.parentWidget()) != on:
-                    card.setVisible(on)
-                    group = card.parentWidget()
-                    while group is not None and not isinstance(group, SettingCardGroup):
-                        if isinstance(group, MoreCard):
-                            QTimer.singleShot(0, group._adjustViewSize)
-                        group = group.parentWidget()
-                    if group is not None:
-                        QTimer.singleShot(0, lambda g=group: _relayout_group(g))
+        shows: dict[int, tuple[QWidget, bool]] = {}  # a card under several switches needs them all, too
+        for controller, things, when in self.shown:
+            on = self._holds(form, controller, when)
+            for card in filter(None, map(self._thing, things)):
+                shows[id(card)] = (card, shows.get(id(card), (card, True))[1] and on)
+        for card, on in shows.values():
+            _show_card(card, on, "switch")
         for controller, bindings, when in self.dependents:
-            on = (bool(form.get(controller)) if when is True else not form.get(controller) if when is False
-                  else form.get(controller) in when if isinstance(when, tuple) else form.get(controller) == when)
+            on = self._holds(form, controller, when)
             for b in bindings:
                 enabled[id(b)] = (b, enabled.get(id(b), (b, True))[1] and on)
         for b, on in enabled.values():
@@ -9651,11 +9865,11 @@ class FarmbotWindow(FluentWindow):
         elif dark is not None:
             dark.setEnabled(True)
             dark.setToolTip("Stop once your dark elixir storage is full")
-        when = self.pages.get("When to play")
-        if when is not None:
-            when.show_lock(f"Town Hall {th} hasn't unlocked these yet, so they're greyed out and skipped:\n"
-                           f"•  {townhall.NAMES['dark']}: {locked['dark']} (the Dark storage below)"
-                           if "dark" in locked else "")
+        plays = self.pages.get("How it plays")
+        if plays is not None:
+            plays.tab_pages["stop"].show_lock(
+                f"Town Hall {th} hasn't unlocked these yet, so they're greyed out and skipped:\n"
+                f"•  {townhall.NAMES['dark']}: {locked['dark']} (the Dark storage below)" if "dark" in locked else "")
         listing = getattr(self, "upgrade_list", None)
         folds: dict[MoreCard | None, list[bool]] = {}
         if listing is not None:  # (no dark elixir yet: its tags are faded, it isn't spent)
@@ -9725,8 +9939,7 @@ class FarmbotWindow(FluentWindow):
         places = list(dict.fromkeys(p for p in map(self._place_of, cards) if p))
         self.first_error = cards[0] if cards else None
         for card in cards:  # a mistake folded under "More" is opened, so its red text shows
-            fold = _folded_in(card)
-            if fold is not None:
+            for fold in _folded_in(card):
                 fold.setExpand(True)
         if places == self.error_places:
             return
@@ -9752,16 +9965,75 @@ class FarmbotWindow(FluentWindow):
         :func:`diag.page` link opens its page and tab."""
         if path.startswith(diag.PAGE_LINK):
             name, _, tab = path[len(diag.PAGE_LINK):].partition("/")
-            if name in self.pages:
+            if place_now(name)[0] in self._page_order:  # (built or not yet)
                 self.show_page(name, tab or None)
             return
-        if path not in self.cards:  # (its page or tab not made yet)
+        if self._card_of(path) is None:  # (its page or tab not made yet)
             self.build_all_pages()
-        card = self.cards.get(path)
-        place = self._place_of(card) if card is not None else None
-        if place is None:
+        card = self._card_of(path)
+        if card is None or not self.go_to_card(card):
             log.warning("No setting %s to open", path, extra=diag.FILE_ONLY)
-            return
+
+    def settings_index(self) -> list[tuple[str, str, str, QWidget]]:
+        """Every setting on the pages made so far, for the search box: (its
+        title, its page and tab, its explanation in lower case, its card)."""
+        out = []
+        for name in self._page_order:
+            page = self.pages.get(name)
+            if page is None:
+                continue
+            tabs = page.tab_pages.items() if isinstance(page, TabbedPage) else [("", page)]
+            for key, body in tabs:
+                place = tr(name) + (f" → {page.tabs.items[key].text()}" if key else "").replace("&&", "&")
+                for card in body.findChildren(QWidget):
+                    if not isinstance(card, (Card, ListCard, FoldCard)) or isinstance(card, MoreCard):
+                        continue
+                    if getattr(card, "hidden_for", set()) - {"switch"}:
+                        continue  # (hidden until something's known or unlocked: no switch shows it)
+                    if card in (self.fix_card, self.loot_row, self.army_row):
+                        continue
+                    title = card_title(card)
+                    if title:
+                        out.append((title, place, f"{getattr(card, 'help_text', '')} {card.toolTip()}".lower(), card))
+        return out
+
+    def build_next(self) -> bool:
+        """Make the next page or tab not opened yet (False: they all are)."""
+        if self._lazy:
+            self.build_page(next(iter(self._lazy)), loading=False)
+        elif tabs := self._unbuilt_tabs():
+            tabs[0][0].build_tab(tabs[0][1])
+        else:
+            return False
+        return True
+
+    def _card_of(self, path: str) -> QWidget | None:
+        """The card (or fold) the setting ``path`` is on."""
+        return self.cards.get(path) or self.fold_cards.get(path)
+
+    def _switch_hiding(self, card: QWidget) -> QWidget | None:
+        """The card of the switch (or choice) that would show ``card``, if one hides it."""
+        while card is not None and not isinstance(card, Page):
+            for controller, things, when in self.shown:
+                if any(self._thing(t) is card for t in things) and not self._holds(self.collect(), controller, when):
+                    return self._card_of(controller if isinstance(controller, str) else controller[0])
+            card = card.parentWidget()
+        return None
+
+    def go_to_card(self, card: QWidget) -> bool:
+        """Open the page and tab ``card`` is on, the folds it's in, scroll to
+        it and outline it. Hidden while a switch is off: the switch instead,
+        saying so. False: it's on no page."""
+        wanted = card
+        while (switch := self._switch_hiding(card)) is not None and switch is not card:
+            card = switch
+        place = self._place_of(card)
+        if place is None:
+            return False
+        if card is not wanted:
+            title = card_title(card)
+            notice(InfoBarIcon.INFORMATION, card_title(wanted), f"It shows once this is set: {title}",
+                   duration=6000, parent=self)
         page_key, tab = place
         self.show_page(page_key, tab)
         page = self.pages[page_key]
@@ -9775,14 +10047,16 @@ class FarmbotWindow(FluentWindow):
             body.ensureWidgetVisible(card, 0, 80)
             _point_at(card)
 
-        fold = _folded_in(card)
-        if fold is None:
+        folds = _folded_in(card)
+        if not folds:
             QTimer.singleShot(80, show)
-            return
+            return True
         # Folded: scrolled to once the fold has grown (and the page with it), else it's still below the view.
-        fold.expandAni.finished.connect(lambda: QTimer.singleShot(60, show), Qt.SingleShotConnection)
-        fold.setExpand(True)
+        folds[-1].expandAni.finished.connect(lambda: QTimer.singleShot(60, show), Qt.SingleShotConnection)
+        for fold in folds:
+            fold.setExpand(True)
         QTimer.singleShot(1500, show)  # (in case the fold doesn't animate)
+        return True
 
     def _go_to_error(self) -> None:
         """Open the page and tab of the first setting with a mistake, scrolled to it."""
@@ -9941,6 +10215,7 @@ class FarmbotWindow(FluentWindow):
         w = SegmentedWidget()
         w.setFixedWidth(3 * 130)
         busy = bind_segments(w, {"farm": "Keep farming", "pause": "Close the game", "close": "Close COCFARM"})
+        busy.set("farm")  # (neither setting on: the two below only say when they are)
 
         def one(value: str) -> Binding:
             def set_(on: Any) -> None:
@@ -9963,10 +10238,11 @@ class FarmbotWindow(FluentWindow):
         busy.connect(chosen)
         busy.after_set(chosen)  # (set by the program too, as the switch it replaces did)
         card = self._card(group, "upgrade.wake_up", FIF.PAUSE, "When every builder is busy",
-                          "Keep farming: it farms on. Close the game: until the first upgrade is done. Close "
-                          "COCFARM: the game, the emulator and COCFARM close, and Windows opens them again when the "
-                          f"first upgrade is done (task \"{wakeup.TASK}\"); it farms just until it can pay for the "
-                          "next one. Needs the village data.", w)
+                          "Farm on, or close until the first upgrade is done. Needs the village data.", w)
+        card.setToolTip("Keep farming: it farms on. Close the game: until the first upgrade is done. Close "
+                        "COCFARM: the game, the emulator and COCFARM close, and Windows opens them again when the "
+                        f"first upgrade is done (task \"{wakeup.TASK}\"); it farms just until it can pay for the "
+                        "next one. Needs the village data.")
         self.cards["upgrade.pause_when_idle"] = card
 
     def _wake_switched(self, on: bool) -> None:
@@ -10142,7 +10418,7 @@ class FarmbotWindow(FluentWindow):
     def _pictures_bar(self, icon: InfoBarIcon, title: str, text: str) -> None:
         go = PushButton("Open Pictures")
         bar = notice(icon, title, text, duration=8000, parent=self, button=go)
-        go.clicked.connect(lambda: (self.show_page("Advanced", "pictures"), bar.close()))
+        go.clicked.connect(lambda: (self.show_page("Settings", "pictures"), bar.close()))
 
     def _run_bot(self, stop_event: threading.Event) -> None:
         from farmbot.bot import Bot
@@ -10545,6 +10821,7 @@ class FarmbotWindow(FluentWindow):
         if not hasattr(self, "big_primary"):
             return
         running, paused = self._running(), self.pause_event.is_set()
+        self.scout_card.setVisible(running)
         if running and paused:
             primary, secondary = "Resume", "Stop now"
         elif running:
@@ -10896,7 +11173,7 @@ class FarmbotWindow(FluentWindow):
         self.ai_button = PrimaryPushButton(FIF.QUESTION, "Explain")
         self.ai_button.clicked.connect(self._ask_ai)
         self.ai_status = CaptionLabel("")
-        self._card(ai, None, FIF.CHAT, "What went wrong?",
+        wrong = self._card(ai, None, FIF.CHAT, "What went wrong?",
                    "Sends the same report as Copy the log to your Ollama, and shows its answer below.",
                    self.ai_status, self.ai_button)
         self.ai_answer = BodyLabel("")
@@ -10904,12 +11181,12 @@ class FarmbotWindow(FluentWindow):
         self.ai_answer.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.ai_answer.hide()
         page.add(self.ai_answer)
-        self._ai_command_cards(ai, page)
+        command = self._ai_command_cards(ai, page)
         self.number(ai, "ai.suggest_every", FIF.ROBOT, "Suggest what to do next",
                     "Every this many attacks, your Ollama suggests a next step. 0: never.", "attacks")
-        self.depends("ai.enabled", "ai.ollama_url", "ai.model", "ai.suggest_every")
+        self.shown_when("ai.enabled", "ai.ollama_url", "ai.model", wrong, command, "ai.suggest_every")
 
-    def _ai_command_cards(self, group, page: Page) -> None:
+    def _ai_command_cards(self, group, page: Page) -> Card:
         """Settings changed by a sentence (``farmbot/aicommand.py``): what
         would change is shown, and set only on Apply (saved as always)."""
         self.ai_command = LineEdit()
@@ -10918,7 +11195,7 @@ class FarmbotWindow(FluentWindow):
         self.ai_command.returnPressed.connect(self._ask_ai_command)
         self.ai_command_button = PrimaryPushButton(FIF.SEND, "Ask")
         self.ai_command_button.clicked.connect(self._ask_ai_command)
-        self._card(group, None, FIF.EDIT, "Change settings in words",
+        card = self._card(group, None, FIF.EDIT, "Change settings in words",
                    "Say what you want; your Ollama works out which settings that is. You see what would "
                    "change first, and nothing changes until you press Apply.", self.ai_command,
                    self.ai_command_button)
@@ -10940,6 +11217,7 @@ class FarmbotWindow(FluentWindow):
             page.add(w)
         self.ai_proposal_row = row
         self._proposal = None
+        return card
 
     def ai_settings(self) -> list:
         """Every setting a sentence may change, as the window shows it now."""
@@ -10971,11 +11249,26 @@ class FarmbotWindow(FluentWindow):
         """For each setting's binding (by id): the switch it does nothing
         without (its path)."""
         out: dict[int, str] = {}
-        for switch, bindings, when in self.dependents:
-            if when is True and switch in self.bindings and BY_PATH.get(switch, None) is not None \
-                    and BY_PATH[switch].kind == "bool":
+        for switch, bindings in self._needing():
+            if switch in self.bindings and BY_PATH.get(switch, None) is not None and BY_PATH[switch].kind == "bool":
                 for b in bindings:
                     out.setdefault(id(b), switch)
+        return out
+
+    def _needing(self) -> list[tuple[str, list[Binding]]]:
+        """Each switch with the settings that do nothing while it's off,
+        greyed out (:meth:`depends`) or hidden (:meth:`shown_when`)."""
+        out = [(switch, bindings) for switch, bindings, when in self.dependents if when is True]
+        for switch, things, when in self.shown:
+            if when is not True or not isinstance(switch, str):
+                continue
+            hidden = []
+            for thing in things:
+                if isinstance(thing, str):
+                    hidden += [self.bindings[thing]] if thing in self.bindings else []
+                else:  # (a card or a fold: every setting in it)
+                    hidden += [b for b in self.bindings.values() if b.widgets and thing.isAncestorOf(b.widgets[0])]
+            out.append((switch, hidden))
         return out
 
     def _ask_ai_command(self) -> None:
@@ -11052,12 +11345,12 @@ class FarmbotWindow(FluentWindow):
 
     def _off_by(self, path: str, changes: dict | None = None) -> str:
         """The title of the switch that makes ``path`` do nothing while it's
-        off (the depends() it's under), if it is off now and ``changes``
+        off (see :meth:`_needing`), if it is off now and ``changes``
         don't turn it on."""
         binding = self.bindings.get(path)
         changes = changes or {}
-        for switch, bindings, when in self.dependents:
-            if when is not True or binding not in bindings or switch not in self.bindings:
+        for switch, bindings in self._needing():
+            if binding not in bindings or switch not in self.bindings:
                 continue
             if not changes.get(switch, self.bindings[switch].get()):
                 card = self.cards.get(switch)
@@ -11284,9 +11577,9 @@ def _army_problem(line: str) -> str:
     if (m := said(r"(?P<name>.+): can't be checked here: built if the game offers it")) is not None:
         name = m["name"]
         return tr(f"{name}: can't be checked here: built if the game offers it")
-    if (m := said(r"(?P<name>.+): the bot can't pick it yet \(add its picture under Advanced → Pictures\)")) is not None:
+    if (m := said(r"(?P<name>.+): the bot can't pick it yet \(add its picture under Settings → Pictures\)")) is not None:
         name = m["name"]
-        return tr(f"{name}: the bot can't pick it yet (add its picture under Advanced → Pictures)")
+        return tr(f"{name}: the bot can't pick it yet (add its picture under Settings → Pictures)")
     if (m := said(r"(?P<name>.+) doesn't fit in the space")) is not None:
         name = m["name"]
         return tr(f"{name} doesn't fit in the space")

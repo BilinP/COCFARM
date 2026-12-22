@@ -43,9 +43,9 @@ def test_switch_every_saves_checks_and_follows_the_switch(tmp_path, monkeypatch)
     window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
     try:
         page = window.farms_page
-        assert page.every.text() == "0" and not page.every_card.isEnabled()  # (switching off)
+        assert page.every.text() == "0" and page.every_card.isHidden()  # (switching off)
         page.switching.setChecked(True)
-        assert page.every_card.isEnabled()
+        assert not page.every_card.isHidden()
         page.every.setText("25")
         assert instances.switch_every(tmp_path) == 25
         for bad in ["1000", "-1", "ten"]:
@@ -80,14 +80,14 @@ def test_accounts_can_be_left_to_you_with_profiles_made_by_hand(tmp_path, monkey
         page.switching.setChecked(True)
         page.detect.setChecked(False)
         assert not instances.detect_accounts(tmp_path)
-        assert not page.switch_card.isEnabled() and not page.every_card.isEnabled()  # (switching needs it)
+        assert not page.switch_card.isEnabled() and page.every_card.isHidden()  # (switching needs it)
         monkeypatch.setattr(gui.NameDialog, "exec", lambda self: self.edit.setText("Max") or True)
         assert window.new_profile() == "Max"
         made = load_config(window.profiles.path("Max"))
         assert made.builder.collect_every == 7  # from the starred profile's settings
         assert window.new_profile() is None and window.profiles.names() == ["Ava", "Max"]  # (a name taken)
         page.detect.setChecked(True)
-        assert page.switch_card.isEnabled() and page.every_card.isEnabled()
+        assert page.switch_card.isEnabled() and not page.every_card.isHidden()
     finally:
         window.close()
         app.processEvents()
