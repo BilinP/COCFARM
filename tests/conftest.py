@@ -17,6 +17,28 @@ from farmbot.game import Game
 from farmbot.geometry import Rect
 from farmbot.vision import TemplateLibrary, Vision
 
+
+def _no_console_windows() -> None:
+    """Programs the tests start (the test workers, Python probes) open no
+    console window of their own on Windows: started from an app without a
+    console, each flashed one up."""
+    import subprocess
+    import sys
+
+    if sys.platform != "win32" or getattr(subprocess.Popen, "_tests_hidden", False):
+        return
+    real = subprocess.Popen.__init__
+
+    def init(self, *args, creationflags=0, **kwargs):
+        real(self, *args, creationflags=creationflags | subprocess.CREATE_NO_WINDOW, **kwargs)
+
+    subprocess.Popen.__init__ = init
+    subprocess.Popen._tests_hidden = True
+
+
+_no_console_windows()
+
+
 @pytest.fixture(autouse=True)
 def _army_on(monkeypatch):
     """The army feature (farmbot.army.ENABLED) is off until the next release; its tests

@@ -611,6 +611,9 @@ class CapitalConfig:
     spells_near_drop: bool = True
     # Lightning on the buildings near the troops' drop when there are any (off: the most packed anywhere).
     lightning_near_drop: bool = False
+    # Before each attack, the capital army that suits the district is set (from the units unlocked,
+    # and the damage each army did there before); off: the army set in the game.
+    pick_army: bool = False
 
 
 @dataclass

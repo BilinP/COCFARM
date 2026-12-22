@@ -249,7 +249,7 @@ def test_the_new_settings_load_from_the_config_file(tmp_path):
 def test_raids_send_each_districts_gain(make_game, monkeypatch):
     from farmbot.tasks import capital
 
-    def raid(game, cfg):
+    def raid(game, cfg, history=None):
         capital.results[:] = [("Wizard Valley", 27, 81), ("Capital Peak", 52, None)]
         return 2
     monkeypatch.setattr(capital, "raid_weekend", lambda now: True)
@@ -267,7 +267,7 @@ def test_raid_messages_can_be_turned_off(make_game, monkeypatch):
     from farmbot.tasks import capital
 
     monkeypatch.setattr(capital, "raid_weekend", lambda now: True)
-    monkeypatch.setattr(capital, "raid_capital", lambda game, cfg: 1)
+    monkeypatch.setattr(capital, "raid_capital", lambda game, cfg, history=None: 1)
     bot, game, sent = _bot(make_game, monkeypatch, [], on_raids=False)
     monkeypatch.setattr(game, "zoom_out", lambda *a, **k: None)
     bot.raid_capital()

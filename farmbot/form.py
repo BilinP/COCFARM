@@ -212,6 +212,7 @@ FIELDS = [
     Field("capital.heal_lead", "float", 0, 3),
     Field("capital.spells_near_drop", "bool"),
     Field("capital.lightning_near_drop", "bool"),
+    Field("capital.pick_army", "bool"),
     Field("clan_games.enabled", "bool"),
     Field("clan_games.goal", "text"),
     Field("clan_games.trade_in", "bool"),

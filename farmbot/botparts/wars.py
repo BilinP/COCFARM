@@ -38,7 +38,7 @@ class WarsMixin:
         self.status("Raiding the Clan Capital")
         self._capital_after = now + timedelta(hours=1)
         try:
-            raids = capital.raid_capital(self.game, self.config.capital)
+            raids = capital.raid_capital(self.game, self.config.capital, self._raids_path())
         except capital.NotAllowed:
             log.info("Clan Capital: you joined the clan after this Raid Weekend began, so the game allows no "
                      "raids until the next one")

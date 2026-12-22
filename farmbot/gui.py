@@ -7412,6 +7412,10 @@ class FarmbotWindow(FluentWindow):
                       "Most destroyed: the open district nearest to falling, by the map's %; finishing one "
                       "earns a bonus attack. Most stars: by stars alone.",
                       {"destroyed": "Most destroyed", "stars": "Most stars"}, width=130)
+        self.switch(raids, "capital.pick_army", Glyph.CASTLE, "Pick the army for each district",
+                    "Before each attack, the army that suits the district is set from the troops and spells "
+                    "your clan has unlocked, and the damage each army did there before. Your own army isn't "
+                    "kept. Off: the army set in the game.")
         tuning = MoreCard("Heals and spells", "When heals go down, and where spells land")
         self.number(tuning, "capital.miner_heal_at", FIF.HEART, "Heal Super Miners at",
                     "Heals go just ahead of the miners every 17 s from 25 s in; the first sooner once one "
@@ -7430,7 +7434,7 @@ class FarmbotWindow(FluentWindow):
                     "Off: the most packed buildings anywhere in view.")
         _add_expanding(raids, tuning)
         self.depends("capital.raid", "capital.miner_heal_at", "capital.fortress_heal_at",
-                     "capital.district_order", "capital.late_heal", "capital.heal_lead",
+                     "capital.district_order", "capital.pick_army", "capital.late_heal", "capital.heal_lead",
                      "capital.spells_near_drop", "capital.lightning_near_drop")
         self._note(page, self._template_note(catalog.CAPITAL))
 
