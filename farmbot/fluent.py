@@ -1,6 +1,7 @@
 """What the Fluent widgets library does over and over, done once: its icons
 drawn from their SVG file on every paint, and its style sheets read and
-filled in again for every widget. The library itself isn't changed: its
+filled in again for every widget. They're read with COCFARM's own look put
+in (farmbot/look.py). The library itself isn't changed: its
 quicker ones are put in its functions' place, as COCFARM starts (:func:`speed_up`)."""
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from qfluentwidgets.common import icon as _icon
 from qfluentwidgets.common import style_sheet as _sheets
 from qfluentwidgets.common.config import qconfig
 
-from farmbot import motion
+from farmbot import look, motion
 
 MOST_ICONS = 600  # drawn icons kept (some 25 px square each: a few MB)
 BIGGEST = 128  # px: anything larger isn't an icon, and is drawn each time
@@ -64,17 +65,19 @@ def speed_up() -> None:
     _icon.drawSvgIcon = draw_svg
     read, fill = _sheets.getStyleSheetFromFile, _sheets.renderQss
     # (its sheets are built into it, so they never change; a file's own path is a str too)
-    _sheets.getStyleSheetFromFile = lru_cache(maxsize=256)(read)
+    _sheets.getStyleSheetFromFile = lru_cache(maxsize=256)(
+        lambda file: look.sheet(read(file), dark="/light/" not in str(file).replace("\\", "/")))
 
     @lru_cache(maxsize=512)
     def filled(qss: str, _look: tuple) -> str:
         return fill(qss)
 
     def render(qss: str) -> str:
-        look = (qconfig.theme, qconfig.get(qconfig.themeColor).rgba(), tuple(qconfig.get(qconfig.fontFamilies)))
-        return filled(qss, look)
+        now = (qconfig.theme, qconfig.get(qconfig.themeColor).rgba(), tuple(qconfig.get(qconfig.fontFamilies)))
+        return filled(qss, now)
 
     _sheets.renderQss = render
+    look.dress()
     _follow_windows()
 
 

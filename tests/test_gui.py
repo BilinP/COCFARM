@@ -501,6 +501,7 @@ def test_paused_for_another_device_shows_resume(app, tmp_path, monkeypatch):
 def test_light_and_dark_theme(app, tmp_path):
     from qfluentwidgets import isDarkTheme
 
+    from farmbot import look
     from farmbot.gui import MUTED, FarmbotWindow
 
     window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
@@ -508,6 +509,7 @@ def test_light_and_dark_theme(app, tmp_path):
         window.bindings["bot.theme"].set("light")
         window._changed(save=False)
         _pump(app)
+        assert window.getBackgroundColor().name() == look.WINDOW.light  # the frame with the page, not after it
         assert not isDarkTheme() and str(MUTED) == MUTED.light
         assert MUTED.light in window.total_note.styleSheet()  # recoloured for the new theme
         window.bindings["bot.theme"].set("dark")
@@ -530,14 +532,18 @@ def _contrast(a: str, b: str) -> float:
 
 
 def test_text_colours_meet_wcag_aa_in_both_themes():
-    from farmbot.gui import BAD, GOOD, MUTED, RESOURCE_COLOURS, STATES, TEXT, WARN
+    from farmbot import look
+    from farmbot.gui import PET, RESOURCE_COLOURS, STATES
+    from farmbot.look import ACCENT, BAD, GOOD, INK, MUTED, ON_ACCENT, TEXT, WARN
 
-    dark_card, light_card = "#2b2b2b", "#fbfbfb"  # Fluent's card backgrounds
-    for tone in (GOOD, BAD, WARN, MUTED, TEXT, *RESOURCE_COLOURS.values()):
-        assert _contrast(tone.dark, dark_card) >= 4.5, tone.dark
-        assert _contrast(tone.light, light_card) >= 4.5, tone.light
+    for behind in (look.WINDOW, look.PAGE, look.PANEL):
+        for tone in (GOOD, BAD, WARN, MUTED, TEXT, INK, PET, ACCENT, *RESOURCE_COLOURS.values()):
+            assert _contrast(tone.dark, behind.dark) >= 4.5, (tone.dark, behind.dark)
+            assert _contrast(tone.light, behind.light) >= 4.5, (tone.light, behind.light)
+    assert min(_contrast(ON_ACCENT.dark, ACCENT.dark), _contrast(ON_ACCENT.light, ACCENT.light)) >= 4.5
     for fg, bg in STATES.values():
-        assert _contrast(fg, bg) >= 4.5, (fg, bg)
+        if bg != "transparent":  # (the quiet ones: MUTED on the window)
+            assert _contrast(fg, bg) >= 4.5, (fg, bg)
 
 
 def test_no_technical_words_outside_advanced(app, tmp_path):
@@ -3887,6 +3893,175 @@ def test_clearing_the_storage_sizes_can_be_undone(app, tmp_path):
         undo = [b for bar in window.findChildren(InfoBar) for b in bar.findChildren(PushButton) if b.text() == "Undo"]
         undo[-1].click()
         assert gold.get() == "4,000,000"
+    finally:
+        window.close()
+
+
+def _press_undo(window) -> None:
+    from qfluentwidgets import InfoBar, PushButton
+
+    [b for bar in window.findChildren(InfoBar) for b in bar.findChildren(PushButton) if b.text() == "Undo"][-1].click()
+
+
+def test_deleting_a_setup_can_be_undone(app, tmp_path):
+    from farmbot import setups
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("Home village", "attacking")
+        file = window._setups_file()
+        window.config.attack.waves = 3
+        setups.save(file, "Three", window.config.attack)
+        before = file.read_text(encoding="utf-8")
+        window.setup_name.setText("Three")
+        window._delete_setup()
+        assert "Three" not in setups.load_all(file)
+        _press_undo(window)
+        assert file.read_text(encoding="utf-8") == before
+    finally:
+        window.close()
+
+
+def test_deleting_a_mode_can_be_undone(app, tmp_path):
+    from farmbot import playmodes
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        file = window._modes_file()
+        before = playmodes.load(file)
+        name = next(n for n in before.modes if n != before.active)
+        window._delete_mode(name)
+        assert name not in playmodes.load(file).modes
+        _press_undo(window)
+        after = playmodes.load(file)
+        assert list(after.modes) == list(before.modes) and after.modes[name] == before.modes[name]
+        assert after.active == before.active
+    finally:
+        window.close()
+
+
+def test_clearing_the_army_can_be_undone(app, tmp_path):
+    from farmbot.config import clean_army
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("Home village", "army")
+        army = window.config.attack.army = clean_army([{"id": 4_000_008, "count": 10}])
+        assert army
+        window._clear_army()
+        assert window.config.attack.army == []
+        _press_undo(window)
+        assert window.config.attack.army == army
+    finally:
+        window.close()
+
+
+def test_removing_an_upgrade_plan_can_be_undone(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+    from qfluentwidgets import ComboBox, PushButton
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("Home village", "upgrades")
+        card = window.cards["upgrade.plans"]
+        level = next(w for w in card.controls if isinstance(w, ComboBox))
+        from farmbot import thplans
+
+        number = str(level.currentIndex() + thplans.LEVELS.start)
+        plans = thplans.with_plan({}, int(number), ["Cannon"], [])
+        window.bindings["upgrade.plans"].set(plans)
+        kept = window.bindings["upgrade.plans"].get()
+        assert number in kept
+        next(b for b in card.controls if isinstance(b, PushButton) and "Remove" in b.text()).click()
+        assert number not in window.bindings["upgrade.plans"].get()
+        _press_undo(window)
+        assert window.bindings["upgrade.plans"].get() == kept
+    finally:
+        window.close()
+
+
+def test_a_group_is_one_panel_its_cards_draw_no_box(app, tmp_path):
+    from farmbot import look
+    from farmbot.gui import FarmbotWindow
+    from PySide6.QtCore import QPoint
+    from qfluentwidgets import isDarkTheme
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.resize(1160, 860)
+        window.show()
+        window.show_page("Home village", "attacking")
+        _pump(app, 0.2)
+        first, second = window.cards["attack.sides"], window.cards["attack.placement"]
+        group = first.parentWidget()
+        assert group is second.parentWidget() and second.y() == first.geometry().bottom() + 1  # no gap
+        seen = group.grab().toImage()
+        scale = seen.devicePixelRatio()
+        at = lambda x, y: seen.pixelColor(round(x * scale), round(y * scale)).name()  # noqa: E731
+        dark = isDarkTheme()
+        # the panel's own colour on both sides of the line between them, and the line
+        middle = second.y()
+        assert at(300, middle - 4) == at(300, middle + 4) == look.PANEL.of(dark).name()
+        assert at(300, middle - 1) == look.DIVIDER.of(dark).name()
+        assert at(8, middle - 1) == look.PANEL.of(dark).name()  # (it starts where the text does)
+        assert group.mapTo(window, QPoint(0, 0)).x() > 0
+    finally:
+        window.close()
+
+
+def test_controls_go_under_the_text_when_theres_no_room_beside_it(app):
+    from farmbot.gui import Card
+    from qfluentwidgets import FluentIcon, PushButton
+
+    buttons = [PushButton(f"A long button {n}") for n in range(3)]
+    card = Card(FluentIcon.SAVE, "Saved attacks", "What it does, in a sentence that takes some room.", *buttons)
+    card.show()
+    try:
+        card.resize(900, card.height())
+        _pump(app)
+        beside, wide = card.height(), card.titleLabel.width()
+        assert buttons[0].y() < card.contentLabel.geometry().bottom() and wide > 190
+        card.resize(480, card.height())
+        _pump(app)
+        assert all(b.y() > card.contentLabel.geometry().bottom() and b.geometry().right() < 480 for b in buttons)
+        assert card.titleLabel.width() > 190 and card.height() > beside
+        card.resize(900, card.height())
+        _pump(app)
+        assert card.height() == beside and card.titleLabel.width() == wide
+        assert [b.x() for b in buttons] == sorted(b.x() for b in buttons)
+    finally:
+        card.close()
+
+
+def test_a_tabs_mistake_badge_is_whole(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show()
+        window.show_page("Home village", "bases")
+        window.bindings["search.min_gold"].set("lots")
+        window._changed(save=False)
+        _pump(app)
+        page = window.pages["Home village"]
+        badge = next(b for b in window.error_badges if b.parentWidget() is page)
+        assert badge.isVisible() and page.rect().contains(badge.geometry())
+        corner = page.tabs.items["bases"].mapTo(page, page.tabs.items["bases"].rect().topRight())
+        assert abs(badge.geometry().right() - corner.x()) < 8 and badge.y() < corner.y() < badge.geometry().bottom()
+    finally:
+        window.close()
+
+
+def test_history_says_when_theres_nothing_yet(app, tmp_path):
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("History")
+        assert not window.history_none.isHidden() and window.history_some.isHidden()
     finally:
         window.close()
 

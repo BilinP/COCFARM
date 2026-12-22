@@ -17,13 +17,13 @@ from PySide6.QtCore import QEvent, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QRegion
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
-from farmbot import motion
+from farmbot import look, motion
 
 FILE = Path(__file__).parent / "assets" / "skeletons.json"
 SHOW_AFTER = 0.15  # s: a page made sooner than this just opens
 BREATH_S = 1.6  # the shapes brighten and dim once in this long
 FRAME_MS = 33
-SIDE, GAP, ROW_GAP, TITLE, TITLE_GAP = 36, 10, 2, 27, 12  # px, as farmbot/gui.py lays a tab out
+TITLE = 21  # px: a heading's height
 
 
 @lru_cache(maxsize=1)
@@ -100,7 +100,7 @@ class Skeleton(QWidget):
         self.timer.stop()
         self.message = message
         layout = self.layout() or QVBoxLayout(self)
-        layout.setContentsMargins(SIDE, self.top + 12, SIDE, SIDE)
+        layout.setContentsMargins(look.SIDE, self.top + 12, look.SIDE, look.SIDE)
         layout.addWidget(message)
         layout.addStretch(1)
         self.update()
@@ -128,39 +128,56 @@ class Skeleton(QWidget):
         self.hide()
         self.deleteLater()
 
-    def shapes(self) -> list[tuple[QRectF, float, float]]:
-        """Every shape: where, how rounded, how strong."""
-        out = []
-        width = self.width() - 2 * SIDE
-        y = float(self.top)
+    def panels(self) -> list[tuple[QRectF, float, list[float]]]:
+        """Each group's panel: where, its heading's width, and its rows' heights."""
+        out, y = [], float(self.top)
+        width = self.width() - 2 * look.SIDE
         for group in self.groups:
-            out.append((QRectF(SIDE, y + 5, min(group["title"], width), 17), 4, 1.0))
-            y += TITLE + TITLE_GAP
+            y += TITLE + look.HEADING_GAP
+            heights = [row["h"] for row in group["rows"]]
+            out.append((QRectF(look.SIDE, y, width, sum(heights)), min(group["title"], width), heights))
+            y += sum(heights) + look.GROUP_GAP
+        return out
+
+    def shapes(self) -> list[tuple[QRectF, float, float]]:
+        """Every grey shape on and over the panels: where, how rounded, how strong."""
+        out = []
+        for group, (box, title, _heights) in zip(self.groups, self.panels()):
+            out.append((QRectF(box.x(), box.y() - look.HEADING_GAP - TITLE + 3, title, 14), 4, 1.0))
+            y = box.y()
             for row in group["rows"]:
                 h = row["h"]
-                if y < self.height():
-                    out.append((QRectF(SIDE, y, width, h), 6, 0.45))
-                    if row["kind"] != "box":
-                        mid = y + h / 2
-                        out.append((QRectF(SIDE + 16, mid - 8, 16, 16), 4, 1.0))
-                        most = width - 48 - row["control"][0] - 40
-                        lines = [(row["title"], 13)] + ([(row["text"], 10)] if row["text"] else [])
-                        at = mid - (13 + 8 + 10) / 2 if len(lines) > 1 else mid - 6
-                        for wide, tall in lines:
-                            out.append((QRectF(SIDE + 48, at, max(min(wide, most), 40), tall), 4,
-                                        1.0 if tall == 13 else 0.7))
-                            at += tall + 8
-                        cw, ch = row["control"]
-                        if cw:
-                            out.append((QRectF(SIDE + width - 16 - cw, mid - ch / 2, cw, ch), min(ch / 2, 6), 0.8))
-                y += h + ROW_GAP
-            y += GAP - ROW_GAP
+                if y >= self.height():
+                    break
+                mid = y + h / 2
+                y += h
+                if row["kind"] == "box":
+                    out.append((QRectF(box.x() + 16, mid - h / 2 + 14, box.width() - 32, h - 28), 6, 0.5))
+                    continue
+                out.append((QRectF(box.x() + 16, mid - 8, 16, 16), 4, 1.0))
+                most = box.width() - look.AFTER_ICON - row["control"][0] - 40
+                lines = [(row["title"], 13)] + ([(row["text"], 10)] if row["text"] else [])
+                at = mid - (13 + 8 + 10) / 2 if len(lines) > 1 else mid - 6
+                for wide, tall in lines:
+                    out.append((QRectF(box.x() + look.AFTER_ICON, at, max(min(wide, most), 40), tall), 4,
+                                1.0 if tall == 13 else 0.7))
+                    at += tall + 8
+                cw, ch = row["control"]
+                if cw:
+                    out.append((QRectF(box.right() - 16 - cw, mid - ch / 2, cw, ch), min(ch / 2, 6), 0.8))
         return out
 
     def paintEvent(self, event) -> None:  # noqa: N802 (Qt's name)
         if self.message is not None or not (self.leaving or self.showing):
             return
         painter = QPainter(self)
+        if not self.leaving:  # (leaving, the page's own panels are there under it)
+            for box, _title, heights in self.panels():
+                look.panel(painter, box, self.dark)
+                y = box.y()
+                for h in heights[:-1]:
+                    y += h
+                    look.divider(painter, box.x() + look.AFTER_ICON, box.right() - look.DIVIDER_END, y - 1, self.dark)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
         breath = 1.0

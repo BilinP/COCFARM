@@ -14,16 +14,16 @@ from PySide6.QtCore import QEvent, QEventLoop, QObject, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import QApplication, QWidget
 
-from farmbot import __version__, motion
+from farmbot import __version__, look, motion
 
 log = logging.getLogger(__name__)
 
 LOGO = Path(__file__).parent / "assets" / "cocfarm.png"
 WIDTH, HEIGHT = 420, 300
 RADIUS, WINDOW_RADIUS = 12, 8  # the card's corners, and a Windows 11 window's
-BACKGROUND = QColor("#202020")  # the window's dark theme
+BACKGROUND = look.WINDOW.of(dark=True)
 BORDER = QColor("#3a3a3a")
-ACCENT = QColor("#4c9aff")
+ACCENT = look.ACCENT.of(dark=True)
 TEXT = QColor("#ffffff")
 FAINT = QColor("#a0a0a0")
 
@@ -332,7 +332,7 @@ def close() -> None:
         splash.close()
 
 
-LIGHT_BACKGROUND = QColor("#f3f3f3")  # the window's light theme
+LIGHT_BACKGROUND = look.WINDOW.of(dark=False)
 LIGHT_FAINT = QColor("#606060")
 PULSE = 0.09  # the logo grows and shrinks by this much while it loads
 PULSE_S = 1.2  # one breath, in seconds

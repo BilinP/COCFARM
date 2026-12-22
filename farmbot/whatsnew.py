@@ -30,6 +30,8 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Improved", "A much quicker window",
          "Pages, settings and the theme change without the window freezing. A page that takes a moment shows its "
          "outline meanwhile."),
+        ("Improved", "A calmer look",
+         "Settings that belong together sit in one panel, their text is bigger, and only Start stands out."),
         ("Improved", "Easier settings",
          "A More row says what you've changed in it, and clicking anywhere on a switch's row turns it."),
         ("New", "Undo",

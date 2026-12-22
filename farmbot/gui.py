@@ -45,9 +45,9 @@ from PySide6.QtWidgets import (QAbstractButton, QAbstractScrollArea, QApplicatio
 with contextlib.redirect_stdout(io.StringIO()):
     import qfluentwidgets  # noqa: F401
 from shiboken6 import isValid
-from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, EditableComboBox, ElevatedCardWidget, ExpandSettingCard,
+from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, EditableComboBox, ExpandSettingCard,
                             Action, FluentIcon as FIF, FluentWindow, InfoBadge, InfoBadgePosition, InfoBar, InfoBarIcon, InfoBarPosition, LineEdit, ListWidget, MessageBox, MessageBoxBase,
-                            NavigationAvatarWidget, NavigationDisplayMode, NavigationItemPosition, NavigationWidget, PlainTextEdit, PrimaryDropDownPushButton, PrimaryPushButton, ProgressBar, PushButton,
+                            NavigationAvatarWidget, NavigationDisplayMode, NavigationItemPosition, NavigationWidget, PlainTextEdit, DropDownPushButton, PrimaryPushButton, ProgressBar, PushButton,
                             FlowLayout, IconWidget, MenuAnimationType, RoundMenu, SegmentedWidget,
                             SettingCard, SettingCardGroup, SimpleCardWidget, Slider, SmoothScrollArea,
                             StrongBodyLabel, SubtitleLabel, SwitchButton, Theme, TitleLabel, TogglePushButton,
@@ -55,7 +55,7 @@ from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, Editabl
                             isDarkTheme, qconfig, setCustomStyleSheet, setTheme, setThemeColor)
 from qfluentwidgets.components.widgets.line_edit import CompleterMenu
 
-from farmbot import (__version__, accounts, catalog, diag, fluent, gamedata, icons, instances, motion, onboarding, open_now, skeleton, snapshots, splash, standard,
+from farmbot import (__version__, accounts, catalog, diag, fluent, gamedata, icons, instances, look, motion, onboarding, open_now, skeleton, snapshots, splash, standard,
                      townhall, upgradable, wakeup)
 from farmbot.config import EMULATORS, Config, DeviceConfig, ProfilesConfig, ensure_config, load_config, save_config, unreachable_minimums, unreachable_note
 from farmbot.form import BY_PATH, apply_form, form_values, parse_amount, plan_summary, validate
@@ -65,6 +65,7 @@ from farmbot.friendly import Problem, Status, describe_status, explain, in_sente
 from farmbot.geometry import Rect
 from farmbot.glyphs import Glyph
 from farmbot.human import HABITS
+from farmbot.look import ACCENT, BAD, GOOD, INK, LINE, MUTED, ON_ACCENT, PET, SUBTLE, TEXT, WARN, Tone
 from farmbot.timings import Timings, cost, duration
 from farmbot.vision import TemplateLibrary
 
@@ -90,45 +91,17 @@ RESEARCH_HELP = ("Pick units and put them in order: the laboratory researches th
                  "None picked: any.")
 
 
-class Tone:
-    """A colour with a twin for the light theme; formats as whichever theme
-    is showing. Every pair keeps text at WCAG AA contrast (4.5:1) on its
-    theme's cards."""
-
-    def __init__(self, dark: str, light: str):
-        self.dark, self.light = dark, light
-
-    def __str__(self) -> str:
-        return self.dark if isDarkTheme() else self.light
-
-    def __format__(self, spec: str) -> str:
-        return format(str(self), spec)
-
-
-# Buttons and the like: white text on the light theme's accent reads 5.5:1
-# (the dark theme's would be 2.9:1); the dark theme's buttons carry dark text.
-ACCENT = Tone("#4c9aff", "#0067c0")
-ON_ACCENT = Tone("#0b1a2e", "#ffffff")  # text on an ACCENT background
-GOOD = Tone("#6ccb5f", "#0f7b0f")
-PET = Tone("#5fd3c0", "#0b7a68")  # the Pet House's column on the Builders card
-BAD = Tone("#ff99a4", "#c42b1c")
-WARN = Tone("#fce100", "#8a5a00")
-INK = Tone("#ffffff", "#000000")  # titles
-MUTED = Tone("#9da5b4", "#5d6470")
-TEXT = Tone("#d6dae0", "#1b1b1b")
 PICTURE_MARKS = {"✓": GOOD, "✗": BAD, "!": WARN, "○": MUTED}  # there, needed, worth adding, or fine without
-SUBTLE = Tone("rgba(255,255,255,0.06)", "rgba(0,0,0,0.05)")  # a faint chip background
-LINE = Tone("rgba(255,255,255,0.08)", "rgba(0,0,0,0.08)")  # dividers inside a card
 RESOURCE_COLOURS = {"gold": Tone("#f5c542", "#8a6100"), "elixir": Tone("#d58cff", "#8b3fbf"),
                     "dark": Tone("#b4b4e6", "#4a4a8c")}
 RESOURCES = (("gold", "Gold"), ("elixir", "Elixir"), ("dark", "Dark elixir"))
-STATES = {  # chip text colour, chip background: the same in both themes
-    "ready": ("#c5c9d0", "#3a3f47"),
+STATES = {  # chip text colour, chip background: the same in both themes, but for the quiet ones
+    "ready": (MUTED, "transparent"),  # (nothing going on: quiet, on the window's own colour)
     "running": ("#ffffff", "#1f6feb"),
     "attacking": ("#ffffff", "#c2410c"),
     "paused": ("#1b1b1b", "#e3b341"),
     "waiting": ("#10233b", "#8cc8ff"),
-    "stopped": ("#ffffff", "#4a5160"),
+    "stopped": (MUTED, "transparent"),
     "problem": ("#ffffff", "#c42b1c"),
 }
 THEMES = {"auto": "Follow Windows", "light": "Light", "dark": "Dark"}
@@ -628,8 +601,8 @@ class LevelTile(TogglePushButton):
         super().paintEvent(e)  # (the button itself; it has no text of its own)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        dark, on, enabled = isDarkTheme(), self.isChecked(), self.isEnabled()
-        ink = QColor(0, 0, 0) if dark == on else QColor(255, 255, 255)  # (a picked tile has the accent behind it)
+        on, enabled = self.isChecked(), self.isEnabled()
+        ink = QColor(str(INK))
         marked = self.maxed and not on
         name_ink = QColor(str(MUTED)) if marked else QColor(ink)
         level_ink = QColor(str(GOOD)) if marked else QColor(ink)
@@ -1011,7 +984,7 @@ class NumberButton(TogglePushButton):
         super().paintEvent(e)
         painter = QPainter(self)
         on = self.isChecked()
-        ink = QColor(0, 0, 0) if isDarkTheme() == on else QColor(255, 255, 255)
+        ink = QColor(str(INK))
         if not self.isEnabled():
             ink.setAlphaF(0.45)
         font = QFont(self.font())
@@ -1360,26 +1333,75 @@ class PageFrame(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         dark = isDarkTheme()
-        painter.setPen(QColor(0, 0, 0, 46 if dark else 17))
-        painter.setBrush(QColor(255, 255, 255, 8 if dark else 128))
+        painter.setPen(look.EDGE.of(dark))
+        painter.setBrush(look.PAGE.of(dark))
         # (rounded at its top left only: the other corners are past the window's edge)
-        painter.drawRoundedRect(QRectF(0.5, 0.5, self.width() + 20, self.height() + 20), 10, 10)
+        painter.drawRoundedRect(QRectF(0.5, 0.5, self.width() + 20, self.height() + 20),
+                                look.PAGE_RADIUS, look.PAGE_RADIUS)
 
 
 class Group(SettingCardGroup):
-    """A titled group of settings, without a style sheet of its own: it only
-    coloured the title, at the price of going through every card in it."""
+    """A titled group of settings, joined in one panel with a line between
+    each two: what's in the panel belongs together. The panel is the
+    group's to draw, the cards in it only show what's on them. Without the
+    library's style sheet: it only coloured the title, at the price of
+    going through every card in it."""
+
+    is_panel = True  # (farmbot/look.py: what's in it draws no box of its own)
 
     def __init__(self, title: str):
         super().__init__(title)
         fluent.without_sheet(self)
+        self.cardLayout.setSpacing(0)
+        font = self.titleLabel.font()
+        font.setPixelSize(look.HEADING_PX)
+        font.setWeight(QFont.DemiBold)
+        self.titleLabel.setFont(font)
         tint(self.titleLabel, INK)
+
+    def paintEvent(self, event) -> None:  # noqa: N802 (Qt's name)
+        cards = look.settings_in(self)
+        if not cards:
+            return
+        painter, dark = QPainter(self), isDarkTheme()
+        top = min(c.y() for c in cards)
+        look.panel(painter, QRect(0, top, self.width(), max(c.geometry().bottom() for c in cards) + 1 - top), dark)
+        look.rows(painter, cards, dark)
+
+    def event(self, event) -> bool:
+        if event.type() == QEvent.LayoutRequest:  # (a card came, went or grew: the lines move)
+            self.update()
+        return super().event(event)
 
     def addSettingCard(self, card: QWidget) -> None:  # noqa: N802 (the library's name)
         hidden = card.isHidden() and card.testAttribute(Qt.WA_WState_ExplicitShowHide)
         super().addSettingCard(card)
         if not hidden:  # (a group already showing doesn't show what's added to it)
             card.show()
+
+
+class TabBadge(QObject):
+    """Keeps a mistake's badge on a tab's top right corner. It's the page's
+    child: on the row of tabs itself, whose edge it's over, its top was cut off."""
+
+    def __init__(self, page: TabbedPage, tab: QWidget):
+        self.badge = InfoBadge.error("!", page)
+        super().__init__(self.badge)
+        self.page, self.tab = page, tab
+        for w in (tab, page.tabs):
+            w.installEventFilter(self)
+        self._place()
+        self.badge.show()
+
+    def _place(self) -> None:
+        corner = self.tab.mapTo(self.page, QPoint(self.tab.width(), 0))
+        self.badge.adjustSize()
+        self.badge.move(corner.x() - self.badge.width() + 2, corner.y() - self.badge.height() // 2)
+
+    def eventFilter(self, obj, event) -> bool:
+        if event.type() in (QEvent.Move, QEvent.Resize):
+            self._place()
+        return False
 
 
 class LockBanner(SimpleCardWidget):
@@ -1412,7 +1434,7 @@ def badged(group: SettingCardGroup, badge: str = "Beta") -> SettingCardGroup:
     group.vBoxLayout.removeWidget(group.titleLabel)
     head.addWidget(group.titleLabel)
     group.badge = QLabel(badge, group)
-    tint(group.badge, ON_ACCENT, lambda: f"background: {ACCENT}; border-radius: 8px; padding: 1px 10px; "
+    tint(group.badge, MUTED, lambda: f"background: {SUBTLE}; border-radius: 8px; padding: 1px 10px; "
                                          "font-size: 12px; font-weight: 600;")
     head.addWidget(group.badge, 0, Qt.AlignVCenter)
     head.addStretch(1)
@@ -1496,33 +1518,39 @@ class Page(SmoothScrollArea):
         body.setStyleSheet("background: transparent;")
         self.layout_ = QVBoxLayout(body)
         # (less room above and between than Fluent's usual, a tab's body least: pages fit without scrolling)
-        self.layout_.setContentsMargins(*((36, 20, 36, 28) if title else (36, 0, 36, 2)))
-        self.layout_.setSpacing(14 if title else 10)
+        side = look.SIDE
+        self.layout_.setContentsMargins(*((side, 20, side, 28) if title else (side, 0, side, 2)))
+        self.layout_.setSpacing(look.PART_GAP if title else look.GROUP_GAP)
         self.bottom = self.layout_.contentsMargins().bottom()  # (when it all fits)
         self.verticalScrollBar().rangeChanged.connect(self._room_at_end)
         self.layout_.setAlignment(Qt.AlignTop)
+        about = QVBoxLayout()  # the title, and what the page is for close under it
+        about.setSpacing(4)
         if title and badge:  # e.g. "Beta", in a pill after the title
             head = QHBoxLayout()
             head.setSpacing(12)
             head.addWidget(TitleLabel(title))
             self.badge = QLabel(badge)
-            tint(self.badge, ON_ACCENT, lambda: f"background: {ACCENT}; border-radius: 9px; padding: 2px 12px; "
-                                                "font-size: 14px; font-weight: 600;")
+            tint(self.badge, MUTED, lambda: f"background: {SUBTLE}; border-radius: 9px; padding: 2px 12px; "
+                                            "font-size: 14px; font-weight: 600;")
             head.addWidget(self.badge, 0, Qt.AlignVCenter)
             head.addStretch(1)
-            self.layout_.addLayout(head)
+            about.addLayout(head)
         elif title:
-            self.layout_.addWidget(TitleLabel(title))
+            about.addWidget(TitleLabel(title))
         if subtitle:
-            self.layout_.addWidget(_subtitle(subtitle))
+            about.addWidget(_subtitle(subtitle))
+        if about.count():
+            self.layout_.addLayout(about)
         self._head = self.layout_.count()  # the title and subtitle: the notice goes after them
         self.banner: LockBanner | None = None
         self.setWidget(body)
 
     def add(self, widget: QWidget) -> QWidget:
-        # A group of settings keeps its own height: on a page that fits, the room left over
-        # goes under the last group, not into uneven gaps between them.
-        self.layout_.addWidget(widget, 0, Qt.AlignTop if isinstance(widget, SettingCardGroup) else Qt.Alignment())
+        # A group of settings (a card, a line of text) keeps its own height: on a page that fits,
+        # the room left over goes under the last one, not into uneven gaps between them.
+        own = isinstance(widget, (SettingCardGroup, SettingCard, SimpleCardWidget, QLabel))
+        self.layout_.addWidget(widget, 0, Qt.AlignTop if own else Qt.Alignment())
         return widget
 
     def show_lock(self, text: str, whole: bool = False) -> None:
@@ -1553,6 +1581,15 @@ class Page(SmoothScrollArea):
             self.layout_.setContentsMargins(margins)
 
 
+def _heading(text: str) -> StrongBodyLabel:
+    """The heading of a part of a page, as big as a group's."""
+    label = StrongBodyLabel(text)
+    font = label.font()
+    font.setPixelSize(look.HEADING_PX)
+    label.setFont(font)
+    return label
+
+
 def _subtitle(text: str) -> BodyLabel:
     sub = BodyLabel(text)
     sub.setWordWrap(True)  # never wider than the window, however small
@@ -1568,15 +1605,16 @@ class TabbedPage(QWidget):
         self.setObjectName(name)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 20, 0, 0)  # (tighter than a plain page's: the tabs fit more)
-        outer.setSpacing(8)
+        outer.setSpacing(18)
         head = QVBoxLayout()
-        head.setContentsMargins(36, 0, 36, 0)
-        head.setSpacing(6)
+        head.setContentsMargins(look.SIDE, 0, look.SIDE, 0)
+        head.setSpacing(4)
         head.addWidget(TitleLabel(title))
         head.addWidget(_subtitle(subtitle))
         self.banner = LockBanner()
         head.addWidget(self.banner)
         self.tabs = SegmentedWidget()
+        head.addSpacing(6)
         head.addWidget(self.tabs, 0, Qt.AlignLeft)
         outer.addLayout(head)
         self.stack = QStackedWidget()
@@ -1646,6 +1684,7 @@ def _in_pieces(made: Any) -> Pieces:
 
 
 CARD_HEIGHT = 70  # a setting card's usual height
+LEAST_TEXT = 190  # px of text beside a setting's controls: with less, they go under it
 def emulator_defaults() -> dict[str, dict[str, str]]:
     """Emulator -> setting -> what COCFARM sets it to, read from what each
     emulator's set-up writes (``farmbot/standard.py`` in its own terms)."""
@@ -1786,6 +1825,7 @@ class FoldCard(ExpandSettingCard):
         # Without the library's style sheet, which only coloured the inside's background (drawn
         # below), but had every widget inside gone through for it.
         fluent.without_sheet(self)
+        self.view.is_panel = True  # (drawn below, or by the group it's in)
         self.setFrameShape(QFrame.NoFrame)
         self.viewport().setAutoFillBackground(False)
         self.scrollWidget.setAutoFillBackground(False)
@@ -1797,11 +1837,15 @@ class FoldCard(ExpandSettingCard):
         self._opening = False  # clicked, and opens once it's filled
 
     def paintEvent(self, event) -> None:  # noqa: N802 (Qt's name)
-        painter = QPainter(self.viewport())
-        painter.setRenderHint(QPainter.Antialiasing)
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 13 if isDarkTheme() else 170))
-        painter.drawRoundedRect(self.viewport().rect().adjusted(1, -10, -1, -1), 6, 6)  # (square at its top, under the header)
+        painter, dark = QPainter(self.viewport()), isDarkTheme()
+        width = self.viewport().width()
+        if not getattr(self.parentWidget(), "is_panel", False):
+            look.panel(painter, QRect(0, -20, width, self.viewport().height() + 20), dark)
+        look.divider(painter, look.AFTER_ICON, width - look.DIVIDER_END, 0, dark)
+        self._paint_rows(painter, dark)
+
+    def _paint_rows(self, painter: QPainter, dark: bool) -> None:
+        """What's between the things inside (:class:`MoreCard`'s settings)."""
 
     def filling(self) -> Pieces:
         """Makes what's inside, from wherever that had got to."""
@@ -1907,17 +1951,21 @@ class MoreCard(FoldCard):
     suit most players, so the page reads shorter. Cards go in with
     ``addSettingCard``, as into a group."""
 
-    def __init__(self, title: str, content: str):
-        super().__init__(FIF.MORE, title, content)
+    def __init__(self, icon, title: str, content: str):
+        super().__init__(icon, title, content)
         self.help_text = content
-        self.viewLayout.setContentsMargins(24, 2, 0, 6)
-        self.viewLayout.setSpacing(2)
+        self.viewLayout.setContentsMargins(24, 1, 0, 6)
+        self.viewLayout.setSpacing(0)
         # A card inside may grow taller once it has the open view's width.
         self.expandAni.finished.connect(self._adjustViewSize)
 
     def addSettingCard(self, card: QWidget) -> None:
         self.viewLayout.addWidget(card)
         self._adjustViewSize()
+
+    def _paint_rows(self, painter: QPainter, dark: bool) -> None:
+        painter.translate(self.view.mapTo(self.viewport(), QPoint(0, 0)))
+        look.rows(painter, look.settings_in(self.view), dark)
 
 
 def _folded_in(card: QWidget) -> list[FoldCard]:
@@ -1960,6 +2008,8 @@ class Card(SettingCard):
         self.help_text = help_text
         self.contentLabel.setMaximumWidth(HELP_WIDTH)
         self.controls = ([control] if control else []) + list(extra)
+        self._under: QHBoxLayout | None = None  # the row under the text its controls are in, when there's no room beside
+        self._beside = self.hBoxLayout.count()  # where the controls start
         for w in self.controls:
             self.hBoxLayout.addWidget(w, 0, Qt.AlignRight | Qt.AlignVCenter)
             self.hBoxLayout.addSpacing(8)
@@ -1986,6 +2036,34 @@ class Card(SettingCard):
             if isinstance(w, QLabel) and w.wordWrap():
                 w.installEventFilter(self)
 
+    def _place_controls(self) -> None:
+        """The controls go under the text when they'd leave it no room beside
+        them (a small window, a language with long words): it became a column
+        a word wide."""
+        if any(isinstance(w, QLabel) and w.wordWrap() for w in self.controls):
+            return
+        wide = sum(max(w.minimumWidth(), min(w.sizeHint().width(), w.maximumWidth())) + 8
+                   for w in self.controls if not w.isHidden())
+        under = wide > 0 and self.width() - look.AFTER_ICON - 24 - wide < LEAST_TEXT
+        if under == (self._under is not None):
+            return
+        for w in self.controls:
+            (self._under or self.hBoxLayout).removeWidget(w)
+        if under:
+            self._under = QHBoxLayout()
+            self._under.setContentsMargins(0, 8, 0, 0)
+            self._under.setSpacing(8)
+            for w in self.controls:
+                self._under.addWidget(w, 0, Qt.AlignVCenter)
+            self._under.addStretch(1)
+            self.vBoxLayout.insertLayout(self.vBoxLayout.count() - 1, self._under)
+        else:
+            self.vBoxLayout.removeItem(self._under)
+            self._under = None
+            for n, w in enumerate(self.controls):
+                self.hBoxLayout.insertWidget(self._beside + 2 * n, w, 0, Qt.AlignRight | Qt.AlignVCenter)
+        self.hBoxLayout.activate()
+
     def _only_switch(self) -> SwitchButton | None:
         """Its switch, if that's all there is to press on it: the whole row turns it."""
         pressed = [w for w in self.controls if not isinstance(w, QLabel)]
@@ -2004,6 +2082,8 @@ class Card(SettingCard):
         return super().eventFilter(obj, event)
 
     def resizeEvent(self, event) -> None:
+        if event.size().width() != event.oldSize().width():
+            self._place_controls()
         super().resizeEvent(event)
         if event.size().width() != event.oldSize().width() and self.titleLabel.width() > 0:
             # Its layout has already given the labels their new width: fit
@@ -2024,7 +2104,7 @@ class Card(SettingCard):
         # Not in the middle of a layout pass: a height set there isn't laid out.
         if not getattr(self, "_fit_due", False):
             self._fit_due = True
-            QTimer.singleShot(0, self._fit_height)
+            QTimer.singleShot(0, self, self._fit_height)
 
     def _fit_height(self) -> None:
         self._fit_due = False
@@ -2038,6 +2118,8 @@ class Card(SettingCard):
             if isinstance(w, QLabel) and w.wordWrap() and w.width() > 0:
                 needed = max(needed, w.heightForWidth(w.width()) + 24)
             needed = max(needed, w.minimumHeight() + 24)  # a control that may not be squeezed (Deploy from)
+        if self._under is not None:
+            needed = max(CARD_HEIGHT, self.titleLabel.heightForWidth(width) + text + 26 + self._under.sizeHint().height())
         if needed != self.height():
             self.setFixedHeight(needed)
             self.hBoxLayout.setGeometry(self.rect())
@@ -2543,7 +2625,7 @@ class FitCard(SimpleCardWidget):
         # Not in the middle of a layout pass: a height set there isn't laid out.
         if not getattr(self, "_fit_due", False):
             self._fit_due = True
-            QTimer.singleShot(0, self._fit)
+            QTimer.singleShot(0, self, self._fit)
 
     def _fit(self) -> None:
         self._fit_due = False
@@ -2608,10 +2690,10 @@ class PriorityList(QWidget):
         line = QHBoxLayout(row)
         line.setContentsMargins(12, 8, 12, 8)
         line.setSpacing(10)
-        rank = SubtitleLabel("")
+        rank = StrongBodyLabel("")
         rank.setFixedWidth(24)
         rank.setAlignment(Qt.AlignCenter)
-        tint(rank, ACCENT)
+        tint(rank, MUTED)
         picture = IconWidget(icon)
         picture.setFixedSize(20, 20)
         name = StrongBodyLabel(title)
@@ -2886,7 +2968,7 @@ class VillageDialog(BelowTitleBar, MessageBoxBase):
                 if not rows:
                     continue
                 lines.addSpacing(8)
-                lines.addWidget(tint(CaptionLabel(title.upper()), MUTED))
+                lines.addWidget(tint(CaptionLabel(title), MUTED))
                 for name, detail in rows:
                     row = QHBoxLayout()
                     row.setSpacing(12)
@@ -2987,7 +3069,7 @@ class ReviewDialog(BelowTitleBar, MessageBoxBase):
                 if heading != section:
                     section = heading
                     lines.addSpacing(8)
-                    lines.addWidget(tint(CaptionLabel(heading.upper()), MUTED))
+                    lines.addWidget(tint(CaptionLabel(heading), MUTED))
                 row = QHBoxLayout()
                 row.setSpacing(10)
                 label = _wrapping(StrongBodyLabel(name))
@@ -3078,7 +3160,7 @@ class ArmyDialog(BelowTitleBar, MessageBoxBase):
             units = [e for e in army_ if army.kind_of(e["id"]) == kind]
             if not units:
                 continue
-            self.viewLayout.addWidget(tint(CaptionLabel(self.KIND_TITLES[kind].upper()), MUTED))
+            self.viewLayout.addWidget(tint(CaptionLabel(self.KIND_TITLES[kind]), MUTED))
             grid = QGridLayout()
             grid.setHorizontalSpacing(12)
             grid.setVerticalSpacing(2)
@@ -3132,7 +3214,7 @@ class SuggestedDialog(BelowTitleBar, MessageBoxBase):
         grid.setHorizontalSpacing(28)
         grid.setVerticalSpacing(4)
         for col, title in enumerate(("Town Hall", "Gold", "Elixir", "Dark elixir")):
-            grid.addWidget(tint(CaptionLabel(title.upper()), MUTED), 0, col, Qt.AlignRight if col else Qt.AlignLeft)
+            grid.addWidget(tint(CaptionLabel(title), MUTED), 0, col, Qt.AlignRight if col else Qt.AlignLeft)
         self.rows: dict[int, list[QLabel]] = {}
         for th in range(1, MAX_TOWN_HALL + 1):
             amounts = town_hall_minimums(th)
@@ -3176,7 +3258,7 @@ class WhatsNewDialog(BelowTitleBar, MessageBoxBase):
                 if not here:
                     continue
                 lines.addSpacing(4)
-                section = CaptionLabel(kind.upper())
+                section = CaptionLabel(kind)
                 tint(section, MUTED)
                 lines.addWidget(section)
                 for headline, detail in here:
@@ -3892,7 +3974,7 @@ class FarmsPage(Page):
         self.summary = StrongBodyLabel()
         head.addWidget(self.summary)
         head.addStretch(1)
-        self.all_button = PrimaryPushButton(FIF.PLAY, "Start")
+        self.all_button = PushButton(FIF.PLAY, "Start")  # (the title bar has the accent one)
         self.all_button.setMinimumWidth(130)
         self.all_button.clicked.connect(self._start_or_stop_all)
         head.addWidget(self.all_button)
@@ -3906,10 +3988,9 @@ class FarmsPage(Page):
         self.limit_card = Card(FIF.COMMAND_PROMPT, "Most emulators open at once",
                                "Farms past the limit wait their turn. 0: no limit.",
                                self.maximum, _muted(BodyLabel("0 = no limit")))
-        self.add(self.limit_card)
+        shared = self.add(Group("For every farm"))
+        shared.addSettingCard(self.limit_card)
         self.switching = SwitchButton()
-        self.switching.setOnText("")
-        self.switching.setOffText("")
         self.switching.setChecked(instances.switching())
         self.switching.checkedChanged.connect(self.hub.set_switching)
         self.switch_card = Card(FIF.SYNC, "Switch accounts when full",
@@ -3918,7 +3999,7 @@ class FarmsPage(Page):
         self.switch_card.setToolTip("Once an account's storages are full, a farm whose emulator holds more accounts "
                                     "(the game's Settings → Switch ID) plays the next one, until every one is full. "
                                     "On, it can also switch every few attacks.")
-        self.add(self.switch_card)
+        shared.addSettingCard(self.switch_card)
         self.every = LineEdit()  # (a text field, as number() explains)
         self.every.setFixedWidth(110)
         self.every.setAlignment(Qt.AlignRight)
@@ -3930,10 +4011,8 @@ class FarmsPage(Page):
                                "counted per account). 0: only when full.",
                                self.every, _muted(BodyLabel("attacks")))
         self.switching.checkedChanged.connect(lambda _on: self._show_detect())
-        self.add(self.every_card)
+        shared.addSettingCard(self.every_card)
         self.detect = SwitchButton()
-        self.detect.setOnText("")
-        self.detect.setOffText("")
         self.detect.setChecked(instances.detect_accounts())
         self.detect.checkedChanged.connect(self.hub.set_detect_accounts)
         self.detect_card = Card(FIF.PEOPLE, "Tell accounts apart by name",
@@ -3942,7 +4021,7 @@ class FarmsPage(Page):
         self.detect_card.setToolTip("Each account gets its own profile, made the first time the bot sees its name. "
                                     "Off: a farm plays with the profile you pick for it (at the bottom of the side "
                                     "bar) and makes none. Switching accounts needs this on.")
-        self.add(self.detect_card)
+        shared.addSettingCard(self.detect_card)
         self._show_detect()
         self.rows: dict[int, FarmRow] = {}
         self.spares: list[SpareRow] = []
@@ -3953,7 +4032,7 @@ class FarmsPage(Page):
         line = QHBoxLayout(bar)
         line.setContentsMargins(0, 0, 0, 0)
         line.setSpacing(8)
-        self.add_button = PrimaryDropDownPushButton(FIF.ADD, "New instance")
+        self.add_button = DropDownPushButton(FIF.ADD, "New instance")
         self.add_button.setToolTip("Make a new emulator instance, a copy of one with the game, and a farm for it")
         self.add_menu = RoundMenu(parent=self.add_button)
         self.add_button.setMenu(self.add_menu)
@@ -4163,6 +4242,7 @@ class FarmbotWindow(FluentWindow):
         # Windows 11's see-through Mica background is drawn again at every step
         # of a resize, which makes dragging the window's edge stutter.
         self.setMicaEffectEnabled(False)
+        self.setCustomBackgroundColor(QColor(look.WINDOW.light), QColor(look.WINDOW.dark))
         fill_behind(self)  # (and no white strip while it grows)
         self.farm, self.hub = farm, hub
         self.children: dict[int, FarmbotWindow] = {}  # the hub's: the other farms' windows
@@ -5009,7 +5089,7 @@ class FarmbotWindow(FluentWindow):
         slider.setRange(0, 100)
         slider.setFixedWidth(160)
         amount = StrongBodyLabel("")
-        amount.setFixedWidth(170)  # "70%  ·  14,700,000 elixir"
+        amount.setFixedWidth(190)  # "70%  ·  14,700,000 elixir" (and French: "70 %  ·  taille encore inconnue")
         _OffFader(slider, amount)  # greyed out while what it depends on is off
         self._bind(path, Binding(lambda: str(slider.value()), lambda v: slider.setValue(round(float(v))),
                                  slider.valueChanged.connect, [slider, amount]))
@@ -5032,7 +5112,7 @@ class FarmbotWindow(FluentWindow):
         turns reading it from the game off, so it's kept)."""
         prefix = "builder_" if village == "builder" else ""
         read = f"storage.{prefix}read"
-        amounts = MoreCard("What it reads from the game", "Your storage sizes and village data, and reading them again"
+        amounts = MoreCard(FIF.VIEW, "What it reads from the game", "Your storage sizes and village data, and reading them again"
                            if village == "home" else "Your storage sizes, and reading them again")
         _add_expanding(group, amounts)
         yield
@@ -5399,31 +5479,34 @@ class FarmbotWindow(FluentWindow):
         (or, with ``when``, equals that value)."""
         self.dependents.append((controller, [self.bindings[p] for p in paths], when))
 
-    def _template_note(self, *features: str) -> str:
+    def _missing_pictures(self, page: Page, *features: str) -> None:
+        """How many pictures what's on ``page`` still needs, with the way to
+        add them (nothing if none; which ones: when pointed at). One card a
+        page, at its end, however many of its groups need some."""
         library = self.library()
         missing = [p.title for p in catalog.PICTURES if p.feature in features and not catalog.present(library, p)]
         if not missing:
-            return ""  # nothing to say
-        return "Missing pictures (add them under Settings → Pictures): " + ", ".join(missing)
+            return
+        card = getattr(page, "missing_card", None)
+        if card is None:
+            button = PushButton(FIF.ADD, "Add pictures")
+            button.clicked.connect(lambda: self.show_page("Settings", "pictures"))
+            card = page.missing_card = Card(FIF.PHOTO, " ", "Without them, COCFARM can't find everything this page "
+                                            "needs in the game.", button)
+            card.missing = []
+        card.missing += [title for title in missing if title not in card.missing]
+        count = len(card.missing)
+        card.titleLabel.setText(f"{count} picture{'s' * (count != 1)} missing")
+        card.setToolTip("\n".join(card.missing))
+        page.layout_.removeWidget(card)
+        page.add(card)
 
     def library(self) -> TemplateLibrary:
         return TemplateLibrary(self.config.bot.templates)
 
-    def _note(self, page: Page, text: str, colour: str = WARN) -> None:
-        if not text:
-            return
-        card = SimpleCardWidget()
-        layout = QHBoxLayout(card)
-        layout.setContentsMargins(16, 12, 16, 12)
-        label = BodyLabel(text)
-        label.setWordWrap(True)
-        tint(label, colour)
-        layout.addWidget(label)
-        page.add(card)
-
     # ------------------------------------------------------------ dashboard
-    def _stat(self, title: str, colour: str | None = None, big: bool = True) -> tuple[ElevatedCardWidget, QLabel, QLabel]:
-        card = ElevatedCardWidget()
+    def _stat(self, title: str, colour: str | None = None, big: bool = True) -> tuple[SimpleCardWidget, QLabel, QLabel]:
+        card = SimpleCardWidget()
         layout = QVBoxLayout(card)
         layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(4)
@@ -5440,6 +5523,7 @@ class FarmbotWindow(FluentWindow):
         layout.addWidget(head)
         layout.addWidget(value)
         layout.addWidget(note)
+        layout.addStretch(1)  # (beside a taller one, it still starts at the top)
         return card, value, note
 
     @staticmethod
@@ -5460,10 +5544,9 @@ class FarmbotWindow(FluentWindow):
         layout = QVBoxLayout(box)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2)
-        head = _muted(CaptionLabel(title.upper()))
+        head = _muted(CaptionLabel(title))
         if colour is not None:
             tint(head, colour)
-        head.setFont(QFont(head.font().family(), 8, QFont.DemiBold))
         number = tabular(SubtitleLabel(value))
         note = _muted(CaptionLabel(""))
         for label in (head, number, note):
@@ -5499,14 +5582,14 @@ class FarmbotWindow(FluentWindow):
         row.addLayout(column, 1)
         return box, value, note
 
-    def _scout_card(self) -> ElevatedCardWidget:
+    def _scout_card(self) -> SimpleCardWidget:
         """The base on screen next to what it holds, and whether it's attacked."""
-        card = ElevatedCardWidget()
+        card = SimpleCardWidget()
         layout = QVBoxLayout(card)
         layout.setContentsMargins(18, 12, 18, 14)
         layout.setSpacing(10)
         header = QHBoxLayout()
-        header.addWidget(SubtitleLabel("Base being scouted"))
+        header.addWidget(_heading("Base being scouted"))
         header.addStretch(1)
         self.total_note = _muted(CaptionLabel(""))
         header.addWidget(self.total_note)
@@ -5529,17 +5612,17 @@ class FarmbotWindow(FluentWindow):
         layout.addLayout(loot)
         return card
 
-    def _upgrades_card(self) -> ElevatedCardWidget:
+    def _upgrades_card(self) -> SimpleCardWidget:
         """Builders: what each village's builders and laboratories have under
         way and the time left (from the village data), a column each, and
         B.O.B's four tasks under them while he's being unlocked. Hidden while
         the village data shows nothing of either."""
-        card = ElevatedCardWidget()
+        card = SimpleCardWidget()
         layout = QVBoxLayout(card)
         layout.setContentsMargins(18, 12, 18, 14)
         layout.setSpacing(10)
         header = QHBoxLayout()
-        header.addWidget(SubtitleLabel("Builders"))
+        header.addWidget(_heading("Builders"))
         header.addStretch(1)
         self.upgrades_read = _muted(CaptionLabel(""))
         header.addWidget(self.upgrades_read)
@@ -5622,7 +5705,6 @@ class FarmbotWindow(FluentWindow):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(14)
         head = _muted(CaptionLabel("Unlock B.O.B (6th builder)"))
-        head.setFont(QFont(head.font().family(), 8, QFont.DemiBold))
         row.addWidget(head)
         bar = ProgressBar()
         bar.setRange(0, 4)
@@ -5696,14 +5778,14 @@ class FarmbotWindow(FluentWindow):
         tint(self.upgrades_read, WARN if old else MUTED)
         self.upgrades_card.setVisible(bool(groups) or progress is not None)
 
-    def _session_card(self) -> ElevatedCardWidget:
+    def _session_card(self) -> SimpleCardWidget:
         """Bases seen, attacks, time, loot gained and the last attack, in one card."""
-        card = ElevatedCardWidget()
+        card = SimpleCardWidget()
         layout = QVBoxLayout(card)
         layout.setContentsMargins(18, 12, 18, 12)
         layout.setSpacing(8)
         header = QHBoxLayout()
-        header.addWidget(SubtitleLabel("This session"))
+        header.addWidget(_heading("This session"))
         header.addStretch(1)
         self.town_hall_label = _muted(CaptionLabel(""))
         header.addWidget(self.town_hall_label)
@@ -5742,8 +5824,7 @@ class FarmbotWindow(FluentWindow):
         layout.addWidget(self._divider())
         last = QHBoxLayout()
         last.setSpacing(16)
-        head = _muted(CaptionLabel("LAST ATTACK"))
-        head.setFont(QFont(head.font().family(), 8, QFont.DemiBold))
+        head = _muted(CaptionLabel("Last attack"))
         last.addWidget(head, 0, Qt.AlignTop)
         text = QVBoxLayout()
         text.setSpacing(0)
@@ -6521,7 +6602,7 @@ class FarmbotWindow(FluentWindow):
         home.addWidget(self._session_card())
 
         details = QHBoxLayout()
-        details.addWidget(SubtitleLabel("Step-by-step log"))
+        details.addWidget(_heading("Step-by-step log"))
         self.error_count = 0
         self.error_ticker = QLabel()
         self.error_ticker.setToolTip("Errors in the step-by-step log since COCFARM was opened (Clear starts again). "
@@ -6575,7 +6656,7 @@ class FarmbotWindow(FluentWindow):
         """The "what's happening" panel: what the bot does now or will do,
         a line each. The title bar has the state and Start; a strip down the
         left in the state's colour reads from across the room."""
-        card = ElevatedCardWidget()
+        card = SimpleCardWidget()
         card.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)  # as tall as its text, never stretched
         layout = QHBoxLayout(card)
         layout.setContentsMargins(20, 18, 24, 18)
@@ -6673,6 +6754,7 @@ class FarmbotWindow(FluentWindow):
             self.history_value[key], self.history_note[key] = value, note
             grid.addWidget(card, 1, col)
         page.layout_.addLayout(grid)
+        page.layout_.setAlignment(grid, Qt.AlignTop)  # (as tall as its text, however much room is left)
 
         from qfluentwidgets import TableWidget
 
@@ -6702,6 +6784,13 @@ class FarmbotWindow(FluentWindow):
         view.setRenderHint(QPainter.Antialiasing)
         view.setMinimumHeight(300)
         view.setStyleSheet("background: transparent;")
+        self.history_none = _muted(_wrapping(BodyLabel("No attacks yet. Once COCFARM has made some, the loot of each "
+                                                       "day and every attack show here.")))
+        page.add(self.history_none)
+        self.history_some = QWidget()  # (the chart and the table: once there's an attack to show)
+        some = QVBoxLayout(self.history_some)
+        some.setContentsMargins(0, 0, 0, 0)
+        some.setSpacing(look.PART_GAP)
         show = QHBoxLayout()
         show.addWidget(BodyLabel("Show"))
         self.history_view = ComboBox()
@@ -6710,8 +6799,8 @@ class FarmbotWindow(FluentWindow):
         self.history_view.currentTextChanged.connect(lambda *_: self._show_history())
         show.addWidget(self.history_view)
         show.addStretch(1)
-        page.layout_.addLayout(show)
-        page.add(view)
+        some.addLayout(show)
+        some.addWidget(view)
 
         from qfluentwidgets import TableWidget
 
@@ -6725,6 +6814,7 @@ class FarmbotWindow(FluentWindow):
         self.history_table.setMinimumHeight(360)
         # The columns share the page's width: it all fits at the window's smallest (no sideways scrolling).
         header = self.history_table.horizontalHeader()
+        header.setMinimumSectionSize(64)  # (its own measure cut "Gained" off)
         header.setSectionResizeMode(QHeaderView.Stretch)  # even columns, filling the page's width
         # ...but the time, the gains (their "+" makes them the widest) and the stars as wide as they are:
         # nothing is cut short, the offered amounts taking what's left.
@@ -6732,7 +6822,8 @@ class FarmbotWindow(FluentWindow):
             header.setSectionResizeMode(column, QHeaderView.ResizeToContents)
         self.history_table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.history_table.setWordWrap(False)
-        page.add(self.history_table)
+        some.addWidget(self.history_table)
+        page.add(self.history_some)
         self._show_history()
         return page
 
@@ -6747,6 +6838,8 @@ class FarmbotWindow(FluentWindow):
 
         path = instances.resolve(self.config, self.config.bot.history) if self.config.bot.history else None
         rows = history.read_all(path) if path else []
+        self.history_none.setVisible(not rows)
+        self.history_some.setVisible(bool(rows))
         days = history.daily_totals(rows)
         today = date.today()
 
@@ -6936,12 +7029,12 @@ class FarmbotWindow(FluentWindow):
         box = QVBoxLayout(panel)
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(12)
-        card = ElevatedCardWidget()
+        card = SimpleCardWidget()
         layout = QVBoxLayout(card)
         layout.setContentsMargins(18, 12, 18, 14)
         layout.setSpacing(10)
         header = QHBoxLayout()
-        header.addWidget(SubtitleLabel("Builder battle"))
+        header.addWidget(_heading("Builder battle"))
         header.addSpacing(8)
         self.bb_stage = QLabel("")
         self.bb_stage.setAlignment(Qt.AlignCenter)
@@ -6982,8 +7075,7 @@ class FarmbotWindow(FluentWindow):
         last_box.addWidget(self._divider())
         last = QHBoxLayout()
         last.setSpacing(16)
-        head = _muted(CaptionLabel("Last battle".upper()))
-        head.setFont(QFont(head.font().family(), 8, QFont.DemiBold))
+        head = _muted(CaptionLabel("Last battle"))
         last.addWidget(head, 0, Qt.AlignTop)
         text = QVBoxLayout()
         text.setSpacing(0)
@@ -7104,7 +7196,7 @@ class FarmbotWindow(FluentWindow):
         self.suggested_card = self._card(loot, None, FIF.CERTIFICATE, "Suggested amounts", " ",
                                          self.suggested_switch, table)
         yield
-        more = MoreCard("More search options", "Which bases to skip, and when to stop looking")
+        more = MoreCard(FIF.FILTER, "More search options", "Which bases to skip, and when to stop looking")
         _add_expanding(loot, more)
         yield
         self.switch(more, "search.match_any", FIF.FILTER, "Any one is enough",
@@ -7176,7 +7268,7 @@ class FarmbotWindow(FluentWindow):
         for side, (r, c, label) in {"nw": (0, 0, "Top left"), "ne": (0, 1, "Top right"),
                                     "sw": (1, 0, "Bottom left"), "se": (1, 1, "Bottom right")}.items():
             b = toggle_button(label)
-            b.setFixedWidth(128)
+            b.setFixedWidth(max(128, b.sizeHint().width() + 10))  # (a longer language: on, its text is bolder too)
             g.addWidget(b, r, c)
             buttons[side] = b
             yield
@@ -7194,7 +7286,7 @@ class FarmbotWindow(FluentWindow):
         self.switch(deploy, "attack.star_bonus", Glyph.TROPHY, "Earn the daily Star Bonus",
                     "Battles are fought for stars until the day's five Star Bonus stars are lit.")
         yield
-        more = self.more_battle = MoreCard("More battle options", "Waves, speeds, the red line and event rewards")
+        more = self.more_battle = MoreCard(FIF.SETTING, "More battle options", "Waves, speeds, the red line and event rewards")
         self.switch(more, "redline.enabled", Glyph.CROSSHAIR, "Follow the red line",
                     "Along the thin boundary the game draws around a base.")
         yield
@@ -7230,7 +7322,7 @@ class FarmbotWindow(FluentWindow):
             self.army_card = self._card(yours, None, FIF.PEOPLE, "Army", "", self.read_army_button, clear_army)
             self._show_army()
         yield
-        heroes = MoreCard("Hero options", "Abilities, hero walks, the Grand Warden and Revive Spells")
+        heroes = MoreCard(FIF.CERTIFICATE, "Hero options", "Abilities, hero walks, the Grand Warden and Revive Spells")
         self.switch(yours, "attack.super_troops", FIF.ASTERISK, "Activate super troops",
                     "Before a battle, boosts the super troops in your army for 25,000 dark elixir each. Never "
                     "with a Super Potion or gems.")
@@ -7296,7 +7388,7 @@ class FarmbotWindow(FluentWindow):
                         "attack.walk_fox", when=("queen", "champion"))
         self.shown_when("attack.hero_walk", "attack.walk_spear_early", when=("champion",))
 
-        spells = MoreCard("Spell options", "Which spells to cast, and where they land")
+        spells = MoreCard(FIF.BRUSH, "Spell options", "Which spells to cast, and where they land")
         _add_expanding(yours, spells)
         yield
         self.segments(spells, "attack.spells", Glyph.FLASK, "Spells to cast",
@@ -7369,7 +7461,7 @@ class FarmbotWindow(FluentWindow):
                       "in it.")
 
     def _attacking_end(self, page: Page) -> Pieces:
-        end = self.battle_end = MoreCard("When to end the battle", " ")  # (its line says what's set: _show_battle_end)
+        end = self.battle_end = MoreCard(FIF.STOP_WATCH, "When to end the battle", " ")  # (its line says what's set: _show_battle_end)
         _add_expanding(self.attack_group, end)
         yield
         self.switch(end, "attack.end_when_full", FIF.HOME, "End when storages are full",
@@ -7478,7 +7570,7 @@ class FarmbotWindow(FluentWindow):
         self.switch(village, "bot.use_snacks", FIF.CAFE, "Use snacks and potions",
                     "Uses every item marked Use in the box left of Build.")
         yield
-        when = MoreCard("More collecting options", "Which collectors and when, the loot cart, gravestones and "
+        when = MoreCard(FIF.SHOPPING_CART, "More collecting options", "Which collectors and when, the loot cart, gravestones and "
                         "Craft Event orders")
         self.toggle_row(when, Glyph.COIN_DROP, "Collectors", "Which kinds it empties.",
                         {"bot.collect_gold": "Gold", "bot.collect_elixir": "Elixir", "bot.collect_dark": "Dark",
@@ -7555,7 +7647,7 @@ class FarmbotWindow(FluentWindow):
         self.village_card = self._card(reads, None, FIF.DOCUMENT, "Your village data",
                                        "What the game's export says: your Town Hall, buildings and army.", look)
         yield
-        self._note(page, self._template_note("Collecting resources", "Collecting the loot cart"))
+        self._missing_pictures(page, "Collecting resources", "Collecting the loot cart")
 
     def _upgrades_tab(self, page: Page) -> Pieces:
         self._advice_panel(page)
@@ -7581,7 +7673,7 @@ class FarmbotWindow(FluentWindow):
                     "buildings built first), the next upgrade is started instead.")
         yield
         self._when_builders_busy(ups)
-        exact = MoreCard("Pick exact upgrades", "Only the buildings, research and equipment you choose, and plans by "
+        exact = MoreCard(FIF.CHECKBOX, "Pick exact upgrades", "Only the buildings, research and equipment you choose, and plans by "
                          "Town Hall level")
         _add_expanding(ups, exact)
         yield
@@ -7609,7 +7701,7 @@ class FarmbotWindow(FluentWindow):
             exact, "upgrade.equipment_only", HOME_EQUIPMENT, "Only this equipment", EQUIPMENT_HELP, "equipment",
             tiles=True)
         yield
-        helpers = MoreCard("More upgrade options", "When to start, new buildings, the helpers and resting")
+        helpers = MoreCard(FIF.DEVELOPER_TOOLS, "More upgrade options", "When to start, new buildings, the helpers and resting")
         _add_expanding(ups, helpers)
         yield
         self._start_amounts(helpers)
@@ -7707,7 +7799,7 @@ class FarmbotWindow(FluentWindow):
                     "Between attacks, as many of the cheapest walls as the spare loot covers. Off by default: "
                     "it spends loot.")
         yield
-        more = MoreCard("More wall options", "Gold or elixir, full storages only, and saving up for a builder")
+        more = MoreCard(FIF.LAYOUT, "More wall options", "Gold or elixir, full storages only, and saving up for a builder")
         self.segments(more, "walls.use", FIF.TAG, "Pay with", "Which resource may go on walls.",
                       {"gold": "Gold", "elixir": "Elixir", "both": "Either"}, width=90)
         yield
@@ -7728,7 +7820,7 @@ class FarmbotWindow(FluentWindow):
         _add_expanding(walls, more)
         yield
         self.shown_when("walls.enabled", "walls.keep_gold", "walls.keep_elixir", more)
-        self._note(page, self._template_note("Upgrading walls", "Upgrades"))
+        self._missing_pictures(page, "Upgrading walls", "Upgrades")
 
     # ------------------------------------------------------------ attack setups
     def _setups_file(self) -> Path:
@@ -8558,7 +8650,7 @@ class FarmbotWindow(FluentWindow):
         self.switch(donate, "clan.donate", FIF.SHARE, "Donate to requests",
                     "Fills every open request in clan chat. Units cost elixir or dark elixir, never gems.")
         yield
-        more = MoreCard("More donating and requesting options", "How often, filling up what's left, and emptying "
+        more = MoreCard(FIF.PEOPLE, "More donating and requesting options", "How often, filling up what's left, and emptying "
                         "the Clan Castle")
         self.number_range(more, "clan.donate_every_min", "clan.donate_every_max", FIF.DATE_TIME,
                           "Look for requests every", "Minutes, picked at random each time. With attacking off, "
@@ -8659,7 +8751,7 @@ class FarmbotWindow(FluentWindow):
         _add_expanding(donate, more)
         yield
         self.depends("clan.request_troops", "clan.request_every_minutes", "clan.empty_castle")
-        self._note(page, self._template_note("Donating", "Requesting troops", "Emptying the Clan Castle"))
+        self._missing_pictures(page, "Donating", "Requesting troops", "Emptying the Clan Castle")
         yield
 
         games = page.add(badged(Group("Clan Games")))
@@ -8670,7 +8762,7 @@ class FarmbotWindow(FluentWindow):
                       "The score to stop at. 4,000 is the tier with the bonus reward, where many players stop; "
                       "10,000 is the most a player can earn.", {"4000": "4,000", "10000": "10,000"}, width=80)
         yield
-        stuck = MoreCard("More Clan Games options", "Challenges it can't do, fighting on, and the rewards")
+        stuck = MoreCard(FIF.GAME, "More Clan Games options", "Challenges it can't do, fighting on, and the rewards")
         _add_expanding(games, stuck)
         yield
         self.switch(stuck, "clan_games.trade_in", FIF.SYNC, "Trade in a challenge it can't do",
@@ -8695,7 +8787,7 @@ class FarmbotWindow(FluentWindow):
         self._explain("clan_games.rewards", "Once the games end, picks a reward in each tier you reached: magic items "
                       "first, then gems, then the rest. New: check the picks in the game.")
         self.shown_when("clan_games.enabled", "clan_games.goal", stuck)
-        self._note(page, self._template_note(catalog.CLAN_GAMES))
+        self._missing_pictures(page, catalog.CLAN_GAMES)
 
     def _wars_tab(self, page: Page) -> Pieces:
         war = page.add(badged(Group("Clan wars")))
@@ -8727,7 +8819,7 @@ class FarmbotWindow(FluentWindow):
                       "attack settings, whatever mode this one is. This mode: they're made only if war attacks are "
                       "on in it.")
         self.shown_when("war.enabled", "war.target", "war.max_stars")
-        self._note(page, self._template_note(catalog.WAR))
+        self._missing_pictures(page, catalog.WAR)
 
     def _raid_weekend_tab(self, page: Page) -> Pieces:
         raids = page.add(badged(Group("Clan Capital raids")))
@@ -8742,7 +8834,7 @@ class FarmbotWindow(FluentWindow):
         self._explain("capital.pick_army", "Before each attack, the army that suits the district is set from the "
                       "troops and spells your clan has unlocked, and the damage each army did there before. Your own "
                       "army isn't kept. Off: the army set in the game.")
-        tuning = MoreCard("More raid options", "Which district first, when heals go down, and where spells land")
+        tuning = MoreCard(FIF.FLAG, "More raid options", "Which district first, when heals go down, and where spells land")
         _add_expanding(raids, tuning)
         yield
         self.segments(tuning, "capital.district_order", FIF.PIN, "Which district first",
@@ -8772,7 +8864,7 @@ class FarmbotWindow(FluentWindow):
                     "Off: the most packed buildings anywhere in view.")
         yield
         self.shown_when("capital.raid", "capital.pick_army", tuning)
-        self._note(page, self._template_note(catalog.CAPITAL))
+        self._missing_pictures(page, catalog.CAPITAL)
 
     def _has_unit_picture(self, name: str) -> bool:
         from farmbot.units import slug
@@ -8804,7 +8896,7 @@ class FarmbotWindow(FluentWindow):
         self.switch(deploy, "builder.second_base", FIF.SYNC, "Attack the second base too",
                     "Off: ends the battle once the first base falls, a minute sooner (the second base's stars are given up).")
         yield
-        more = MoreCard("More battle options", "Hero swap, abilities, timing, and when to end the battle")
+        more = MoreCard(FIF.SETTING, "More battle options", "Hero swap, abilities, timing, and when to end the battle")
         _add_expanding(deploy, more)
         yield
         self.switch(more, "builder.switch_hero", FIF.ROTATE, "Switch hero when hurt",
@@ -8869,7 +8961,7 @@ class FarmbotWindow(FluentWindow):
                     "Once a day, on both bases: trees, roots and ponds, paid with gold or elixir above the "
                     "walls' reserves. Never gems.")
         yield
-        more = MoreCard("More collecting options", "How often, the elixir cart and the Clock Tower's boost")
+        more = MoreCard(FIF.SHOPPING_CART, "More collecting options", "How often, the elixir cart and the Clock Tower's boost")
         _add_expanding(loot, more)
         yield
         self.number(more, "builder.collect_minutes", FIF.DATE_TIME, "Collect every",
@@ -8907,7 +8999,7 @@ class FarmbotWindow(FluentWindow):
             ups, "builder.upgrade_builders", "Builder base builders upgrades may keep busy; the rest stay free. "
                                              "Default: all but one.")
         yield
-        more = MoreCard("More upgrade options", "Which buildings go first, and unlocking B.O.B")
+        more = MoreCard(FIF.DEVELOPER_TOOLS, "More upgrade options", "Which buildings go first, and unlocking B.O.B")
         _add_expanding(ups, more)
         yield
         self.segments(more, "builder.upgrade_first", FIF.PIN, "Buildings: this kind first",
@@ -8941,7 +9033,7 @@ class FarmbotWindow(FluentWindow):
                    "storage.builder_elixir", "elixir")
         yield
         self.shown_when("builder.walls", "builder.walls_use", "builder.walls_keep_gold", "builder.walls_keep_elixir")
-        self._note(page, self._template_note("Builder base upgrades", "Upgrades"))
+        self._missing_pictures(page, "Builder base upgrades", "Upgrades")
 
     HABIT_ICONS = {"tap_spread": "MOVE", "tap_hold": "STOP_WATCH", "waits": "HISTORY", "swipes": "SCROLL",
                    "curved_swipes": "SCROLL", "chore_order": "ROTATE", "odd_hours": "DATE_TIME",
@@ -8966,12 +9058,12 @@ class FarmbotWindow(FluentWindow):
                     "as fast as it can.")
         yield
         self.habit_cards: dict[str, Card] = {}
-        choose = MoreCard("Choose the habits", "Turn on the ones you want: taps and swipes, in the village, in battles")
+        choose = MoreCard(FIF.CHECKBOX, "Choose the habits", "Turn on the ones you want: taps and swipes, in the village, in battles")
         _add_expanding(top, choose)
         yield
         for group, title in (("touch", "Taps, waits and swipes"), ("village", "Village"), ("battle", "Battles")):
             yield from self._habits(choose, group, title)
-        times = MoreCard("How much time they add", "A round with and without the habits, part by part")
+        times = MoreCard(FIF.STOP_WATCH, "How much time they add", "A round with and without the habits, part by part")
         _add_expanding(top, times)
         yield
         # A round's time, part by part: without the habits, what the ones on
@@ -9068,8 +9160,7 @@ class FarmbotWindow(FluentWindow):
         self.switch(hours_group, "schedule.enabled", FIF.CALENDAR, "Only play at certain hours",
                     "Off: plays whenever it's running. On: pick the hours (your PC's time).")
         yield
-        grid_card = SimpleCardWidget()
-        grid_card.setFixedHeight(150)
+        grid_card = FitCard()
         grid = QGridLayout(grid_card)
         grid.setContentsMargins(16, 14, 16, 14)
         grid.setSpacing(6)
@@ -9097,6 +9188,7 @@ class FarmbotWindow(FluentWindow):
         binding.widgets.extend(preset_buttons)
         self.hours_error = CaptionLabel("")
         tint(self.hours_error, BAD)
+        self.hours_error.hide()
         grid.addWidget(self.hours_error, 3, 0, 1, 12)
         hours_group.addSettingCard(grid_card)
         self.fold_cards["schedule.active_hours"] = grid_card
@@ -9225,7 +9317,7 @@ class FarmbotWindow(FluentWindow):
         self._ai_group(page)
         yield
 
-        page.add(SubtitleLabel("Error screenshots"))
+        page.add(_heading("Error screenshots"))
         page.add(_muted(BodyLabel(
             f"What the game showed when a round failed, from the last {redact.KEEP_DAYS} days. COCFARM blocks out "
             "by itself the name and clan at the top left (yours, or the defender's in an attack), clan chat, the "
@@ -9837,7 +9929,7 @@ class FarmbotWindow(FluentWindow):
         tab = page.tab("settings", "Emulator", "How COCFARM finds and controls the emulator: set once.")
         emulator = tab.add(Group("Emulator"))
         # Set once and rarely looked at again: folded.
-        link = MoreCard("More emulator options", "What's installed, opening it by itself, its sound, and ADB")
+        link = MoreCard(FIF.PHONE, "More emulator options", "What's installed, opening it by itself, its sound, and ADB")
         self._emulator_cards(emulator, link)
         self.switch(link, "device.enable_adb", ICON_TOOLS, "Turn on ADB",
                     "ADB is how COCFARM controls the emulator in the background. If it's off, COCFARM turns it on "
@@ -9847,7 +9939,7 @@ class FarmbotWindow(FluentWindow):
                     "Turns the emulator's sound down to nothing each time COCFARM connects to it. On by default. "
                     "Off: the volume is left as you set it.")
         # Only shown, never changed, and rarely looked at: folded too.
-        fixed = MoreCard("Emulator set-up", "The screen, frame rate and memory COCFARM sets each emulator to")
+        fixed = MoreCard(FIF.FIT_PAGE, "Emulator set-up", "The screen, frame rate and memory COCFARM sets each emulator to")
         fixed.addSettingCard(self._emulator_defaults())
         self.ldplayer_box = EditableComboBox()
         self.ldplayer_box.setFixedWidth(240)
@@ -9913,7 +10005,7 @@ class FarmbotWindow(FluentWindow):
         self.switch(where, "notify.desktop", FIF.MEGAPHONE, "Windows notifications",
                     "The same messages as notifications on this PC (they show as from Windows PowerShell).")
         self.shown_when("notify.telegram_token", "notify.telegram_chat_id")
-        notify = problems = MoreCard("Which messages to send", "Storages, stops, upgrades, raids, a daily summary and "
+        notify = problems = MoreCard(FIF.MESSAGE, "Which messages to send", "Storages, stops, upgrades, raids, a daily summary and "
                                      "problems")
         self.switch(notify, "notify.on_storage_full", FIF.SAVE, "When storage is full",
                     "A message when the storages you picked under How it plays → When to stop are full, or the "
@@ -10444,6 +10536,7 @@ class FarmbotWindow(FluentWindow):
         if hasattr(self, "hours_error"):
             self.hours_error.setText(f"⚠  {errors['schedule.active_hours']}" if "schedule.active_hours" in errors
                                      else "")
+            self.hours_error.setVisible("schedule.active_hours" in errors)
         values = validate(form)[0]
         minimums = {k: values.get(f"search.min_{k}", 0) for k in ("gold", "elixir", "dark")}
         for k, v in unreachable_minimums(minimums).items():
@@ -10746,8 +10839,7 @@ class FarmbotWindow(FluentWindow):
         for page_key, tab in places:
             page = self.pages[page_key]
             if tab is not None and tab in page.tabs.items:
-                item = page.tabs.items[tab]
-                self.error_badges.append(InfoBadge.error("!", item.parentWidget(), item, InfoBadgePosition.TOP_RIGHT))
+                self.error_badges.append(TabBadge(page, page.tabs.items[tab]).badge)
 
     def go_to_setting(self, path: str) -> None:
         """Open the page and tab of the setting ``path`` (a link in the log),
@@ -11734,6 +11826,8 @@ class FarmbotWindow(FluentWindow):
     def _theme_changed(self) -> None:
         """Recolour everything coloured by hand for the theme now showing."""
         _sync_accent()
+        self.backgroundColorAni.stop()  # (at once, as the page on it: it faded after, dark round a light page)
+        self.setBackgroundColor(self._normalBackgroundColor())
         fill_behind(self)
         retint()
         if hasattr(self, "big_state"):
