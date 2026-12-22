@@ -294,6 +294,8 @@ def uninstall(app: QApplication | None = None) -> None:
         cls, name, original = _installed.pop()
         setattr(cls, name, original)
     if _filter is not None:
-        (app or QApplication.instance()).removeEventFilter(_filter)
+        app = app or QApplication.instance()
+        app.removeEventFilter(_filter)
+        app.setLayoutDirection(Qt.LayoutDirection.LeftToRight)  # (Arabic and Persian mirrored it)
         _filter = None
     i18n.use(i18n.ENGLISH)
