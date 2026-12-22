@@ -52,6 +52,7 @@ FIELDS = [
     Field("attack.spell_spot", "text"),
     Field("attack.quakes_per_spot", "int", 1, 20),
     Field("attack.quake_aim", "text"),
+    Field("attack.totem_reach", "percent", 30, 90),
     Field("attack.funnel", "text"),
     Field("attack.push_lead", "text"),
     Field("attack.rage_ahead", "bool"),

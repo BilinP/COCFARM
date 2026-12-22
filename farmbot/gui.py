@@ -6174,8 +6174,9 @@ class FarmbotWindow(FluentWindow):
                     "Earthquake Spells go this many at a time on one spot (4 open the walls there for the troops); "
                     "the rest on another spot.")
         self.segments(spells, "attack.quake_aim", Glyph.TARGET, "Earthquakes go",
-                      "Way in: on the walls before the troops go in. Middle: after the troops, round the middle.",
-                      {"path": "Way in", "spots": "Middle"}, width=90)
+                      "Way in: on the walls before the troops go in. Middle: after the troops, round the middle. "
+                      "Ring: one on a spot for damage, where the Totems go.",
+                      {"path": "Way in", "spots": "Middle", "ring": "Ring"}, width=90)
         self.segments(spells, "attack.funnel", Glyph.SPREAD, "Funnel first",
                       "Troops or heroes clear the way in before the army, so it walks straight in.",
                       {"troops": "Troops", "heroes": "Heroes", "off": "Off"}, width=80)
@@ -6184,6 +6185,12 @@ class FarmbotWindow(FluentWindow):
                       {"quakes": "Earthquakes", "heroes": "Heroes"}, width=100)
         self.shown_when("attack.spells", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel",
                         "attack.push_lead", when=("auto",))
+        self.depends("attack.quake_aim", "attack.quakes_per_spot", "attack.funnel", "attack.push_lead",
+                     when=("path", "spots"))
+        self.number(spells, "attack.totem_reach", Glyph.SPREAD, "Totems this far out",
+                    "From the base's middle (0%) to the red line (100%), a little more or less each time. Troops "
+                    "from every side: all round the base. From fewer: along those sides. Ring Earthquakes too.",
+                    "% out")
         self.switch(spells, "attack.rage_ahead", Glyph.TARGET, "Rage ahead of the troops",
                     "When the army goes in from one side: Rage (and Haste) Spells one at a time just ahead of the "
                     "troops as they get there, each further in, not all at once round the base.")
@@ -9187,7 +9194,8 @@ class FarmbotWindow(FluentWindow):
     LOCKED_PARTS = {
         "bases": {"dark": ("search.min_dark",)},
         "army": {"spells": ("attack.spells", "attack.unit_roles", "attack.spell_placement", "attack.spell_spot", "attack.quakes_per_spot",
-                             "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead"),
+                             "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead",
+                             "attack.totem_reach"),
                       "heroes": ("attack.hero_abilities", "attack.hero_ability_delay", "attack.ability_health",
                                  "attack.ability_max_wait", "attack.hero_walk", "attack.walk_time",
                                  "attack.walk_invisibility_health", "attack.walk_fox",

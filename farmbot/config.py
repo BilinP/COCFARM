@@ -353,7 +353,8 @@ class AttackConfig:
     # Where the Earthquakes go: "path", first, before the troops, on the
     # walls on their way in (outer walls, then the core's), the army going in
     # behind them from that one side; "spots", after the troops, on the
-    # spells' spot and others round the middle.
+    # spells' spot and others round the middle; "ring", after the troops, one
+    # on a spot for damage, where the Totems go (totem_reach).
     quake_aim: str = "path"
     # With quake_aim "path": before the main army, a funnel at each end of
     # the way in clears the buildings outside it, so the army walks straight
@@ -389,6 +390,11 @@ class AttackConfig:
     # When the Totem Spells go: "after" the first troop card (to tank for it)
     # or "before" any troops (the defences are on them as the troops get there).
     totem_timing: str = "after"
+    # How far out the Totem Spells (and Earthquakes with quake_aim "ring") go:
+    # this share of the way from the base's middle (0) to its deploy line (1),
+    # a little more or less at random. All round the base when the troops go
+    # in from every side; along their sides when from fewer.
+    totem_reach: float = 0.45
     # "together": the one spot, "middle" (the base centre) or "random" (a new
     # spot each battle, within the middle half of the base).
     spell_spot: str = "random"
@@ -925,7 +931,7 @@ SPELL_SPOTS = ("middle", "random")
 HERO_WALKS = ("off", "queen", "champion")
 REWARD_PICKS = ("left", "middle", "right", "recommended")
 WALK_FOXES = {"off": 0.0, "1-4": 3.0, "5-9": 3.5, "10": 4.0}  # the Spirit Fox's level: s it hides her each time
-QUAKE_AIMS = ("path", "spots")
+QUAKE_AIMS = ("path", "spots", "ring")
 PUSH_LEADS = ("quakes", "heroes")
 HERO_SIDES = ("round", "troops")
 TOTEM_TIMINGS = ("after", "before")
@@ -1163,6 +1169,8 @@ class Config:
             raise ValueError(f"attack.revive_heroes must be some of {HEROES}")
         if self.attack.hero_side not in HERO_SIDES:
             raise ValueError(f"attack.hero_side must be one of {HERO_SIDES}")
+        if not 0.3 <= self.attack.totem_reach <= 0.9:
+            raise ValueError("attack.totem_reach must be between 0.3 and 0.9")
         if self.attack.totem_timing not in TOTEM_TIMINGS:
             raise ValueError(f"attack.totem_timing must be one of {TOTEM_TIMINGS}")
         if self.attack.push_lead not in PUSH_LEADS:
