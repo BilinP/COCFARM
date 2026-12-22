@@ -2432,7 +2432,7 @@ class LootFront:
 
 
 def loot_front(game: Game, cfg: Config, edges: dict[str, list[Point]], target: Loot | None = None,
-               layout: bool = False) -> LootFront | None:
+               layout: bool = False, toward: Point | None = None) -> LootFront | None:
     """For troops going toward the loot: each big heap of loot on the base
     (storages spread round it make several), the side nearest it and the
     stretch of that side's points nearest it, troops split between those
@@ -2443,7 +2443,8 @@ def loot_front(game: Game, cfg: Config, edges: dict[str, list[Point]], target: L
     ``farmbot/lootspots.py``); ``target``, the base's loot as scouted,
     weighs gold against elixir. ``layout`` ("By the base" placement): how
     the loot sits on the base also decides how troops go in (see
-    :func:`lootspots.by_layout`)."""
+    :func:`lootspots.by_layout`). ``toward`` (a dark elixir run's storage):
+    the one place to go for, so no loot is looked for."""
     from farmbot.tasks.village import _keep_screen
 
     origins = game.deploy_origins or {}
@@ -2451,6 +2452,11 @@ def loot_front(game: Game, cfg: Config, edges: dict[str, list[Point]], target: L
     if not usable:
         log.info("Toward the loot: the base's edge wasn't found; troops spread as usual")
         return None
+    if toward is not None:
+        width, side = game.size[0], plan.nearest_side(edges, usable, toward)
+        log.info("Toward the Dark Elixir Storage at %s: troops go in from the %s side, on the points nearest it",
+                 toward, side)
+        return LootFront([side], {s: lootspots.front(edges[s], toward, width) for s in usable}, [toward])
     screen = game.screen if game.screen is not None else game.refresh()
     _keep_screen(LOOT_SCREENS, screen)  # (to cut loot building pictures from)
     outline = game.deploy_outline or [p for s in usable for p in edges[s]]  # (the whole base)
@@ -2588,6 +2594,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         log.info("League bonus farming: the whole army down at once, leaving at %d%% damage",
                  cfg.attack.league_bonus_damage * 100, extra=diag.links(("League bonus farming", "attack.league_bonus")))
     acfg = cfg.attack
+    dark = acfg.dark_run and not (for_stars or war_map or league)  # a dark elixir run (see tasks/darkrun.py)
     game.reward_picks = (acfg.reward_first, acfg.reward_second, acfg.reward_final)
     game.rewards_seen, game.reward_picked, game.reward_points = 0, False, None
     game.reward_cards = []
@@ -2637,7 +2644,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             log.warning("Deploy points: the base still wasn't found after zooming out (the view may be zoomed "
                         "in); dropping troops on the fixed lines")
     # The commander (off unless ai.commander says so) plans the battle: from here on, by a copy of the settings.
-    head = None if league else commander.begin(game, cfg, mode, edges, center, started)
+    # (Not a dark elixir run: that has its own plan.)
+    head = None if league or dark else commander.begin(game, cfg, mode, edges, center, started)
     if head is not None:
         cfg = head.cfg
         acfg = cfg.attack
@@ -2645,6 +2653,12 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         spells_by_role = by_role or acfg.spells == "auto"
         known = roles.pictures(game.vision.library) if spells_by_role else {}
         game.unit_pictures = known
+    drills: list[Point] = []
+    storage: Point | None = None  # the Dark Elixir Storage, for a dark elixir run's army to go at
+    if dark:
+        from farmbot.tasks import darkrun
+
+        drills, storage = darkrun.look(game)
     sides = acfg.sides
     # Fought for stars: the whole army in from one side (or corner), the rest kept as spares,
     # facing what the bot knows of the base (the Clan Castle to lure, an air army's Air Defenses).
@@ -2657,10 +2671,10 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                              read.toward) if pushed else None
     if pushed and head is not None and edges.get(head.plan.side):
         focus = [head.plan.side]
-    toward_loot = not pushed and acfg.placement in ("loot", "layout")
+    toward_loot = dark or not pushed and acfg.placement in ("loot", "layout")
     by_base = acfg.placement == "layout"
     troop_edges = edges  # where troops and heroes go: toward the loot, each side's stretch nearest it
-    loot_pick = loot_front(game, cfg, edges, target, by_base) if toward_loot else None
+    loot_pick = loot_front(game, cfg, edges, target, by_base, toward=storage) if toward_loot else None
     if for_stars:
         kept = sorted(BASE_SCREENS.glob("*.png")) if pushed and acfg.star_focus != "spread" else []  # (read_army_and_base's)
         game.star_plan.update(push=list(focus or []), kind=read.kind, air_defenses=list(read.air_defenses),
@@ -2682,6 +2696,17 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         sides = human.fewer_sides(game.rng, [s for s in acfg.sides if edges.get(s)]) or acfg.sides
         if len(sides) < len(acfg.sides):
             log.info("This battle goes in from the %s side%s", " and ".join(sides), "" if len(sides) == 1 else "s")
+    zapped, fits, lightning = 0, None, {}
+    if dark:
+        # Before anything else goes in: the first Lightnings show what a drill gives, with nothing else
+        # taking dark elixir meanwhile. Whether the whole bar is on show is seen before them: the card
+        # stays selected after (raised, in a white frame) and may not be found then, and with it the
+        # last on show, a bar that goes on past the screen's edge would look as if it ended there.
+        fits = bar_fits(game, cfg)
+        zapped = darkrun.zap(game, cfg, drills)
+        game.refresh()
+        # (only to know the Lightning by: ``known`` stays as it is, so nothing else is played by role)
+        lightning = known or roles.pictures(game.vision.library)
     quakes_first = quakes_ready(game, cfg)  # Earthquakes open the way, and the troops go in through it
     if quakes_first:
         sides, troop_edges = quake_front(edges, troop_edges, center, sides, focus, game.deploy_origins,
@@ -2733,6 +2758,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         (the points were measured on it, and sat inside the base): the
         deploy points are found again on the zoomed-out one."""
         nonlocal edges, center, edge_points, fixed_points, over_base, spot, rescued, troop_edges, sides, spare, quake_at
+        nonlocal storage
         if rescued or edge_points.seen_land or fixed_points.seen_land:
             return None
         rescued = True
@@ -2743,9 +2769,11 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                     "points again")
         edges, center = deploy_edges(game, cfg, war_map)
         troop_edges = edges
+        if dark:
+            _, storage = darkrun.look(game)  # (the storage only: the drills had their Lightning)
         if toward_loot:
             # (looked for again on the zoomed-out view)
-            pick = loot_front(game, cfg, edges, target, by_base)
+            pick = loot_front(game, cfg, edges, target, by_base, toward=storage)
             if pick:
                 sides, troop_edges = pick.sides, {**edges, **pick.stretches}
             else:
@@ -2776,7 +2804,9 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     led_at: float | None = None  # when they went (their abilities' clocks start there)
 
     far = quakes_first and game.quake_screen  # (the Earthquakes past the edge: the bar was seen to scroll)
-    scrolls = bool(far) or (not bar_fits(game, cfg) and scroll_bar(game, cfg))
+    if fits is None:  # (a dark elixir run saw it before its Lightning)
+        fits = bool(far) or bar_fits(game, cfg)
+    scrolls = bool(far) or (not fits and scroll_bar(game, cfg))
     if scrolls:
         log.info("The troop bar scrolls: deploying it a screenful at a time")
         if not far:
@@ -2807,7 +2837,19 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             troops = roles.troop_order(troops, found)  # tanks, up close, Wall Breakers, ranged
         singles = [c for c in cards if c.kind == "castle"
                    or (c.kind in ("single", "siege") and not _out_already(game.screen, c))]
-        spells = spells_to_cast(game, [c for c in cards if c.kind == "spell"], cfg)
+        spells = [c for c in cards if c.kind == "spell"]
+        if dark and spells:
+            # Lightning is for the drills only: what they left stays in the bar for the next battle.
+            names = found if known else roles.identify(game.screen, spells, lightning)
+            # (The run's own card can still be selected on the first screenful, its picture a little off:
+            # not told apart, it would be cast with the others. Nothing else was selected before this.)
+            held = [c for c in spells if darkrun.is_lightning(c, names) or (
+                zapped and page == 0 and c not in names and armybar.is_selected(game.screen, c))]
+            if held:
+                log.info("Dark elixir run: Lightning stays in the bar (%s left)",
+                         sum(counts.get(c) or 0 for c in held) or "count not read")
+                spells = [c for c in spells if c not in held]
+        spells = spells_to_cast(game, spells, cfg)
         quakes = quake_cards(game, spells) if acfg.spells in QUAKE_SPELLS else []
         if far and page > 0:  # (cast before anyone went down: a card on show here is spent, or nearly)
             spells = [c for c in spells if c not in quakes or not armybar.is_spent(game.screen, c, cfg.bar)]

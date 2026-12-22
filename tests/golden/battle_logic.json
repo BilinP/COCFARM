@@ -2475,6 +2475,7 @@
     "army": [],
     "army_name": "",
     "battle_timeout": 180.0,
+    "dark_run": false,
     "deploy_lines": {
      "ne": [
       1380,

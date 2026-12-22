@@ -307,6 +307,11 @@ class AttackConfig:
     # paid in full from there, so the rest of the battle isn't worth waiting for.
     league_bonus: bool = False
     league_bonus_damage: float = 0.7
+    # A dark elixir run: Lightning Spells take the Dark Elixir Drills first, one
+    # at a time, then the army goes in toward the Dark Elixir Storage, wherever
+    # placement says (farmbot/tasks/darkrun.py). Lightning left over stays in the
+    # bar. Never in battles fought for stars or for the league bonus.
+    dark_run: bool = False
     # Earn the day's Star Bonus: while the strip above Battle still has stars to
     # light, home battles are fought for stars (never left early over loot; see
     # star_focus), then farming goes on as usual once all five are earned.

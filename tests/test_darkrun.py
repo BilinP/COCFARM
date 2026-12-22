@@ -1,11 +1,12 @@
 """A dark elixir run: Lightning on the Dark Elixir Drills, one at a time."""
 
 import logging
+import math
 
 import numpy as np
 import pytest
 
-from farmbot import armybar, darkelixir, roles
+from farmbot import armybar, buildings, commander, darkelixir, lootspots, redline, roles
 from farmbot.armybar import Card
 from farmbot.config import Config
 from farmbot.darkelixir import DRILL, STORAGE, Found
@@ -14,6 +15,8 @@ from farmbot.tasks import attack, darkrun
 from farmbot.tasks.search import Loot
 
 from conftest import blank_screen, draw_button
+from test_plan import CountingBattle, sides_of
+from test_redline import base_screen
 
 A, B = (900, 300), (1100, 400)  # two drills on open map
 UNDER_BUTTONS = (563, 680)  # where the boost buttons are
@@ -272,3 +275,296 @@ def test_look_gives_the_drills_surest_first_and_the_storage(make_game, monkeypat
     assert darkrun.look(game) == ([B, A], (1000, 350))
     monkeypatch.setattr(darkelixir, "find", lambda vision, screen: [])
     assert darkrun.look(game) == ([], None)
+
+
+# -- in attack() ---------------------------------------------------------------------------
+ARCHERS, GIANTS = ("troop", 24, "archer"), ("troop", 4, "giant")
+LIGHTNING, RAGE, QUAKES = ("spell", 5, "lightning_spell"), ("spell", 2, "rage_spell"), ("spell", 4, "earthquake_spell")
+BY_NE, BY_SW = (1060, 250), (560, 480)  # inside the base, by its top-right and its bottom-left side
+DRILL_AT = (950, 420)
+
+
+class Raid:
+    """An attack fought through the real ``attack()`` on a drawn base: the
+    ``pages`` of its troop bar are cards of (kind, count, unit), and what
+    the finder sees and what an emulator would answer are said here. What
+    happened, in order, is in ``events`` ("look", "zap", "swipe on") and
+    ``drops`` (the unit and where its taps went)."""
+
+    def __init__(self, make_game, monkeypatch, *pages, found=(), dark=True, zap=None, spells="auto", ends=True,
+                 stand_ins=True, **settings):
+        self.pages = [CountingBattle([card[:2] for card in page]) for page in pages]
+        self.names = [[card[2] for card in page] for page in pages]
+        self.events, self.drops, self.fronts, self.pictures = [], [], [], 0
+        self.found = [list(found)]  # (what each look sees; the last one again and again)
+        self.unnamed = set()  # units no picture tells apart
+        self.line = redline.detect(base_screen(), Config().redline)
+
+        def tap(x, y):
+            at = self.game.bar_page
+            sim, before = self.pages[at], len(self.pages[at].deployed)
+            sim.tap(x, y)
+            if len(sim.deployed) > before:
+                name = self.names[at][sim.selected]
+                self.drops.append((name, (x, y)))
+                if not self.events or self.events[-1] != name:
+                    self.events.append(name)
+
+        def screen(device):
+            shown = base_screen()
+            self.pages[getattr(self.game, "bar_page", 0)].draw(shown)
+            if ends:
+                draw_button(shown, "buttons/return_home", 1400, 300)
+            return shown
+
+        def look(vision, shot):
+            self.events.append("look")
+            seen = self.found[0] if len(self.found) == 1 else self.found.pop(0)
+            if isinstance(seen[0] if seen else None, Exception):
+                raise seen[0]
+            return seen
+
+        def scroll(game, cfg, forward=True):
+            on = game.bar_page + (1 if forward else -1)
+            if not 0 <= on < len(self.pages):
+                return False
+            self.events.append("swipe on" if forward else "swipe back")
+            game.bar_page = on
+            return True
+
+        def at(card):
+            return next((i for i, c in enumerate(self.pages[self.game.bar_page].cards)
+                         if abs(c["left"] - card.left) < 20), None)
+
+        def name_of(card):
+            i = at(card)
+            name = None if i is None else self.names[self.game.bar_page][i]
+            return None if name in self.unnamed else name
+
+        def pictures(library):
+            self.pictures += 1
+            return {"giant": [np.zeros((4, 4, 3), np.uint8)]}
+
+        front = attack.loot_front
+
+        def loot_front(game, cfg, edges, target=None, layout=False, toward=None):
+            self.fronts.append((toward, layout))
+            return front(game, cfg, edges, target, layout, toward=toward)
+
+        monkeypatch.setattr(darkelixir, "find", look)
+        monkeypatch.setattr(attack, "scroll_bar", scroll)
+        monkeypatch.setattr(attack, "loot_front", loot_front)
+        monkeypatch.setattr(attack, "read_count", lambda game, card, cfg: (
+            None if at(card) is None else self.pages[game.bar_page].cards[at(card)]["count"] or None))
+        monkeypatch.setattr(attack, "quake_cards", lambda game, cards: [
+            c for c in cards if name_of(c) == "earthquake_spell"])
+        monkeypatch.setattr(roles, "pictures", pictures)
+        monkeypatch.setattr(roles, "identify", lambda shot, cards, known: {
+            c: name_of(c) for c in cards if name_of(c) and c.kind in ("troop", "spell")})
+        if stand_ins:
+            monkeypatch.setattr(darkrun, "zap", lambda game, cfg, drills: self.events.append(("zap", drills)) or (
+                zap(game) if zap else 0))
+        self.game, self.device = make_game(screen, on_tap=tap)
+        self.cfg = Config()
+        self.cfg.human.enabled = False
+        self.cfg.attack.dark_run, self.cfg.attack.spells = dark, spells
+        for name, value in settings.items():
+            setattr(self.cfg.attack, name, value)
+
+    def fight(self, **kind):
+        attack.attack(self.game, self.cfg, **kind)
+        return self
+
+    def of(self, name):
+        return [at for n, at in self.drops if n == name]
+
+    def left(self, name):
+        return sum(c["count"] for sim, names in zip(self.pages, self.names)
+                   for c, n in zip(sim.cards, names) if n == name)
+
+    def sides(self, name="archer"):
+        return sides_of(self.of(name), self.line)
+
+
+@pytest.fixture
+def raid(make_game, monkeypatch, tmp_path):
+    monkeypatch.setattr(attack, "RESULT_SCREENS", tmp_path / "results")
+    monkeypatch.setattr(attack, "LOOT_SCREENS", tmp_path / "loot_bases")
+    return lambda *pages, **said: Raid(make_game, monkeypatch, *pages, **said)
+
+
+def drill(at=DRILL_AT):
+    return Found(DRILL, at, 0.9)
+
+
+def storage(at=BY_NE):
+    return Found(STORAGE, at, 0.8)
+
+
+@pytest.mark.parametrize("layout", [False, True])
+def test_troops_go_in_from_the_side_nearest_the_storage(make_game, monkeypatch, layout):
+    monkeypatch.setattr(lootspots, "find", lambda *args: pytest.fail("the loot was looked for"))
+    monkeypatch.setattr(buildings, "find", lambda *args: pytest.fail("the loot was looked for"))
+    game, _ = make_game(lambda d: blank_screen())
+    game.refresh()
+    edges = {"nw": [(200 + 20 * i, 400 - 10 * i) for i in range(20)], "se": [(1500, 700), (1600, 600)],
+             "ne": [(1500, 100), (1600, 200)], "sw": [(300, 700), (400, 750)]}
+    game.deploy_origins = dict.fromkeys(edges, "red line")
+    pick = attack.loot_front(game, Config(), edges, layout=layout, toward=(300, 300))
+    assert pick.sides == ["nw"] and pick.heaps == [(300, 300)] and not pick.spread
+    assert set(pick.stretches) == set(edges)  # (the others are spares)
+    assert set(pick.stretches["nw"]) < set(edges["nw"])  # the stretch nearest it
+    game.deploy_origins = dict.fromkeys(edges, "fixed line")
+    assert attack.loot_front(game, Config(), edges, toward=(300, 300)) is None  # no side to go by: spread
+
+
+@pytest.mark.parametrize("placement", ["spread", "loot", "layout"])
+@pytest.mark.parametrize("at, side", [(BY_NE, "ne"), (BY_SW, "sw")])
+def test_the_army_goes_at_the_storage_whatever_the_placement(raid, placement, at, side):
+    r = raid([ARCHERS], found=[storage(at)], placement=placement).fight()
+    assert r.fronts == [(at, placement == "layout")]
+    assert r.left("archer") == 0 and r.sides() == {side}
+
+
+@pytest.mark.parametrize("found", [[drill()], [], [ValueError("broken picture")]])
+@pytest.mark.parametrize("placement", ["spread", "layout"])
+def test_no_storage_found_goes_toward_the_loot_as_today(raid, found, placement):
+    r = raid([ARCHERS], found=found, placement=placement).fight()
+    assert r.fronts == [(None, placement == "layout")]
+    assert r.left("archer") == 0 and len(r.sides()) == 4  # (no loot drawn on this base either: spread)
+
+
+def test_the_drills_are_zapped_before_any_troop(raid):
+    r = raid([ARCHERS, RAGE], found=[drill(), storage(), drill((900, 300))]).fight()
+    assert r.events[:3] == ["look", ("zap", [DRILL_AT, (900, 300)]), "archer"]
+
+
+def test_a_dark_run_from_the_drills_to_the_storage(raid, monkeypatch, caplog):
+    # Nothing of the run itself faked: only the finder, and the numbers on the screen.
+    caplog.set_level(logging.INFO)
+    r = raid([ARCHERS, LIGHTNING, RAGE], found=[drill(), storage()], stand_ins=False)
+    monkeypatch.setattr(attack, "loot_left", lambda game, cfg: Loot(
+        500_000, 500_000, 3000 - 400 * min(len(r.of("lightning_spell")), 2)))
+    r.fight()
+    assert len(r.of("lightning_spell")) == 3 and r.left("lightning_spell") == 2
+    assert all(math.dist(p, DRILL_AT) < 8 for p in r.of("lightning_spell"))
+    assert r.events[:3] == ["look", "lightning_spell", "archer"]  # (all of them before anything else)
+    assert r.left("archer") == r.left("rage_spell") == 0 and r.sides() == {"ne"}
+    assert "2 left" in caplog.text
+
+
+@pytest.mark.parametrize("unit_roles", [False, True])
+@pytest.mark.parametrize("spells", ["auto", "bat", "earthquake", "all"])
+def test_lightning_left_over_stays_in_the_bar(raid, caplog, spells, unit_roles):
+    caplog.set_level(logging.INFO)
+    r = raid([ARCHERS, LIGHTNING, ("spell", 1, "lightning_spell")], [GIANTS, LIGHTNING, RAGE], found=[storage()],
+             spells=spells, unit_roles=unit_roles).fight()
+    assert r.of("lightning_spell") == [] and r.left("lightning_spell") == 11
+    assert not [s for s in r.game.later_spells if s.role == roles.ZAP]  # (nor waiting for its time)
+    assert r.left("archer") == r.left("giant") == 0
+    assert "6 left" in caplog.text and "5 left" in caplog.text  # each screenful's
+
+
+@pytest.mark.parametrize("spells, cast", [("auto", 2), ("all", 2), ("bat", 0)])
+def test_other_spells_are_cast_as_the_settings_say(raid, spells, cast):
+    r = raid([ARCHERS, LIGHTNING, RAGE], found=[storage()], spells=spells).fight()
+    assert len(r.of("rage_spell")) == cast
+
+
+@pytest.mark.parametrize("dark", [False, True])
+def test_telling_the_lightning_apart_switches_no_roles_on(raid, dark):
+    # The giants would go first, and the Heal wait for a hurt hero, if roles were on.
+    r = raid([ARCHERS, GIANTS, ("spell", 2, "healing_spell")], found=[storage()], dark=dark, spells="all").fight()
+    assert [e for e in r.events if e in ("archer", "giant", "healing_spell")] == ["archer", "giant", "healing_spell"]
+    assert r.game.unit_pictures == {}
+
+
+def test_a_lightning_still_selected_and_not_told_apart_is_held_back_too(raid, monkeypatch):
+    # Raised in its white frame, its picture sits a little off: it may not match well enough.
+    def fight(cast):
+        r = raid([ARCHERS, LIGHTNING, RAGE], found=[storage()], zap=lambda game: cast)
+        r.unnamed = {"lightning_spell"}
+        left = 504  # (the second card's)
+        monkeypatch.setattr(armybar, "is_selected", lambda screen, card: abs(card.left - left) < 20)
+        return r.fight()
+
+    r = fight(cast=2)
+    assert r.of("lightning_spell") == [] and r.left("rage_spell") == 0
+    assert fight(cast=0).left("lightning_spell") == 0  # none was cast, so that one isn't the run's
+
+
+def test_a_selected_card_that_isnt_found_doesnt_hide_the_rest_of_the_bar(raid, monkeypatch):
+    # The Lightning last on show, selected and so not found: the bar looked as if it ended before it.
+    r = raid([ARCHERS, LIGHTNING], [GIANTS], found=[storage()], zap=lambda game: 1)
+    monkeypatch.setattr(attack, "bar_fits", lambda game, cfg: any(e[0] == "zap" for e in r.events))
+    r.fight()
+    assert r.left("giant") == 0
+
+
+def test_earthquakes_go_after_the_drills_and_open_the_way_to_the_storage(raid):
+    r = raid([ARCHERS, LIGHTNING, QUAKES], found=[drill(), storage()]).fight()
+    assert r.events[:4] == ["look", ("zap", [DRILL_AT]), "earthquake_spell", "archer"]
+    assert r.sides() == {"ne"} and r.left("lightning_spell") == 5
+
+
+def test_a_dark_run_keeps_its_waves(raid):
+    r = raid([ARCHERS, GIANTS], found=[storage()], waves=2).fight()
+    assert [e for e in r.events if e in ("archer", "giant")] == ["archer", "giant"] * 2
+    assert r.left("archer") == r.left("giant") == 0
+
+
+def test_a_view_zoomed_out_late_has_the_storage_looked_for_again(raid, monkeypatch):
+    r = raid([ARCHERS, LIGHTNING], found=[drill(), storage(BY_SW)])
+    r.found = [[drill(), storage(BY_SW)], [drill(), storage(BY_NE)]]
+    zoomed = []
+    real, inside = attack.deploy_edges, {s: [(950, 20), (1000, 30)] for s in ("nw", "ne", "sw", "se")}
+
+    def edges(game, cfg, war_map=False):
+        points, center = real(game, cfg, war_map)
+        return (points if zoomed else inside), center  # (off the field: every tap is refused)
+
+    monkeypatch.setattr(attack, "deploy_edges", edges)
+    monkeypatch.setattr(attack, "view_change", lambda was, now: 1.0)
+    monkeypatch.setattr(r.game, "zoom_out", lambda force=False: zoomed.append(1) or True if force else True)
+    r.fight()
+    assert [at for at, _ in r.fronts] == [BY_SW, BY_NE]
+    assert r.events.count("look") == 2 and r.events.count(("zap", [DRILL_AT])) == 1  # no second round
+    assert r.left("archer") == 0 and r.sides() == {"ne"} and r.left("lightning_spell") == 5
+
+
+@pytest.mark.parametrize("kind", [{"for_stars": True}, {"for_stars": True, "push": False},
+                                  {"for_stars": True, "war_map": True}, {"war_map": True}, {}])
+def test_battles_for_stars_war_and_league_bonus_never_zap(raid, caplog, kind):
+    caplog.set_level(logging.INFO)
+    r = raid([ARCHERS, LIGHTNING], found=[drill(), storage()], league_bonus=not kind).fight(**kind)
+    assert "look" not in r.events and not [e for e in r.events if e[0] == "zap"]
+    assert all(toward is None for toward, _ in r.fronts)
+    assert len(r.of("lightning_spell")) == 5 or "Later: lightning in" in caplog.text  # (played as ever)
+
+
+@pytest.mark.parametrize("dark", [False, True])
+def test_the_commander_does_not_plan_a_dark_run(raid, monkeypatch, dark):
+    asked = []
+    monkeypatch.setattr(commander, "begin", lambda *args: asked.append(1))
+    raid([ARCHERS], found=[storage()], dark=dark).fight()
+    assert asked == ([] if dark else [1])
+
+
+def test_off_by_default_and_then_the_finder_is_never_called(raid, monkeypatch):
+    assert Config().attack.dark_run is False
+    monkeypatch.setattr(commander, "finish", lambda *args: None)  # (its record of the battle loads the pictures)
+    r = raid([ARCHERS, LIGHTNING], found=[drill(), storage()], dark=False, spells="all").fight()
+    assert "look" not in r.events and not [e for e in r.events if e[0] == "zap"]
+    assert r.fronts == [] and r.pictures == 0
+    assert r.left("lightning_spell") == 0 and len(r.sides()) == 4
+
+
+def test_stop_during_the_look_or_the_lightnings_ends_the_attack(raid):
+    def stopped(game):
+        raise Stopped
+
+    for said in ({"found": [Stopped()]}, {"found": [drill()], "zap": stopped}):
+        r = raid([ARCHERS], **said)
+        with pytest.raises(Stopped):
+            r.fight()
+        assert r.drops == []
