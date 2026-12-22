@@ -404,6 +404,11 @@ PICTURES: list[Picture] = [
             "(the count changes).",
             CAPITAL),
     Picture(T.CAPITAL_RESULT_MAP, "Raid result: Map", "Raid result screen: the word \"Map\".", CAPITAL),
+    Picture(T.CAPITAL_EDIT_ARMY, "Edit army", "Attack Now window of a raid district: the \"Edit army\" button.", CAPITAL),
+    Picture(T.CAPITAL_ARMY_EDITOR, "Change Capital Army", "Army editor (Attack Now, Edit army): its title.", CAPITAL),
+    Picture(T.CAPITAL_ARMY_TRASH, "Empty the army", "Army editor: the bin that empties the army.", CAPITAL),
+    Picture(T.CAPITAL_ARMY_SAVE, "Save the army", "Army editor: the \"Save\" button.", CAPITAL),
+    Picture(T.CAPITAL_ARMY_CANCEL, "Cancel the army", "Army editor: the \"Cancel\" button.", CAPITAL),
     Picture(T.CG_ICON, "Clan Games button", "Home village, bottom: the bearded builder among the event buttons.",
             CLAN_GAMES),
     Picture(T.CG_UNFOLD, "Unfold event buttons", "Home village, bottom (event buttons folded): the \">\" after "

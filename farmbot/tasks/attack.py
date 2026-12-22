@@ -1011,14 +1011,21 @@ RIM_ISO = 0.75  # the map's diamond: its half-height at most this share of its h
 RIM_FINGERS = 2  # league spells: this many go down together, as with two fingers
 RIM_PACE = (0.06, 0.14)  # s between one pair and the next, at random
 RIM_GAP = 0.04  # s between the two fingers of a pair
+SIDE_ROW = 4  # Totems along fewer sides: more than this on a side go in two rows...
+SIDE_STAGGER = 0.2  # ...every other one this share of the reach nearer the middle
+# Each side's quarter of the diamond, from this angle round (y down: 0 the right corner, pi/2 the bottom one).
+CORNERS = {"se": 0.0, "sw": math.pi / 2, "nw": math.pi, "ne": 1.5 * math.pi}
+BAR_CLEAR = 40  # px a spell spot keeps above the troop bar (it would pick a card there)
 
 
 def rim_points(edges: dict[str, list[Point]], center: Point | None, count: int, rng: random.Random | None = None,
-               reach: float = RIM_REACH, width: int | None = None) -> list[Point]:
+               reach: float = RIM_REACH, width: int | None = None, sides: list[str] | None = None) -> list[Point]:
     """``count`` spots evenly round the base's outer part (not its middle),
     from a random start, a little in or out and round at random. ``width``:
     the screen's, whose middle the base's is taken to be when the deploy
-    points show on its left or right half only."""
+    points show on its left or right half only. ``sides``: the troops went
+    in from these only (fewer than four): the spots go along those sides of
+    the diamond, a line on each, not all round."""
     # A diamond, as the map is (an oval through the deploy points reaches out
     # past the base's corners, onto the grass the troops went down on). Its
     # width from the side points; its height no more than the map's shape
@@ -1042,6 +1049,9 @@ def rim_points(edges: dict[str, list[Point]], center: Point | None, count: int, 
             cx, cy = width / 2, corner[1]
     rx = max(max(abs(x - cx) for x, _ in every), 1)
     ry = rx * RIM_ISO
+    along = [s for s in CORNERS if s in (sides or ())]
+    if along and len(along) < len(CORNERS):
+        return _side_points(along, (cx, cy), rx, ry, count, rng, reach)
     start = rng.random() * math.tau if rng is not None else 0.0
     step = math.tau / max(count, 1)
     spots = []
@@ -1056,14 +1066,64 @@ def rim_points(edges: dict[str, list[Point]], center: Point | None, count: int, 
     return spots
 
 
+def _side_points(sides: list[str], middle: Point, rx: float, ry: float, count: int, rng: random.Random | None,
+                 reach: float) -> list[Point]:
+    """rim_points along ``sides`` only: the spots shared out between them,
+    each side's evenly along its line (that side of the diamond, ``reach``
+    of the way out), a little in or out and along at random. More than
+    SIDE_ROW on one side: every other one SIDE_STAGGER nearer the middle,
+    two rows, not bunched in one."""
+    cx, cy = middle
+    quarter = math.pi / 2
+    spots = []
+    for i, side in enumerate(sides):
+        k = count // len(sides) + (i < count % len(sides))
+        step = quarter / max(k, 1)
+        for j in range(k):
+            angle, out = CORNERS[side] + (j + 0.5) * step, reach
+            if k > SIDE_ROW and j % 2:
+                out *= 1 - SIDE_STAGGER
+            if rng is not None:
+                angle += rng.uniform(-SPREAD_JITTER, SPREAD_JITTER) * step / 2
+                out *= 1 + rng.uniform(-SPREAD_JITTER, SPREAD_JITTER) / 2
+            c, s = math.cos(angle), math.sin(angle)
+            edge = abs(c) + abs(s)
+            spots.append((round(cx + rx * c / edge * out), round(cy + ry * s / edge * out)))
+    return spots
+
+
+def ring_sides(sides: list[str], league: bool) -> list[str] | None:
+    """The sides Totems (and ring Earthquakes) go along: the troops' when
+    they went in from fewer than all four; None (all round) when from every
+    side, or in a league bonus battle (everything round the whole base)."""
+    if league or len(set(sides) & set(CORNERS)) >= len(CORNERS):
+        return None
+    return [s for s in sides if s in CORNERS] or None
+
+
+def clear_of_bar(spots: list[Point], game: Game, cfg: Config) -> list[Point]:
+    """``spots`` kept on the map: none on the troop bar (a tap there picks
+    a card) or off the screen's edges (a spot far out, the base's bottom
+    corner cut short by the screen)."""
+    if game.screen is None:
+        return spots
+    h, w = game.screen.shape[:2]
+    bar = Rect.from_list(cfg.bar.band).resolve(w, h).y
+    low = (getattr(game, "bar_top", None) or bar) - BAR_CLEAR
+    return [(min(max(x, BAR_CLEAR), w - BAR_CLEAR), min(max(y, BAR_CLEAR), low)) for x, y in spots]
+
+
 def cast_round_rim(game: Game, card: Card, edges: dict[str, list[Point]], center: Point | None,
-                   count: int | None, cfg: Config) -> None:
+                   count: int | None, cfg: Config, reach: float = RIM_REACH,
+                   sides: list[str] | None = None) -> None:
     """Every spell on ``card`` (the Totems of a league bonus battle) evenly
     round the base's outer part, two at a time as with two fingers, a
-    short pause between pairs: quick, not a burst in one blink."""
+    short pause between pairs: quick, not a burst in one blink. ``reach``:
+    how far out (0: the middle, 1: the deploy line); ``sides``: along those
+    sides only (see :func:`rim_points`)."""
     taps = count or SPELL_BURST
     width = game.screen.shape[1] if game.screen is not None else None
-    spots = rim_points(edges, center, taps, game.rng, width=width)
+    spots = clear_of_bar(rim_points(edges, center, taps, game.rng, reach, width, sides), game, cfg)
     game.tap(*card.center)
     _wait(game, cfg, 0.1, SETTLE)
     for i in range(0, len(spots), RIM_FINGERS):
@@ -1072,7 +1132,8 @@ def cast_round_rim(game: Game, card: Card, edges: dict[str, list[Point]], center
             game.wait(game.rng.uniform(*RIM_PACE), exact=True)
     _wait(game, cfg, 0.3, SETTLE)
     if not armybar.is_spent(game.refresh(), card, cfg.bar):
-        deploy_card(game, card, itertools.cycle(rim_points(edges, center, max(taps, 4), game.rng, width=width)), cfg)
+        deploy_card(game, card, itertools.cycle(clear_of_bar(rim_points(edges, center, max(taps, 4), game.rng, reach,
+                                                                        width, sides), game, cfg)), cfg)
 
 
 RAGE_FIRST = 4.0  # rage_ahead: s after the troops are down that the first Rage goes, as they reach the walls
@@ -2702,8 +2763,11 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         def cast_totems() -> None:
             nonlocal totems
             for card in totems:
-                log.info("Totem Spell: card at x=%d round the base, straight after the first troops", card.left)
-                cast_round_rim(game, card, edges, center, counts.get(card), cfg)
+                along = ring_sides(sides, league)
+                log.info("Totem Spell: card at x=%d %s, %d%% out", card.left,
+                         f"along the {' and '.join(along)} side(s)" if along else "round the base",
+                         round(acfg.totem_reach * 100))
+                cast_round_rim(game, card, edges, center, counts.get(card), cfg, acfg.totem_reach, along)
             totems = []
 
         if page == 0 and not league:
@@ -2774,7 +2838,13 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                 role = roles.REVIVE if card in revives else roles.spell_role(card, found)
                 name = found.get(card) or (roles.REVIVE_NAME if card in revives else None)
                 air_defense = nearest_air_defense(read, troop_edges, sides) if role == roles.ZAP else None
-                if card in quakes:
+                if card in quakes and acfg.quake_aim == "ring":
+                    # One on a spot: a second Earthquake on the same building does it far less damage.
+                    along = ring_sides(sides, league)
+                    log.info("Earthquakes: one a spot %s, %d%% out", f"along the {' and '.join(along)} side(s)"
+                             if along else "round the base", round(acfg.totem_reach * 100))
+                    cast_round_rim(game, card, edges, center, counts.get(card), cfg, acfg.totem_reach, along)
+                elif card in quakes:
                     cast_quakes(game, card, quake_at, counts.get(card), cfg)
                 elif air_defense is not None:
                     log.info("Lightning Spell on the Air Defense nearest the push, %s", air_defense)

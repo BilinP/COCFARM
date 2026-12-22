@@ -198,10 +198,10 @@ def test_a_built_in_strategy_can_be_picked_by_name(monkeypatch):
     assert fought[0].attack == strategies.applied(bot.config.attack, dragons)
 
 
-def test_the_dashboard_picks_what_war_and_ranked_are_fought_with(tmp_path, monkeypatch):
+def test_the_dashboard_picks_the_mode_and_what_war_and_ranked_are_fought_with(tmp_path, monkeypatch):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("qfluentwidgets")
-    from farmbot import instances
+    from farmbot import instances, playmodes
     from farmbot.gui import FarmbotWindow, create_app
 
     app = create_app()
@@ -210,19 +210,27 @@ def test_the_dashboard_picks_what_war_and_ranked_are_fought_with(tmp_path, monke
     monkeypatch.setattr(FarmbotWindow, "LAZY_PAGES", False)
     window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
     try:
+        box = window.mode_box
+        names = [box.itemText(i) for i in range(box.count())]
+        assert names[:5] == ["Farm", "War", "Ranked", "Donate only", "Builder only"] and box.currentText() == "Farm"
         dash_war, dash_ranked = window.mirrors["war.strategy"][0], window.mirrors["ranked.strategy"][0]
         assert dash_war.get() == "off" and dash_ranked.get() == "off"
-        window.setup_name.setText("Ava's war")
-        window._save_setup()  # saved on the Attack tab: listed at once
-        box = dash_war.widgets[0]
-        assert "Ava's war" in [box.itemText(i) for i in range(box.count())]
-        box.setCurrentIndex([box.itemText(i) for i in range(box.count())].index("Ava's war"))
-        assert window._value("war.strategy") == "Ava's war"  # the Wars & raids page shows it too
-        window.bindings["ranked.strategy"].set("auto")
-        window._sync_mirrors()
-        assert dash_ranked.get() == "auto"
+        war_box = dash_war.widgets[0]
+        listed = [war_box.itemText(i) for i in range(war_box.count())]
+        assert "War" in listed  # (the account's modes)
+        war_box.setCurrentIndex(listed.index("War"))
+        assert window._value("war.strategy") == "War"  # the Wars & raids page shows it too
+        window.bindings["search.min_gold"].set("123456")
         assert window._autosave()
-        assert window.config.war.strategy == "Ava's war" and window.config.ranked.strategy == "auto"
+        box.setCurrentIndex(names.index("Donate only"))  # picked: its settings put in place
+        assert window.config.search.maintain_only and window.config.clan.donate
+        assert window._value("search.maintain_only") is True  # (shown on the window too)
+        store = playmodes.load(window._modes_file())
+        assert store.active == "Donate only" and store.modes["Farm"]["search"]["min_gold"] == 123456
+        assert store.modes["Farm"]["set"]["war.strategy"] == "War"
+        box.setCurrentIndex(names.index("Farm"))  # and back: as it was left
+        assert not window.config.search.maintain_only and window.config.search.min_gold == 123456
+        assert window.config.war.strategy == "War"
     finally:
         window.close()
         window.deleteLater()

@@ -1507,6 +1507,16 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             cache[account] = ran
         return cache[account]
 
+    def _raids_path(self) -> Path | None:
+        """This account's raid results: ``x.village.json`` -> ``x.raids.json``."""
+        village_path = getattr(self, "_village_path", None)
+        village = village_path(getattr(self, "_account", None)) if village_path else None
+        if not village:
+            return None
+        p = Path(village)
+        return p.with_name(p.name[:-len("village.json")] + "raids.json" if p.name.endswith("village.json")
+                           else p.stem + ".raids.json")
+
     def _obstacles_path(self) -> Path | None:
         village_path = getattr(self, "_village_path", None)
         village = village_path(getattr(self, "_account", None)) if village_path else None

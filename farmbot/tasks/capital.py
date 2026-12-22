@@ -33,6 +33,7 @@ Capital Gold is never spent.
 from __future__ import annotations
 
 import logging
+import math
 import random
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -42,8 +43,11 @@ import cv2
 import numpy as np
 
 from farmbot.game import Game, T
+from farmbot.tasks import capital_army
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from farmbot.config import CapitalConfig
     from farmbot.text import Font
 
@@ -81,6 +85,7 @@ PERCENT_PAIR = 1.2  # a piece this many times wider than high is two touching di
 AIRSHIP_LIKENESS = 0.8  # the village's zoom varies a little: ~0.93 seen, other places under 0.7
 
 COLOURFUL = 70  # mean saturation of a card in colour; greyed ones are near 0
+SLOT_LIT = 25  # a bar card with units left: greyed ones are near 0, pale ones (Frost, Raid Cart) 40-70
 
 # Timings, in seconds.
 SETTLE = 1  # after a tap or a drag, for the screen to settle (and between looks while waiting)
@@ -97,6 +102,10 @@ ATTACK_NOW_TIMEOUT = 5  # for Attack Now to show
 ATTACK_NOW_WAIT = 0.5  # before tapping Attack Now
 RESULT_GRACE = 30  # seconds past the battle's own time for its result to show
 RESULT_POLL = 1  # between looks for the result
+# The raid map can open scrolled down, past the districts' places (live
+# 2026-12-20): a drag down brings its top, where they're read, in view.
+MAP_TOP_DRAG = ((590, 205), (590, 685))
+MAP_DRAG_MS = 800
 SURRENDER_TIMEOUT = 4  # for Surrender's Okay
 SURRENDER_RESULT_TIMEOUT = 15  # for the result after surrendering
 LEAVE_RAID_TIMEOUT = 10  # for the raid map's Leave after a battle
@@ -121,9 +130,21 @@ BAR_SLOTS = 10
 BAR_CARD_SCALES = (0.6, 0.65, 0.7, 0.75, 0.8)
 CARD_HEADER = 120  # brightness of a card's top (~195); an empty slot's ~55
 BAR_CARD_LIKENESS = 0.75  # the right card ~0.95, another ~0.55, an empty slot under 0.4
-ALL = 30  # "every one the card has": more than any army holds
+ALL = 30  # "every one the card has": more than any army holds; also a count that couldn't be read
+COUNT_FONT = "fonts/capital_count"  # the "xN" on a raid card (3 and 8 borrowed from the home village's)
+COUNT_SURE = 0.78  # each digit's least match: true ones read 0.82+, the nearest wrong one 0.73
+COUNT_BOX = (-5, -82, 60, 52)  # x and y off the card's middle and BAR_Y, w, h: the count over an unpicked card
 MAIN_TROOPS = ("super_miner", "flying_fortress")
-SPELLS = ("heal", "skeleton", "lightning")
+# "skeleton" is the Graveyard Spell (its card shows a skull).
+SPELLS = ("heal", "skeleton", "lightning", "rage", "jump", "frost")
+# Two cards alike in shape (Rage and Graveyard, Jump and Lightning are the
+# same barrel and bottle) but not in colour: of matches this close, the one
+# whose colours are nearer the card's wins.
+CARD_RIVALS = 0.12
+# A match this far off the card's colours is a look-alike of a card with no
+# picture (each channel's mean, 0-255: the right card ~10-13, Jump on
+# Lightning ~36): it's left unknown.
+CARD_COLOUR_GAP = 25
 
 # Health bars over the units: a thin bright green fill (and a dark rest).
 BAR_AREA = (60, 760)  # y range looked at: under the top banner, above the troop bar
@@ -182,7 +203,56 @@ DROP_MIDDLE = 0.5  # how much nearer the middle counts: buildings' share (0-1) p
 # cast, the fortresses never read under 0.5).
 LATE_HEAL_AFTER = 45.0  # s after the drop (60 s left the one extra heal of the recordings to 101 s; 45 s puts it at 52 s)
 LATE_HEAL_AT = 0.85
+# Hog Raiders: few of their bars show (1-4 of 14), and they fall fast:
+# healed once any one is hurt, or this many s after the drop at the latest
+# (live 2026-12-20: the heal waited for the group's average and was never
+# cast; they were all down 40 s in).
+HOGS_HEAL_BY = 12.0
 MAX_STRIKES = 6  # of one spell card: more than an army holds
+# Each army played its own way (guides of 2025-2026: tanks first to take the
+# fire and set off the traps, the damage behind them, a cleanup troop held
+# back; Jump over the first wall, Frost on the defences they reach, Rage on
+# the fight). Super Miners and Flying Fortresses alone are played as before.
+TANKS = ("mountain_golem", "super_giant", "power_pekka", "flying_fortress", "raid_cart", "battle_ram",
+         "skeleton_barrels")
+HELD_BACK = ("minion_horde",)  # cleanup: after the rest, where the fight is
+AIR = ("super_dragon", "inferno_dragon", "minion_horde", "rocket_balloons", "skeleton_barrels", "flying_fortress")
+TANK_LEAD = 2.0  # s the tanks go ahead of the rest
+# A Mountain Golem walks in this long before its Super Wizards follow, so
+# the defences lock onto it first (live 2026-12-20: 2 s behind it, the
+# wizards walked into the splash and died first).
+GOLEM_LEAD = 6.0
+# Armies that go in as one group at one place: miners and fortresses as
+# always; Hog Raiders and a Golem's Wizards too (live 2026-12-20: 14 hogs
+# in four groups of 3-5 fell to the defences one group at a time, +19%).
+ONE_CLUMP = ("miners", "fortress", "hogs", "golem")
+HELD_BACK_AFTER = 12.0  # s after the drop
+JUMP_AFTER = 4.0  # s after the drop: the troops reach the first wall
+JUMP_WAY = 0.35  # of the way from the drop to the base's middle
+JUMP_NEXT = (6.0, 0.25)  # a next Jump: this many s later, this much further in (the next wall)
+FROST_AFTER = 6.0  # s after the drop: the first defences open fire
+FROST_GAP = 4.0  # s between two Frosts (each holds the defences a few s)
+RAGE_AFTER = 7.0  # s after the drop: the troops are at work
+RAGE_WAY = 0.2  # with no fight seen: this share of the way in from the drop
+TIMED = ("jump", "frost", "rage")
+# One clump dies to one splash (live 2026-12-19: all of a ground army at one spot, 19%): each
+# wave goes down over a few spots near the best one, and part of the biggest swarm is kept back for
+# another side, sent once no building has been hit for a while, or at the latest by RESERVE_BY.
+CANDIDATES = 16  # drop spots looked at
+SPREAD_SPOTS = 3
+SPREAD_REACH = 320  # px from the best spot
+SPREAD_GAP = 120  # px at least between two spots (closer, live 2026-12-19, they made one clump)
+SPREAD_BATCH = 2  # units a spot at a time, round the spots, when a card's count wasn't read
+SIDE_APART = 250  # px: a second side is at least this far off the first
+RESERVE_SHARE = 1 / 3
+RESERVE_LEAST = 6  # units a card needs before some are kept back
+RESERVE = "reserve"  # its event in the battle's plan
+STALL_FROM = 6.0  # s after the drop: before this the troops are still walking in
+STALL_FOR = 4.0  # s without a building's health bar: the attack has stalled (or its troops are gone)
+STALL_POLL = 2.0
+RESERVE_BY = 12.0  # s after the drop: the reserve goes in by then whatever happens, while the first
+# wave still fights (live 2026-12-19, it went in at 17 s, as the last of them died)
+SCENERY_NEAR = 8  # px: a bar this near one seen before the battle is the base's scenery (purple roofs)
 
 
 class NotAllowed(Exception):
@@ -194,6 +264,49 @@ class Army:
     troops: list[tuple[str, int]] = field(default_factory=list)  # (card, how many), in the bar's order
     spells: list[tuple[str, int]] = field(default_factory=list)
     xs: list[int] = field(default_factory=list)  # each card's middle in the bar, as read
+
+    @property
+    def style(self) -> str:
+        """How the army is played: "miners", "fortress", "golem", "hogs",
+        "air" (mostly flying) or "ground" (a swarm: Super Barbarians,
+        Sneaky Archers, rams and giants, the first troops a clan has)."""
+        names = [n for n, _ in self.troops]
+        for troop, style in (("super_miner", "miners"), ("mountain_golem", "golem"), ("hog_raiders", "hogs")):
+            if troop in names:
+                return style
+        air = [n for n in names if n in AIR and n != "flying_fortress"]
+        if names and len(air) * 2 > len(names):
+            return "air"
+        return "fortress" if "flying_fortress" in names else "ground"
+
+    def waves(self) -> list[list[str]]:
+        """The troops in the order they go down: the tanks, then the rest,
+        then the ones held back to clean up (each wave may be empty)."""
+        names = [n for n, _ in self.troops]
+        if self.style in ("miners", "fortress"):
+            return [[], names, []]  # as before: all in one clump
+        tanks = [n for n in names if n in TANKS]
+        held = [n for n in names if n in HELD_BACK]
+        rest = [n for n in names if n not in tanks and n not in held]
+        if not rest:  # nothing to go behind them
+            rest, tanks = tanks, []
+        return [tanks, rest, held]
+
+    def known(self, name: str) -> bool:
+        """Whether how many of ``name`` there are was read."""
+        return 0 < self.count(name) < ALL
+
+    def reserve(self) -> tuple[str, int] | None:
+        """The card part of which is kept back, and how many of it: a
+        third of the biggest swarm. None for an army played as one clump,
+        or with no count read (a share of "all" can't be kept back)."""
+        if self.style in ONE_CLUMP:
+            return None
+        _, rest, _ = self.waves()
+        big = max(filter(self.known, rest), key=self.count, default=None)
+        if big is None or self.count(big) < RESERVE_LEAST:
+            return None
+        return big, max(1, round(self.count(big) * RESERVE_SHARE))
 
     @property
     def main(self) -> str:
@@ -241,10 +354,11 @@ def ready(game: Game) -> bool:
     return all(game.has(n) for n in names)
 
 
-def raid_capital(game: Game, cfg: CapitalConfig) -> int:
+def raid_capital(game: Game, cfg: CapitalConfig, history: Path | None = None) -> int:
     """Raid with every raid attack left (the home village showing).
     Returns how many raids were made; raises NotAllowed when the game
-    refuses them for this weekend."""
+    refuses them for this weekend. ``history``: the account's raid results
+    (which army did what on which district), for picking the army."""
     results.clear()
     if not ready(game):
         return 0
@@ -261,7 +375,7 @@ def raid_capital(game: Game, cfg: CapitalConfig) -> int:
         if not _open_raid_map(game):
             log.warning("Clan Capital: the raid map didn't open")
             return 0
-        while done < MAX_RAIDS and _raid_once(game, cfg):
+        while done < MAX_RAIDS and _raid_once(game, cfg, history):
             done += 1
     finally:
         _go_home(game)
@@ -440,11 +554,17 @@ def _font(game: Game):
         return None
 
 
-def _raid_once(game: Game, cfg) -> bool:
+def _raid_once(game: Game, cfg, history: Path | None = None) -> bool:
     game.refresh()
     font = _font(game)
     # "stars": the rule before 2026-11-14, by stars alone (map order breaks ties).
-    picked = pick_district(game.screen, font if getattr(cfg, "district_order", "destroyed") == "destroyed" else None)
+    by_percent = font if getattr(cfg, "district_order", "destroyed") == "destroyed" else None
+    picked = pick_district(game.screen, by_percent)
+    if picked is None:  # (scrolled down?)
+        (x1, y1), (x2, y2) = MAP_TOP_DRAG
+        game.swipe(x1, y1, x2, y2, MAP_DRAG_MS)
+        game.wait(SETTLE)
+        picked = pick_district(game.refresh(), by_percent)
     if picked is None:
         log.info("Clan Capital: no district to attack")
         return False
@@ -460,6 +580,9 @@ def _raid_once(game: Game, cfg) -> bool:
         log.info("Clan Capital: the Attack Now window didn't open (no raid attacks left?)")
         return False
     game.wait(ATTACK_NOW_WAIT)
+    plan = None
+    if getattr(cfg, "pick_army", False):
+        plan = capital_army.set_army(game, name, _cards(game), capital_army.load_history(history), T)
     game.refresh()
     go = game.find(T.CAPITAL_ATTACK_GO)
     if go is None or not _coloured(game.screen, go, hue=(35, 85)):
@@ -483,7 +606,10 @@ def _raid_once(game: Game, cfg) -> bool:
             results.append((name, before, None))
             return False
     game.click(T.CAPITAL_RESULT_MAP)
-    results.append((name, before, _log_result(game, name, middle, font, before)))
+    after = _log_result(game, name, middle, font, before)
+    results.append((name, before, after))
+    if plan is not None and before is not None and after is not None:
+        capital_army.note_result(history, name, plan.name, after - before)
     return True
 
 
@@ -512,8 +638,13 @@ def _battle_starts(game: Game) -> bool:
         if game.has(T.CAPITAL_NOT_MEMBER) and game.find(T.CAPITAL_NOT_MEMBER) is not None:
             raise NotAllowed("joined the clan after the Raid Weekend began")
         sure = game.find(T.CAPITAL_SURE_ATTACK) if game.has(T.CAPITAL_SURE_ATTACK) else None
-        if sure is not None:  # Capital Gold storage full: the raid still earns medals
-            game.tap_match(sure)
+        if sure is not None:  # Capital Gold storage (almost) full: the raid still earns medals
+            # A tap as the box opens closed it without attacking (live 2026-12-19): let it settle.
+            game.wait(SETTLE)
+            game.refresh()
+            sure = game.find(T.CAPITAL_SURE_ATTACK)
+            if sure is not None:
+                game.tap_match(sure)
         game.wait(SETTLE)
     log.warning("Clan Capital: the raid didn't start")
     return False
@@ -562,21 +693,53 @@ def bar_card(screen: np.ndarray, x: int, cards: dict[str, np.ndarray]) -> str | 
     if header.size == 0 or header[..., 2].mean() < CARD_HEADER:  # the dark bar through an empty slot's outline
         return None
     crop = screen[BAR_Y - 65:BAR_Y + 65, max(x - 55, 0):x + 55]
-    best, likeness = "", BAR_CARD_LIKENESS
+    found = []  # (score, name, the colour gap where it matched)
     for name, image in cards.items():
+        best = None
         for scale in BAR_CARD_SCALES:
             small = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
             if small.shape[0] > crop.shape[0] or small.shape[1] > crop.shape[1]:
                 continue
-            score = float(cv2.matchTemplate(crop, small, cv2.TM_CCOEFF_NORMED).max())
-            if score > likeness:
-                best, likeness = name, score
-    return best
+            _, score, _, (lx, ly) = cv2.minMaxLoc(cv2.matchTemplate(crop, small, cv2.TM_CCOEFF_NORMED))
+            if best is None or score > best[0]:
+                patch = crop[ly:ly + small.shape[0], lx:lx + small.shape[1]]
+                gap = float(np.abs(patch.reshape(-1, 3).mean(axis=0) - small.reshape(-1, 3).mean(axis=0)).mean())
+                best = (float(score), name, gap)
+        if best is not None and best[0] > BAR_CARD_LIKENESS and best[2] <= CARD_COLOUR_GAP:
+            found.append(best)
+    if not found:
+        return ""
+    top = max(found)[0]
+    close = [f for f in found if f[0] >= top - CARD_RIVALS]
+    return min(close, key=lambda f: f[2])[1]
 
 
-def read_army(screen: np.ndarray, cards: dict[str, np.ndarray]) -> Army:
-    """The player's army, from the troop bar: troops first, then spells.
-    How many of each isn't read; each card is used until it greys out."""
+def read_count(screen: np.ndarray, x: int, font: Font | None) -> int | None:
+    """The "xN" over the (unpicked) card around x, or None if it can't
+    be read for sure."""
+    from farmbot import text
+    from farmbot.geometry import Rect
+
+    if font is None:
+        return None
+    dx, dy, w, h = COUNT_BOX
+    masks = text.segment(screen, Rect(x + dx, BAR_Y + dy, w, h))
+    if len(masks) < 2:
+        return None
+    digits = ""
+    for mask in masks[1:]:  # the first is the "x"
+        char, score = font.classify(mask)
+        if not char.isdigit() or score < COUNT_SURE:
+            return None
+        digits += char
+    value = int(digits)
+    return value if 0 < value < ALL else None
+
+
+def read_army(screen: np.ndarray, cards: dict[str, np.ndarray], font: Font | None = None) -> Army:
+    """The player's army, from the troop bar: troops first, then spells,
+    each with its count where it could be read (else ALL: the card is
+    used until it greys out)."""
     army = Army(xs=card_xs(screen))
     for slot in range(BAR_SLOTS):
         if slot >= len(army.xs):
@@ -588,9 +751,16 @@ def read_army(screen: np.ndarray, cards: dict[str, np.ndarray]) -> Army:
         if unknown:
             name = f"unit{slot}"
         spell = name in SPELLS or (unknown and bool(army.spells))  # the spells come after the troops
-        (army.spells if spell else army.troops).append((name, ALL))
+        (army.spells if spell else army.troops).append((name, read_count(screen, army.xs[slot], font) or ALL))
     del army.xs[len(army.troops) + len(army.spells):]
     return army
+
+
+def _count_font(game: Game) -> Font | None:
+    try:
+        return game.vision.font(COUNT_FONT)
+    except (FileNotFoundError, ValueError, AttributeError):
+        return None
 
 
 def _cards(game: Game) -> dict[str, np.ndarray]:
@@ -654,9 +824,26 @@ def buildings(screen: np.ndarray) -> np.ndarray:
     return cv2.morphologyEx(found, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)).astype(np.float32)
 
 
+_scenery: list[tuple[int, int]] = []  # what looked like bars before this battle's drop
+
+
+def note_scenery(screen: np.ndarray) -> None:
+    """Remembers what looks like a health bar before any troop is down:
+    purple bits of the base (live 2026-12-19: 8 of them, never fewer
+    than 1 all battle), so they're no fight."""
+    _scenery[:] = []
+    _scenery[:] = enemy_bars(screen)
+
+
 def enemy_bars(screen: np.ndarray) -> list[tuple[int, int]]:
     """``(x, y)`` of the purple health bars over the base's buildings: each
-    shows while its building is being hit, and a few seconds after."""
+    shows while its building is being hit, and a few seconds after. Not
+    the scenery noted before the drop."""
+    bars = _bars(screen)
+    return [b for b in bars if all(math.dist(b, s) > SCENERY_NEAR for s in _scenery)]
+
+
+def _bars(screen: np.ndarray) -> list[tuple[int, int]]:
     top, bottom = BAR_AREA
     hsv = cv2.cvtColor(screen[top:bottom], cv2.COLOR_BGR2HSV)
     h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
@@ -803,20 +990,33 @@ def battle(game: Game, cfg: CapitalConfig) -> float:
     """Drops the player's army and heals it. Returns when the troops were dropped."""
     game.wait(SETTLE)
     screen = game.refresh()
-    army = read_army(screen, _cards(game))
-    log.info("Clan Capital: army %s", ", ".join(name.replace("_", " ") for name, _ in army.troops + army.spells)
-             or "not recognised")
-    points = drop_points(screen)
+    army = read_army(screen, _cards(game), _count_font(game))
+    note_scenery(screen)
+    log.info("Clan Capital: army %s", ", ".join(name.replace("_", " ") + (f" x{n}" if army.known(name) else "")
+                                                 for name, n in army.troops + army.spells) or "not recognised")
+    found = drop_points(screen, CANDIDATES)
+    points = found[:DROP_TRIES]
     if not points:
         log.warning("Clan Capital: found no ground to drop troops on; trying the usual places")
         points = list(GUESSES)
     _, middle = deploy_area(screen)
-    log.info("Clan Capital: dropping the troops at %s", points[0])
-    for name, n in army.troops:
-        _drop_somewhere(game, army.x(name), points, n, name)
+    tanks, rest, held = army.waves()
+    one_clump = army.style in ONE_CLUMP
+    spots = points[:1] if one_clump else spread_spots(found) or points[:1]
+    second = second_side(found)
+    reserve = army.reserve() if second else None
+    log.info("Clan Capital: %s army; dropping the troops at %s%s", army.style, ", ".join(map(str, spots)),
+             f"; {reserve[1]} {reserve[0].replace('_', ' ')} kept for {second}" if reserve else "")
+    for name in tanks:
+        _drop_spread(game, army.x(name), spots, army.count(name), name, points, have=_have(army, name))
+    if tanks:
+        game.wait(GOLEM_LEAD if army.style == "golem" else TANK_LEAD)
+    for name in rest:
+        kept = reserve[1] if reserve and reserve[0] == name else 0
+        _drop_spread(game, army.x(name), spots, army.count(name) - kept, name, points, have=_have(army, name))
     dropped = game.clock()
     for name, _ in army.spells:
-        if name == "heal" or (name == "skeleton" and middle is None):
+        if name == "heal" or name in TIMED or (name == "skeleton" and middle is None):
             continue
         if name == "skeleton":
             # On the packed buildings still standing nearest the troops (in later raids the middle is
@@ -837,10 +1037,169 @@ def battle(game: Game, cfg: CapitalConfig) -> float:
                 break
             log.info("Clan Capital: %s at %s", name.replace("_", " "), spot)
             _drop(game, army.x(name), spot, 1)
-    heal_at = cfg.miner_heal_at if army.main == "super_miner" else cfg.fortress_heal_at
+    _timed(game, army, held, points[0], middle, dropped, reserve=reserve, second=second)
+    heal_at = cfg.fortress_heal_at if army.style in ("fortress", "air") or army.main == "flying_fortress" else cfg.miner_heal_at
     _heal(game, army, heal_at, dropped, late=getattr(cfg, "late_heal", True),
           lead=getattr(cfg, "heal_lead", HEAL_LEAD))
     return dropped
+
+
+def jump_spot(drop: tuple[int, int], middle: tuple[int, int] | None, nth: int = 0) -> tuple[int, int] | None:
+    """Where a Jump Spell goes: on the way from the drop to the base's
+    middle, where the troops meet the first wall; the nth after it further
+    in, over the next."""
+    if middle is None:
+        return None
+    way = min(JUMP_WAY + nth * JUMP_NEXT[1], 0.9)
+    return (int(drop[0] + (middle[0] - drop[0]) * way), int(drop[1] + (middle[1] - drop[1]) * way))
+
+
+def rage_spot(screen: np.ndarray, drop: tuple[int, int], middle: tuple[int, int] | None) -> tuple[int, int]:
+    """Where a Rage Spell goes: on the fight nearest the troops (the
+    buildings they're hitting), else a little way in from the drop."""
+    at = fight(enemy_bars(screen), drop)
+    if at is not None:
+        return int(at[0]), int(at[1])
+    if middle is None:
+        return drop
+    return (int(drop[0] + (middle[0] - drop[0]) * RAGE_WAY), int(drop[1] + (middle[1] - drop[1]) * RAGE_WAY))
+
+
+def frost_spot(screen: np.ndarray, drop: tuple[int, int]) -> tuple[int, int] | None:
+    """Where a Frost Spell goes: the packed buildings (the defences stand
+    among them) nearest the fight, so they stop firing on the troops."""
+    at = fight(enemy_bars(screen), drop)
+    by = (int(at[0]), int(at[1])) if at is not None else drop
+    spots = lightning_spots(screen, 1, by=by, within=SKELETON_NEAR) or lightning_spots(screen, 1, by=by)
+    return spots[0] if spots else None
+
+
+def plan_spells(army: Army) -> list[tuple[float, str]]:
+    """The timed spells: (s after the drop, card), soonest first; each
+    card's first cast (Frost again every FROST_GAP while it lasts)."""
+    names = [n for n, _ in army.spells]
+    plan = [(after, name) for name, after in (("jump", JUMP_AFTER), ("frost", FROST_AFTER),
+                                              ("rage", RAGE_AFTER)) if name in names]
+    return sorted(plan)
+
+
+def spread_spots(points: list[tuple[int, int]], n: int = SPREAD_SPOTS,
+                 reach: int = SPREAD_REACH) -> list[tuple[int, int]]:
+    """Where a wave goes down: the best of ``points`` and up to n-1 more
+    within ``reach`` of it, each SPREAD_GAP off the others, so one splash
+    can't catch all of it."""
+    if not points:
+        return []
+    spots = [points[0]]
+    for p in points[1:]:
+        if len(spots) < n and math.dist(p, spots[0]) <= reach and all(math.dist(p, s) >= SPREAD_GAP for s in spots):
+            spots.append(p)
+    return spots
+
+
+def second_side(points: list[tuple[int, int]], apart: int = SIDE_APART) -> tuple[int, int] | None:
+    """Where the reserve goes: the best of ``points`` well away from the
+    first; on a narrow strip the farthest one. None with a single spot."""
+    if len(points) < 2:
+        return None
+    spots = spread_spots(points)
+    others = [p for p in points if p not in spots] or points[1:]
+    away = {p: min(math.dist(p, s) for s in spots) for p in others}  # from the nearest spot the army's at
+    return next((p for p in others if away[p] >= apart), max(others, key=away.get))
+
+
+def shares(n: int, k: int) -> list[int]:
+    """n units over k spots, as evenly as can be, the bigger shares first."""
+    return [part for part in (n // k + (i < n % k) for i in range(k)) if part]
+
+
+def _drop_spread(game: Game, card: int | None, spots: list[tuple[int, int]], n: int, name: str,
+                 fallback: list[tuple[int, int]], have: int = 0) -> int:
+    """Drops n of a card over ``spots``, a share at each; what a spot
+    wouldn't take goes to the next, and what's left at the end anywhere in
+    ``fallback``. With n unknown (ALL) a few go at each spot in turn
+    until the card greys out. ``have``: the units the card shows (0 not
+    read), so each share goes in quick taps."""
+    if n >= ALL and spots:
+        dropped = 0
+        while card is not None and slot_ready(game.refresh(), card):
+            took = sum(_drop(game, card, spot, SPREAD_BATCH) for spot in spots)
+            dropped += took
+            if not took:
+                break
+        if card is not None and slot_ready(game.refresh(), card):
+            dropped += _drop_somewhere(game, card, fallback, n, name)
+        return dropped
+    dropped = owed = 0
+    for spot, share in zip(spots, shares(n, len(spots)) if spots else []):
+        if card is None or not slot_ready(game.refresh(), card):
+            return dropped
+        got = _drop(game, card, spot, share + owed, have=max(0, have - dropped) if have else 0)
+        owed, dropped = share + owed - got, dropped + got
+    if dropped < n and card is not None and slot_ready(game.refresh(), card):
+        dropped += _drop_somewhere(game, card, fallback, n - dropped, name)
+    return dropped
+
+
+def _timed(game: Game, army: Army, held: list[str], drop: tuple[int, int],
+           middle: tuple[int, int] | None, dropped: float, reserve: tuple[str, int] | None = None,
+           second: tuple[int, int] | None = None) -> None:
+    """Jump, Frost and Rage at their times, the troops held back, and the
+    reserve once the attack stalls, each where the battle stands by then."""
+    events = plan_spells(army) + [(HELD_BACK_AFTER, name) for name in held]
+    if reserve and second:
+        events.append((STALL_FROM, RESERVE))
+    events.sort()
+    busy = STALL_FROM  # when a building was last seen being hit
+    frosts = min(army.count("frost") or MAX_STRIKES, MAX_STRIKES)
+    jumps = 0  # cast so far
+    while events:
+        after, name = events.pop(0)
+        if after >= BATTLE_LENGTH:
+            return
+        game.wait(max(0.0, dropped + after - game.clock()))
+        screen = game.refresh()
+        if game.find(T.CAPITAL_RESULT_MAP) is not None:
+            return
+        if name == RESERVE:
+            if enemy_bars(screen):
+                busy = after
+            stalled = after - busy >= STALL_FOR
+            if not stalled and after + STALL_POLL <= RESERVE_BY:
+                events.append((after + STALL_POLL, RESERVE))
+                events.sort()
+                continue
+            card, n = reserve
+            log.info("Clan Capital: the %d %s kept back go in at %s (%s)", n, card.replace("_", " "), second,
+                     "nothing hit for %.0f s" % (after - busy) if stalled else "on time")
+            _drop_somewhere(game, army.x(card), [second, drop], n, card)
+            continue
+        x = army.x(name)
+        if not slot_ready(screen, x):
+            continue
+        if name in held:
+            at = fight(enemy_bars(screen), drop)
+            spots = [(int(at[0]), int(at[1]))] if at is not None else []
+            log.info("Clan Capital: %s, held back, now at %s", name.replace("_", " "), (spots or [drop])[0])
+            _drop_somewhere(game, x, spots + [drop], army.count(name), name)
+            continue
+        spot = (jump_spot(drop, middle, jumps) if name == "jump" else
+                frost_spot(screen, drop) if name == "frost" else rage_spot(screen, drop, middle))
+        if spot is None:
+            continue
+        log.info("Clan Capital: %s at %s", name, spot)
+        if not _drop(game, x, spot, 1):
+            continue
+        if name == "frost":
+            frosts -= 1
+            if frosts > 0:
+                events.append((after + FROST_GAP, name))  # the next one, while the card lasts
+                events.sort()
+        elif name == "jump":
+            jumps += 1
+            if jumps < min(army.count("jump") or MAX_STRIKES, MAX_STRIKES):
+                events.append((after + JUMP_NEXT[0], name))  # over the next wall, while the card lasts
+            events.sort()
 
 
 def slot_ready(screen: np.ndarray, x: int | None) -> bool:
@@ -848,7 +1207,7 @@ def slot_ready(screen: np.ndarray, x: int | None) -> bool:
     if x is None:
         return False
     hsv = cv2.cvtColor(screen[BAR_Y - 40:BAR_Y + 40, x - 35:x + 35], cv2.COLOR_BGR2HSV)
-    return hsv.size > 0 and hsv[..., 1].mean() > COLOURFUL
+    return hsv.size > 0 and hsv[..., 1].mean() > SLOT_LIT
 
 
 def _corner(screen: np.ndarray, x: int) -> np.ndarray:
@@ -870,7 +1229,12 @@ def _units_left(card: int, corner: np.ndarray) -> int:
     return 0
 
 
-def _drop(game: Game, card: int | None, point: tuple[int, int], n: int) -> int:
+def _have(army: Army, name: str) -> int:
+    """The units a card showed at the start, when its count was read; else 0."""
+    return army.count(name) if army.known(name) else 0
+
+
+def _drop(game: Game, card: int | None, point: tuple[int, int], n: int, have: int = 0) -> int:
     """Drops up to n of a card's units at a point, stopping as soon as the
     card runs out (the game then picks the next card by itself, so a tap
     more would drop that), or when a tap dropped nothing (off the deploy
@@ -878,7 +1242,9 @@ def _drop(game: Game, card: int | None, point: tuple[int, int], n: int) -> int:
 
     One tap at a time (half a second each) the first time, which strings
     ten miners out over five seconds: they arrive one by one. Once the
-    card's count is known, all but its last unit go in quick taps."""
+    card's count is known, all but its last unit go in quick taps; with
+    ``have`` (the units the card shows, read off it) all but the last of
+    the n, the first time too (live 2026-12-19: 34 units took 33 s)."""
     if card is None or n <= 0 or not slot_ready(game.refresh(), card):
         return 0
     game.tap(card, BAR_Y)
@@ -888,8 +1254,9 @@ def _drop(game: Game, card: int | None, point: tuple[int, int], n: int) -> int:
     dropped = 0
     learn = True
     known = _units_left(card, before)
-    if n >= known >= 3:
-        quick = known - 1
+    shown = 0 if known else min(n, have)  # read off the card, not learned
+    if n >= known >= 3 or shown >= 3:
+        quick = shown - 1 if shown else known - 1
         game.tap_many([(point[0] + random.randint(-6, 6), point[1] + random.randint(-6, 6)) for _ in range(quick)],
                       pause=BURST_GAP)
         game.wait(BURST_WAIT)
@@ -904,7 +1271,7 @@ def _drop(game: Game, card: int | None, point: tuple[int, int], n: int) -> int:
             return quick
         if change < DEPLOYED:
             return 0  # not ground it may go on
-        if _units_left(card, now) != 1:
+        if not shown and _units_left(card, now) != 1:
             # Some taps were too quick for the game: the rest one at a time, and the next raid too.
             log.info("Clan Capital: the quick taps didn't all land; dropping the rest one at a time")
             _counts.pop(card, None)
@@ -960,6 +1327,16 @@ def heal_spot(bars: list[tuple[int, int, float]], heal_at: float, groups: int = 
     return (int(np.mean([b[0] for b in hurt])), int(np.mean([b[1] for b in hurt])) + 20)  # the unit is under its bar
 
 
+def heal_rule(army: Army) -> tuple[int, float, float]:
+    """How the heals go: (groups, late_after, late_at). With more than one
+    group a heal goes on the most hurt unit and those near it, not when the
+    average falls; a heal still unused ``late_after`` s in goes on the
+    first unit under ``late_at`` (hogs: any one seen)."""
+    if army.style == "hogs":
+        return 2, HOGS_HEAL_BY, 1.01
+    return (2 if army.main == "flying_fortress" else 1), LATE_HEAL_AFTER, LATE_HEAL_AT
+
+
 def _heal(game: Game, army: Army, heal_at: float, dropped: float, late: bool = True,
           lead: float = HEAL_LEAD) -> None:
     left = MAX_STRIKES if army.count("heal") else 0  # the card greys out sooner
@@ -967,8 +1344,8 @@ def _heal(game: Game, army: Army, heal_at: float, dropped: float, late: bool = T
     seen = game.find(T.CAPITAL_BATTLE_HEAL) if game.has(T.CAPITAL_BATTLE_HEAL) else None
     if seen is not None:  # its card, found in the bar
         card = seen.x
-    groups = 2 if army.main == "flying_fortress" else 1
-    if groups == 1:
+    groups, late_after, late_at = heal_rule(army)
+    if army.style == "miners" or (groups == 1 and army.main == ""):
         _heal_miners(game, card if left else None, heal_at, dropped)
         return
     # Fortresses: their bar shows mostly while they're hit, so one out of
@@ -985,8 +1362,8 @@ def _heal(game: Game, army: Army, heal_at: float, dropped: float, late: bool = T
         if bars:
             where = (float(np.mean([b[0] for b in bars])), float(np.mean([b[1] for b in bars])), now)
             spot = heal_spot(bars, heal_at, groups)
-            if spot is None and late and left == MAX_STRIKES and now - dropped >= LATE_HEAL_AFTER:
-                spot = heal_spot(bars, LATE_HEAL_AT, groups)  # not used yet: better on a scratched one than never
+            if spot is None and late and left == MAX_STRIKES and now - dropped >= late_after:
+                spot = heal_spot(bars, late_at, groups)  # not used yet: better on a scratched one than never
             if spot is not None and last_seen is not None and now - last_seen[2] < 3:
                 # Heading on: lead the heal by how far they moved lately.
                 dt = max(now - last_seen[2], 0.2)

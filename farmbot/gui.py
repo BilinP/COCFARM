@@ -219,8 +219,12 @@ def _sync_accent() -> None:
     else:
         setThemeColor(colour)
 # Top-level pages, most used first; Ctrl+1... follow this order.
-FIGHT_HELP = ("Attack tab: the farming settings. Built-in: the war strategy for your Town Hall. Or one of your "
-              "attack setups (saved on the Attack tab): its settings, and its army recipe made just before.")
+FIGHT_HELP = ("This mode: its own attack settings. Built-in: the war strategy for your Town Hall. Or another of "
+              "your modes: its attack settings, and its army made just before.")
+# The modes an account starts with (farmbot/playmodes.py), named here so the languages have them.
+MODE_NAMES = ("Farm", "War", "Ranked", "Donate only", "Builder only", "Both villages")
+MODE_HELP = ("How this account plays: its army, attack and search settings, and what it does (farm, war, ranked, "
+             "donate). Your changes are kept in the mode in use. Each account has its own modes.")
 PAGES = ("Dashboard", "Home village", "Builder base", "Wars & raids", "When to play", "Like a person", "History",
          "Advanced")
 
@@ -338,7 +342,7 @@ def bind_choice(w: ComboBox, labels: dict[str, str]) -> Binding:
     return binding
 
 
-FIGHT_FIXED = {"off": "Attack tab", "auto": "Built-in for your Town Hall"}
+FIGHT_FIXED = {"off": "This mode", "auto": "Built-in for your Town Hall"}
 
 
 def bind_setup_choice(w: ComboBox) -> Binding:
@@ -3834,7 +3838,8 @@ class FarmbotWindow(FluentWindow):
         self._build_title_bar()
         self.pages: dict[str, QWidget] = {}
         self.mirrors: dict[str, list[Binding]] = {}  # a setting shown on two pages
-        self.fight_choices: list[Binding] = []  # war's and ranked's "Fight with" dropdowns (their setups listed)
+        self.fight_choices: list[Binding] = []  # war's and ranked's "Fight with" dropdowns (the modes listed)
+        self._showing_modes = False  # (the Mode dropdown being filled: not a pick)
         self.mirror_cards: dict[str, list[Card]] = {}
         # Red badges on the side bar's pages and the tabs holding a setting with a mistake.
         self.error_badges: list[QWidget] = []
@@ -4404,13 +4409,217 @@ class FarmbotWindow(FluentWindow):
         w.setMinimumWidth(220)
         binding = bind_setup_choice(w)
         self.fight_choices.append(binding)
-        binding.refill(self._setup_names())
+        binding.refill(self._fight_names())
         if not mirror:
             self._bind(path, binding)
             return self._card(group, path, icon, title, help_text, w)
         card = self._card(group, None, icon, title, help_text, w)
         self._mirror(path, binding, card)
         return card
+
+    def _fight_names(self) -> list[str]:
+        """What war and ranked battles can be fought with besides "This mode"
+        and "Built-in": the account's modes, then the built-in strategies."""
+        from farmbot import playmodes, strategies
+
+        village = self.current_village()
+        return playmodes.load(self._modes_file()).names() + [
+            s.name for s in strategies.ordered(village.town_hall if village is not None else None)]
+
+    # ------------------------------------------------------------ modes (farmbot/playmodes.py)
+    def _modes_file(self) -> Path:
+        """The account's modes, kept beside its village export."""
+        from farmbot import playmodes
+
+        return playmodes.beside_village(self.village_file(self.config.profiles.active or None))
+
+    def _mode_card(self, group) -> Card:
+        self.mode_box = ComboBox()
+        self.mode_box.setMinimumWidth(200)
+        self.mode_box.currentIndexChanged.connect(self._pick_mode)
+        more = TransparentToolButton(FIF.MORE)
+        more.setToolTip("Save, rename, delete or copy modes")
+        more.clicked.connect(lambda: self._mode_menu(more))
+        return self._card(group, None, FIF.PLAY, "Mode", MODE_HELP, self.mode_box, more)
+
+    def _show_modes(self) -> None:
+        """The account's modes in the Mode dropdown (the starting ones made
+        the first time), and in war's and ranked's dropdowns."""
+        from farmbot import playmodes
+
+        if not hasattr(self, "mode_box"):
+            return
+        try:
+            store = playmodes.ensure(self._modes_file(), self.config)
+        except Exception:  # noqa: BLE001 - (no farm folder yet: no modes shown)
+            log.debug("Modes not shown", exc_info=True)
+            return
+        self._showing_modes = True
+        try:
+            self.mode_box.clear()
+            self.mode_box.addItems(store.names())
+            if store.active in store.modes:
+                self.mode_box.setCurrentIndex(store.names().index(store.active))
+            else:
+                self.mode_box.setCurrentIndex(-1)
+                self.mode_box.setPlaceholderText("Pick a mode")
+        finally:
+            self._showing_modes = False
+        names = self._fight_names()
+        for choice in self.fight_choices:
+            choice.refill(names)
+
+    def _pick_mode(self, *_) -> None:
+        """A mode picked: its settings put in place (the one before keeps the
+        settings as they were), with an undo in History."""
+        from farmbot import playmodes
+
+        if self._showing_modes or self._loading:
+            return
+        path = self._modes_file()
+        store = playmodes.load(path)
+        names, at = store.names(), self.mode_box.currentIndex()
+        if not 0 <= at < len(names) or names[at] == store.active:
+            return
+        name = names[at]  # (by its place: the name shown may be translated)
+        if not self._autosave():  # (the settings as shown kept in the mode being left)
+            notice(InfoBarIcon.ERROR, "Mode not changed", "A setting has a mistake: fix the red text first.",
+                   duration=4000, parent=self)
+            self._show_modes()
+            return
+        try:
+            new = playmodes.use(path, name, self.config)
+        except (KeyError, ValueError, TypeError, OSError) as exc:
+            notice(InfoBarIcon.ERROR, "Mode not changed", str(exc), duration=5000, parent=self)
+            self._show_modes()
+            return
+        self._apply_changes(f'Mode "{name}"', new, snapshots.changes(self.config, new))
+        self._autosave()
+        self._show_modes()
+        notice(InfoBarIcon.SUCCESS, "Mode changed", f'This account now plays in "{name}".', duration=3000,
+               parent=self)
+
+    def _mode_menu(self, button: QWidget) -> None:
+        from farmbot import playmodes
+
+        store = playmodes.load(self._modes_file())
+        name = store.active
+        menu = RoundMenu(parent=self)
+        save = Action(FIF.SAVE, "Save as a new mode…")
+        save.triggered.connect(self._save_mode_as)
+        menu.addAction(save)
+        if name:
+            rename = Action(FIF.EDIT, f'Rename "{name}"')
+            rename.triggered.connect(lambda: self._rename_mode(name))
+            menu.addAction(rename)
+            others = [n for n in self.profiles.names() if n != (self.config.profiles.active or "")]
+            copy_to = RoundMenu(f'Copy "{name}" to', self)
+            copy_to.setIcon(FIF.COPY)
+            for other in others:
+                action = Action(FIF.PEOPLE, other)
+                action.triggered.connect(lambda _=False, o=other: self._copy_mode(name, o))
+                copy_to.addAction(action)
+            if others:
+                menu.addMenu(copy_to)
+        drop = RoundMenu("Delete", self)
+        drop.setIcon(FIF.DELETE)
+        for other in store.names():
+            if other != name:
+                action = Action(FIF.DELETE, other)
+                action.triggered.connect(lambda _=False, o=other: self._delete_mode(o))
+                drop.addAction(action)
+        if len(store.names()) > 1:
+            menu.addMenu(drop)
+        menu.exec(button.mapToGlobal(button.rect().bottomLeft()))
+
+    def _save_mode_as(self) -> None:
+        from farmbot import playmodes
+
+        box = NameDialog("Save as a new mode", "", self)
+        box.yesButton.setText("Save")
+        if not box.exec():
+            return
+        if not self._autosave():
+            notice(InfoBarIcon.ERROR, "Not saved", "A setting has a mistake: fix the red text first.", duration=4000,
+                   parent=self)
+            return
+        try:
+            name = playmodes.save_as(self._modes_file(), box.edit.text(), self.config)
+        except (ValueError, OSError) as exc:
+            notice(InfoBarIcon.ERROR, "Not saved", str(exc), duration=5000, parent=self)
+            return
+        self._show_modes()
+        notice(InfoBarIcon.SUCCESS, "Mode saved", f'"{name}" has your settings now, and is in use.', duration=3000,
+               parent=self)
+
+    def _rename_mode(self, name: str) -> None:
+        from farmbot import playmodes
+
+        box = NameDialog(f'Rename "{name}"', name, self)
+        if not box.exec():
+            return
+        try:
+            new = playmodes.rename(self._modes_file(), name, box.edit.text())
+        except (KeyError, ValueError, OSError) as exc:
+            notice(InfoBarIcon.ERROR, "Not renamed", str(exc), duration=5000, parent=self)
+            return
+        for path in ("war.strategy", "ranked.strategy"):  # (a battle fought with it follows the new name)
+            if self._value(path) == name:
+                self._set_value(path, new)
+        self._show_modes()
+
+    def _delete_mode(self, name: str) -> None:
+        from farmbot import playmodes
+
+        box = Confirm(f'Delete "{name}"?', "Its settings are gone for good: the other modes stay.", self)
+        if not box.exec():
+            return
+        try:
+            playmodes.delete(self._modes_file(), name)
+        except (ValueError, OSError) as exc:
+            notice(InfoBarIcon.ERROR, "Not deleted", str(exc), duration=5000, parent=self)
+            return
+        self._show_modes()
+
+    def _copy_mode(self, name: str, target: str) -> None:
+        """The mode ``name`` copied to the account ``target``'s modes; if
+        it's the mode that account plays in, its settings are made the mode's."""
+        from farmbot import playmodes
+
+        self._autosave()
+        source = self._modes_file()
+        there = playmodes.beside_village(self.village_file(target))
+        theirs = playmodes.load(there)
+        if name in theirs.modes:
+            box = Confirm(f'Replace {target}\'s "{name}"?', f'{target} has a mode "{name}" already: it gets this '
+                             "one's settings instead.", self)
+            if not box.exec():
+                return
+        try:
+            if not theirs.modes:  # (its starting modes made first, from its own settings)
+                playmodes.ensure(there, self.profiles.load(target, load_config(self.config_path)))
+            playmodes.copy_to(source, name, there)
+            if playmodes.load(there).active == name:
+                self._mode_settings_to(target, name, there)
+        except (KeyError, ValueError, TypeError, OSError) as exc:
+            notice(InfoBarIcon.ERROR, "Not copied", str(exc), duration=5000, parent=self)
+            return
+        notice(InfoBarIcon.SUCCESS, "Mode copied", f'{target} has "{name}" now.', duration=3000, parent=self)
+
+    def _mode_settings_to(self, target: str, name: str, there: Path) -> None:
+        """Account ``target`` plays in its mode ``name``, just replaced: its
+        settings made the mode's (the farm showing it, if any, shows them)."""
+        from farmbot import playmodes
+
+        main = self.hub or self
+        for window in main.farm_windows().values():
+            window._flush_save()
+        settings = self.profiles.load(target, load_config(self.config_path))
+        self.profiles.save(target, playmodes.apply(settings, playmodes.load(there).modes[name]))
+        for n in main.farms_using(target):
+            window = main.farm_window(n, create=False)
+            if window is not None:
+                window._use_profile(target)
 
     def _setup_names(self) -> list[str]:
         """Every attack setup's name: the saved ones, then the built-in."""
@@ -4833,11 +5042,13 @@ class FarmbotWindow(FluentWindow):
         return card
 
     def _show_profiles(self) -> None:
-        """The farm's account, at the bottom of the side bar (click: switch farms)."""
+        """The farm's account, at the bottom of the side bar (click: switch
+        farms), and its modes on the Dashboard."""
         active = self.config.profiles.active
         several = len(instances.numbers()) > 1
         self.profile_nav.setName(f"Farm {self.farm} · {active}" if several and active else
                                  active or (f"Farm {self.farm}" if several else "No account yet"))
+        self._show_modes()
 
     # ------------------------------------------------------------ farms (the main window's)
     def farm_window(self, n: int, create: bool = True) -> FarmbotWindow | None:
@@ -5568,13 +5779,17 @@ class FarmbotWindow(FluentWindow):
                       "When to play) are full.",
                       {"home": "Home village", "builder": "Builder base"}, width=130)
         self.depends("bot.mode", "bot.auto_first", when="auto")
-        armies = self.fight_group = page.add(SettingCardGroup("War and ranked armies"))
-        self.fight_choice(armies, "war.strategy", Glyph.SWORDS, "Clan war",
-                          "The attack setup war battles are fought with. Its army is made just before.", mirror=True)
-        self.fight_choice(armies, "ranked.strategy", Glyph.TROPHY, "Ranked battles",
-                          "The attack setup ranked battles are fought with. Its army is made just before.",
+        modes = self.mode_group = page.add(SettingCardGroup("Mode"))
+        self._mode_card(modes)
+        self.fight_choice(modes, "war.strategy", Glyph.SWORDS, "Clan war battles",
+                          "Another mode: on battle day the war attacks are fought with its army and attack "
+                          "settings, whatever mode this one is. This mode: they're made only if war attacks are "
+                          "on in it.", mirror=True)
+        self.fight_choice(modes, "ranked.strategy", Glyph.TROPHY, "Ranked battles",
+                          "Another mode: the day's ranked attacks are fought with its army and attack settings, "
+                          "whatever mode this one is. This mode: they're made only if ranked attacks are on in it.",
                           mirror=True)
-        armies.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        modes.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         # The builder panel is shorter than the page: keep this group from stretching into the gap.
         farm.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
         # Builders above the battle's cards, so the scouting, the session and the log stay together.
@@ -6343,8 +6558,9 @@ class FarmbotWindow(FluentWindow):
                     "Earthquake Spells go this many at a time on one spot (4 open the walls there for the troops); "
                     "the rest on another spot.")
         self.segments(spells, "attack.quake_aim", Glyph.TARGET, "Earthquakes go",
-                      "Way in: on the walls before the troops go in. Middle: after the troops, round the middle.",
-                      {"path": "Way in", "spots": "Middle"}, width=90)
+                      "Way in: on the walls before the troops go in. Middle: after the troops, round the middle. "
+                      "Ring: one on a spot for damage, where the Totems go.",
+                      {"path": "Way in", "spots": "Middle", "ring": "Ring"}, width=90)
         self.segments(spells, "attack.funnel", Glyph.SPREAD, "Funnel first",
                       "Troops or heroes clear the way in before the army, so it walks straight in.",
                       {"troops": "Troops", "heroes": "Heroes", "off": "Off"}, width=80)
@@ -6353,6 +6569,12 @@ class FarmbotWindow(FluentWindow):
                       {"quakes": "Earthquakes", "heroes": "Heroes"}, width=100)
         self.shown_when("attack.spells", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel",
                         "attack.push_lead", when=("auto",))
+        self.depends("attack.quake_aim", "attack.quakes_per_spot", "attack.funnel", "attack.push_lead",
+                     when=("path", "spots"))
+        self.number(spells, "attack.totem_reach", Glyph.SPREAD, "Totems this far out",
+                    "From the base's middle (0%) to the red line (100%), a little more or less each time. Troops "
+                    "from every side: all round the base. From fewer: along those sides. Ring Earthquakes too.",
+                    "% out")
         self.switch(spells, "attack.rage_ahead", Glyph.TARGET, "Rage ahead of the troops",
                     "When the army goes in from one side: Rage (and Haste) Spells one at a time just ahead of the "
                     "troops as they get there, each further in, not all at once round the base.")
@@ -6635,8 +6857,9 @@ class FarmbotWindow(FluentWindow):
         from farmbot import setups, strategies
 
         names = self._setup_names()
+        fights = self._fight_names()
         for choice in self.fight_choices:
-            choice.refill(names)
+            choice.refill(fights)
         self.setup_name.clear()
         self.setup_name.addItems(names)
         self.setup_name.setText(current)
@@ -6754,6 +6977,14 @@ class FarmbotWindow(FluentWindow):
                            [_army_problem(line) for line in problems], self.library().root, self)
         if not box.exec() or not changed:
             return False
+        self._apply_changes(label, new, changed)
+        return True
+
+    def _apply_changes(self, label: str, new: Config, changed: list) -> None:
+        """The settings ``changed`` (``snapshots.changes``) given ``new``'s
+        values, the old ones kept a week (History: ``label``)."""
+        if not changed:
+            return
         try:
             snapshots.record(snapshots.path_for(self.config_path), self.config.profiles.active or "", label, changed)
         except OSError:
@@ -6769,7 +7000,6 @@ class FarmbotWindow(FluentWindow):
                 setattr(getattr(self.config, section), key, copy.deepcopy(getattr(getattr(new, section), key)))
         self._show_army()
         self._changed()
-        return True
 
     # The army (attack.army): read from the game, shown, checked against the account a code is loaded on.
     def _army_fit(self, wanted: list) -> tuple[list, list[str]]:
@@ -7581,6 +7811,10 @@ class FarmbotWindow(FluentWindow):
                       "Most destroyed: the open district nearest to falling, by the map's %; finishing one "
                       "earns a bonus attack. Most stars: by stars alone.",
                       {"destroyed": "Most destroyed", "stars": "Most stars"}, width=130)
+        self.switch(raids, "capital.pick_army", Glyph.CASTLE, "Pick the army for each district",
+                    "Before each attack, the army that suits the district is set from the troops and spells "
+                    "your clan has unlocked, and the damage each army did there before. Your own army isn't "
+                    "kept. Off: the army set in the game.")
         tuning = MoreCard("Heals and spells", "When heals go down, and where spells land")
         self.number(tuning, "capital.miner_heal_at", FIF.HEART, "Heal Super Miners at",
                     "Heals go just ahead of the miners every 17 s from 25 s in; the first sooner once one "
@@ -7599,7 +7833,7 @@ class FarmbotWindow(FluentWindow):
                     "Off: the most packed buildings anywhere in view.")
         _add_expanding(raids, tuning)
         self.depends("capital.raid", "capital.miner_heal_at", "capital.fortress_heal_at",
-                     "capital.district_order", "capital.late_heal", "capital.heal_lead",
+                     "capital.district_order", "capital.pick_army", "capital.late_heal", "capital.heal_lead",
                      "capital.spells_near_drop", "capital.lightning_near_drop")
         self._note(page, self._template_note(catalog.CAPITAL))
 
@@ -9366,7 +9600,8 @@ class FarmbotWindow(FluentWindow):
     LOCKED_PARTS = {
         "bases": {"dark": ("search.min_dark",)},
         "army": {"spells": ("attack.spells", "attack.unit_roles", "attack.spell_placement", "attack.spell_spot", "attack.quakes_per_spot",
-                             "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead"),
+                             "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead",
+                             "attack.totem_reach"),
                       "heroes": ("attack.hero_abilities", "attack.hero_ability_delay", "attack.ability_health",
                                  "attack.ability_max_wait", "attack.hero_walk", "attack.walk_time",
                                  "attack.walk_invisibility_health", "attack.walk_fox",

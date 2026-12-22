@@ -494,12 +494,13 @@ def test_lightning_goes_at_the_start_with_miners_too(repo_vision, monkeypatch):
     # bare grass and rubble by them in three raids of six.
     screen = fixture("capital_drop_strip.webp")
     game, _ = real_game(repo_vision, lambda d: screen)
-    monkeypatch.setattr(capital, "read_army", lambda s, cards: Army([("super_miner", 10)], [("lightning", 1)],
+    monkeypatch.setattr(capital, "read_army", lambda s, cards, font=None: Army([("super_miner", 10)], [("lightning", 1)],
                                                                     [88, 200]))
     monkeypatch.setattr(capital, "slot_ready", lambda s, x: True)
     cast = []
     monkeypatch.setattr(capital, "_drop", lambda g, card, point, n: cast.append((card, point)) or 1)
     monkeypatch.setattr(capital, "_drop_somewhere", lambda *a: 10)
+    monkeypatch.setattr(capital, "_drop_spread", lambda *a, **k: 10)
     monkeypatch.setattr(capital, "_heal", lambda *a, **k: None)
     monkeypatch.setattr(capital, "MAX_STRIKES", 1)
     from farmbot.config import CapitalConfig
@@ -669,13 +670,13 @@ def spell_reach(repo_vision, monkeypatch, spells, **settings):
     from farmbot.config import CapitalConfig
 
     game, _ = real_game(repo_vision, lambda d: fixture("capital_drop_strip.webp"))
-    monkeypatch.setattr(capital, "read_army", lambda s, cards: Army([("super_miner", 10)], spells, [88, 200, 300]))
+    monkeypatch.setattr(capital, "read_army", lambda s, cards, font=None: Army([("super_miner", 10)], spells, [88, 200, 300]))
     monkeypatch.setattr(capital, "slot_ready", lambda s, x: True)
-    monkeypatch.setattr(capital, "_drop", lambda *a: 1)
+    monkeypatch.setattr(capital, "_drop", lambda *a, **k: 1)
     monkeypatch.setattr(capital, "_drop_somewhere", lambda *a: 10)
     monkeypatch.setattr(capital, "_heal", lambda *a, **k: None)
     monkeypatch.setattr(capital, "deploy_area", lambda s: (None, (600, 400)))
-    monkeypatch.setattr(capital, "drop_points", lambda s: [(500, 600)])
+    monkeypatch.setattr(capital, "drop_points", lambda s, n=4: [(500, 600)])
     looked = []
 
     def spots(screen, n, by=None, within=None):
@@ -703,7 +704,21 @@ def test_district_order_by_stars_ignores_the_percent(repo_vision, monkeypatch):
 
     capital._raid_once(game, CapitalConfig())
     capital._raid_once(game, CapitalConfig(district_order="stars"))
-    assert fonts[0] is not None and fonts[1] is None
+    # (each looked at twice: none found, the map is dragged into place)
+    assert fonts[0] is not None and fonts[1] is not None and fonts[2:] == [None, None]
+
+
+def test_a_map_scrolled_past_the_districts_is_dragged_back(repo_vision, monkeypatch):
+    game, _ = real_game(repo_vision, lambda d: fixture("capital_map_late.png"))
+    swipes = []
+    monkeypatch.setattr(game, "swipe", lambda *a, **k: swipes.append(a))
+    picks = iter([None, None])
+    monkeypatch.setattr(capital, "pick_district", lambda screen, font=None: next(picks))
+    from farmbot.config import CapitalConfig
+
+    assert not capital._raid_once(game, CapitalConfig())
+    (x1, y1), (x2, y2) = capital.MAP_TOP_DRAG
+    assert swipes == [(x1, y1, x2, y2, capital.MAP_DRAG_MS)] and y2 > y1  # (down: the map's top comes in view)
 
 
 def test_a_bad_district_order_is_refused():
@@ -822,3 +837,24 @@ def test_every_raid_leaves_a_result_line(repo_vision, percent_font, caplog):
     game.wait_for = lambda *a, **k: object()
     assert capital._log_result(game, "Wizard Valley", middle, percent_font, 27) == 81
     assert "Wizard Valley now 81% destroyed (+54)" in caplog.text
+
+
+def test_a_count_read_off_the_card_is_dropped_in_quick_taps_the_first_time(repo_vision):
+    """Live 2026-12-19: 34 units, read off their cards, went one tap
+    at a time and took 33 s; the first troops fought alone."""
+    capital._counts.clear()
+    slow_bar = Counted(fixture("capital_drop_strip.webp"), 11)
+    game, device = real_game(repo_vision, slow_bar.screen)
+    device.on_tap = slow_bar.tap
+    start = game.clock()
+    assert capital._drop(game, slow_bar.x, (560, 610), 10) == 10 and slow_bar.count == 1
+    slow = game.clock() - start
+    capital._counts.clear()
+    bar = Counted(fixture("capital_drop_strip.webp"), 11)
+    game, device = real_game(repo_vision, bar.screen)
+    device.on_tap = bar.tap
+    start = game.clock()
+    assert capital._drop(game, bar.x, (560, 610), 10, have=11) == 10
+    assert bar.count == 1 and len(bar.field) == 10  # never a tap more
+    assert game.clock() - start < slow / 2
+
