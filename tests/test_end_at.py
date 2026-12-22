@@ -368,11 +368,98 @@ def test_a_second_low_reading_in_a_row_ends_a_dark_run(dark_battle):
     assert 4 <= when < 6 and "92% of the base's dark elixir taken" in said
 
 
-def test_a_look_not_read_between_two_low_readings_says_nothing(dark_battle):
-    when, said, _ = dark_battle(by_look(4000, 300, 0, 300))
-    assert 6 <= when < 8 and "92% of the base's dark elixir taken" in said
-    when, said, _ = dark_battle(by_look(4000, 300, 0, 4000, 300, 4000))  # (back up: the low one is forgotten)
-    assert when >= 60 and "time limit" in said
+SHARE_OFF = {"end_at_loot_share": 0}
+NO_DARK, NO_LOOT, TIME = "no dark elixir gained for 15s", "no loot gained for 15s", "time limit"
+
+
+# (Looks are 2 s apart. A drop is taken at the look after it; 0 three times in a row is all of it taken.)
+@pytest.mark.parametrize("gold_too", [True, False])
+@pytest.mark.parametrize("dark, settings, left, reason, took", [
+    ((4000, 0, 0, 0), {}, 6, "100% of the base's dark elixir taken", 100),
+    ((4000, 0, 0, 0), SHARE_OFF, 22, NO_DARK, 100),
+    ((4000, 300, 0, 0, 0), {}, 4, "92% of the base's dark elixir taken", 92),
+    ((4000, 300, 0, 0, 0), SHARE_OFF, 24, NO_DARK, 100),
+    ((4000, 2500, 300, 0, 0, 0), {}, 6, "92% of the base's dark elixir taken", 92),
+    ((4000, 1000, 0, 0, 0), {}, 8, "100% of the base's dark elixir taken", 100),
+    ((4000, 0, 0, 3900), {}, 24, NO_DARK, 2),  # (3900 taken 8 s in)
+    ((12000, 2000, *range(12000, 0, -1000)), {}, 28, "91% of the base's dark elixir taken", 91),
+    ((4000, 300, 3900), SHARE_OFF, 20, NO_DARK, 2),
+    ((4000, 300, 3900), {}, 20, NO_DARK, 2),
+    ((4321, 432, 4300), {}, 20, NO_DARK, 0),
+])
+def test_when_a_dark_run_leaves(dark_battle, dark, settings, left, reason, took, gold_too):
+    when, said, _ = dark_battle(by_look(*dark, gold_too=gold_too), target=(GOLD, GOLD, dark[0]), **settings)
+    assert when == pytest.approx(left, abs=0.5) and reason in said
+    assert f"Took {took}% of the base's dark elixir" in said
+
+
+def test_with_both_loot_rules_off_a_dark_run_plays_on(dark_battle):
+    when, said, _ = dark_battle(by_look(4000, 0, 0, 0), end_when_no_loot=False, room={"dark": 9999}, **SHARE_OFF)
+    assert when >= 60 and TIME in said and "Took 100% of the base's dark elixir" in said
+
+
+def test_the_share_the_drills_reached_names_the_dark_elixir(dark_battle):
+    when, said, _ = dark_battle(by_look(300))
+    assert when == pytest.approx(2, abs=0.5) and "92% of the base's dark elixir taken" in said
+    when, said, _ = dark_battle(by_look(300, 1000))  # (the first one cut off)
+    assert when >= 60 and "Took 75% of the base's dark elixir" in said
+
+
+def test_dark_elixir_not_scouted_logs_the_loot_taken_until_its_gone(dark_battle):
+    when, said, taken = dark_battle(by_look(4000, 3000, gold_too=False), target=(GOLD, GOLD, 0))
+    assert NO_DARK in said and "Took 0% of the base's loot" in said and taken == 0
+    for settings in ({}, {"end_when_no_loot": False}):  # (gone is all of it, whatever there was)
+        when, said, _ = dark_battle(by_look(4000, 0, 0, 0), target=(GOLD, GOLD, 0), **settings)
+        assert when == pytest.approx(6, abs=0.5) and "100% of the base's dark elixir taken" in said
+        assert "Took 100% of the base's dark elixir" in said
+
+
+def test_a_full_dark_elixir_storage_waits_for_no_more_than_the_confirmed_drop(dark_battle):
+    when, said, _ = dark_battle(by_look(4000, 3400), room={"dark": 500})
+    assert when == pytest.approx(4, abs=0.5) and "the dark elixir storage is full" in said
+    when, said, _ = dark_battle(by_look(4000, 3400, 4000), room={"dark": 500})
+    assert when >= 60 and TIME in said
+
+
+def readings(*dark):
+    """What DarkReadings makes of each look: (dark elixir left, loot coming
+    in, any of it dark, gone). None: gold or elixir not read."""
+    seen, said = attack.DarkReadings(), []
+    for d in dark:
+        seen.look(None if d is None else Loot(GOLD, GOLD, d))
+        said.append((seen.loot.dark if seen.loot else None, seen.moved, seen.came, seen.gone))
+    return said
+
+
+def test_steady_fast_drops_are_taken_one_look_behind():
+    said = readings(*range(4000, 0, -500))
+    assert [d for d, *_ in said] == [0, *range(4000, 500, -500)]
+    assert all(moved and came for _, moved, came, _ in said[2:])
+
+
+def test_a_drop_not_confirmed_changes_nothing():
+    kept = (4000, False, False, False)
+    assert readings(4000, 4000, 300, 4000, 300, 5000)[1:] == [kept] * 5
+
+
+def test_the_higher_of_two_readings_is_kept():
+    assert readings(4000, 4000, 300, 3900)[-1] == (3900, True, True, False)
+    assert readings(4000, 3900, 300, 3800)[-1] == (3800, True, True, False)
+
+
+def test_three_0s_in_a_row_are_all_of_it():
+    assert readings(4000, 0, 0, 0)[1:] == [(4000, False, False, False)] * 2 + [(0, True, True, True)]
+    assert not readings(4000, 0, 0, 3900, 0, 0)[-1][3]  # (a reading above 0 starts again)
+    assert readings(4000, 0, 0, None, 0)[-1][3]  # (a look not read neither counts nor starts again)
+    assert readings(4000, 0, 0, 0, 0)[-1] == (0, False, True, True)  # (loot came in once, not at every look after)
+    assert readings(0, 0, 0, 0)[-1] == (0, False, False, False)  # (never read: it says nothing)
+    assert readings(None)[-1] == (None, False, False, False)
+
+
+def test_a_drop_waits_through_a_look_not_read():
+    assert readings(4000, 4000, 300, None)[-1] == (4000, False, False, False)
+    assert readings(4000, 4000, 300, None, 300)[-1] == (300, True, True, False)
+    assert readings(4000, 4000, 300, 0)[-1] == (300, True, True, False)  # (0 confirms it)
 
 
 def test_a_dark_run_returns_the_share_of_all_the_loot(dark_battle):

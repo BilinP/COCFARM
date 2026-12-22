@@ -1894,15 +1894,73 @@ def dark_only(loot: Loot) -> Loot:
     return replace(loot, gold=0, elixir=0)
 
 
-def _lowest(loot: Loot, before: Loot | None) -> Loot:
-    """The least of each kind read so far, on a dark elixir run: one kind
-    misread doesn't hide another going down. Dark elixir at 0 is not read
-    (``read_loot`` gives it for a number it can't make out, and it would
-    look like all of it taken): 0 here only until it has been read once."""
-    if before is None:
-        return loot
-    return Loot(min(loot.gold, before.gold), min(loot.elixir, before.elixir),
-                min(loot.dark or before.dark, before.dark or loot.dark))
+GONE_LOOKS = 3  # looks in a row with the dark elixir at 0 that mean all of it is taken
+
+
+class DarkReadings:
+    """The loot left in a dark elixir run's battle, look by look.
+
+    One number cut off (4000 read as 300) would end the battle, or hide
+    every right reading after it. So a drop of the dark elixir waits for the
+    next look that reads it: lower than before too, it's taken, at the
+    higher of the two; back up, it's dropped. ``read_loot`` gives 0 for a
+    number it can't make out and for one that isn't there any more: after a
+    good reading, ``GONE_LOOKS`` of them in a row are taken for the latter."""
+
+    def __init__(self) -> None:
+        self.moved = False  # whether the last look showed loot coming in (of the kind that counts by then)
+        self._loot: Loot | None = None  # the least of each kind, the dark elixir as confirmed (0: not yet)
+        self._waiting = 0  # a lower dark elixir reading, not confirmed yet
+        self._zeros = 0  # looks in a row with it at 0
+        self._fell = False
+
+    @property
+    def gone(self) -> bool:
+        """Whether all the dark elixir is taken."""
+        return self._zeros >= GONE_LOOKS
+
+    @property
+    def came(self) -> bool:
+        """Whether the army has brought any dark elixir."""
+        return self._fell or self.gone
+
+    @property
+    def read(self) -> bool:
+        """Whether the dark elixir is known (else it's 0 in ``loot``)."""
+        return self._loot is not None and self._loot.dark > 0
+
+    @property
+    def loot(self) -> Loot | None:
+        """The loot left, as far as it's sure; None before any was read."""
+        return replace(self._loot, dark=0) if self._loot and self.gone else self._loot
+
+    def look(self, loot: Loot | None) -> None:
+        """Takes in what a look read (None: gold or elixir unread, which says nothing)."""
+        self.moved = False
+        if loot is None:
+            return
+        before, came = self._loot or Loot(loot.gold + 1, loot.elixir, 0), self.came
+        # (each kind by itself: gold misread doesn't hide the dark elixir)
+        self._loot = Loot(min(loot.gold, before.gold), min(loot.elixir, before.elixir),
+                          self._confirmed(loot.dark, before.dark))
+        fell = self._loot.dark < before.dark
+        self._fell = self._fell or fell
+        other = (self._loot.gold, self._loot.elixir) != (before.gold, before.elixir)
+        self.moved = fell or self._zeros == GONE_LOOKS or (other and not came)
+
+    def _confirmed(self, now: int, good: int) -> int:
+        """The dark elixir left with ``now`` read after ``good`` (0: none yet)."""
+        waiting, self._waiting = self._waiting, 0
+        if not now:
+            self._zeros += 1 if good or waiting else 0
+            return waiting or good
+        self._zeros = 0
+        if good and now >= good:
+            return good
+        if waiting and now >= waiting:
+            return now
+        self._waiting = now  # (falling at every look, each one confirms the one before)
+        return waiting or good
 
 
 STAR_BATTLE = 240.0  # s a battle fought for stars may take: its 3 min, the 30 s before it, and a margin
@@ -1983,8 +2041,7 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
         # (With a loot boost on, both the target and the numbers in battle are as shown, boosted.)
         goal = dark_only(target) if target and target.dark else None  # (0: not read while scouting)
         room = {"dark": room["dark"]} if room and "dark" in room else None
-    dark_came = False  # a dark elixir run: whether the army has brought any yet
-    low_once = False  # ...and whether its dark elixir was last read low enough to leave
+    seen = DarkReadings()  # (a dark elixir run's)
     last_loot = None
     can_return = game.has(T.RETURN_HOME) and game.has(T.SURRENDER_OK)
     # Human-like: how long without loot before leaving, and the share of
@@ -2039,28 +2096,16 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
             lit = result.battle_stars(game.screen)
             stars = None if lit is None else result.stars_earned(lit)
             at_stars = at_stars + 1 if stars is not None and stars >= end_stars else 0
-        looks_at_loot = acfg.end_when_no_loot or (goal and acfg.end_at_loot_share) or room
+        looks_at_loot = acfg.end_when_no_loot or ((goal or dark) and acfg.end_at_loot_share) or room
         if watch and loot_read_at is not None and now - loot_read_at < 2:
             looks_at_loot = False  # (league: the damage is looked at often, the loot as before)
         loot = loot_left(game, cfg) if looks_at_loot else None
         if looks_at_loot:
             loot_read_at = now
         # Loot only goes down in a battle: a higher reading is a misread.
-        if dark and loot is not None:
-            if goal and acfg.end_at_loot_share and loot.dark:
-                # Low enough to leave takes two readings in a row (a look that doesn't read it says nothing
-                # either way): a number cut off, 4000 read as 300, would end the battle, or hide every
-                # right one after it. The first is taken as not read.
-                low = taken_share(goal, dark_only(loot), cfg) >= enough_share
-                if low and not low_once:
-                    loot = replace(loot, dark=0)
-                low_once = low
-            lowest = _lowest(loot, last_loot)
-            fell = last_loot is not None and lowest.dark < last_loot.dark
-            other = last_loot is None or (lowest.gold, lowest.elixir) != (last_loot.gold, last_loot.elixir)
-            if fell or (other and not dark_came):
-                last_change = now
-            last_loot, dark_came = lowest, dark_came or fell
+        if dark:
+            seen.look(loot)
+            last_loot, last_change = seen.loot, now if seen.moved else last_change
         elif loot is not None and loot != last_loot and (last_loot is None or _not_more(loot, last_loot)):
             last_loot, last_change = loot, now
         used = getattr(game, "reward_used_at", None)
@@ -2070,13 +2115,16 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
         stalled = stalled and not getattr(game, "reward_pending", None)  # (a reward's card still on its way)
         counted = last_loot
         if dark:
-            counted = dark_only(last_loot) if last_loot and last_loot.dark else None
+            counted = dark_only(last_loot) if seen.read else None
         share = taken_share(goal, counted, cfg) if goal and counted else 0.0
+        if seen.gone:
+            share = 1.0  # (all of it, scouted or not)
         enough = bool(acfg.end_at_loot_share) and share >= enough_share
         full = False
-        if looks_at_loot:  # (league: two readings in a row, not two looks at one)
-            read = loot is not None and bool(loot.dark or not dark)
-            filled_now = bool(room) and read and storages_filled(goal, counted, room)
+        if dark:
+            full = bool(room) and counted is not None and storages_filled(goal, counted, room)  # (confirmed already)
+        elif looks_at_loot:  # (league: two readings in a row, not two looks at one)
+            filled_now = bool(room) and loot is not None and storages_filled(target, last_loot, room)
             full, filled_once = filled_once and filled_now, filled_now
         bonus = at_damage >= LEAGUE_READS
         at_end = at_end_damage >= LEAGUE_READS or at_stars >= LEAGUE_READS
@@ -2085,7 +2133,7 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
                 acfg, bonus=bonus, at_end_damage=at_end_damage >= LEAGUE_READS, at_stars=at_end, full=full,
                 enough=enough, stalled=stalled, damage=damage, stars=stars, share=share, no_loot=no_loot,
                 league_damage=league and font is not None, elapsed=now - started,
-                dark=dark and (dark_came or enough or full))  # (else any loot would have kept it going)
+                dark=dark and (seen.came or enough or full))  # (else any loot would have kept it going)
             log.info("Ending battle: %s", why, extra=diag.links(*links))
             if stalled:
                 game.note("end_spread", human.end_wait_extra(acfg.no_loot_seconds), no_loot - acfg.no_loot_seconds)
@@ -2110,12 +2158,12 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
     if for_stars and game.star_plan:
         game.star_plan.setdefault("times", {})["end"] = game.clock()
     taken = taken_share(target, last_loot, cfg) if target and last_loot else None
-    if dark and goal and last_loot:
+    if seen.gone or (goal and seen.read):
         # The share returned is still all the loot's: it's shown beside all the base offered.
-        if last_loot.dark:
-            log.info("Took %d%% of the base's dark elixir", taken_share(goal, dark_only(last_loot), cfg) * 100)
-        else:
-            taken = None  # (its dark elixir never read: no telling)
+        log.info("Took %d%% of the base's dark elixir",
+                 100 if seen.gone else taken_share(goal, dark_only(last_loot), cfg) * 100)
+    elif dark and goal:
+        taken = None  # (its dark elixir never read: no telling)
     elif taken is not None:
         log.info("Took %d%% of the base's loot", taken * 100)
     game.wait(1.0)
