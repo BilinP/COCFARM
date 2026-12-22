@@ -37,6 +37,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "Settings that belong together sit in one panel, their text is bigger, and only Start stands out."),
         ("Improved", "Easier settings",
          "A More row says what you've changed in it, and clicking anywhere on a switch's row turns it."),
+        ("Improved", "What you open stays in view",
+         "Open a section or turn on a switch, and the page scrolls until you see all of what it brings in. It opens "
+         "smoothly too, unless animations are off in Windows."),
         ("New", "Undo",
          "Deleted a mode or a setup, or cleared your army or storage sizes? Press Undo to get it back."),
     ],

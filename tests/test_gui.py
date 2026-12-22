@@ -4331,3 +4331,138 @@ def test_the_wheel_and_folds_work_with_windows_animations_on_or_off(app, tmp_pat
         assert not first.isExpand and first.height() == first.card.height()
     finally:
         window.close()
+
+
+def _in_full_view(body, *widgets):
+    """Whether all of them show, or (taller than the window) they do from their top on."""
+    from PySide6.QtCore import QPoint
+
+    tops = [w.mapTo(body.viewport(), QPoint(0, 0)).y() for w in widgets]
+    ends = [w.mapTo(body.viewport(), QPoint(0, w.height())).y() for w in widgets]
+    return min(tops) >= 0 and (max(ends) <= body.viewport().height() or min(tops) <= body.FOLLOW_ROOM)
+
+
+def _at_the_bottom(body, card):
+    """Scroll until ``card`` is the last thing in view."""
+    from PySide6.QtCore import QPoint
+
+    end = card.mapTo(body.widget(), QPoint(0, card.height())).y()
+    body.verticalScrollBar().setValue(end - body.viewport().height() + 2)
+
+
+@pytest.mark.parametrize("moving", [True, False])
+def test_what_opens_at_the_bottom_of_a_page_is_scrolled_into_view(app, tmp_path, monkeypatch, moving):
+    from farmbot import motion
+    from farmbot.gui import FarmbotWindow, FoldCard, card_title
+
+    monkeypatch.setattr(motion, "enabled", lambda: moving)
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.resize(1000, 700)
+        window.show()
+        window.show_page("Home village", "village")
+        body = window.pages["Home village"].tab_pages["village"]
+        _pump(app, 0.2)
+        fold = next(f for f in body.findChildren(FoldCard) if card_title(f) == "What it reads from the game")
+        _at_the_bottom(body, fold)
+        _pump(app, 0.05)
+        fold.toggleExpand()
+        _pump(app, 0.8)
+        assert fold.isExpand and _in_full_view(body, fold)
+        # A switch brings settings in: they do too, and the switch stays in view with them.
+        window.show_page("Home village", "upgrades")
+        body = window.pages["Home village"].tab_pages["upgrades"]
+        switch, brought = window.cards["walls.enabled"], window.cards["walls.keep_elixir"]
+        _pump(app, 0.2)
+        _at_the_bottom(body, switch)
+        switch.controls[0].setChecked(True)
+        _pump(app, 0.8)
+        assert not brought.isHidden() and brought.height() >= 70 and _in_full_view(body, switch, brought)
+    finally:
+        window.close()
+
+
+def test_settings_a_switch_brings_in_unroll_and_turn_round_part_way(app, tmp_path, monkeypatch):
+    from farmbot import motion
+    from farmbot.gui import FarmbotWindow
+
+    monkeypatch.setattr(motion, "enabled", lambda: True)
+    monkeypatch.setattr(motion, "travel", lambda px: 400)  # (slow enough to catch on a busy PC)
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show()
+        window.show_page("Home village", "upgrades")
+        _pump(app, 0.2)
+        switch, card = window.cards["walls.enabled"].controls[0], window.cards["walls.keep_gold"]
+        assert card.isHidden()
+        switch.setChecked(True)
+        assert not card.isHidden() and card.height() == 0  # (from nothing, not all there at once)
+        _pump(app, 0.15)
+        part_way = card.height()
+        assert 0 < part_way
+        switch.setChecked(False)
+        assert card.height() <= part_way + 1 and not card.isHidden()  # from where it was
+        _pump(app, 0.9)
+        assert card.isHidden() and card.roll is None
+        switch.setChecked(True)
+        _pump(app, 0.9)
+        assert not card.isHidden() and card.height() >= 70 and card.roll is None and card.layout().isEnabled()
+    finally:
+        window.close()
+
+
+def test_the_wheel_stops_a_page_following_what_opens(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QWheelEvent
+
+    from farmbot import motion
+    from farmbot.gui import FarmbotWindow
+
+    monkeypatch.setattr(motion, "enabled", lambda: True)
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.resize(1000, 700)
+        window.show()
+        window.show_page("Home village", "army")
+        body = window.pages["Home village"].tab_pages["army"]
+        _pump(app, 0.2)
+        body.follow(window.more_battle)
+        body.widget().setMinimumHeight(3000)
+        _pump(app, 0.1)
+        turn = QWheelEvent(QPointF(20, 20), QPointF(20, 20), QPoint(), QPoint(0, -120), Qt.NoButton, Qt.NoModifier,
+                           Qt.NoScrollPhase, False)
+        app.sendEvent(body.viewport(), turn)
+        assert body._opening is None
+    finally:
+        window.close()
+
+
+@pytest.mark.parametrize("moving", [True, False])
+def test_another_time_in_the_history_fades_in_and_leaves_nothing_behind(app, tmp_path, monkeypatch, moving):
+    from datetime import datetime, timedelta
+
+    from farmbot import history, history_view, motion
+    from farmbot.gui import FarmbotWindow
+    from farmbot.tasks.search import Loot
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(motion, "enabled", lambda: moving)
+    base = Loot(1_000_000, 1_000_000, 10_000)
+    for days in (0, 3, 12):
+        history.append(tmp_path / "attacks.csv", history.AttackRecord(
+            datetime.now() - timedelta(days=days), Loot(500_000, 400_000, 3_000), base,
+            Loot(1_300_000, 1_200_000, 12_000), 0.5, 3, 2, 80, "Ava"))
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show()
+        window.show_page("History")
+        _pump(app, 0.3)
+        view, bars = window.history_page.viewport(), window.history_bars["gold"]
+        window.history_period.set("month")
+        window._pick_history_period()
+        assert window.history_value["attacks"].text() == "3"
+        assert (bars.grown < 1) == moving and any(v.isVisible() for v in view.findChildren(history_view.Veil)) == moving
+        _pump(app, 0.8)
+        assert bars.grown == 1 and not any(v.isVisible() for v in view.findChildren(history_view.Veil))
+    finally:
+        window.close()

@@ -10,7 +10,7 @@ from PySide6.QtGui import QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPo
 from PySide6.QtWidgets import QToolTip, QWidget
 from qfluentwidgets import TableItemDelegate, TableWidget, getFont, isDarkTheme
 
-from farmbot import look
+from farmbot import look, motion
 
 LOOT = Qt.UserRole + 1  # an item's (gained, offered, the longest offered of the column), as short texts
 DAY = Qt.UserRole + 2  # a day's heading: (the day, what it earned)
@@ -43,12 +43,32 @@ class LootBars(QWidget):
         self.names: list[str] = []
         self.tips: list[str] = []
         self.at = -1
+        self.grown = 1.0  # how far the bars have come up
+        self._growing = None
         self.setFixedHeight(BARS_HEIGHT + LABEL_HEIGHT)
         self.setMouseTracking(True)
 
     def show_values(self, values: list[int], names: list[str], tips: list[str]) -> None:
         self.values, self.names, self.tips, self.at = values, names, tips, -1
         self.update()
+
+    def grow(self) -> None:
+        """The bars come up from their line: another stretch of time's."""
+        if self._growing is not None:
+            self._growing.stop()
+            self._growing = None
+        if not self.isVisible():
+            return
+
+        def step(x: float) -> None:
+            self.grown = x
+            self.update()
+
+        def done() -> None:
+            self._growing = None
+
+        self.grown = 0.0
+        self._growing = motion.run(step, motion.travel(BARS_HEIGHT * 5), done, self, motion.GLIDE)
 
     def point_at(self, index: int) -> None:
         if index != self.at:
@@ -69,7 +89,7 @@ class LootBars(QWidget):
         slot, value = self._slot(), max(self.values[index], 0)
         peak = max(max(self.values), 1)
         width = min(max(slot - BAR_GAP, 1), BAR_MAX)
-        height = max(value / peak * (BARS_HEIGHT - 2), 2) if value else 0
+        height = max(value / peak * (BARS_HEIGHT - 2), 2) * self.grown if value else 0
         x = index * slot + (slot - width) / 2
         if self.isRightToLeft():
             x = self.width() - x - width
@@ -128,6 +148,41 @@ class LootBars(QWidget):
             painter.drawText(under, end | Qt.AlignVCenter, last)
         else:  # (weeks' names in a narrow window: when it starts is enough)
             painter.drawText(under, start | Qt.AlignVCenter, metrics.elidedText(first, Qt.ElideRight, self.width()))
+
+
+class Veil(QWidget):
+    """What a part of the window looked like, over what it shows now: it
+    fades off, so one thing turns into the other. A picture, so it costs the
+    same however much is in it."""
+
+    def __init__(self, view: QWidget, top: int):
+        """Everything of ``view`` from ``top`` down."""
+        super().__init__(view)
+        self.strength = 1.0
+        self.picture = None
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        rect = view.rect().adjusted(0, top, 0, 0)
+        if view.isVisible() and motion.enabled() and rect.height() > 0:
+            self.picture = view.grab(rect)
+            self.setGeometry(rect)
+            self.show()
+
+    def leave(self) -> None:
+        if self.picture is None:
+            self.deleteLater()
+            return
+
+        def step(x: float) -> None:
+            self.strength = 1.0 - x
+            self.update()
+
+        self.raise_()
+        motion.run(step, motion.SWAP, self.deleteLater, self)
+
+    def paintEvent(self, _event) -> None:  # noqa: N802 (Qt's name)
+        painter = QPainter(self)
+        painter.setOpacity(self.strength)
+        painter.drawPixmap(0, 0, self.picture)
 
 
 STAR_PX = 14
@@ -221,7 +276,8 @@ class FlatTable(TableWidget):
 def fit_column(table, column: int, least: int = 0) -> None:
     """``column`` as wide as its heading or its longest text needs (``least``: what it draws)."""
     side = 2 * AttackRows.SIDE + 2
-    heading = QFontMetrics(getFont(look.HELP_PX)).horizontalAdvance(table.horizontalHeaderItem(column).text())
+    small = QFontMetrics(getFont(look.HELP_PX))
+    heading = max(small.horizontalAdvance(line) for line in table.horizontalHeaderItem(column).text().split("\n"))
     plain = QFontMetrics(getFont(AttackRows.FONT))
     texts = [table.item(r, column) for r in range(table.rowCount())]
     longest = max((plain.horizontalAdvance(i.text()) for i in texts if i is not None and i.data(DAY) is None),

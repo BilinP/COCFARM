@@ -1,5 +1,5 @@
-"""How things move in the window: three lengths, one easing, and Windows'
-"Animation effects" setting respected (off: everything happens at once).
+"""How things move in the window: three lengths (and :func:`travel` for what
+opens), two easings, and Windows' "Animation effects" setting respected (off: everything happens at once).
 Only Qt is imported here (the loading screen uses it too)."""
 
 from __future__ import annotations
@@ -7,12 +7,28 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable
 
-from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QObject, QVariantAnimation
+from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QObject, QPointF, QVariantAnimation
 
 QUICK = 120  # ms: something small answering (a wheel notch settling, an arrow turning)
 SWAP = 160  # one thing in another's place (a page over its preview)
 MOVE = 220  # something growing, shrinking or crossing the window (a fold)
 EASE = QEasingCurve.Type.OutCubic  # quick off the mark, then settling
+
+
+def _glide() -> QEasingCurve:
+    curve = QEasingCurve(QEasingCurve.Type.BezierSpline)
+    curve.addCubicBezierSegment(QPointF(0.3, 0.0), QPointF(0.1, 1.0), QPointF(1.0, 1.0))
+    return curve
+
+
+GLIDE = _glide()  # setting off gently and settling slowly: what opens, and what makes room for it
+
+
+def travel(px: float) -> int:
+    """How long something takes to open (or close) by ``px``: a whole
+    screenful at a single setting's pace would only be a jolt."""
+    return round(min(MOVE + abs(px) * 0.2, 360))
+
 
 _running: set[QVariantAnimation] = set()  # those without an owner: kept until they finish
 
@@ -37,7 +53,7 @@ def length(ms: int) -> int:
 
 
 def run(step: Callable[[float], None], ms: int = MOVE, done: Callable[[], None] | None = None,
-        owner: QObject | None = None) -> QVariantAnimation | None:
+        owner: QObject | None = None, ease: QEasingCurve | QEasingCurve.Type = EASE) -> QVariantAnimation | None:
     """Call ``step`` with 0 to 1 over ``ms``, then ``done``. With an
     ``owner`` it ends (without ``done``) when that's deleted."""
     if not enabled():  # (Qt never gives the end of one that takes no time)
@@ -49,7 +65,7 @@ def run(step: Callable[[float], None], ms: int = MOVE, done: Callable[[], None] 
     animation.setStartValue(0.0)
     animation.setEndValue(1.0)
     animation.setDuration(ms)
-    animation.setEasingCurve(EASE)
+    animation.setEasingCurve(ease)
     animation.valueChanged.connect(step)
 
     def finished() -> None:

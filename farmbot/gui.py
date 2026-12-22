@@ -1457,6 +1457,7 @@ class WheelScroll(QObject):
 
     def __init__(self, area):
         super().__init__(area)
+        self.area = area
         self.bar = area.verticalScrollBar()
         self.target = 0
         self.placed = None  # the value the glide last set (anything else: the page was moved meanwhile)
@@ -1486,6 +1487,8 @@ class WheelScroll(QObject):
         if ((turned or pixels) < 0 and bar.value() >= bar.maximum()) or \
                 ((turned or pixels) > 0 and bar.value() <= bar.minimum()):
             return False  # at its end: what's around it scrolls instead
+        if isinstance(self.area, Page):
+            self.area.stop_following()  # (the wheel has the last word)
         gliding = self.glide.state() == QAbstractAnimation.Running and bar.value() == self.placed
         if pixels or turned % 120:  # a touchpad (or a free-spinning wheel): followed step by step
             self.glide.stop()
@@ -1524,6 +1527,9 @@ class Page(SmoothScrollArea):
         self.layout_.setSpacing(look.PART_GAP if title else look.GROUP_GAP)
         self.bottom = self.layout_.contentsMargins().bottom()  # (when it all fits)
         self.verticalScrollBar().rangeChanged.connect(self._room_at_end)
+        self._opening: tuple[list[QWidget], int, float] | None = None  # what's followed, from where, how far it's come
+        self._followed = QTimer(self, singleShot=True, interval=150, timeout=self.stop_following)
+        self.verticalScrollBar().rangeChanged.connect(lambda *_: self._keep_following())
         self.layout_.setAlignment(Qt.AlignTop)
         about = QVBoxLayout()  # the title, and what the page is for close under it
         about.setSpacing(4)
@@ -1567,6 +1573,50 @@ class Page(SmoothScrollArea):
             w = self.layout_.itemAt(i).widget()
             if w is not None and w is not self.banner:
                 w.setEnabled(not (whole and text))
+
+    # ---- what opens on it is scrolled into view
+    FOLLOW_ROOM = 16  # px left around what's scrolled into view
+
+    def follow(self, *widgets: QWidget) -> None:
+        """``widgets`` are about to open: from now on :meth:`follow_to`
+        scrolls the page down along with them, until all of them show (or,
+        taller than the window, from their top on)."""
+        self._followed.stop()
+        self._opening = (list(widgets), self.verticalScrollBar().value(), 0.0)
+
+    def follow_to(self, x: float) -> None:
+        """``x``: how far they've opened, 0 to 1."""
+        if self._opening is None:
+            return
+        widgets, start, _ = self._opening
+        self._opening = (widgets, start, x)
+        body = self.widget()
+        tops = [w.mapTo(body, QPoint(0, 0)).y() for w in widgets if body.isAncestorOf(w)]
+        ends = [w.mapTo(body, QPoint(0, w.height())).y() for w in widgets if body.isAncestorOf(w)]
+        if not tops:
+            return
+        want = min(max(ends) + self.FOLLOW_ROOM - self.viewport().height(), min(tops) - self.FOLLOW_ROOM)
+        to = round(start + (want - start) * x)
+        if to > self.verticalScrollBar().value():
+            self.verticalScrollBar().setValue(to)
+
+    def follow_end(self) -> None:
+        """They're open. The page learns its new length a moment later: followed until then."""
+        if self._opening is not None:
+            self.follow_to(1.0)
+            self._followed.start()
+
+    def stop_following(self) -> None:
+        self._opening = None
+
+    def _keep_following(self) -> None:
+        if self._opening is not None:
+            self.follow_to(self._opening[2])
+
+    def bring_in(self, *widgets: QWidget) -> None:
+        """Scroll down to ``widgets``, which have just come in."""
+        self.follow(*widgets)
+        motion.run(self.follow_to, motion.MOVE, self.follow_end, self, motion.GLIDE)
 
     END_ROOM = 40  # px under the last card of a page that scrolls: its end doesn't sit on the window's edge
 
@@ -1768,18 +1818,132 @@ def _refit_soon(card: QWidget) -> None:
         QTimer.singleShot(0, card, refit)  # (``card`` gone meanwhile: nothing to do)
 
 
-def _show_card(card: QWidget, on: bool, why: str = "") -> None:
+def _page_of(w: QWidget) -> "Page | None":
+    """The page (or tab) ``w`` is on."""
+    while w is not None and not isinstance(w, Page):
+        w = w.parentWidget()
+    return w
+
+
+def _show_card(card: QWidget, on: bool, why: str = "", rolled: "list[tuple[QWidget, bool]] | None" = None) -> None:
     """Show or hide a card (or a fold). It can be hidden for several reasons
-    (``why``) at once, and shows again only when none of them is left."""
+    (``why``) at once, and shows again only when none of them is left.
+    ``rolled``: one in view isn't changed yet but added there, for a
+    :class:`Roll` to open or close."""
     reasons = card.__dict__.setdefault("hidden_for", set())
     was = bool(reasons)
     (reasons.discard if on else reasons.add)(why)
     if was == bool(reasons):
         return
+    if rolled is not None and card.parentWidget().isVisible() and not _folded_in(card):
+        rolled.append((card, not reasons))
+        return
+    if (roll := getattr(card, "roll", None)) is not None:
+        roll.drop(card)
     if reasons and isinstance(card, FoldCard) and card.isExpand:
         card.setExpand(False)
     card.setVisible(not reasons)
     _refit_soon(card)
+
+
+class Roll(QObject):
+    """Settings a switch brings in or takes away, unrolled from under the
+    one above them (or rolled up), what's below making room meanwhile. Only
+    their height moves: what's on them stays where it will be. Switched back
+    part-way, they turn round from there."""
+
+    def __init__(self, changes: list[tuple[QWidget, bool]], beside: list[QWidget] | None = None):
+        """``changes``: each with whether it comes in; ``beside``: what's
+        kept in view with those that do (their switch)."""
+        super().__init__(changes[0][0].window())
+        self.cards: dict[QWidget, tuple[int, int, bool]] = {}  # -> its height at first, at the end, whether it stays
+        at = {}
+        for card, on in changes:
+            before = getattr(card, "roll", None)
+            at[card] = card.height() if before is not None or not on else 0
+            if before is not None:
+                before.drop(card)
+            if on:
+                card.setVisible(True)
+        self.holders = {card.parentWidget(): card for card, _ in changes}
+        self._place()  # (those coming in get their width, and with it their height)
+        for card, on in changes:
+            self.cards[card] = (at[card], self._full(card) if on else 0, on)
+        for card in self.cards:
+            card.roll = self
+            card.roll_bounds = (card.minimumHeight(), card.maximumHeight())
+            if card.layout() is not None:
+                card.layout().setEnabled(False)
+            if isinstance(card, FoldCard):
+                card.expandAni.stop()
+        coming = [card for card, on in changes if on]
+        self.page = _page_of(changes[0][0]) if coming else None
+        if self.page is not None:
+            self.page.follow(*coming, *(w for w in beside or [] if w.isVisible()))
+        self.step(0.0)
+        far = sum(abs(end - start) for start, end, _ in self.cards.values())
+        self.moving = motion.run(self.step, motion.travel(far), self.done, self, motion.GLIDE)
+
+    @staticmethod
+    def _full(card: QWidget) -> int:
+        """How tall ``card`` is with all of it showing."""
+        layout = card.layout()
+        for fit in ("_fit_height", "_fit"):
+            if hasattr(card, fit):
+                for _ in range(2):  # (never shown before: its texts get their width first, then it's measured by them)
+                    layout.activate()
+                    getattr(card, fit)()
+                return card.height()
+        if isinstance(card, FoldCard) or layout is None or card.minimumHeight() == card.maximumHeight():
+            return card.height()
+        return (layout.totalHeightForWidth(card.width()) if layout.hasHeightForWidth() and card.width() > 0
+                else layout.sizeHint().height())
+
+    def _place(self) -> None:
+        for holder, card in self.holders.items():
+            if holder.layout() is not None:
+                holder.layout().activate()
+            _refit(card)
+
+    def step(self, x: float) -> None:
+        for card, (start, end, _) in self.cards.items():
+            card.setFixedHeight(round(start + (end - start) * x))
+        for card in self.holders.values():
+            _refit(card)
+        if self.page is not None:
+            self.page.follow_to(x)
+
+    def drop(self, card: QWidget) -> None:
+        """Let ``card`` go: it has its own height again."""
+        _, full, on = self.cards.pop(card)
+        card.roll = None
+        least, most = card.roll_bounds
+        card.setMinimumHeight(least)
+        card.setMaximumHeight(most)
+        if on and least != most:
+            card.resize(card.width(), full)
+        if card.layout() is not None:
+            card.layout().setEnabled(True)
+            card.layout().activate()
+        if hasattr(card, "_fit_soon"):
+            card._fit_soon()
+        if not self.cards and getattr(self, "moving", None) is not None:
+            self.moving.stop()
+            self.moving = None
+
+    def done(self) -> None:
+        self.moving = None  # (it's at its end)
+        for card, (_, _, on) in list(self.cards.items()):
+            if not on:
+                card.setVisible(False)
+            self.drop(card)
+            if not on and isinstance(card, FoldCard):
+                card.setExpand(False)
+        for card in self.holders.values():
+            _refit(card)
+        if self.page is not None:
+            self.page.follow_end()
+        self.deleteLater()
 
 
 def _all(*builds: Callable[[Page], Any]) -> Callable[[Page], Pieces]:
@@ -1805,12 +1969,11 @@ class Making:
 
 
 def _add_expanding(group: "SettingCardGroup | MoreCard", card: ExpandSettingCard) -> None:
-    """Add a card that opens and closes to ``group``. Once it's done moving,
-    the group is measured again: a height it was held at while the card was
-    open would otherwise leave a gap when it closes."""
+    """Add a card that opens and closes to ``group``, which is measured
+    again as it moves: held at the height it had with the card open, it
+    would leave a gap when it closes."""
     group.addSettingCard(card)
-    if isinstance(group, MoreCard):  # a fold in a fold: the outer one grows and shrinks along with it
-        card.expandAni.valueChanged.connect(lambda *_: group._adjustViewSize())
+    card.expandAni.valueChanged.connect(lambda *_: _refit(card))  # (what it's in grows and shrinks along with it)
     card.expandAni.finished.connect(lambda: _refit(card))
 
 
@@ -1850,7 +2013,9 @@ class FoldCard(ExpandSettingCard):
     """An :class:`ExpandSettingCard` that measures what's inside at its real
     width. The stock card asks for the inside's preferred height, which is
     wrong for text that wraps, so a closed card stayed taller than its
-    header (a gap under it) and the cards below jumped at the end."""
+    header (a gap under it) and the cards below jumped at the end. And what's
+    inside stays where it will be, uncovered from the top down (the stock
+    card slides all of it past, its end first), the page following it."""
 
     def __init__(self, *args, **kwargs):
         self._inside = 0  # the inside's height, as last measured
@@ -1863,8 +2028,13 @@ class FoldCard(ExpandSettingCard):
         self.setFrameShape(QFrame.NoFrame)
         self.viewport().setAutoFillBackground(False)
         self.scrollWidget.setAutoFillBackground(False)
-        self.expandAni.setEasingCurve(motion.EASE)
+        self.expandAni.deleteLater()  # (it moved the inside; this one goes over how much of it is still covered)
+        self.expandAni = QVariantAnimation(self)
+        self.expandAni.setEasingCurve(motion.GLIDE)
+        self.expandAni.valueChanged.connect(self._onExpandValueChanged)
         self.expandAni.finished.connect(self._settle)
+        self.spaceWidget.setFixedHeight(0)
+        self.page: Page | None = None  # the page scrolling along as it opens
         self.fill: Callable[[], Any] | None = None  # makes what's inside, when first opened (in pieces, if it yields)
         self._filling: Pieces | None = None
         self.fill_soon: Callable[[FoldCard, Callable[[], None]], None] | None = None  # the window's: fills it in pieces
@@ -1896,6 +2066,7 @@ class FoldCard(ExpandSettingCard):
     def toggleExpand(self) -> None:  # noqa: N802 (the library's name)
         """A click on it. Not filled yet: its arrow turns at once, and it opens as soon as it is."""
         if self.fill is None or self.isExpand or self.fill_soon is None:
+            self._follow(not self.isExpand)
             self.setExpand(not self.isExpand)
             return
         self._opening = not self._opening
@@ -1905,7 +2076,15 @@ class FoldCard(ExpandSettingCard):
 
     def _filled(self) -> None:
         if self._opening:
+            self._follow(True)
             self.setExpand(True)
+
+    def _follow(self, opening: bool) -> None:
+        """Opened by a click: the page scrolls until all of it shows. Closed: it stays put."""
+        page = _page_of(self)
+        if page is not None:
+            page.follow(self) if opening else page.stop_following()
+        self.page = page if opening else None
 
     def _turn_arrow(self, isExpand: bool, ms: int) -> None:
         arrow = self.card.expandButton
@@ -1932,16 +2111,13 @@ class FoldCard(ExpandSettingCard):
         self.isExpand = isExpand
         self.setProperty("isExpand", isExpand)
         self.card.update()  # (its lower corners: square while open)
-        bar = self.verticalScrollBar()
+        self.verticalScrollBar().setValue(0)
         if at is None:
             at = self._inside if isExpand else 0
-            bar.setValue(at)
         end = 0 if isExpand else self._inside
         self.expandAni.setStartValue(at)
         self.expandAni.setEndValue(end)
-        # (turned back early, it has less far to go: as quick as it came)
-        far = abs(end - at) / self._inside if self._inside else 1
-        ms = motion.length(max(round(motion.MOVE * far), motion.QUICK))
+        ms = motion.length(motion.travel(end - at))  # (turned back early, it has less far to go)
         self.expandAni.setDuration(ms)
         self._turn_arrow(isExpand, ms)
         self.expandAni.start()
@@ -1959,25 +2135,29 @@ class FoldCard(ExpandSettingCard):
     def _measure(self) -> int:
         """The inside's height: measured once a move, not at each of its frames."""
         h = self._view_height()
-        if h != self._inside or self.spaceWidget.height() != h:
-            self._inside = h
-            self.spaceWidget.setFixedHeight(h)
+        self._inside = h
         return h
 
     def _onExpandValueChanged(self, *_):  # noqa: N802 (the library's name)
         top = self.viewportMargins().top()
-        # (by how far it's come, not the scroll bar's value: that stops at its old end when the inside grew)
-        self.setFixedHeight(max(top + self._inside - round(self.expandAni.currentValue() or 0), top))
+        covered = self.expandAni.currentValue() or 0
+        self.setFixedHeight(max(top + self._inside - round(covered), top))
+        if self.page is not None:
+            self.page.follow_to(1 - covered / max(self._inside, 1))
 
     def _adjustViewSize(self):
         h = self._measure()
-        if self.isExpand and not self._moving():
+        if self.isExpand and not self._moving() and getattr(self, "roll", None) is None:
             self.setFixedHeight(self.card.height() + h)
 
     def _settle(self) -> None:
         """Once it's done moving: exactly its header, or header and inside."""
         top = self.viewportMargins().top()
-        self.setFixedHeight(top + self._measure() if self.isExpand else top)
+        if getattr(self, "roll", None) is None:
+            self.setFixedHeight(top + self._measure() if self.isExpand else top)
+        if self.page is not None:
+            self.page.follow_end()
+            self.page = None
 
 
 class MoreCard(FoldCard):
@@ -2145,7 +2325,7 @@ class Card(SettingCard):
     def _fit_height(self) -> None:
         self._fit_due = False
         width = self.titleLabel.width()
-        if width <= 0:
+        if width <= 0 or getattr(self, "roll", None) is not None:  # (opening or closing: fitted after)
             return
         text = (self.contentLabel.heightForWidth(min(width, HELP_WIDTH)) if self.contentLabel.text().strip()
                 else 0)
@@ -2666,6 +2846,8 @@ class FitCard(SimpleCardWidget):
 
     def _fit(self) -> None:
         self._fit_due = False
+        if getattr(self, "roll", None) is not None:  # (opening or closing: fitted after)
+            return
         layout = self.layout()
         height = layout.heightForWidth(self.width()) if layout is not None and layout.hasHeightForWidth() else -1
         if height <= 0 and layout is not None:
@@ -3517,8 +3699,11 @@ class AccountsPanel(QWidget):
         self.rows.addWidget(group)
 
     def _fold(self, key: str, body: QWidget, button: QWidget) -> None:
-        folded = not body.isHidden()  # (isVisible: also whether the page is on screen)
-        body.setVisible(not folded)
+        folded = key not in self.folded
+        if self.isVisible():
+            Roll([(body, not folded)])
+        else:
+            body.setVisible(not folded)
         (self.folded.add if folded else self.folded.discard)(key)
         button.setIcon(gui_lang.onward(FIF.CHEVRON_RIGHT_MED) if folded else FIF.CHEVRON_DOWN_MED)
         button.setToolTip("Show its farms" if folded else "Fold its farms away")
@@ -5498,6 +5683,22 @@ class FarmbotWindow(FluentWindow):
         is shorter than with them greyed out."""
         self.shown.append((controller, list(things), when))
 
+    def _roll(self, changes: list[tuple[QWidget, bool]]) -> None:
+        """Open and close the settings a switch just brought in or took away
+        (:class:`Roll`), those of each page together, their switch kept in view."""
+        pages: dict[Page | None, list[tuple[QWidget, bool]]] = {}
+        for card, on in changes:
+            if on == (not card.hidden_for):  # (else hidden for another reason since)
+                pages.setdefault(_page_of(card), []).append((card, on))
+        for page, there in pages.items():
+            coming = {id(card) for card, on in there if on}
+            switches = []
+            for controller, things, _when in self.shown if coming else ():
+                if any(id(self._thing(t)) in coming for t in things):
+                    switches += [self._card_of(c) for c in ((controller,) if isinstance(controller, str)
+                                                            else controller)]
+            Roll(there, [w for w in switches if w is not None and _page_of(w) is page])
+
     def _thing(self, thing: str | QWidget) -> QWidget | None:
         """What :meth:`shown_when` shows and hides: the card itself, or a path's."""
         return self._card_of(thing) if isinstance(thing, str) else thing
@@ -6629,7 +6830,7 @@ class FarmbotWindow(FluentWindow):
         details.addStretch(1)
         self.details_button = PushButton(FIF.VIEW, "Show the step-by-step log")
         self.details_button.setToolTip("Every step the bot takes, with times: useful when something goes wrong")
-        self.details_button.clicked.connect(lambda: self._show_details(self.log_view.isHidden()))
+        self.details_button.clicked.connect(self._toggle_details)
         clear = PushButton(FIF.DELETE, "Clear")
         clear.clicked.connect(self._clear_log)
         self.clear_log_button = clear
@@ -6660,6 +6861,13 @@ class FarmbotWindow(FluentWindow):
         page.viewport().installEventFilter(_Watcher(page, (QEvent.Wheel,), self._stop_watching))
         page.verticalScrollBar().actionTriggered.connect(self._stop_watching)
         return page
+
+    def _toggle_details(self) -> None:
+        self._show_details(self.log_view.isHidden())
+        if not self.log_view.isHidden():
+            self._stop_watching()
+            page = self.pages["Dashboard"]
+            QTimer.singleShot(0, page, lambda: (self._fit_log(), page.bring_in(self.log_view)))
 
     def _show_details(self, on: bool) -> None:
         self.log_view.setVisible(on)
@@ -6740,7 +6948,7 @@ class FarmbotWindow(FluentWindow):
     HISTORY_ROWS = 25  # attacks listed at first, and more with each "Show more"
 
     def _history(self) -> Page:
-        page = Page("history", "History", "What COCFARM has earned, and every attack it made.")
+        page = self.history_page = Page("history", "History", "What COCFARM has earned, and every attack it made.")
         top = QHBoxLayout()
         top.setSpacing(8)
         periods = SegmentedWidget()
@@ -6856,7 +7064,10 @@ class FarmbotWindow(FluentWindow):
         self.compare_table = self._history_table(["Account", "Attacks", "Wins", "Stars", "Damage",
                                                   "Gold + elixir\nper hour", "Dark\nper hour"])
         header = self.compare_table.horizontalHeader()
+        header.setMinimumSectionSize(50)
         header.setSectionResizeMode(QHeaderView.Stretch)
+        for column in (5, 6):
+            header.setSectionResizeMode(column, QHeaderView.Fixed)  # (_show_accounts)
         layout.addWidget(self.compare_table)
         return self.compare_card
 
@@ -6891,7 +7102,13 @@ class FarmbotWindow(FluentWindow):
 
     def _pick_history_period(self) -> None:
         self._history_listed = self.HISTORY_ROWS
+        view = self.history_page.viewport()
+        top = self.history_top.mapTo(view, QPoint(0, self.history_top.height())).y()
+        before = history_view.Veil(view, max(top, 0))  # what it showed, fading off what it shows now
         self._show_history()
+        for bars in self.history_bars.values():
+            bars.grow()
+        before.leave()
 
     def _more_history(self) -> None:
         self._history_listed += self.HISTORY_ROWS
@@ -7046,6 +7263,8 @@ class FarmbotWindow(FluentWindow):
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 table.setItem(r, c, item)
             table.setRowHeight(r, 34)
+        for column in (5, 6):  # (long headings in some languages: as wide as they need, the rest share what's left)
+            history_view.fit_column(table, column)
         self._fit_rows(table)
 
     def _show_battle_stats(self, s) -> None:
@@ -10610,8 +10829,10 @@ class FarmbotWindow(FluentWindow):
             for card in filter(None, map(self._thing, things)):
                 shows[id(card)] = (card, shows.get(id(card), (card, True))[1] and on)
         wrong = [card for card in map(self._card_of, errors) if card is not None]
+        rolled: list[tuple[QWidget, bool]] = []  # (those in view, when it's you who switched them)
         for card, on in shows.values():  # (a setting with a mistake stays in view, to be put right: Start waits for it)
-            _show_card(card, on or any(card is w or card.isAncestorOf(w) for w in wrong), "switch")
+            _show_card(card, on or any(card is w or card.isAncestorOf(w) for w in wrong), "switch",
+                       rolled if save else None)
         for controller, bindings, when in self.dependents:
             on = self._holds(form, controller, when)
             for b in bindings:
@@ -10619,6 +10840,7 @@ class FarmbotWindow(FluentWindow):
         for b, on in enabled.values():
             b.enable(on)
         self._show_locked(form, values)  # after: what's locked stays greyed out
+        self._roll(rolled)
         self.start_button.setEnabled(not errors and (not self._running() or self.pause_event.is_set()))
         self._show_big_buttons()
         if form.get("bot.theme") in THEMES and form.get("bot.theme") != self._theme:
