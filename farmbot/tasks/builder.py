@@ -1568,13 +1568,13 @@ def end_reached(screen: np.ndarray, cfg: BuilderConfig, font: text.Font | None) 
     if wanted and font is not None:
         damage = result.overall_damage(screen, font, most=200)
         if damage is not None and damage >= wanted:
-            return "%d%% damage reached (Builder base → Attacking → Battle → End at this damage: %d%%; 0 turns it " \
+            return "%d%% damage reached (Builder base → Attacking → More battle options → End at this damage: %d%%; 0 turns it " \
                    "off)" % (damage, wanted)
     if cfg.end_at_stars:
         lit = result.battle_stars(screen)
         stars = None if lit is None else result.stars_earned(lit, builder=True)
         if stars is not None and stars >= cfg.end_at_stars:
-            return "%d star%s earned (Builder base → Attacking → Battle → End at this many stars: %d; 0 turns it " \
+            return "%d star%s earned (Builder base → Attacking → More battle options → End at this many stars: %d; 0 turns it " \
                    "off)" % (stars, "" if stars == 1 else "s", cfg.end_at_stars)
     return None
 
@@ -1649,7 +1649,7 @@ def attack(game: Game, cfg: BuilderConfig, on_stage: Callable[[int], None] | Non
                     return _finish(game, stages)
             if now - landed > 5 and stage_reset(game):
                 if not cfg.second_base and end_battle(game):
-                    log.info("First base down: ending the battle there (Builder base → Attacking → Battle → Attack the "
+                    log.info("First base down: ending the battle there (Builder base → Attacking → Attack the "
                              "second base too is off)",
                              extra=diag.links(("Attack the second base too", "builder.second_base")))
                     return _finish(game, stages)

@@ -18,6 +18,16 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.16.0": [
+        ("Improved", "A simpler window",
+         "Each page shows the settings most players use. The rest are under a \"More\" row, or show up once you turn on "
+         "the switch they belong to. Nothing was removed, and your settings are kept."),
+        ("New", "Find a setting",
+         "Type a word in the box at the top of the side bar (or press Ctrl+F) and pick the setting: the window opens it."),
+        ("Improved", "Some pages have new names",
+         "When to play and Like a person are now tabs of How it plays, Advanced is now Settings, the Village tabs are "
+         "now Collecting, and Farms has its own place in the side bar."),
+    ],
     "1.15.0": [
         ("New", "Modes: pick how an account plays",
          "Dashboard → Mode: Farm, War, Ranked, Donate only, Builder only or Both villages, each with its own army, "

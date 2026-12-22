@@ -57,12 +57,12 @@ looks after your village, in **both the home village and the builder base**.
 3. **Open `COCFARM.exe`.** If Windows warns you, click **More info → Run anyway**.
 4. **Follow the short tour.** The first time, COCFARM walks you through picking your emulator,
    checking it can see the game, and choosing what to farm. It sets the emulator up by itself.
-   (Updating never shows the tour again; the emulator settings are under **Advanced → Emulator**.)
+   (Updating never shows the tour again; the emulator settings are under **Settings → Emulator**.)
 5. **Press Start** (or F5). That's it.
 
 **Updating:** COCFARM tells you when a new version is out. Press **Update now**, then
 **Restart and update** once it's downloaded. Your settings, history and pictures are kept.
-You can also check by hand under **Advanced → App → Updates**.
+You can also check by hand under **Settings → App → Updates**.
 
 ### Tested emulators
 
@@ -79,7 +79,7 @@ Other versions will likely work too. If yours doesn't, please
 [report it](https://github.com/BilinP/COCFARM/issues/new/choose) with the emulator and its version.
 BlueStacks, LDPlayer and MuMu Player can all run side by side.
 COCFARM sets the emulator's screen (860 × 672), CPU cores, memory, frame rate and phone model (a OnePlus 10 Pro) by itself,
-and mutes it; you can turn that off under **Advanced**.
+and mutes it; you can turn that off under **Settings → Emulator → More emulator options**.
 
 ### Several accounts at once (beta)
 
@@ -120,10 +120,10 @@ needs about 2 CPU cores and 4 GB of memory.
 | ![Raid Weekend settings](readme/raid_weekend.png) | ![Builder base settings](readme/builder_base.png) |
 | Clan Capital raids, with heals and Lightning for Super Miners. | How builder battles are played. |
 
-| History | When to play |
+| History | How it plays: hours and breaks |
 |---|---|
-| ![History page](readme/history.png) | ![When to play page](readme/when_to_play.png) |
-| Every attack, daily totals, and a chart you can hover for exact numbers. | Playing hours, breaks, and when to stop. |
+| ![History page](readme/history.png) | ![Hours and breaks](readme/when_to_play.png) |
+| Every attack, daily totals, and a chart you can hover for exact numbers. | Playing hours and breaks; the next tab says when to stop. |
 
 | Like a person | Alerts |
 |---|---|
@@ -135,24 +135,25 @@ needs about 2 CPU cores and 4 GB of memory.
 ## Tips
 
 - **Spending loot is off by default:** turn on walls and upgrades under
-  **Home village → Village** (and **Builder base → Village**), and set how much to keep.
-- **Super troops:** switch on **Activate super troops** under **Home village → Attacking**.
+  **Home village → Upgrades** (and **Builder base → Upgrades**), and set how much to keep.
+- **Super troops:** switch on **Activate super troops** under **Home village → Army**.
   It pays 25,000 dark elixir for each, and never uses a Super Potion or gems.
 - **Builder base army:** train only Night Witches.
 - **Spells:** by default it casts only **Bat Spells**, all at once on one spot: the middle of the base,
-  or a random spot near the middle each battle. Switch to **All spells** under
-  **Home village → Attacking**.
+  or a random spot near the middle each battle. Pick **Auto** for all of them under
+  **Home village → Army → Spell options → Spells to cast**.
 - **Check what the bot sees:** scout a base in the game, then press
-  **What the bot sees** under **Advanced**.
-- **Keyboard shortcuts:** F5 starts, Esc pauses, and Ctrl+1 to Ctrl+8 switch pages.
+  **What the bot sees** under **Settings → Help**.
+- **Can't find a setting?** Type a word of it in **Find a setting**, at the top of the side bar.
+- **Keyboard shortcuts:** F5 starts, Esc pauses, Ctrl+F finds a setting, and Ctrl+1 to Ctrl+8 switch pages.
 
 ### Removing Home village obstacles
 
-Start with **Remove obstacles** off under **Home village → Village → Collecting**.
+Start with **Remove obstacles** off under **Home village → Collecting**.
 The current detector needs English game titles and the standard 860 × 672
 emulator view that COCFARM normalizes to 1177 × 920.
 
-1. With the bot stopped, zoom out on the Home map. In **Advanced → Pictures**,
+1. With the bot stopped, zoom out on the Home map. In **Settings → Pictures**,
    select the map entry for an ordinary obstacle, press **Take screenshot**,
    draw a tight crop around the object, enter a variant name, and press **Save picture**.
    Add a variant for each appearance you want the bot to recognize.
@@ -168,7 +169,7 @@ emulator view that COCFARM normalizes to 1177 × 920.
 
 Obstacle pictures go in `templates/obstacles/`. Templates in that folder can
 be tracked in Git and are included in Windows builds when present. Use
-**Advanced → Pictures** to add any missing pictures.
+**Settings → Pictures** to add any missing pictures.
 
 ### The Craft Event
 

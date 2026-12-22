@@ -662,7 +662,7 @@ class Game:
 
     def note(self, habit: str, expected: float, added: float = 0.0) -> None:
         """A human-like step: it adds ``expected`` s on average, and added
-        ``added`` (0 with its habit off). Kept for the "Like a person" page."""
+        ``added`` (0 with its habit off). Kept for the "Like a person" tab."""
         self.ledger.note(habit, expected, added)
 
     def wait(self, seconds: float, exact: bool = False) -> None:

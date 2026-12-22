@@ -467,7 +467,7 @@ def open_device(cfg: DeviceConfig, sleep: Callable[[float], None] = time.sleep,
         return device
 
     if install is None:
-        raise DeviceError("BlueStacks 5 was not found. Install it, or pick another emulator in Advanced → Emulator.")
+        raise DeviceError("BlueStacks 5 was not found. Install it, or pick another emulator in Settings → Emulator.")
     instance = install.instance(cfg.bluestacks_instance)
     if instance is None:
         names = ", ".join(i.display_name for i in install.instances) or "none"
@@ -499,7 +499,7 @@ def open_device(cfg: DeviceConfig, sleep: Callable[[float], None] = time.sleep,
 
     if not running():
         if not cfg.launch_emulator and install.adb_enabled:
-            raise DeviceError("BlueStacks is not running. Start it, or turn on 'Open the emulator automatically' in Advanced → Emulator.")
+            raise DeviceError("BlueStacks is not running. Start it, or turn on 'Open the emulator automatically' in Settings → Emulator.")
         start(install, instance)
 
     deadline = clock() + cfg.launch_timeout

@@ -1,4 +1,4 @@
-"""Shows the window in the language chosen (Advanced -> Appearance ->
+"""Shows the window in the language chosen (Settings -> App -> Appearance ->
 Language): the text the window's code writes in English goes through
 :func:`farmbot.i18n.tr` on its way to the screen.
 

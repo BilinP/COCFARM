@@ -1,6 +1,6 @@
 """Every picture the bot can use: what it is, where to find it, what it enables.
 
-The window's Pictures tool (Advanced → Pictures), ``farmbot templates`` and the start-up check all
+The window's Pictures tool (Settings → Pictures), ``farmbot templates`` and the start-up check all
 read this list, so a template added to :class:`farmbot.game.T` should get
 an entry here too.
 """

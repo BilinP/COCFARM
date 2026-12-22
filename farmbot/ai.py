@@ -1,6 +1,6 @@
 """Optional: a local AI model, run by Ollama.
 
-It explains what went wrong (Advanced → Bug report → Explain: the log,
+It explains what went wrong (Settings → Help → Explain: the log,
 scrubbed of player names and other personal details first, as for a bug
 report), changes settings from a sentence (``farmbot/aicommand.py``) and
 suggests what to do next between rounds (``farmbot/aiadvice.py``). All go
