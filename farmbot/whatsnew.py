@@ -68,6 +68,16 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "Your Discord webhook and Telegram bot token showed only their end."),
         ("New", "Undo",
          "Deleted a mode or a setup, or cleared your army or storage sizes? Press Undo to get it back."),
+        ("Improved", "Clan Games: the bot learns what pays",
+         "It remembers how long each challenge took at your Town Hall and picks the ones with the most points a "
+         "minute. All your accounts share what it learns, and it's kept from month to month."),
+        ("New", "Clan Games: more challenges",
+         "Such as Inferno Towers, Bombs Away!, Lord of Destruction, Gold Storage Raid, Builder Basher, and the ones "
+         "that need a hero you use."),
+        ("Fixed", "Clan Games: loot challenges with full storages",
+         "They count even when nothing fits in your storages, so they're no longer skipped or traded in."),
+        ("Fixed", "Clan Games: the wrong challenge could be started",
+         "The bot now checks which challenge it opened before it starts it."),
     ],
     "1.15.0": [
         ("New", "Modes: pick how an account plays",

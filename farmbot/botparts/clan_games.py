@@ -4,14 +4,17 @@ note after each battle."""
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from datetime import timedelta, timezone
 
+from farmbot import gameslearn, townhall
 from farmbot.game import T
 from farmbot.tasks import clan_games
 
 log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in bot.py)
 
 GAMES_QUIET = 5  # battles fought on for a challenge with no note after them: the board is looked at
+SINGLE_SPARE = 1.15  # a single-battle loot challenge's base holds this much more than it asks (not all of it is taken)
 
 
 class ClanGamesMixin:
@@ -93,10 +96,17 @@ class ClanGamesMixin:
             kept = clan_games.memory_path(self._village_path(self._account))
             if not self._games_kept:  # (a restart: the challenges told before aren't opened again)
                 self._games_kept = True
+                explore = self._games_memory.explore
                 self._games_memory = clan_games.Memory.load(kept, ends)
+                self._games_memory.explore = explore
+            memory = self._games_memory
+            if memory.learned is None:
+                memory.learned = gameslearn.Learned(gameslearn.path_for(getattr(self.config, "home", None)),
+                                                    known=clan_games.known_name)
+            self._games_player(memory)
             self._games_save = lambda: self._games_memory.save(kept, ends)  # (after each battle too)
             try:
-                visit = clan_games.play(self.game, cfg, builder_too, self._games_memory, self._nearly_full(),
+                visit = clan_games.play(self.game, cfg, builder_too, self._games_memory,
                                         self._loot_per_battle())
             finally:  # (kept even when stopped during the look)
                 self._games_memory.save(kept, ends)
@@ -114,6 +124,35 @@ class ClanGamesMixin:
         if done:
             self.notifier.send("Clan Games", "Picked the Clan Games rewards: check them in the game.", "", "good")
 
+    def _games_player(self, memory) -> None:
+        """Who plays the challenges, for what's learned of them: the Town
+        Hall (as last kept, with no village data read) and the army."""
+        village = self.village or townhall.load(self._village_path(self._account))
+        memory.town_hall = village.town_hall if village is not None else None
+        attack = self.config.attack
+        units = ", ".join("x".join(str(v) for v in entry.values()) for entry in attack.army)  # (the game's ids)
+        memory.army_name = attack.army_name or attack.recipe or units or "as set in the game"
+
+    def _games_loot(self) -> bool:
+        """The challenge going is for loot: what a battle wins counts even with the storages full."""
+        return bool(self.config.clan_games.enabled and self._games_going and self._games_going[1] == "loot")
+
+    def _games_wants(self, wants):
+        """The search minimums (``wants``) for the challenge going: one that a
+        single battle must do needs a base that holds that much."""
+        attempt = self._games_memory.attempt
+        if not (self._games_loot() and attempt and attempt.get("need")
+                and clan_games.single(attempt["name"], attempt.get("text", ""))):
+            return wants
+        kinds = clan_games.loot_for(attempt["name"], attempt.get("text", ""))
+        if len(kinds) != 1:
+            return wants
+        least = f"min_{kinds[0]}"
+        most = max(getattr(wants, least), round(attempt["need"] * SINGLE_SPARE))
+        log.info("Clan Games: looking for a base with %s %s or more, for %r", f"{most:,}", kinds[0], attempt["name"])
+        others = {} if not wants.match_any else {f"min_{k}": 0 for k in ("gold", "elixir", "dark") if k not in kinds}
+        return replace(wants, match_any=False, **{**others, least: most})
+
     def _games_note(self, village: str = "home") -> None:
         """After a battle (in ``village``), the challenge going's note
         (caught right after Return Home: it shows a few seconds): how far
@@ -124,7 +163,7 @@ class ClanGamesMixin:
             return
         name = self._games_going[0] or "the challenge"
         part, self.game.games_note = getattr(self.game, "games_note", None), None
-        note = None if part is None else clan_games.note_says(part)
+        note = None if part is None else clan_games.note_says(part, self.game.vision)
         memory = self._games_memory
         try:
             self._note_battle(note, memory, name, village)
@@ -135,6 +174,11 @@ class ClanGamesMixin:
     def _note_battle(self, note, memory, name: str, village: str) -> None:
         # (Its battles only: a home battle doesn't go on with a Builder Base challenge, nor the other way.)
         its = (self._games_going[1] == "builder") == (village == "builder")
+        if its:
+            memory.battle()
+        out = getattr(self.game, "heroes_out", None)
+        if village == "home" and out:
+            memory.saw_heroes(out)
         if note is None:
             self._games_quiet += 1
             if its:
@@ -151,6 +195,7 @@ class ClanGamesMixin:
         if isinstance(note, tuple):
             memory.progress = note[0]
         if note == "done":
+            memory.completed = True
             log.info("Clan Games: %r is completed: the board is opened for its points", name)
             self._games_after = None
         elif note:

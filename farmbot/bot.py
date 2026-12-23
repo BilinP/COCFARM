@@ -1273,13 +1273,6 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         loot = loot or self.read_resources()
         return set() if loot is None else search.full_by_amount(loot, maxes)
 
-    def _nearly_full(self) -> set[str]:
-        """The home storages full or close to it (for the Clan Games' loot
-        challenges): read now; none if their sizes aren't known."""
-        maxes = self._storage_sizes("home")
-        loot = self.read_resources() if maxes else None
-        return set() if loot is None else clan_games.nearly_full(loot, maxes)
-
     def _storage_sizes(self, village: str = "home") -> dict[str, int]:
         """The storage sizes known, less a dark elixir storage the account
         can't have yet (a size copied over with another farm's settings)."""
@@ -1301,6 +1294,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
     def _room(self, before: Loot | None, wanted: list[str]) -> dict[str, int] | None:
         """What the home storages that count (``wanted``, or all whose size
         is known) can still take: the battle ends once that's taken."""
+        if self._games_loot():
+            return None  # (the battle's loot counts for the Clan Games, whether it fits or not)
         maxes = self._storage_sizes("home")
         if not self.config.attack.end_when_full or before is None or not maxes:
             return None
@@ -2517,6 +2512,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if cfg.attack.league_bonus and bonus is None:
             # League bonus farming: the bonus is the loot, whatever the base holds; every base is attacked.
             wants = wants.scaled(0)
+        wants = self._games_wants(wants)
         seen = self.searched
         target = search.search(self.game, wants, cfg.regions, self._base_seen, zoom_out=self._left_zoomed_in,
                                look=self.game.uses("look_at_bases"), near=self.game.uses("near_misses"),
