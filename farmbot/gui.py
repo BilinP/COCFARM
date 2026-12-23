@@ -4764,6 +4764,7 @@ class FarmbotWindow(FluentWindow):
             self.config.home = self.config_path.parent  # its attack history and error screens
         self.events: queue.Queue = queue.Queue()
         self.web_server = None  # the dashboard (farmbot/web.py), while it's on
+        self._web_said: dict[int, str] = {}  # farm -> why what the page asked didn't work
         self.stop_event: threading.Event | None = None
         self.pause_event = threading.Event()  # Pause: the bot waits at its next safe point
         self.reread_switch_list = threading.Event()  # Read again (Farms page): its bot reads the Switch ID list
@@ -5724,23 +5725,33 @@ class FarmbotWindow(FluentWindow):
         names, at = store.names(), self.mode_box.currentIndex()
         if not 0 <= at < len(names) or names[at] == store.active:
             return
-        name = names[at]  # (by its place: the name shown may be translated)
+        self._use_mode(names[at])  # (by its place: the name shown may be translated)
+
+    def _use_mode(self, name: str) -> str:
+        """Plays in the mode ``name`` from now on. Why not, if it can't ("": it does)."""
+        from farmbot import playmodes
+
+        path = self._modes_file()
+        store = playmodes.load(path)
+        if name == store.active:
+            return ""
         if not self._autosave():  # (the settings as shown kept in the mode being left)
             notice(InfoBarIcon.ERROR, "Mode not changed", "A setting has a mistake: fix the red text first.",
                    duration=4000, parent=self)
             self._show_modes()
-            return
+            return "a setting has a mistake."
         try:
             new = playmodes.use(path, name, self.config)
         except (KeyError, ValueError, TypeError, OSError) as exc:
             notice(InfoBarIcon.ERROR, "Mode not changed", str(exc), duration=5000, parent=self)
             self._show_modes()
-            return
+            return str(exc)
         self._apply_changes(f'Mode "{name}"', new, snapshots.changes(self.config, new))
         self._autosave()
         self._show_modes()
         notice(InfoBarIcon.SUCCESS, "Mode changed", f'This account now plays in "{name}".', duration=3000,
                parent=self)
+        return ""
 
     def _mode_menu(self, button: QWidget) -> None:
         from farmbot import playmodes
@@ -10645,12 +10656,14 @@ class FarmbotWindow(FluentWindow):
     def _web_group(self, tab) -> None:
         group = tab.add(Group("Dashboard in a browser"))
         self.switch(group, "web.enabled", FIF.GLOBE, "Dashboard in a browser",
-                    "A page with what the farms are doing, the loot and the latest attacks. It only shows: "
-                    "nothing on it starts or changes anything.")
+                    "A page with what the farms are doing, the loot and the latest attacks.")
         self.number(group, "web.port", FIF.CONNECT, "Port", "The number after the address's colon. Change it "
                     "only if another program uses it.")
         self.switch(group, "web.lan", FIF.PHONE, "Open from other devices",
-                    "On: other devices on your network can open it. Off: this PC only.")
+                    "On: other devices on your network, or on your Tailscale, can open it. Off: this PC only.")
+        self.switch(group, "web.control", FIF.PLAY, "Allow control",
+                    "Start, pause and stop each farm from the page, and change its mode. Anyone with the address "
+                    "can, so keep it to yourself.")
         self.web_address = CaptionLabel("Off")
         self.web_address.setTextInteractionFlags(Qt.TextSelectableByMouse)
         copy = PushButton(FIF.COPY, "Copy")
@@ -10662,7 +10675,7 @@ class FarmbotWindow(FluentWindow):
             button.setEnabled(False)
         address = self._card(group, None, FIF.LINK, "Address", "Open it in a browser.", self.web_address, copy,
                              open_page)
-        self.shown_when("web.enabled", "web.port", "web.lan", address)
+        self.shown_when("web.enabled", "web.port", "web.lan", "web.control", address)
 
     def _open_web(self) -> None:
         import webbrowser
@@ -10686,9 +10699,10 @@ class FarmbotWindow(FluentWindow):
         if cfg.enabled and not cfg.token:  # (needed on this PC too: a web page made to point here can't know it)
             cfg.token = web.new_token()
             accounts.save_active(self.config, self.config_path)
-        want = (cfg.port, cfg.lan, cfg.token) if cfg.enabled else None
+        want = (cfg.port, cfg.lan, cfg.token, cfg.control) if cfg.enabled else None
         server = self.web_server
-        have = (server.wanted_port, server.lan, server.token) if server is not None else None
+        have = ((server.wanted_port, server.lan, server.token, server.control is not None)
+                if server is not None else None)
         error = ""
         if want != have:
             if server is not None:
@@ -10696,7 +10710,8 @@ class FarmbotWindow(FluentWindow):
                 self.web_server = None
             if want is not None:
                 try:
-                    self.web_server = web.Dashboard(self._web_snapshot, cfg.port, cfg.lan, cfg.token)
+                    self.web_server = web.Dashboard(self._web_snapshot, cfg.port, cfg.lan, cfg.token,
+                                                    control=self._web_control if cfg.control else None)
                 except OSError as exc:
                     log.warning("Dashboard not started on port %d: %s", cfg.port, exc)
                     error = f"Port {cfg.port} is in use by another program: pick another."
@@ -10706,6 +10721,54 @@ class FarmbotWindow(FluentWindow):
             tint(self.web_address, BAD if error else MUTED)
             for button in self.web_buttons:
                 button.setEnabled(bool(url))
+
+    def _web_choices(self, window: FarmbotWindow) -> dict:
+        """What the page offers for ``window``'s farm (on the server's thread: only reads)."""
+        from farmbot import playmodes
+
+        if not window._running():
+            actions = ["start"]
+        elif window.switching_off():
+            actions = []
+        else:
+            actions = ["resume" if window.pause_event.is_set() else "pause", "stop"]
+        store = playmodes.load(window._modes_file())
+        return {"actions": actions, "modes": store.names(), "mode": store.active}
+
+    def _web_control(self, n: int, do: str, mode: str) -> None:
+        """A button on the page (on the server's thread): done on the window's."""
+        log.info("Dashboard in a browser: farm %d: %s", n, do)
+        self.events.put(("call", lambda: self._web_do(n, do, mode)))
+
+    def _web_do(self, n: int, do: str, mode: str) -> None:
+        """What the page asked of farm ``n``. The page may be old by now:
+        nothing is done that the farm isn't in the middle of any more."""
+        if not self.config.web.control or n not in instances.numbers():
+            return
+        self._web_said.pop(n, None)
+        if do == "start":
+            window = self.farm_window(n)
+            if window._running():
+                return
+            window.start(show=False)
+            if not window._running():
+                self._web_said[n] = "It couldn't start: its window on the PC says why."
+            return
+        window = self.farm_window(n, create=False)
+        if window is None:
+            return
+        if do == "mode":
+            error = window._use_mode(mode)
+            if error:
+                self._web_said[n] = f"Mode not changed: {error}"
+        elif not window._running() or window.switching_off():
+            return
+        elif do == "pause" and not window.pause_event.is_set():
+            window.stop()
+        elif do == "resume" and window.pause_event.is_set():
+            window.start(show=False)
+        elif do == "stop":
+            window.stop_soon()
 
     def _web_snapshot(self) -> dict:
         """What the dashboard shows (on its server's thread: no Qt here, only reads)."""
@@ -10719,7 +10782,13 @@ class FarmbotWindow(FluentWindow):
             status = getattr(window, "status_now", None)
             farms.append({"farm": n, "account": window.config.profiles.active,
                           "state": getattr(status, "word", ""), "headline": getattr(status, "headline", ""),
-                          "detail": getattr(status, "detail", "")})
+                          "detail": self._web_said.get(n) or getattr(status, "detail", ""),
+                          **(self._web_choices(window) if self.config.web.control else {})})
+        if self.config.web.control:  # (not opened yet: they can be started)
+            shown = {f["farm"] for f in farms}
+            farms += [{"farm": n, "account": self.farm_profile(n), "state": "Stopped", "headline": "", "detail": "",
+                       "actions": ["start"]} for n in instances.numbers() if n not in shown]
+            farms.sort(key=lambda f: f["farm"])
         rows = sorted((r for _, book in self._histories() for r in book.rows), key=lambda r: r.time)
         today = date.today()
         week = today - timedelta(days=6)

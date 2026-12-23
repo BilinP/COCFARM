@@ -723,11 +723,12 @@ class HumanConfig:
 
 @dataclass
 class WebConfig:
-    """A read-only page in a browser with what the farms are doing (farmbot/web.py)."""
+    """A page in a browser with what the farms are doing (farmbot/web.py)."""
 
     enabled: bool = False
     port: int = 8765
     lan: bool = False  # other devices on the network reach it too (with the token)
+    control: bool = False  # farms can be started, paused, stopped and given a mode from it
     token: str = ""  # made when first needed; asked of every request from the network
 
 

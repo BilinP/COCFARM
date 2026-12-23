@@ -1,7 +1,8 @@
-"""The read-only dashboard in a browser."""
+"""The dashboard in a browser."""
 
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import pytest
@@ -114,6 +115,14 @@ def test_the_window_starts_and_stops_it(tmp_path):
         assert window.web_address.text() == f"http://127.0.0.1:{port}/?token={window.web_server.token}"
         code, page = get(window.web_address.text())
         assert code == 200 and "Farm 1" in page
+        assert "<form" not in page
+        window.bindings["web.control"].set(True)
+        assert window._autosave()
+        page = get(window.web_address.text())[1]
+        assert "value='start'>Start<" in page and "<option selected>" in page
+        assert post(window.web_server, token=window.web_server.token, farm=1, do="mode", mode="War") == 303
+        window._poll()
+        assert "<option selected>War</option>" in get(window.web_address.text())[1]
         window.bindings["web.enabled"].set(False)
         assert window._autosave() and window.web_server is None and window.web_address.text() == "Off"
         window.close()
@@ -122,6 +131,126 @@ def test_the_window_starts_and_stops_it(tmp_path):
     finally:
         instances.emulators, instances.choices = saved
         FarmbotWindow.LAZY_PAGES = lazy
+
+
+def post(board, path="/do", **fields):
+    class Stay(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a):
+            return None
+
+    data = urllib.parse.urlencode(fields).encode()
+    try:
+        with urllib.request.build_opener(Stay).open(f"http://127.0.0.1:{board.port}{path}", data, timeout=5) as r:
+            return r.status
+    except urllib.error.HTTPError as exc:
+        return exc.code
+
+
+def test_control_is_off_by_default(dashboards):
+    assert Config().web.control is False
+    board = dashboards(snapshot, 0, token="t")
+    assert post(board, token="t", farm=1, do="stop") == 403
+    assert "<form" not in get(f"http://127.0.0.1:{board.port}/?token=t")[1]
+
+
+def test_the_buttons_do_what_they_say_and_need_the_token(dashboards):
+    did = []
+    board = dashboards(snapshot, 0, token="t", control=lambda *a: did.append(a))
+    assert post(board, farm=1, do="stop") == 403 and post(board, token="no", farm=1, do="stop") == 403
+    assert post(board, "/do?token=t", farm=1, do="stop") == 403  # (in what's sent, not the address)
+    assert post(board, token="t", farm=1, do="delete") == 400 and post(board, token="t", farm="x", do="stop") == 400
+    assert post(board, "/", token="t", farm=1, do="stop") == 400 and post(board, token="t", farm=1, do="mode") == 400
+    assert post(board, token="t", farm=1, do="stop", mode="x" * web.MOST_SENT) == 400
+    assert get(f"http://127.0.0.1:{board.port}/do?token=t&farm=1&do=stop")[0] == 404  # (a link can't)
+    assert not did
+    assert post(board, token="t", farm=2, do="stop") == 303
+    assert post(board, token="t", farm=1, do="mode", mode="War & Farm") == 303
+    assert did == [(2, "stop", ""), (1, "mode", "War & Farm")]
+
+
+def test_each_farms_buttons_and_modes():
+    snap = snapshot()
+    snap["farms"][0].update(actions=["pause", "stop"], modes=["Farm", "<War>"], mode="<War>")
+    page = web.render(snap, "t")
+    assert "value='pause'>Pause<" in page and "value='stop'>Stop<" in page and "value='start'" not in page
+    assert "<option selected>&lt;War&gt;</option>" in page and "<option>Farm</option>" in page
+    assert "<form" not in web.render(snap)
+
+
+class FakeFarm:
+    """A farm's window, as the page's buttons see it."""
+
+    def __init__(self, running=False, paused=False, starts=True):
+        import threading
+
+        self.running, self.starts, self.did = running, starts, []
+        self.pause_event = threading.Event()
+        if paused:
+            self.pause_event.set()
+
+    def _running(self):
+        return self.running
+
+    def switching_off(self):
+        return False
+
+    def start(self, show):
+        self.did.append("start")
+        self.running = self.starts
+
+    def stop(self):
+        self.did.append("stop")
+
+    def stop_soon(self):
+        self.did.append("stop_soon")
+
+    def _use_mode(self, name):
+        self.did.append(name)
+        return "" if name == "War" else "no such mode"
+
+
+@pytest.mark.parametrize("farm, do, did", [
+    (dict(), "start", ["start"]),
+    (dict(running=True), "start", []),                # an old page: running since
+    (dict(running=True, paused=True), "start", []),
+    (dict(running=True), "pause", ["stop"]),          # (the first press of the window's button)
+    (dict(running=True, paused=True), "pause", []),   # a second press would stop it mid-battle
+    (dict(running=True, paused=True), "resume", ["start"]),
+    (dict(running=True), "resume", []),
+    (dict(), "resume", []),
+    (dict(running=True), "stop", ["stop_soon"]),
+    (dict(), "stop", []),
+    (dict(), "mode", ["War"]),
+])
+def test_what_each_button_does(monkeypatch, farm, do, did):
+    gui = pytest.importorskip("farmbot.gui")
+    from types import SimpleNamespace
+
+    window, cfg = FakeFarm(**farm), Config()
+    cfg.web.control = True
+    monkeypatch.setattr(gui.instances, "numbers", lambda: [1])
+    hub = SimpleNamespace(config=cfg, _web_said={1: "old"}, farm_window=lambda n, create=True: window)
+    gui.FarmbotWindow._web_do(hub, 1, do, "War")
+    assert window.did == did and not hub._web_said
+    window.did.clear()
+    gui.FarmbotWindow._web_do(hub, 7, do, "War")  # no such farm
+    cfg.web.control = False  # turned off since
+    gui.FarmbotWindow._web_do(hub, 1, do, "War")
+    assert not window.did
+
+
+def test_what_didnt_work_is_said_on_the_page(monkeypatch):
+    gui = pytest.importorskip("farmbot.gui")
+    from types import SimpleNamespace
+
+    cfg = Config()
+    cfg.web.control = True
+    monkeypatch.setattr(gui.instances, "numbers", lambda: [1])
+    hub = SimpleNamespace(config=cfg, _web_said={}, farm_window=lambda n, create=True: FakeFarm(starts=False))
+    gui.FarmbotWindow._web_do(hub, 1, "start", "")
+    assert "couldn't start" in hub._web_said[1]
+    gui.FarmbotWindow._web_do(hub, 1, "mode", "Gone")
+    assert "no such mode" in hub._web_said[1]
 
 
 def test_the_builders_section():
