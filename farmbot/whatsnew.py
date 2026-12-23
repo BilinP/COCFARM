@@ -65,7 +65,7 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "It remembers how long each challenge took at your Town Hall and picks the ones with the most points a "
          "minute. All your accounts share what it learns, and it's kept from month to month."),
         ("New", "Clan Games: more challenges",
-         "Such as Inferno Towers, Tesla Towers, Lord of Destruction, Gold Storage Raid, Builder Basher, and the ones "
+         "Such as Inferno Towers, Bombs Away!, Lord of Destruction, Gold Storage Raid, Builder Basher, and the ones "
          "that need a hero you use."),
         ("Fixed", "Clan Games: loot challenges with full storages",
          "They count even when nothing fits in your storages, so they're no longer skipped or traded in."),
