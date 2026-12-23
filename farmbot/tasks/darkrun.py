@@ -4,8 +4,9 @@ then goes for the storage.
 
 How many Lightnings a drill needs depends on its level and the spell's, and
 neither can be read. So they go one at a time, and the base's dark elixir on
-screen tells whether the last one brought any: it did, the same drill gets
-another; it didn't (the drill is empty, or it isn't one), the next drill's
+screen tells what the last one brought: about as much as the one before, the
+same drill gets another; clearly less (it destroyed the drill), next to
+nothing or nothing (the drill is empty, or it isn't one), the next drill's
 turn."""
 
 from __future__ import annotations
@@ -23,6 +24,9 @@ from farmbot.tasks import attack
 log = logging.getLogger(__name__)
 
 MOST_ON_ONE = 4  # Lightnings on one drill
+LAST_SHARE = 0.9  # a Lightning that brings under this share of the one before it was the drill's last (live, 22 Dec:
+# equal ones within 1% of each other, the one that destroyed the drill 67-75%)
+LEAST_GAIN = 200  # dark elixir, as shown: a Lightning that brings less is the drill's last (3 went for 150 in all)
 STRIKE_WAIT = 2.5  # s for the bolts to land and the loot to count down
 TAP_OFF = 4  # px a spell's tap can land off its spot (attack.cast_one's jitter)
 
@@ -105,9 +109,9 @@ def _dark_left(game: Game, cfg: Config) -> int | None:
 
 
 def zap(game: Game, cfg: Config, drills: list[Point]) -> Zapped:
-    """Lightning on the ``drills`` in turn, each for as long as the base's
-    dark elixir goes down (``MOST_ON_ONE`` at most). The troop bar is
-    back at its start after."""
+    """Lightning on the ``drills`` in turn, each for as long as it brings
+    about as much dark elixir as the one before (``MOST_ON_ONE`` at most).
+    The troop bar is back at its start after."""
     if not drills:
         log.info("Dark elixir run: no drill found, so no Lightning")
         return Zapped()
@@ -142,26 +146,37 @@ def _strike(game: Game, cfg: Config, card: Card, drills: list[Point]) -> Zapped:
         return (count is not None and cast >= count) or armybar.is_spent(game.screen, card, cfg.bar)
 
     for at in drills:
-        here, before, read = 0, left, True
+        here, before, last, why = 0, left, None, None  # (last: what the one before brought)
         while here < MOST_ON_ONE and not spent():
             attack.cast_one(game, card, at, cfg)
             cast, here = cast + 1, here + 1
             attack._wait(game, cfg, STRIKE_WAIT, attack.SETTLE)
             now = _dark_left(game, cfg)
             if left is None:
-                left, read = now, False  # (nothing to compare with yet: no telling what this one did)
+                left, why = now, "not read"  # (nothing to compare with yet: no telling what this one did)
                 break
-            if now is None or now >= left:
-                read = now == left
-                break  # (more than before is a misread: the last good reading stays)
-            left = now
+            if now is None or now > left:
+                why = "not read"  # (more than before is a misread: the last good reading stays)
+                break
+            gave, left = left - now, now
+            if not gave:
+                why = "empty"
+            elif gave < LEAST_GAIN:
+                why = "little in it"
+            elif last is not None and gave < last * LAST_SHARE:
+                why = "destroyed or used up"
+            if why:
+                break
+            last = gave
         if not here:
             log.info("Dark elixir run: no Lightning left for the drill at %s", at)
             break
-        # (an empty drill gives 0; a reading that failed says nothing about the drill)
         got = before - left if before is not None and left is not None else 0
-        log.info("Dark elixir run: %d Lightning(s) on the drill at %s, %s", here, at,
-                 f"{got} dark elixir" if read else f"{got} dark elixir, then not read" if got
-                 else "dark elixir not read")
+        if why == "not read":  # (a reading that failed says nothing about the drill)
+            said = f"{got} dark elixir, then not read" if got else "dark elixir not read"
+        else:
+            said = f"{got} dark elixir: " + (why or ("the most one drill gets" if here == MOST_ON_ONE
+                                                     else "no Lightning left"))
+        log.info("Dark elixir run: %d Lightning(s) on the drill at %s, %s", here, at, said)
     # (by the card itself: a count misread would say so too soon or too late)
     return Zapped(cast, card, getattr(game, "bar_page", 0), not armybar.is_spent(game.screen, card, cfg.bar))

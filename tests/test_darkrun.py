@@ -65,6 +65,11 @@ def battle(make_game, monkeypatch):
     ([3000, 3400, 3200], 9, [A, B], [A, B]),                         # ...and never what the next is compared with
     ([3000, 0, 3000], 9, [A, B], [A, B]),                            # dark elixir alone not read comes as 0
     ([None, 3000, 2600, 2600], 9, [A, B], [A, B, B]),                # not read at first: the next one is the start
+    ([3000, 2000, 1101, 601, 601], 9, [A, B], [A, A, B, B]),         # under 90% of the last: its last one
+    ([3000, 2000, 1100, 1100], 9, [A], [A, A, A]),                   # 90% of it: as good as the same
+    ([3000, 2000, 1500, 500, 500], 9, [A, B], [A, A, B, B]),         # each drill by its own Lightnings
+    ([3000, 2801, 2801], 9, [A, B], [A, B]),                         # under 200: little in it
+    ([3000, 2800, 2600, 2600], 9, [A], [A, A, A]),                   # 200 goes on
 ])
 def test_lightning_goes_on_while_the_dark_elixir_drops(battle, dark, count, drills, casts):
     game = battle(dark, count)
@@ -104,8 +109,12 @@ def test_a_count_read_too_high_stops_at_the_grey_card(battle, monkeypatch):
 
 
 @pytest.mark.parametrize("dark, says", [
-    ([3000, 2600, 2600], "2 Lightning(s) on the drill at (900, 300), 400 dark elixir"),
-    ([3000, 3000], "1 Lightning(s) on the drill at (900, 300), 0 dark elixir"),  # an empty drill
+    ([3000, 2600, 2600], "2 Lightning(s) on the drill at (900, 300), 400 dark elixir: empty"),
+    ([3000, 3000], "1 Lightning(s) on the drill at (900, 300), 0 dark elixir: empty"),
+    ([3000, 2850], "1 Lightning(s) on the drill at (900, 300), 150 dark elixir: little in it"),
+    ([3000, 2000, 1300], "2 Lightning(s) on the drill at (900, 300), 1700 dark elixir: destroyed or used up"),
+    ([5000, 4000, 3000, 2000, 1000],
+     "4 Lightning(s) on the drill at (900, 300), 4000 dark elixir: the most one drill gets"),
     ([3000, None], "1 Lightning(s) on the drill at (900, 300), dark elixir not read"),
     ([3000, 0], "1 Lightning(s) on the drill at (900, 300), dark elixir not read"),
     ([3000, 3400], "1 Lightning(s) on the drill at (900, 300), dark elixir not read"),  # (it never goes up)
@@ -116,6 +125,29 @@ def test_the_log_tells_an_empty_drill_from_a_reading_that_failed(battle, caplog,
     caplog.set_level(logging.INFO)
     darkrun.zap(battle(dark), Config(), [A])
     assert [r.getMessage() for r in caplog.records if "on the drill" in r.getMessage()] == [f"Dark elixir run: {says}"]
+
+
+def test_the_log_says_when_the_lightning_ran_out(battle, caplog):
+    caplog.set_level(logging.INFO)
+    darkrun.zap(battle([3000, 2000], count=1), Config(), [A, B])
+    assert "1 Lightning(s) on the drill at (900, 300), 1000 dark elixir: no Lightning left" in caplog.text
+
+
+# Live, 22 December: what each Lightning brought, all three on one drill (the third destroyed it). Then four
+# Lightnings and a second drill, which gives 500 (made up: it was never hit).
+@pytest.mark.parametrize("base, brought, casts, why", [
+    (24_856, (1_946, 1_948, 1_462), [A, A, A, B], "5356 dark elixir: destroyed or used up"),
+    (10_801, (56, 56, 38), [A, B, B, B], "56 dark elixir: little in it"),
+    (9_673, (1_080, 1_080, 720), [A, A, A, B], "2880 dark elixir: destroyed or used up"),
+])
+def test_the_live_battles_with_a_fourth_lightning_and_a_second_drill(battle, monkeypatch, caplog, base, brought,
+                                                                     casts, why):
+    caplog.set_level(logging.INFO)
+    game = battle(count=4)
+    monkeypatch.setattr(attack, "loot_left", lambda game, cfg: Loot(
+        1, 1, base - sum(brought[:battle.casts.count(A)]) - 500 * battle.casts.count(B)))
+    assert darkrun.zap(game, Config(), [A, B]).cast == 4
+    assert battle.casts == casts and why in caplog.text
 
 
 def test_stop_ends_it_between_two_lightnings(battle, monkeypatch):
