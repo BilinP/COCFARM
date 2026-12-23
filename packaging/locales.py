@@ -195,6 +195,17 @@ def english_endings(english: str) -> list[str]:
     return sorted(i18n.english_endings(english))
 
 
+# The ends of check()'s lines for a text added or reworded since the last translation.
+NEEDED, GONE = "needs a translation", "is no longer in en.json"
+
+
+def waits(problem: str) -> bool:
+    """Whether ``problem`` (from :func:`check`) only waits for the next
+    release, where all new and changed texts are translated in one pass:
+    until then the window shows them in English."""
+    return f" {NEEDED}: " in problem or f" {GONE} " in problem
+
+
 def check(folder: Path = ROOT / "locales", code: bool = True) -> list[str]:
     """What's wrong with the language files (nothing: []).
 
@@ -215,7 +226,7 @@ def check(folder: Path = ROOT / "locales", code: bool = True) -> list[str]:
         texts = i18n.flatten(data)
         for key, text in texts.items():
             if key not in english:
-                problems.append(f"{path.name}: {key} is no longer in en.json (its English changed or went): "
+                problems.append(f"{path.name}: {key} {GONE} (its English changed or went): "
                                 f"translate the new text, then delete this one")
             elif not i18n.same_placeholders(english[key], text):
                 problems.append(f"{path.name}: {key} has other placeholders than the English")
@@ -224,7 +235,7 @@ def check(folder: Path = ROOT / "locales", code: bool = True) -> list[str]:
                                 f"take out {', '.join(english_endings(english[key]))}")
         for key, text in english.items():
             if path.stem != "en" and not texts.get(key):
-                problems.append(f"{path.name}: {key} needs a translation: {text!r}")
+                problems.append(f"{path.name}: {key} {NEEDED}: {text!r}")
     return problems
 
 
