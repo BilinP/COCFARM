@@ -19,6 +19,9 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("New", "Lightning on the Air Defenses",
+         "War and ranked attacks with an air army now go from one Air Defense to the next, moving on once each is "
+         "destroyed. Home village → Army → Spells → Lightning on the Air Defenses does the same when farming."),
         ("New", "A commander for your attacks",
          "Advanced → Bug report → Attack commander, off until you turn it on: it plans war and ranked attacks (the "
          "side, the waves, the spells) and can give orders during the battle, by COCFARM's own rules or your Ollama."),

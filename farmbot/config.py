@@ -312,6 +312,11 @@ class AttackConfig:
     # placement says (farmbot/tasks/darkrun.py). Lightning left over stays in the
     # bar. Never in battles fought for stars or for the league bonus.
     dark_run: bool = False
+    # Farming battles: Lightning Spells take the Air Defenses first, a few at a
+    # time until each is gone (farmbot/tasks/airzap.py); any too few for another
+    # stay in the bar. War and ranked battles with an air army always do it. A
+    # dark elixir run keeps its Lightning for the drills.
+    zap_air_defenses: bool = False
     # Earn the day's Star Bonus: while the strip above Battle still has stars to
     # light, home battles are fought for stars (never left early over loot; see
     # star_focus), then farming goes on as usual once all five are earned.
