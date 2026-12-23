@@ -30,6 +30,8 @@ class Status:
     state: str  # a key of STATES
     headline: str  # what it's doing, in a few words
     detail: str = ""  # why, or what happens next
+    facts: tuple[tuple[str, str], ...] = ()  # before Start, what it will do: (heading, text) (form.plan_facts)
+    warning: str = ""  # what's wrong with that
 
     @property
     def word(self) -> str:
@@ -79,7 +81,7 @@ def describe_status(text: str, now: datetime | None = None) -> Status:
                       "Press Resume when you're done, and it takes the account back.")
     if m := re.match(r"You're playing on another device: farming again at (\d\d:\d\d)", text):
         return Status("waiting", f"Farming again at {m.group(1)}", "This account was opened on another device, "
-                      "so it's left to you till then (When to play).")
+                      "so it's left to you till then (How it plays).")
     if text.startswith("Paused by you"):
         return Status("paused", "Paused by you", "Press Resume to carry on, or Stop now to end.")
     if text.startswith("Pausing"):
@@ -92,10 +94,10 @@ def describe_status(text: str, now: datetime | None = None) -> Status:
     if m := re.match(r"Paused: outside active hours(?: \(resumes (\d\d:\d\d)\))?", text):
         until = m.group(1)
         return Status("waiting", f"Waiting until {until}" if until else "Outside your playing hours",
-                      "Outside the hours you picked on When to play.")
+                      "Outside the hours you picked under How it plays.")
     if m := re.match(r"Paused: daily limit of (\d+) attacks reached", text):
         return Status("waiting", "Waiting until midnight",
-                      f"Today's limit of {m.group(1)} attacks is reached (When to play).")
+                      f"Today's limit of {m.group(1)} attacks is reached (How it plays).")
     if m := re.match(r"Taking a break: (\d+) min", text):
         back = now + timedelta(minutes=int(m.group(1)))
         return Status("waiting", f"On a break until {back:%H:%M}", "Resting now and then, like a person would.")
@@ -147,7 +149,7 @@ RULES = [
     (r"reached BlueStacks instead",
      "BlueStacks is in LDPlayer's way",
      "Both emulators use the same connection (port 5555), so with BlueStacks open COCFARM reaches it instead of "
-     "LDPlayer. Close BlueStacks, or pick BlueStacks in Advanced → Emulator.", "setup", "Emulator settings"),
+     "LDPlayer. Close BlueStacks, or pick BlueStacks in Settings → Emulator.", "setup", "Emulator settings"),
     (r"is using port|still holds port",
      "Another program is using {emulator}'s connection",
      "COCFARM closes other emulators in the way by itself, but couldn't close this one. Close it, then try again.",

@@ -10,20 +10,20 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEasingCurve, QEvent, QEventLoop, QObject, QRectF, Qt, QTimer, QVariantAnimation
+from PySide6.QtCore import QEvent, QEventLoop, QObject, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import QApplication, QWidget
 
-from farmbot import __version__
+from farmbot import __version__, look, motion
 
 log = logging.getLogger(__name__)
 
 LOGO = Path(__file__).parent / "assets" / "cocfarm.png"
 WIDTH, HEIGHT = 420, 300
 RADIUS, WINDOW_RADIUS = 12, 8  # the card's corners, and a Windows 11 window's
-BACKGROUND = QColor("#202020")  # the window's dark theme
+BACKGROUND = look.WINDOW.of(dark=True)
 BORDER = QColor("#3a3a3a")
-ACCENT = QColor("#4c9aff")
+ACCENT = look.ACCENT.of(dark=True)
 TEXT = QColor("#ffffff")
 FAINT = QColor("#a0a0a0")
 
@@ -31,14 +31,11 @@ FAINT = QColor("#a0a0a0")
 # what's on it fades and the logo grows to GROW times its size; then the
 # window is shown under it and the card fades away.
 GROW = 1.5
-GROW_MS = 380
 PAINT_MS = 80  # the window's first paint, under the card, before it fades
-FADE_MS = 180
 LOGO_SIZE = 130
 # Where things sit, from the card's middle (it was laid out 420x300).
 LOGO_MIDDLE, TITLE_TOP, VERSION_TOP, BAR_TOP, MESSAGE_TOP = -55, 18, 52, 84, 96
 
-_running: list[QVariantAnimation] = []  # kept until they finish
 _leaving: QWidget | None = None  # the card, while it grows into the window and fades
 _waiting: list = []  # what waits for it to go (``after``)
 
@@ -315,24 +312,6 @@ def ask(text: str, buttons: list, detail: str = "") -> int | None:
     return chosen[0] if chosen else None
 
 
-def _animate(duration: int, curve: QEasingCurve.Type, step, done=None) -> None:
-    anim = QVariantAnimation()
-    anim.setStartValue(0.0)
-    anim.setEndValue(1.0)
-    anim.setDuration(duration)
-    anim.setEasingCurve(curve)
-    anim.valueChanged.connect(step)
-
-    def finished() -> None:
-        if done:
-            done()
-        _running.remove(anim)
-
-    anim.finished.connect(finished)
-    _running.append(anim)
-    anim.start()
-
-
 def _centre(window, screen) -> None:
     """Put ``window`` in the middle of ``screen`` (where the loading screen
     was), not wherever Windows would open it; shrunk to fit a small screen."""
@@ -353,14 +332,13 @@ def close() -> None:
         splash.close()
 
 
-LIGHT_BACKGROUND = QColor("#f3f3f3")  # the window's light theme
+LIGHT_BACKGROUND = look.WINDOW.of(dark=False)
 LIGHT_FAINT = QColor("#606060")
 PULSE = 0.09  # the logo grows and shrinks by this much while it loads
 PULSE_S = 1.2  # one breath, in seconds
 FRAME_S = 1 / 40
 EVENTS_S = 0.5  # while it loads, Windows' messages are handled this often
 REVEAL_GROW = 5.0  # loaded: the logo grows to this many times its size as the window shows through
-REVEAL_MS = 450
 
 
 class Overlay(QWidget):
@@ -425,7 +403,7 @@ class Overlay(QWidget):
             self.hide()
             self.deleteLater()
 
-        _animate(REVEAL_MS, QEasingCurve.Type.InOutCubic, step, done)
+        motion.run(step, motion.MOVE, done)
 
     def paintEvent(self, event) -> None:  # noqa: N802 (Qt's name)
         t = self.revealing
@@ -475,9 +453,9 @@ def finish(window) -> None:
             splash.deleteLater()
             _gone()
 
-        QTimer.singleShot(PAINT_MS, lambda: _animate(FADE_MS, QEasingCurve.Type.OutQuad, splash.set_fade, gone))
+        QTimer.singleShot(PAINT_MS, lambda: motion.run(splash.set_fade, motion.SWAP, gone))
 
-    _animate(GROW_MS, QEasingCurve.Type.OutCubic, splash.set_grow, grown)
+    motion.run(splash.set_grow, motion.MOVE, grown)
 
 
 def leaving() -> bool:

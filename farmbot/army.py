@@ -105,7 +105,7 @@ def _shrink(items: list, space: int, problems: list, kind: str) -> list:
 
 def cant_pick(unit_id: int) -> str:
     """The warning's line for a unit the bot has no picture for."""
-    return f"{name_of(unit_id)}: the bot can't pick it yet (add its picture under Advanced → Pictures)"
+    return f"{name_of(unit_id)}: the bot can't pick it yet (add its picture under Settings → Pictures)"
 
 
 def short_of(wanted: list, kept: list) -> set:

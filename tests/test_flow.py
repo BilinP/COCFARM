@@ -400,6 +400,13 @@ def test_an_attack_left_unread_is_not_measured_on_the_next_account(make_game, tm
     bot.maintain_village()
     assert records[1].gained == Loot(1_000, 2_000, 0)
 
+    bot.gained = Loot(0, 0, 0)
+    bot._pending = AttackRecord(datetime(2026, 1, 1, 14), Loot(40_000, 50_000, 0), Loot(1_000, 1_000, 2_201_059),
+                                account="Max")  # its dark elixir misread by a digit: not known, but logged
+    bot.maintain_village()
+    assert records[2].gained is None and bot.gained == Loot(0, 0, 0)
+    assert len((tmp_path / "attacks.csv").read_text().splitlines()) == 4
+
 
 # ---------------------------------------------------------------- config & GUI form
 def test_config_file_overrides(tmp_path):
@@ -883,6 +890,37 @@ def test_history_totals_for_a_day(tmp_path):
     history.append(path, AttackRecord(datetime(2026, 1, 2, 9), Loot(1, 1, 1), Loot(0, 0, 0), Loot(-5, 5, 0)))
     assert history.totals_for(path, date(2026, 1, 1)) == (2, Loot(100, 200, 3))
     assert history.totals_for(path, date(2026, 1, 2)) == (1, Loot(-5, 5, 0))
+
+
+def test_a_misread_storage_doesnt_spoil_the_loot_totals(tmp_path):
+    """A digit too many before a battle (2 201 059 for 201 059) made it lose
+    two million dark elixir, and with it the total of all attacks."""
+    from datetime import date, datetime
+
+    from farmbot import history
+    from farmbot.history import AttackRecord
+    from farmbot.tasks.search import Loot
+
+    path = tmp_path / "attacks.csv"
+    base = Loot(900_000, 900_000, 13_000)
+
+    def attack(hour: int, before: Loot, after: Loot, target: Loot = base) -> None:
+        history.append(path, AttackRecord(datetime(2026, 1, 1, hour), target, before, after))
+
+    attack(9, Loot(4_000_000, 3_000_000, 199_000), Loot(4_900_000, 3_900_000, 212_000))
+    attack(10, Loot(4_400_000, 3_500_000, 2_201_059), Loot(5_300_000, 4_400_000, 215_000))  # a digit too many
+    attack(11, Loot(4_400_000, 3_500_000, 0), Loot(5_300_000, 4_400_000, 228_000), Loot(900_000, 900_000, 0))  # not read
+    attack(12, Loot(9_000_000, 9_000_000, 200_000), Loot(4_000_000, 9_900_000, 13_000))  # upgrades bought meanwhile
+    attack(13, Loot(4_000_000, 4_000_000, 10_000), Loot(6_900_000, 6_900_000, 70_000))  # a big Star Bonus
+    rows = history.read_all(path)
+    assert [r.gained is None for r in rows] == [False, True, True, False, False]
+    total = history.sum_loot(r.gained for r in rows)
+    assert total == Loot(900_000 - 5_000_000 + 2_900_000, 900_000 * 2 + 2_900_000, 13_000 - 187_000 + 60_000)
+    assert history.totals_for(path, date(2026, 1, 1)) == (5, total)
+    # An upgrade costs at most what the storage holds, where that's known.
+    lost = Loot(0, 0, -400_000)
+    assert history.believable(base, lost) and history.believable(base, lost, {"dark": 500_000, "gold": 0})
+    assert not history.believable(base, lost, {"dark": 360_000})
 
 
 def test_battle_is_left_by_closing_the_game_without_the_pictures(make_game, template_root):
@@ -1474,6 +1512,25 @@ def test_an_ability_fires_when_a_seen_bar_goes(make_game):
     attack.fire_abilities_when_hurt(game, [card], cfg)
     assert card.center in device.taps
     assert game.clock() - start < 6
+
+
+def test_history_bars_cover_the_time_picked_without_too_many():
+    from datetime import date, datetime
+
+    from farmbot import history
+    from farmbot.tasks.search import Loot
+
+    now = datetime(2026, 12, 22, 14, 30)
+    rows = [history.Row(when, Loot(0, 0, 0), Loot(100, 10, 1)) for when in
+            (datetime(2026, 1, 5, 9), datetime(2026, 12, 20, 9), datetime(2026, 12, 22, 11), datetime(2026, 12, 22, 14))]
+    hours = history.spans(rows, date(2026, 12, 22), now)
+    assert [(s.name, s.attacks) for s in hours] == [("11:00", 1), ("12:00", 0), ("13:00", 0), ("14:00", 1)]
+    days = history.spans(rows, date(2026, 12, 16), now)
+    assert len(days) == 7 and days[-1].attacks == 2 and days[4].gained.gold == 100
+    weeks = history.spans(rows, date(2026, 10, 1), now)
+    assert len(weeks) == 13 and sum(s.attacks for s in weeks) == 3
+    months = history.spans(rows, date(2026, 1, 5), now)
+    assert len(months) == 12 and months[0].attacks == 1 and months[-1].attacks == 3
 
 
 def test_history_totals_and_loot_per_hour(tmp_path):

@@ -13,7 +13,7 @@ log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in b
 
 
 class ScheduleMixin:
-    """When to play (a part of :class:`farmbot.bot.Bot`)."""
+    """When it plays (a part of :class:`farmbot.bot.Bot`)."""
 
     def pause_reason(self) -> str | None:
         """Why the bot should not play right now, or ``None``."""

@@ -614,7 +614,7 @@ def open_device(cfg: DeviceConfig, run: Runner = _run, sleep: Callable[[float], 
     installs = find()
     install = pick_install(cfg, installs)
     if install is None:
-        raise DeviceError("LDPlayer was not found. Install LDPlayer 9 or newer, or pick another emulator in Advanced → Emulator.")
+        raise DeviceError("LDPlayer was not found. Install LDPlayer 9 or newer, or pick another emulator in Settings → Emulator.")
     found = instances(install, run)
     inst = next((i for i in found if i.index == cfg.ldplayer_index), None)
     if inst is None:
@@ -654,7 +654,7 @@ def open_device(cfg: DeviceConfig, run: Runner = _run, sleep: Callable[[float], 
         inst.running = False
     if not inst.running:
         if not cfg.launch_emulator:
-            raise DeviceError(f"{install.name} is not running. Start it, or turn on 'Open the emulator automatically' in Advanced → Emulator.")
+            raise DeviceError(f"{install.name} is not running. Start it, or turn on 'Open the emulator automatically' in Settings → Emulator.")
         log.info("Starting %s (instance %d)", install.name, inst.index + 1)
         run([str(install.console), "launch", "--index", str(inst.index)])
     launched = clock()
@@ -672,7 +672,7 @@ def open_device(cfg: DeviceConfig, run: Runner = _run, sleep: Callable[[float], 
                     # LDPlayer's first instance, and wins: playing on would
                     # quietly farm in the wrong emulator.
                     raise WrongEmulator(f"{inst.serial} reached BlueStacks instead of {install.name}: both use "
-                                        f"port {5555 + 2 * inst.index}. Close BlueStacks, or pick BlueStacks in Advanced → Emulator.")
+                                        f"port {5555 + 2 * inst.index}. Close BlueStacks, or pick BlueStacks in Settings → Emulator.")
                 switch_off_ad_apps(device, AD_PACKAGES, install.name)
                 start_ad_watch(installs)
                 log.info("Connected to %s at %s", install.name, inst.serial)

@@ -637,7 +637,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             return False
 
     def _round_over(self, attacked: bool) -> None:
-        """The round's ledger is dropped: the "Like a person" page shows
+        """The round's ledger is dropped: the "Like a person" tab shows
         typical times, not ones measured here (nothing is kept in a file)."""
         self.game.ledger.take()
 
@@ -1433,6 +1433,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             log.info("The last attack's gain is unknown: the account changed before it was read")
             after = None
         record.after = after
+        if record.gained and not history.believable(record.target, record.gained, self.config.storage.of("home")):
+            g = record.gained
+            log.warning("The last attack's gain is unknown: a storage was misread (gold %s, elixir %s, dark %s can't "
+                        "be right)", f"{g.gold:+,}", f"{g.elixir:+,}", f"{g.dark:+,}")
+            record.after = None
         if record.gained:
             self.gained = history.add(self.gained, record.gained)
             g = record.gained
@@ -1875,8 +1880,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             return
         library = self.game.vision.library
         if not (library.has(T.CASTLE_LABEL) or library.has(T.CASTLE_BADGE)):
-            log.info("Treasury: no picture of the Clan Castle's label or badge (Advanced → Pictures); not collecting",
-                     extra=diag.links(("Advanced → Pictures", diag.page("Advanced", "pictures"))))
+            log.info("Treasury: no picture of the Clan Castle's label or badge (Settings → Pictures); not collecting",
+                     extra=diag.links(("Settings → Pictures", diag.page("Settings", "pictures"))))
             self._treasury_after = now + timedelta(days=1)
             return
         if self._all_full():
@@ -2212,7 +2217,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             return False
         self._wake_visit = None
         if not self.config.bot.read_village:
-            self._wake_note("it needs the village data (Read the village data, under Advanced) for when "
+            self._wake_note("it needs the village data (Home village → Collecting → What it reads from the game) for when "
                             "upgrades are done: farming on")
             return self.playing() != "home"
         report, started = found if found is not None else ({}, 0)

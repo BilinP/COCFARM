@@ -280,7 +280,7 @@ def test_the_window_shows_the_language_and_still_works(tmp_path):
             w.show()
             app.processEvents()
             assert w.big_primary.text() == "Démarrer"
-            w.show_page("Advanced", "app")  # (a page's text is translated as it first shows)
+            w.show_page("Settings", "app")  # (a page's text is translated as it first shows)
             app.processEvents()
             assert w.cards["bot.theme"].titleLabel.text() == "Thème"
             started = []
@@ -313,7 +313,7 @@ def test_a_mirrored_window_keeps_the_map_and_the_slider_s_ends_where_they_are(tm
             w.resize(1280, 860)
             w.show()
             w.build_page("Home village")
-            w.show_page("Home village", "attacking")
+            w.show_page("Home village", "attacking", soon=False)
             app.processEvents()
 
             def x(widget):

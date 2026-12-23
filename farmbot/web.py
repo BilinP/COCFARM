@@ -1,6 +1,6 @@
 """Optional: a read-only page in a browser with what the farms are doing.
 
-Off until turned on (Advanced → App → Dashboard in a browser). It only
+Off until turned on (Settings → App → Dashboard in a browser). It only
 shows: each farm's status, today's attacks and loot, the accounts side by
 side and the latest attacks. Nothing on it starts, stops or changes
 anything, and it never shows the alert addresses, tokens or the log.
@@ -144,7 +144,7 @@ class Dashboard:
                 url = urlparse(self.path)
                 given = (parse_qs(url.query).get("token") or [""])[0]
                 if not hmac.compare_digest(given.encode(), dashboard.token.encode()):
-                    self._send(403, b"COCFARM: this page needs its access token (see Advanced > App)",
+                    self._send(403, b"COCFARM: this page needs its access token (see Settings > App)",
                                "text/plain; charset=utf-8")
                     return
                 if url.path not in ("/", "/api"):

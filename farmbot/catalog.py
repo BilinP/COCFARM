@@ -1,6 +1,6 @@
 """Every picture the bot can use: what it is, where to find it, what it enables.
 
-The window's Pictures tool (Advanced → Pictures), ``farmbot templates`` and the start-up check all
+The window's Pictures tool (Settings → Pictures), ``farmbot templates`` and the start-up check all
 read this list, so a template added to :class:`farmbot.game.T` should get
 an entry here too.
 """
@@ -47,7 +47,7 @@ SUPER_TROOPS = "Activating super troops"
 CAPITAL = "Clan Capital raids"
 CLAN_GAMES = "Clan Games"
 STAR_PLANS = "War and ranked attacks planned by army and base"
-UNIT_ROLES = "Troops and spells by role"
+UNIT_ROLES = "Tanks first, then damage"
 WAR = "Clan war attacks"
 APPRENTICE = "Putting the Builder's Apprentice to work"
 LAB_ASSISTANT = "Putting the Lab Assistant to work"

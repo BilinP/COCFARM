@@ -684,7 +684,7 @@ class ScheduleConfig:
 @dataclass
 class HumanConfig:
     """Playing like a person (see ``farmbot/human.py``): one switch for them
-    all, and one for each habit. The "Like a person" page shows what each
+    all, and one for each habit. The "Like a person" tab shows what each
     adds to a round."""
 
     enabled: bool = True
@@ -735,7 +735,7 @@ class WebConfig:
 class AIConfig:
     """Optional: your own AI model, run on this PC by Ollama, explains the
     log's errors, changes settings from a sentence and suggests what to do
-    next (Advanced → Bug report). The bot works the same without it (see
+    next (Settings → Help). The bot works the same without it (see
     ``farmbot/ai.py``)."""
 
     enabled: bool = False
@@ -773,7 +773,7 @@ OTHER_DEVICE = ("reload", "wait", "pause")  # bot.other_device: what to do when 
 
 @dataclass
 class BotConfig:
-    # What to farm: "home" (the home village), "builder" (the builder base) or
+    # The village: "home" (the home village), "builder" (the builder base) or
     # "auto" (start in auto_first; once that village's stop_when_full storages
     # are full, farm the other one; stop when both are full).
     mode: str = "home"
@@ -816,7 +816,7 @@ class BotConfig:
     use_snacks: bool = False
     # The Clan Castle's treasury (Clan War and Star Bonus loot): off by
     # default, since loot moved from it to the storages can be raided. Needs
-    # a picture of your own castle's badge (Advanced → Pictures).
+    # a picture of your own castle's badge (Settings → Pictures).
     collect_treasury: bool = False
     # Once a day, the game's village export (Settings → More Settings → Data
     # Export): the Town Hall's level and every building's, so what this

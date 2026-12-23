@@ -344,7 +344,7 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
         column.addSpacing(4)
         column.addLayout(_row(_icon(FIF.INFO, 16),
                               tint(_wrap(CaptionLabel("Words not translated yet show in English. To change it later: "
-                                                      "Advanced → App → Language.")), MUTED), stretch_at=-1))
+                                                      "Settings → App → Language.")), MUTED), stretch_at=-1))
 
     def show_languages(self) -> None:
         for code, tile in self.language_tiles.items():
@@ -551,7 +551,7 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
         self.fix_card.hide()
         self.fix_text.hide()
         self.fix_button.hide()
-        column.addWidget(tint(_wrap(CaptionLabel("You can go on without it and check later: Advanced → Emulator.")),
+        column.addWidget(tint(_wrap(CaptionLabel("You can go on without it and check later: Settings → Emulator.")),
                               MUTED))
 
     def _farm(self, column: QVBoxLayout) -> None:
@@ -591,7 +591,7 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
         column.addSpacing(4)
         column.addLayout(_row(_icon(FIF.RINGER, 16),
                               tint(_wrap(CaptionLabel("Want a Discord message when the bot stops or a storage "
-                                                      "fills? Advanced → Alerts.")), MUTED), stretch_at=-1))
+                                                      "fills? Settings → Alerts.")), MUTED), stretch_at=-1))
 
     # ------------------------------------------------------------ moving
     def go(self, index: int) -> None:
@@ -698,7 +698,7 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
             self._set("device.mode", mode)
         # (Shown as they are: setting what's already set changes nothing.)
         self.mode_picker.setCurrentItem(mode)
-        self._set("device.launch_emulator", True)  # Start opens the emulator (Advanced → Emulator turns it off)
+        self._set("device.launch_emulator", True)  # Start opens the emulator (Settings → Emulator turns it off)
         for box, path in ((self.serial_box, "device.serial"), (self.adb_box, "device.adb_path")):
             if not box.text():
                 box.setText(str(window._value(path) or ""))
@@ -775,7 +775,7 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
         self.window_._test_connection()
 
     def show_check(self) -> None:
-        """Mirror the window's own check (Advanced → Emulator), as it goes."""
+        """Mirror the window's own check (Settings → Emulator), as it goes."""
         window = self.window_
         for key, label in (("device", window.device_result), ("installed", window.game_installed),
                            ("signed_in", window.game_logged_in)):

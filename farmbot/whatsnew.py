@@ -18,6 +18,50 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.16.0": [
+        ("Improved", "A simpler window",
+         "Each page shows the settings most players use. The rest are under a \"More\" row, or show up once you turn on "
+         "the switch they belong to. Nothing was removed, and your settings are kept."),
+        ("New", "Find a setting",
+         "Type a word in the box at the top of the side bar (or press Ctrl+F) and pick the setting: the window opens it."),
+        ("Improved", "Some pages have new names",
+         "When to play and Like a person are now tabs of How it plays, Advanced is now Settings, the Village tabs are "
+         "now Collecting, and Farms has its own place in the side bar."),
+        ("Improved", "A History you can read at a glance",
+         "Pick today, 7 days, 30 days or all time. Gold, elixir and dark elixir each have their own bars, and the "
+         "attacks are listed day by day."),
+        ("Improved", "A much quicker window",
+         "Pages, settings and the theme change without the window freezing. A page that takes a moment shows its "
+         "outline meanwhile."),
+        ("Improved", "A calmer look",
+         "Settings that belong together sit in one panel, their text is bigger, and only Start stands out."),
+        ("Improved", "Easier settings",
+         "A More row says what you've changed in it, and clicking anywhere on a switch's row turns it."),
+        ("Improved", "What you open stays in view",
+         "Open a section or turn on a switch, and what it brings in moves to the middle of the window. It opens "
+         "smoothly too."),
+        ("Improved", "See what belongs to an open section",
+         "An open section has a box round it in a colour of its own, and one inside another looks different."),
+        ("Improved", "The side bar opens and closes smoothly",
+         "Its names fade and the page moves over with it. Press the button again part-way and it turns round."),
+        ("Fixed", "Scrolling no longer changes a setting",
+         "The mouse wheel only scrolls the page, also when the pointer is over a slider such as Builders to use."),
+        ("Fixed", "Loot totals no longer go below zero",
+         "One storage misread by a digit could take millions off your totals. Such a gain now counts as unknown, in "
+         "your past attacks too."),
+        ("Improved", "All time opens at once",
+         "History keeps every attack, but no longer reads them all each time. All time also shows what each month "
+         "brought, and its bars turn into quarters and years as they add up."),
+        ("Improved", "See what Start will do at a glance",
+         "Ready to farm on the Dashboard shows the village, the bases it attacks, what else it does and when, side by "
+         "side."),
+        ("Fixed", "The Dashboard fits a small window",
+         "Its right side was cut off while B.O.B was being unlocked and the side bar was open."),
+        ("Fixed", "Long links show from their start",
+         "Your Discord webhook and Telegram bot token showed only their end."),
+        ("New", "Undo",
+         "Deleted a mode or a setup, or cleared your army or storage sizes? Press Undo to get it back."),
+    ],
     "1.15.0": [
         ("New", "Modes: pick how an account plays",
          "Dashboard → Mode: Farm, War, Ranked, Donate only, Builder only or Both villages, each with its own army, "

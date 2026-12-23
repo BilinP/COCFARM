@@ -484,14 +484,78 @@ def apply_form(config: Config, form: dict[str, Any]) -> None:
     config.validate()
 
 
-def plan_summary(values: dict[str, Any], lines: bool = False) -> str:
-    """One line on what the bot will do with these (validated) settings,
-    for the Dashboard before Start. With ``lines``: the same, a short line
-    each (the village, the bases it attacks, its chores, when it stops)."""
+NBSP = "\u00a0"  # keeps "8k dark" on one line
+
+
+def _wanted_loot(values: dict[str, Any]) -> list[str]:
+    """The search minimums that are set, shortly: "900k gold"."""
     def short(amount: int) -> str:
         return f"{amount / 1_000_000:g}M" if amount >= 1_000_000 else f"{amount // 1_000}k" if amount >= 1_000 \
             else str(amount)
 
+    names = {"gold": tr("gold"), "elixir": tr("elixir"), "dark": tr("dark")}
+    return [f"{short(values[f'search.min_{k}'])} {names[k]}" for k in ("gold", "elixir", "dark")
+            if values.get(f"search.min_{k}")]
+
+
+def _chores(values: dict[str, Any]) -> list[str]:
+    """What it does in the home village besides attacking."""
+    return [what for path, what in (
+        ("bot.collect_resources", tr("collects")), ("walls.enabled", tr("walls")), ("upgrade.enabled", tr("upgrades")),
+        ("clan.donate", tr("donates")), ("clan.request_troops", tr("requests troops")), ("capital.raid", tr("raids")),
+        ("clan_games.enabled", tr("plays the Clan Games"))) if values.get(path)]
+
+
+def plan_warning(values: dict[str, Any]) -> str:
+    """What keeps these settings from ever attacking; "" when nothing does."""
+    if values.get("bot.mode") == "builder" or values.get("search.maintain_only"):
+        return ""
+    wanted = {k: values.get(f"search.min_{k}", 0) for k in ("gold", "elixir", "dark")}
+    too_high = unreachable_minimums(wanted)
+    # With any one enough, only when none can be met are they all skipped
+    # (a minimum of 0 is always met).
+    if not too_high or (values.get("search.match_any") and len(too_high) < len(wanted)):
+        return ""
+    k, v = next(iter(too_high.items()))
+    return "⚠ " + unreachable_note(k, v, False)
+
+
+def _capital(text: str) -> str:
+    """Its first letter raised, the rest as it is ("Clan Games" stays)."""
+    head = text[:1]
+    return ("İ" if head == "i" and i18n.current() in ("tr",) else head.upper()) + text[1:]  # (Turkish: dotted capital)
+
+
+def plan_facts(values: dict[str, Any]) -> tuple[tuple[str, str], ...]:
+    """What the bot will do with these (validated) settings, for the
+    Dashboard before Start: (heading, text) each, to be read at a glance."""
+    mode = values.get("bot.mode")
+    village = {"home": tr("Home village"), "builder": tr("Builder base")}.get(mode) or (
+        tr("Builder base, then home village") if values.get("bot.auto_first") == "builder" else
+        tr("Home village, then builder base"))
+    facts = [(tr("Village"), village)]
+    if mode != "builder":
+        wants = _wanted_loot(values)
+        joiner = tr(" or ") if values.get("search.match_any") else tr(", ")
+        facts.append((tr("Attacks"), tr("No attacks") if values.get("search.maintain_only") else
+                      tr(f"Bases with {joiner.join(w.replace(' ', NBSP) for w in wants)}") if wants else
+                      tr("Any base")))
+        chores = _chores(values)
+        if chores:
+            facts.append((tr("Also does"), _capital(tr(", ").join(chores))))
+    when = [_capital(tr("only in its hours"))] if values.get("schedule.enabled") else []
+    full = [tr(kind) for kind in values.get("bot.stop_when_full") or []]
+    if full:
+        kinds = tr(" and ").join([tr(", ").join(full[:-1]), full[-1]] if full[1:] else full)
+        when.append(tr(f"Until {kinds} storages are full"))
+    facts.append((tr("When"), "\n".join(when) or tr("Until you stop it")))
+    return tuple(facts)
+
+
+def plan_summary(values: dict[str, Any], lines: bool = False) -> str:
+    """One line on what the bot will do with these (validated) settings,
+    for the title bar's tooltip before Start. With ``lines``: the same, a short line
+    each (the village, the bases it attacks, its chores, when it stops)."""
     # (each piece through tr(): the window's language, farmbot/i18n.py; English as it is)
     village = {"home": tr("the home village"), "builder": tr("the builder base")}.get(values.get("bot.mode"))
     if village is None:  # auto
@@ -504,17 +568,10 @@ def plan_summary(values: dict[str, Any], lines: bool = False) -> str:
         if values.get("search.maintain_only"):
             parts.append(tr("no attacks"))
         else:
-            names = {"gold": tr("gold"), "elixir": tr("elixir"), "dark": tr("dark")}
-            wants = [f"{short(values[f'search.min_{k}'])} {names[k]}" for k in ("gold", "elixir", "dark")
-                     if values.get(f"search.min_{k}")]
+            wants = _wanted_loot(values)
             joiner = tr(" or ") if values.get("search.match_any") else tr(" and ")
             parts.append(tr(f"attacks bases with {joiner.join(wants)}") if wants else tr("attacks any base"))
-        for path, what in (("bot.collect_resources", tr("collects")), ("walls.enabled", tr("walls")),
-                           ("upgrade.enabled", tr("upgrades")), ("clan.donate", tr("donates")),
-                           ("clan.request_troops", tr("requests troops")), ("capital.raid", tr("raids")),
-                           ("clan_games.enabled", tr("plays the Clan Games"))):
-            if values.get(path):
-                parts.append(what)
+        parts += _chores(values)
     if values.get("schedule.enabled"):
         parts.append(tr("only in its hours"))
     full = values.get("bot.stop_when_full") or []
@@ -523,25 +580,15 @@ def plan_summary(values: dict[str, Any], lines: bool = False) -> str:
         kinds = tr(" and ").join(tr(kind) for kind in full)
         stops = tr(f"stops when its {kinds} storages are full")
         parts.append(stops)
-    warning = ""
-    if values.get("bot.mode") != "builder" and not values.get("search.maintain_only"):
-        wanted = {k: values.get(f"search.min_{k}", 0) for k in ("gold", "elixir", "dark")}
-        too_high = unreachable_minimums(wanted)
-        # With any one enough, only when none can be met are they all skipped
-        # (a minimum of 0 is always met).
-        if too_high and (not values.get("search.match_any") or len(too_high) == len(wanted)):
-            k, v = next(iter(too_high.items()))
-            warning = "⚠ " + unreachable_note(k, v, False)
+    warning = plan_warning(values)
     if lines:
         first = tr(f"Plays {village}.")
         # Each line ends as the language ends a sentence ("." "。" "।", Thai: nothing), as its first line does.
         end = first[-1] if first[-1:] in (".", "。", "।") else ""
 
-        def sentence(text: str) -> str:  # (only its first letter raised: "Clan Games" stays)
-            text = text.strip()
-            head = text[:1]
-            head = "İ" if head == "i" and i18n.current() in ("tr",) else head.upper()  # (Turkish: dotted capital)
-            return head + text[1:] + ("" if not end or text.endswith((".", "。", "।")) else end)
+        def sentence(text: str) -> str:
+            text = _capital(text.strip())
+            return text + ("" if not end or text.endswith((".", "。", "।")) else end)
 
         chores = parts[attacking:len(parts) - bool(stops)]
         shown = [first] + [sentence(p) for p in parts[:attacking]]
