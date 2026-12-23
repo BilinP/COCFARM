@@ -171,6 +171,7 @@ NAMES = {
     "rocking along": "unit",
     "icy onslaught": "unit",
     "battle blimp boogie": "unit",
+    "queen supreme": "unit",  # (a star in 3 battles using the Archer Queen)
     "reigning champion": "unit",  # (a star using the Royal Champion)  # (with a Battle Blimp: taken only if the army has the unit it shows)
 }
 # What each loot challenge fills; its storage (near) full, it's skipped: it
@@ -245,6 +246,7 @@ class Memory:
     army: dict[str, bool] = field(default_factory=dict)
     army_read: float | None = None  # game clock when the army was looked at
     heroes: tuple[str, ...] = ()  # the heroes in the last home battle fought for a challenge ("king"...)
+    last_heroes: tuple = ()  # the last battle's alone (not kept in the file)
     going: tuple[str, str | None] | None = None  # the challenge going: its name and kind
     going_points: int | None = None  # what it's worth
     sure: bool = False  # ``going`` was seen this run (one kept from before is looked at once: it may be stale)
@@ -270,6 +272,12 @@ class Memory:
         now = self.now()
         self.attempt["seconds"] += min(max(now - self.attempt["last"], 0.0), STRETCH)
         self.attempt["last"] = now
+
+    def saw_heroes(self, out) -> None:
+        """The heroes of a battle just fought. The battle before's still count:
+        now and then a hero's card isn't told."""
+        self.heroes = tuple(sorted(set(out) | set(self.last_heroes)))
+        self.last_heroes = tuple(out)
 
     def battle(self) -> None:
         """One of its battles was fought."""
@@ -1283,12 +1291,16 @@ def hero_in(name: str, text: str) -> str | None:
     """The hero of yours a "star using" challenge asks for ("king"...), if it's one."""
     if known_name(name) == "reigning champion":
         return "champion"
-    words = _plain(text).split()
-    return next((hero for word, hero in HERO_WORDS.items() if _has(words, word, 5)), None)
+    for said in (text, name):  # (the sentence first; its hero may not read: "Queen Supreme" tells it too)
+        words = _plain(said).split()
+        for word, hero in HERO_WORDS.items():
+            if _has(words, word, 5):
+                return hero
+    return None
 
 
 def _army_has(tile: Tile, army: dict[str, bool], memory: Memory | None) -> bool:
-    """The unit the challenge asks for is in the army; a hero: in the last battle."""
+    """The unit the challenge asks for is in the army; a hero: in the last two battles."""
     if tile.unit:
         return army.get(tile.unit, False)
     return memory is not None and hero_in(tile.name, tile.text) in memory.heroes

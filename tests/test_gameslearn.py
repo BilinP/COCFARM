@@ -217,6 +217,7 @@ def test_an_unknown_challenge_is_kept_once(tmp_path):
     ("DestR0Y INfeRNO ToweRs", "Destroy 12x hferno Tower in", "destroy inferno towers", "destroy", 12, False),
     ("Gold Stonage Raid", "Gx Gold Storage Wltiplayor", "gold storage raid", "destroy", 6, False),
     ("Lond of DestRucti0N", "a 300% desbmction From Bties.", "lord of destruction", "destroy", 300, False),
+    ("QueeN SupReme", "Eun a sbar in 3K rndtVlayor btbs using", "queen supreme", "unit", 3, False),
     ("BuildiNg Bneakdow", "150K Eilildtngs in Battles.", "building breakdown", "destroy", 150, False),
     ("ElixiR Pump EliMiNati0N", "Destroy 5x Elixir Collector", "elixir pump elimination", "destroy", 5, False),
 ])
@@ -392,6 +393,22 @@ def test_a_going_challenge_read_differently_keeps_its_points(monkeypatch):
 def test_destruction_in_percent_is_told_whatever_its_name():
     assert clan_games.classify("Mystery", "Gather a total of 200% destruction from Multiplayer Battles.") == "destroy"
     assert clan_games.battles_for(tile("Mystery", "destroy", text="a total of 300% destruction")) == 4
+
+
+def test_a_hero_is_told_by_the_name_when_the_sentence_doesnt_read():
+    """Queen Supreme was skipped with the Queen in the army (23 December)."""
+    assert clan_games.hero_in("QueeN SupReme", "Eun a sbar in 3K rndtVlayor btbs using") == "queen"
+    assert clan_games.hero_in("Something", "Earn a star using the Barbarian King") == "king"
+    assert clan_games.hero_in("Bad Weather Day", "Earn a star using Lightning") is None
+
+
+def test_a_hero_missed_in_one_battle_is_still_known():
+    memory = clan_games.Memory()
+    memory.saw_heroes({"king", "queen"})
+    memory.saw_heroes({"queen"})
+    assert memory.heroes == ("king", "queen")
+    memory.saw_heroes({"queen"})  # (twice without: the King isn't used any more)
+    assert memory.heroes == ("queen",)
 
 
 def test_clan_capitals_raids_are_still_left_alone():

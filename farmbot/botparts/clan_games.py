@@ -174,7 +174,7 @@ class ClanGamesMixin:
             memory.battle()
         out = getattr(self.game, "heroes_out", None)
         if village == "home" and out:
-            memory.heroes = tuple(sorted(out))
+            memory.saw_heroes(out)
         if note is None:
             self._games_quiet += 1
             if its:
