@@ -89,6 +89,14 @@ def _own_star_log(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _own_commander_log(tmp_path, monkeypatch):
+    """The commander's log (farmbot/commander.py) goes in the test's own folder, never beside attacks.csv."""
+    from farmbot import commander
+
+    monkeypatch.setattr(commander, "path", lambda cfg: tmp_path / commander.NAME)
+
+
+@pytest.fixture(autouse=True)
 def _no_ocr_on_unknown_screens(monkeypatch):
     """Unknown screens' words aren't read (Windows' OCR) unless a test says what they are."""
     from farmbot import wordbuttons

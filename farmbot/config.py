@@ -754,6 +754,14 @@ class AIConfig:
     # Every this many attacks, the model suggests what to do next (in the log
     # and the window; nothing is done by it): ``farmbot/aiadvice.py``. 0: never.
     suggest_every: int = 0
+    # The attack commander (``farmbot/commander.py``) plans home village battles: "off"; "suggest" (its plan is
+    # only written to the log); "plan" (the battle follows the plan); "full" (it gives orders during the battle too).
+    commander: str = "off"
+    # Who picks: "scorer" (COCFARM's own rules, no Ollama needed) or "ollama" (the model above, with enabled on).
+    commander_by: str = "scorer"
+    commander_war: bool = True
+    commander_ranked: bool = True
+    commander_farming: bool = False  # planned only, one plan for several attacks
 
 
 @dataclass
@@ -777,6 +785,9 @@ class NotifyConfig:
     on_upgrade_started: bool = True  # the bot started an upgrade: what, and when it'll be done
     alert_cooldown_minutes: int = 30  # the same alert at most once in this long; repeats are counted in the next
 
+
+COMMANDERS = ("off", "suggest", "plan", "full")  # ai.commander
+COMMANDER_BY = ("scorer", "ollama")  # ai.commander_by
 
 OTHER_DEVICE = ("reload", "wait", "pause")  # bot.other_device: what to do when you play elsewhere
 
@@ -1269,6 +1280,10 @@ class Config:
             raise ValueError("notify.telegram_token must look like a bot token (123456:ABC...)")
         if self.ai.ollama_url and not web_address(self.ai.ollama_url):
             raise ValueError("ai.ollama_url must be a web address (http://localhost:11434)")
+        if self.ai.commander not in COMMANDERS:
+            raise ValueError(f"ai.commander must be one of {COMMANDERS}")
+        if self.ai.commander_by not in COMMANDER_BY:
+            raise ValueError(f"ai.commander_by must be one of {COMMANDER_BY}")
 
 
 PACKAGE_RE = re.compile(r"[A-Za-z]\w*(\.\w+)+")

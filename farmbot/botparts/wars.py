@@ -70,6 +70,7 @@ class WarsMixin:
         self.checkpoint()
         self.status("Ranked battles")
         self._ranked_after = now + RANKED_LOOK
+        self.game.town_hall = self.village.town_hall if self.village is not None else None  # (for the commander)
         self.game.ledger.begin("home", "battle")
         cfg = self._fight_config("Ranked", self.config.ranked.strategy)
         made = ranked.attacks(self.game, cfg, prepare=(lambda: self._fight_army("Ranked", cfg))
@@ -221,6 +222,7 @@ class WarsMixin:
         self.checkpoint()
         self.status("Clan war")
         self._war_after = now + WAR_LOOK
+        self.game.town_hall = self.village.town_hall if self.village is not None else None  # (for the commander)
         self.game.ledger.begin("home", "battle")
         cfg = self._war_config()
         if self._army_to_make(cfg) and war.attacks_to_make(self.game):

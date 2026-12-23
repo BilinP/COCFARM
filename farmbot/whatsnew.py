@@ -78,6 +78,18 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "They count even when nothing fits in your storages, so they're no longer skipped or traded in."),
         ("Fixed", "Clan Games: the wrong challenge could be started",
          "The bot now checks which challenge it opened before it starts it."),
+        ("New", "A commander for your attacks",
+         "Settings → Help → Attack commander, off until you turn it on: it plans war and ranked attacks (the "
+         "side, the waves, the spells) and can give orders during the battle, by COCFARM's own rules or your Ollama."),
+        ("Improved", "Rage waits for your troops on their way in",
+         "With Rage ahead of the troops on, the first Rage Spell is down before your troops are, and the others land "
+         "deeper in the base, so your troops run through them instead of leaving them behind."),
+        ("Fixed", "Troops from reward popups are always sent out",
+         "In special events, a reward's troops could stay on the bar to the end of the battle: when your own army was "
+         "all out already, and with event troops like the Ice Minion."),
+        ("Fixed", "Earthquakes used on every scenery",
+         "On a scenery with the card's own colours, such as a desert, the Earthquake card could be read a little off "
+         "and count as not brought: the walls then stayed up for your troops."),
     ],
     "1.15.0": [
         ("New", "Modes: pick how an account plays",

@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from farmbot import screens, starlog
+from farmbot import commander, screens, starlog
 from farmbot.config import Config
 from farmbot.game import Game, T
 from farmbot.geometry import Rect
@@ -398,6 +398,7 @@ def attacks(game: Game, cfg: Config, dry_run: bool = False) -> int:
                 game.tap_match(button)
                 game.screen = None
                 attacked.add(pick.number)
+                commander.warm(cfg, commander.WAR)
                 if not to_battle(game):
                     raise WarError(f"Attack! on base {pick.number} led to no battle")
                 attack.attack(game, cfg, for_stars=True, war_map=True)
