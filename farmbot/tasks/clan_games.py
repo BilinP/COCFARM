@@ -159,6 +159,7 @@ NAMES = {
     "mortar mauling": "destroy",
     "gold storage raid": "destroy",
     "destroy air sweepers": "destroy",
+    "builder basher": "destroy",  # (Builder's Huts, in home battles)
     "lord of destruction": "destroy",  # (300% in all: every battle adds its own)
     "elixir storage raid": "destroy",
     "destroy air defenses": "destroy",
@@ -489,7 +490,7 @@ PER_BATTLE_OF = {"speedy stars": 1.0, "sudden stars": 1.0, "hero level hunter": 
                  "queen level hunter": 50, "warden level hunter": 40, "champion level hunter": 25,
                  "prince level hunter": 40, "builder battle destructor": 100,
                  "building breakdown": 60, "elixir pump elimination": 4, "destroy tesla towers": 3,
-                 "mortar mauling": 3, "destroy bomb towers": 1, "gold storage raid": 3,
+                 "mortar mauling": 3, "destroy bomb towers": 1, "gold storage raid": 3, "builder basher": 4,
                  "elixir storage raid": 3, "lord of destruction": PERCENT_PER_BATTLE}
 BUILDINGS_PER_BATTLE = {"destroy": 60, "builder": 40}
 GUESS_BATTLES = 5.0  # a challenge whose number didn't read
@@ -506,10 +507,10 @@ def need_of(text: str) -> int | None:
     text = re.sub(r"(?<![A-Za-z\d])[0-9IlOoSG]{1,3}\s*se[a-z]+", " ", text or "")
     # ("worth of" also reads "worth 09": no amount starts with a 0)
     found = [int(re.sub(r"\D", "", n)) for n in re.findall(r"(?<!\d)[1-9][\d,.]*", text)]
-    # ("10x" read "IOX", "1x" "lx", "60x" "GOX", "4x" "Ax": a count before its x,
+    # ("10x" read "IOX", "1x" "lx", "60x" "GOX", "4x" "Ax", "7x" "Tx": a count before its x,
     # and "10 levels" "IO lovds")
-    for count in re.findall(r"(?<![A-Za-z])([0-9IlOoSGA]{1,3})(?:\s?[xX](?![A-Za-z])|\s+l[eo]v)", text):
-        digits = count.translate(str.maketrans("IlOoSGA", "1100564"))
+    for count in re.findall(r"(?<![A-Za-z])([0-9IlOoSGAT]{1,3})(?:\s?[xX](?![A-Za-z])|\s+l[eo]v)", text):
+        digits = count.translate(str.maketrans("IlOoSGAT", "11005647"))
         if digits.isdigit():
             found.append(int(digits))
     found = [n for n in found if n > 0]

@@ -218,6 +218,7 @@ def test_an_unknown_challenge_is_kept_once(tmp_path):
     ("Gold Stonage Raid", "Gx Gold Storage Wltiplayor", "gold storage raid", "destroy", 6, False),
     ("Lond of DestRucti0N", "a 300% desbmction From Bties.", "lord of destruction", "destroy", 300, False),
     ("DestR0Y AiR SweepeRs", "2x Air in MUbiplayer", "destroy air sweepers", "destroy", 2, False),
+    ("BuildeR BasHeR", "thsbroy Tx Hubs in Mdbiplay", "builder basher", "destroy", 7, False),
     ("QueeN SupReme", "Eun a sbar in 3K rndtVlayor btbs using", "queen supreme", "unit", 3, False),
     ("BuildiNg Bneakdow", "150K Eilildtngs in Battles.", "building breakdown", "destroy", 150, False),
     ("ElixiR Pump EliMiNati0N", "Destroy 5x Elixir Collector", "elixir pump elimination", "destroy", 5, False),
