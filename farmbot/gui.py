@@ -2994,21 +2994,23 @@ def here_colours(here: bool) -> tuple[Tone, str]:
 
 
 OPEN_FILL = "rgba(76,154,255,0.18)"  # behind an "Emulator open" pill
+OPEN_TEXT = Tone("#8cc0ff", "#0067c0")  # on it (the dark theme's accent reads under 4.5:1 there)
 
 
 def open_pill(tip: str) -> QLabel:
     """"Emulator open": this farm's (or account's) emulator instance is open on this PC."""
-    label = pill("Emulator open", ACCENT, OPEN_FILL)
+    label = pill("Emulator open", OPEN_TEXT, OPEN_FILL)
     label.setObjectName("emulator_open")
     label.setToolTip(tip)
     return label
 
 
-def pill(text: str, tone: Tone, background: str) -> QLabel:
-    """A small rounded label: what an account is (in use, the default)."""
+def pill(text: str, tone: Tone, background: Tone | str) -> QLabel:
+    """A small rounded label: what an account is (in use, the default).
+    The fill is worked out again on a theme change (it may be a Tone)."""
     label = QLabel(text)
-    tint(label, tone, f"background: {background}; border-radius: 9px; padding: 1px 8px; font-size: 12px; "
-                      "font-weight: 600;")
+    tint(label, tone, lambda: f"background: {background}; border-radius: 9px; padding: 1px 8px; font-size: 12px; "
+                              "font-weight: 600;")
     return label
 
 
@@ -4343,8 +4345,8 @@ class FarmRow(SimpleCardWidget):
         self.switch.blockSignals(False)
         here = self.page.owner.farm == self.n
         tone, fill = here_colours(here)
-        tint(self.title, tone, f"background: {fill}; border-radius: 9px; padding: 1px 10px; font-size: 14px; "
-                               "font-weight: 600;")
+        tint(self.title, tone, lambda: f"background: {fill}; border-radius: 9px; padding: 1px 10px; font-size: 14px; "
+                                       "font-weight: 600;")
         self.title.setToolTip("This window shows this farm" if here else "")
         self.view_button.setText("Showing" if here else "View")
         self.view_button.setEnabled(not here)

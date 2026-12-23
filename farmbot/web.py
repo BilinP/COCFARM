@@ -102,7 +102,7 @@ def render(snap: dict, token: str | None = None) -> str:
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>",
         "<meta name='viewport' content='width=device-width, initial-scale=1'>",
         f"<meta http-equiv='refresh' content='{REFRESH}'><title>COCFARM</title><style>",
-        ":root{color-scheme:light dark;--bg:#f4f4f5;--card:#fff;--line:#e4e4e7;--muted:#71717a}",
+        ":root{color-scheme:light dark;--bg:#f4f4f5;--card:#fff;--line:#e4e4e7;--muted:#68686f}",
         "@media(prefers-color-scheme:dark){:root{--bg:#18181b;--card:#232327;--line:#34343a;--muted:#a1a1aa}}",
         "body{margin:0;padding:16px;font:15px/1.4 system-ui,'Segoe UI',sans-serif;background:var(--bg)}",
         "h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px}",

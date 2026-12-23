@@ -259,3 +259,24 @@ def test_the_builders_section():
     assert "<h2>Builders</h2>" in page and "Home village 1/6 busy" in page and "Archer Tower → 19" in page
     assert "2d 4h" in page and "B.O.B: 1 of 4 done" in page
     assert "Builders" not in web.render(snapshot())  # (no village data: no section)
+
+
+def test_grey_text_reads_at_wcag_aa_on_the_page_in_both_schemes():
+    """The grey notes sit on the page itself, not only on a card: 4.5:1 on both."""
+    import re
+
+    def luminance(colour):
+        if len(colour) == 4:  # #fff
+            colour = "#" + "".join(c * 2 for c in colour[1:])
+        r, g, b = (int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b)]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+    page = web.render({"farms": []})
+    schemes = re.findall(r"\{[^{}]*?(--bg:[^}]*)\}", page)
+    assert len(schemes) == 2  # light, then dark
+    for scheme in schemes:
+        colours = dict(re.findall(r"--(\w+):(#[0-9a-f]{6}|#[0-9a-f]{3})\b", scheme))
+        for back in (colours["bg"], colours["card"]):
+            hi, lo = sorted((luminance(colours["muted"]), luminance(back)), reverse=True)
+            assert (hi + 0.05) / (lo + 0.05) >= 4.5, (colours["muted"], back)

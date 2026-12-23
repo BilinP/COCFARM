@@ -546,6 +546,29 @@ def test_text_colours_meet_wcag_aa_in_both_themes():
             assert _contrast(fg, bg) >= 4.5, (fg, bg)
 
 
+def _over(fill: str, card: str) -> str:
+    """An ``rgba(r,g,b,a)`` fill as it shows on ``card``."""
+    *rgb, alpha = (float(v) for v in fill[fill.index("(") + 1:-1].split(","))
+    back = (int(card[i:i + 2], 16) for i in (1, 3, 5))
+    return "#" + "".join(f"{round(c * alpha + b * (1 - alpha)):02x}" for c, b in zip(rgb, back))
+
+
+def test_pills_meet_wcag_aa_on_their_fill_in_both_themes():
+    """A pill's 12 px text on its own tinted fill: the Farms page's account
+    and "Emulator open" pills and the upgrade tags, on either card shade."""
+    from farmbot.gui import OPEN_FILL, OPEN_TEXT, RESOURCE_TAGS, here_colours
+
+    cards = {"dark": ("#2b2b2b", "#323232"), "light": ("#fbfbfb", "#fcfdfe")}
+    pills = [here_colours(True), here_colours(False), (OPEN_TEXT, OPEN_FILL),
+             *((tone, fill) for _, tone, fill in RESOURCE_TAGS.values())]
+    for tone, fill in pills:
+        for theme, shades in cards.items():
+            text = getattr(tone, theme)
+            back = getattr(fill, theme, fill)
+            for card in shades:
+                assert _contrast(text, _over(back, card)) >= 4.5, (theme, text, back, card)
+
+
 def test_no_technical_words_outside_advanced(app, tmp_path):
     import re
 
