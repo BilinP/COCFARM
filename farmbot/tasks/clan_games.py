@@ -159,6 +159,7 @@ NAMES = {
     "destroy inferno towers": "destroy",
     "mortar mauling": "destroy",
     "gold storage raid": "destroy",
+    "destroy air sweepers": "destroy",
     "lord of destruction": "destroy",  # (300% in all: every battle adds its own)
     "elixir storage raid": "destroy",
     "destroy air defenses": "destroy",
