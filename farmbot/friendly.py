@@ -30,6 +30,8 @@ class Status:
     state: str  # a key of STATES
     headline: str  # what it's doing, in a few words
     detail: str = ""  # why, or what happens next
+    facts: tuple[tuple[str, str], ...] = ()  # before Start, what it will do: (heading, text) (form.plan_facts)
+    warning: str = ""  # what's wrong with that
 
     @property
     def word(self) -> str:

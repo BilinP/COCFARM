@@ -52,6 +52,11 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Improved", "All time opens at once",
          "History keeps every attack, but no longer reads them all each time. All time also shows what each month "
          "brought, and its bars turn into quarters and years as they add up."),
+        ("Improved", "See what Start will do at a glance",
+         "Ready to farm on the Dashboard shows the village, the bases it attacks, what else it does and when, side by "
+         "side."),
+        ("Fixed", "The Dashboard fits a small window",
+         "Its right side was cut off while B.O.B was being unlocked and the side bar was open."),
         ("New", "Undo",
          "Deleted a mode or a setup, or cleared your army or storage sizes? Press Undo to get it back."),
     ],

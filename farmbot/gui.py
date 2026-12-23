@@ -58,7 +58,7 @@ from qfluentwidgets.components.widgets.line_edit import CompleterMenu
 from farmbot import (__version__, accounts, catalog, diag, fluent, gamedata, history_view, icons, instances, look, motion, onboarding, open_now, skeleton, snapshots, splash, standard,
                      townhall, upgradable, wakeup)
 from farmbot.config import EMULATORS, Config, DeviceConfig, ProfilesConfig, ensure_config, load_config, save_config, unreachable_minimums, unreachable_note
-from farmbot.form import BY_PATH, apply_form, form_values, parse_amount, plan_summary, validate
+from farmbot.form import BY_PATH, apply_form, form_values, parse_amount, plan_facts, plan_summary, plan_warning, validate
 from farmbot import gui_lang, i18n
 from farmbot.i18n import tr
 from farmbot.friendly import Problem, Status, describe_status, explain, in_sentence
@@ -4869,7 +4869,7 @@ class FarmbotWindow(FluentWindow):
             binding.connect(lambda *_: self._changed())
         self._wired = True  # (settings changed before this aren't saved: they're as loaded)
         self._changed(save=False)
-        self._show_status(Status("ready", "Ready to farm", plan_summary(validate(self.collect())[0], lines=True)))
+        self._show_ready(validate(self.collect())[0])
 
         self.log_handler = _QueueLogHandler(self.events, farm)
         logging.getLogger().addHandler(self.log_handler)
@@ -6155,13 +6155,19 @@ class FarmbotWindow(FluentWindow):
     def _bob_row(self, progress: Any) -> QWidget:
         """B.O.B, the home village's 6th builder, while he's being unlocked:
         how many of his four tasks are done, on a bar, then each task with how
-        far it is (a tick once done; the game's wording when pointed at)."""
+        far it is (a tick once done; the game's wording when pointed at), on
+        as many lines as they need."""
         from farmbot import bob
 
-        box = QWidget()
-        row = QHBoxLayout(box)
+        box, first = QWidget(), QWidget()
+        flow = Wrapping(box)
+        flow.setContentsMargins(0, 0, 0, 0)
+        flow.setHorizontalSpacing(20)
+        flow.setVerticalSpacing(6)
+        row = QHBoxLayout(first)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(14)
+        flow.addWidget(first)
         head = _muted(CaptionLabel("Unlock B.O.B (6th builder)"))
         row.addWidget(head)
         bar = ProgressBar()
@@ -6170,7 +6176,6 @@ class FarmbotWindow(FluentWindow):
         bar.setFixedWidth(90)
         row.addWidget(bar)
         row.addWidget(_muted(CaptionLabel(f"{progress.done} of 4")))
-        row.addSpacing(6)
         for name, have, need, tip in (
                 ("Gear Ups", progress.gear_ups, bob.GEAR_UPS,
                  f"Do {bob.GEAR_UPS} Gear Ups in the home village (by hand: COCFARM doesn't)"),
@@ -6187,8 +6192,7 @@ class FarmbotWindow(FluentWindow):
                 tint(label, GOOD, "font-weight: 600;")
             else:
                 _muted(label)
-            row.addWidget(label)
-        row.addStretch(1)
+            flow.addWidget(label)
         return box
 
     def _show_upgrades(self) -> None:
@@ -7144,25 +7148,36 @@ class FarmbotWindow(FluentWindow):
         top.addWidget(self.big_headline, 1)
         top.addWidget(self.big_hint, 0, Qt.AlignRight | Qt.AlignVCenter)
         text.addLayout(top)
-        # A plan of 4 lines or more before Start fills two columns, not half the card; other states
-        # (and a shorter plan) use the first only.
+        # Before Start, what it will do: a short heading over each thing, side by side.
+        self.big_facts = QWidget()
+        facts = QHBoxLayout(self.big_facts)
+        facts.setContentsMargins(0, 8, 0, 0)
+        facts.setSpacing(24)
+        self.big_fact: list[tuple[QWidget, QLabel, QLabel]] = []
+        for _ in range(4):
+            box = QWidget()
+            column = QVBoxLayout(box)
+            column.setContentsMargins(0, 0, 0, 0)
+            column.setSpacing(2)
+            name, what = _muted(CaptionLabel("")), BodyLabel("")
+            what.setWordWrap(True)
+            for label in (name, what):
+                label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+                column.addWidget(label)
+            facts.addWidget(box, 1, Qt.AlignTop)
+            self.big_fact.append((box, name, what))
+        self.big_facts.hide()
+        text.addWidget(self.big_facts)
         self.big_detail = BodyLabel("")
         self.big_detail.setWordWrap(True)
-        self.big_detail2 = BodyLabel("")
-        self.big_detail2.setWordWrap(True)
-        self.big_detail2.hide()
-        columns = QHBoxLayout()
-        columns.setSpacing(32)
-        for w in (self.big_detail, self.big_detail2):
-            w.setAlignment(Qt.AlignLeft | Qt.AlignTop)
-            columns.addWidget(w, 1)
-        text.addLayout(columns)
+        self.big_detail.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        text.addWidget(self.big_detail)
         self.big_trouble = BodyLabel("")
         self.big_trouble.setWordWrap(True)
         tint(self.big_trouble, WARN)
         self.big_trouble.hide()
         text.addWidget(self.big_trouble)
-        for w in (self.big_headline, self.big_detail, self.big_detail2, self.big_trouble):
+        for w in (self.big_headline, self.big_detail, self.big_trouble):
             w.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         text.addStretch(1)
         layout.addLayout(text, 1)
@@ -11087,7 +11102,7 @@ class FarmbotWindow(FluentWindow):
         if (not self._running() and self.status_now.state == "ready" and not errors
                 and self.status_now.headline == "Ready to farm"):
             # What Start will do, so a quick look shows if it's set right.
-            self._show_status(Status("ready", "Ready to farm", plan_summary(validate(form)[0], lines=True)))
+            self._show_ready(validate(form)[0])
         for path, card in self.cards.items():
             card.show_error(errors.get(path))
         for path, cards in self.mirror_cards.items():
@@ -12239,23 +12254,26 @@ class FarmbotWindow(FluentWindow):
         strip = "#6b7280" if status.state in ("ready", "stopped") else bg  # (their chips' grey: too faint here)
         self.state_strip.setStyleSheet(f"background: {strip}; border-radius: 2px;")
         self.big_headline.setText(status.headline)
-        lines, hint = status.detail.split("\n"), ""
-        if status.state == "ready" and len(lines) > 1:
-            hint = lines.pop()  # (plan_summary ends its lines with "Press Start (F5).")
-            # A short plan stays in one column: split, its last line sat alone mid-card.
-            half = (len(lines) + 1) // 2 if len(lines) >= 4 else len(lines)
-            self.big_detail.setText("\n".join(lines[:half]))
-            self.big_detail2.setText("\n".join(lines[half:]))
-        else:
-            self.big_detail.setText(status.detail)
-            self.big_detail2.setText("")
-        self.big_detail.setVisible(bool(status.detail))
-        self.big_detail2.setVisible(bool(self.big_detail2.text()))
-        self.big_hint.setText(hint)
-        self.big_hint.setVisible(bool(hint))
+        for n, (box, name, what) in enumerate(self.big_fact):
+            box.setVisible(n < len(status.facts))
+            if n < len(status.facts):
+                name.setText(status.facts[n][0])
+                what.setText(status.facts[n][1])
+        self.big_facts.setVisible(bool(status.facts))
+        detail = status.warning if status.facts else status.detail
+        self.big_detail.setText(detail)
+        tint(self.big_detail, WARN if status.warning else INK)
+        self.big_detail.setVisible(bool(detail))
+        self.big_hint.setText(status.detail.split("\n")[-1] if status.facts else "")  # ("Press Start (F5).")
+        self.big_hint.setVisible(bool(status.facts))
         if status.state not in ("running", "attacking"):
             self.big_trouble.hide()
         self._show_big_buttons()
+
+    def _show_ready(self, values: dict[str, Any]) -> None:
+        """Before Start: what it will do with these (validated) settings."""
+        self._show_status(Status("ready", "Ready to farm", plan_summary(values, lines=True), plan_facts(values),
+                                 plan_warning(values)))
 
     def _stopped_status(self) -> Status:
         """Why the run ended, when, and what it did: a returning player sees

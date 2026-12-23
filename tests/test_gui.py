@@ -444,11 +444,9 @@ def test_the_dashboard_leaves_start_to_the_title_bar_and_lists_the_plan(app, tmp
         assert window.status_now.state == "ready" and window.big_primary.text() == "Start"
         assert window.big_primary.isHidden() and window.big_secondary.isHidden()  # Start is in the title bar
         assert window.big_state.isHidden()  # (the state's word too)
-        left, right = window.big_detail.text().splitlines(), window.big_detail2.text().splitlines()
-        assert left[0] == "Plays the home village."
-        # (a plan of 4 lines or more fills two columns, the first one the longer; a shorter one, one)
-        assert len(left) - len(right) in (0, 1) if len(left + right) >= 4 else not right
-        assert window.big_hint.text() == "Press Start (F5)." and "Press Start" not in "".join(left + right)
+        shown = [(name.text(), what.text()) for box, name, what in window.big_fact if not box.isHidden()]
+        assert shown[0] == ("Village", "Home village") and [name for name, _ in shown][-1] == "When"
+        assert window.big_hint.text() == "Press Start (F5)." and window.big_detail.isHidden()
     finally:
         window.close()
 
@@ -3361,17 +3359,48 @@ def test_while_the_army_is_switched_off_the_army_tab_has_no_army_card(app, tmp_p
         window.close()
 
 
-def test_a_short_plan_stays_in_one_column(app, tmp_path):
+def test_the_plan_gives_way_to_what_is_happening_and_says_whats_wrong_with_it(app, tmp_path):
     from farmbot.gui import FarmbotWindow
     from farmbot.friendly import Status
 
     window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
     try:
-        window._show_status(Status("ready", "Ready to farm", "Plays the home village.\n"
-                                   "Attacks bases with 300k gold and 300k elixir.\nCollects.\nPress Start (F5)."))
-        assert window.big_detail.text().splitlines()[-1] == "Collects."  # (not alone mid-card)
-        assert window.big_detail2.text() == "" and window.big_detail2.isHidden()
-        assert window.big_hint.text() == "Press Start (F5)."
+        window.bindings["search.min_gold"].set("10000000")
+        window._changed(save=False)
+        assert "No base offers" in window.big_detail.text() and not window.big_facts.isHidden()
+        window.bindings["search.min_gold"].set("300000")
+        window._changed(save=False)
+        assert window.big_detail.isHidden() and not window.big_facts.isHidden()
+        window._show_status(Status("running", "Looking for a base", "Skips the poor ones."))
+        assert window.big_facts.isHidden() and window.big_hint.isHidden()
+        assert window.big_detail.text() == "Skips the poor ones."
+    finally:
+        window.close()
+
+
+def test_the_dashboard_fits_the_smallest_window_with_the_side_bar_open(app, tmp_path):
+    """B.O.B's four tasks stood on one line, wider than the page: its right side was cut off."""
+    from PySide6.QtWidgets import QLabel
+
+    from farmbot import townhall
+    from farmbot.gui import FarmbotWindow
+    from test_village_data import _export
+
+    townhall.save(tmp_path / "village.json", _export(th=12, huts=5, bob=2), "2026-11-05")
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window._village_for = ()
+        window._changed(save=False)
+        window.resize(window.minimumSize())
+        window.show()
+        window.navigationInterface.panel.expand(useAni=False)
+        for _ in range(5):
+            app.processEvents()
+        page = window.pages["Dashboard"]
+        labels = [label.text() for label in window.upgrades_card.findChildren(QLabel)]
+        assert any("Heroes' levels" in text for text in labels) and window.navigationInterface.width() >= 200
+        assert page.widget().minimumSizeHint().width() <= page.viewport().width()
+        assert page.horizontalScrollBar().maximum() == 0
     finally:
         window.close()
 

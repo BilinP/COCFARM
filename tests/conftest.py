@@ -36,7 +36,19 @@ def _no_console_windows() -> None:
     subprocess.Popen._tests_hidden = True
 
 
+def _enough_open_files() -> None:
+    """Without a screen, Qt keeps every font file it looks in open (Windows
+    has over 500), and Windows lets a program have 512 files open that way:
+    the tests after it in the same worker couldn't read or save a picture."""
+    import ctypes
+    import sys
+
+    if sys.platform == "win32":
+        ctypes.CDLL("ucrtbase")._setmaxstdio(4096)
+
+
 _no_console_windows()
+_enough_open_files()
 
 
 @pytest.fixture(autouse=True)
