@@ -2746,6 +2746,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             troops = roles.troop_order(troops, found)  # tanks, up close, Wall Breakers, ranged
         singles = [c for c in cards if c.kind == "castle"
                    or (c.kind in ("single", "siege") and not _out_already(game.screen, c))]
+        if getattr(game, "note_wanted", False):  # (a Clan Games challenge may ask for a hero: told before any tap)
+            game.heroes_out |= set(name_heroes(game.screen, singles, hero_pictures(game)))
         spells = spells_to_cast(game, [c for c in cards if c.kind == "spell"], cfg)
         quakes = quake_cards(game, spells) if acfg.spells in QUAKE_SPELLS else []
         if far and page > 0:  # (cast before anyone went down: a card on show here is spent, or nearly)
@@ -2956,8 +2958,6 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         # One more go for any hero that was refused, now on other points.
         here += place_singles(game, [c for c in singles if c not in here], edge_points, cfg, fixed_points, own)
         here += walked
-        if getattr(game, "note_wanted", False) and here:  # (a Clan Games challenge may ask for a hero)
-            game.heroes_out |= set(name_heroes(game.screen, here, hero_pictures(game)))
         singles_seen += len(singles)
         troops_seen += len(troops)
         placed_total += len(here)

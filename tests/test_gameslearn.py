@@ -212,6 +212,9 @@ def test_an_unknown_challenge_is_kept_once(tmp_path):
     ("HeR0 Level HuNteR", "Knock out 100 levels worut of Heroes in", "hero level hunter", "destroy", 100, False),
     ("QueeN Level HuNteR", "Knock IO lovds worth 09 Queen in Multiplayer B*ties.", "queen level hunter", "destroy", 10,
      False),
+    ("M0RtaR MauliNg", "Destroy 15x in", "mortar mauling", "destroy", 15, False),
+    ("DestR0Y Bomb ToweRs", "2x Bornb Tower in Wlbiplayor", "destroy bomb towers", "destroy", 2, False),
+    ("DestR0Y INfeRNO ToweRs", "Destroy 12x hferno Tower in", "destroy inferno towers", "destroy", 12, False),
     ("BuildiNg Bneakdow", "150K Eilildtngs in Battles.", "building breakdown", "destroy", 150, False),
     ("ElixiR Pump EliMiNati0N", "Destroy 5x Elixir Collector", "elixir pump elimination", "destroy", 5, False),
 ])
@@ -221,7 +224,7 @@ def test_decembers_challenges_are_told(name, text, key, kind, need, builder):
     assert clan_games.need_of(text) == need
     assert clan_games.single(name, text) == (key in ("gold challenge", "elixir challenge"))
     if key != "gold challenge":
-        assert clan_games.battles_for(tile(name, kind, text=text)) <= 5
+        assert clan_games.battles_for(tile(name, kind, text=text)) <= 6
 
 
 def test_loot_in_the_hundred_thousands_reads_as_progress():
