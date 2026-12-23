@@ -29,6 +29,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("New", "Play in the emulator yourself",
          "How it plays → When to play → Pause while you play in the emulator: click in its window and the farm stops "
          "tapping at once, then carries on once you've left it alone for 3 minutes (or as long as you set)."),
+        ("New", "Close the emulator outside your hours",
+         "How it plays → When to play: the emulator is closed while COCFARM may not play, and opened again when it "
+         "may."),
         ("New", "Control your farms from the browser page",
          "Settings → App → Dashboard in a browser → Allow control: start, pause and stop each farm from your phone, "
          "and change its mode."),

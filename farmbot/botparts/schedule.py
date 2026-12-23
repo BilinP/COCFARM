@@ -12,6 +12,19 @@ from farmbot.device import DeviceError
 log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in bot.py)
 
 
+def closed_reason(config, now: datetime) -> str | None:
+    """Why the schedule keeps a farm from playing all of this hour (a day off,
+    an hour that isn't one of its playing hours), or None. Needs only the
+    farm's settings, so it can be asked before its emulator is opened."""
+    sched = config.schedule
+    if human.day_off(str(instances.resolve(config, "farm").parent), now.date(), sched.day_off_every):
+        return "a day off today (plays again tomorrow)"
+    if not sched.enabled or now.hour in sched.active_hours:
+        return None
+    upcoming = next(((now.hour + i) % 24 for i in range(1, 25) if (now.hour + i) % 24 in sched.active_hours), None)
+    return "outside active hours" + (f" (resumes {upcoming:02d}:00)" if upcoming is not None else "")
+
+
 class ScheduleMixin:
     """When it plays (a part of :class:`farmbot.bot.Bot`)."""
 
@@ -24,13 +37,9 @@ class ScheduleMixin:
                 self._daily_summary(self._today)
             self._today, self.attacks_today, self._daily_limit = now.date(), 0, None
         self._upgrades_done(now)
-        if human.day_off(self._seed(), now.date(), sched.day_off_every):
-            return "a day off today (plays again tomorrow)"
-        if not sched.enabled:
-            return None
-        if now.hour not in sched.active_hours:
-            upcoming = next(((now.hour + i) % 24 for i in range(1, 25) if (now.hour + i) % 24 in sched.active_hours), None)
-            return "outside active hours" + (f" (resumes {upcoming:02d}:00)" if upcoming is not None else "")
+        closed = closed_reason(self.config, now)
+        if closed or not sched.enabled:
+            return closed
         edge = self._off_the_hour(now)
         if edge:
             return edge

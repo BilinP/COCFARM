@@ -646,7 +646,7 @@ MAPPING = {
                               "builder.upgrade", "builder.upgrade_order", "builder.upgrade_heroes", "builder.upgrade_lab",
                               "builder.upgrade_buildings", "builder.upgrade_first", "builder.toward_bob",
                               "builder.upgrade_builders"],
-    "How it plays/hours": ["schedule.enabled", "schedule.active_hours", "schedule.breaks", "schedule.break_by",
+    "How it plays/hours": ["schedule.enabled", "schedule.active_hours", "schedule.close_emulator", "schedule.breaks", "schedule.break_by",
                      "schedule.break_every_min", "schedule.break_every_max", "schedule.break_play_min",
                      "schedule.break_play_max", "schedule.break_minutes_min", "schedule.break_minutes_max",
                      "schedule.day_off_every", "bot.other_device", "bot.other_device_wait", "bot.manual_pause",

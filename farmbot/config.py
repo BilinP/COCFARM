@@ -682,6 +682,9 @@ class ScheduleConfig:
 
     enabled: bool = False
     active_hours: list[int] = field(default_factory=lambda: list(range(24)))  # 0-23, local time
+    # After Start: the emulator is closed while the schedule keeps it from playing (outside the hours,
+    # a day off, the day's attacks done) and opened again when it may play. Stop ends it: nothing reopens.
+    close_emulator: bool = False
     # Attacks per day: each day a random number between the two (0 and 0 = no limit).
     daily_attacks_min: int = 0
     daily_attacks_max: int = 0
