@@ -338,6 +338,12 @@ def test_the_heroes_are_kept_over_a_restart(tmp_path):
     assert clan_games.Memory.load(tmp_path / "Ava.clan_games.json", ends).heroes == ("king", "queen")
 
 
+def test_results_kept_as_read_go_to_the_name_added_later(tmp_path):
+    book = learned(tmp_path, row("breakin glass"), row("some new one"))  # (kept so before "Breaking Glass" was known)
+    again = Learned(book.path, known=clan_games.known_name)
+    assert [r["key"] for r in again.rows] == ["breaking glass", "some new one"]
+
+
 # -- the search for a single battle's loot -----------------------------------------
 def test_a_single_battles_loot_sets_the_search_minimum(make_game):
     from test_clan_games import _games_bot

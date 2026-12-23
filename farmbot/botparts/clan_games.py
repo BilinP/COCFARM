@@ -101,7 +101,8 @@ class ClanGamesMixin:
                 self._games_memory.explore = explore
             memory = self._games_memory
             if memory.learned is None:
-                memory.learned = gameslearn.Learned(gameslearn.path_for(getattr(self.config, "home", None)))
+                memory.learned = gameslearn.Learned(gameslearn.path_for(getattr(self.config, "home", None)),
+                                                    known=clan_games.known_name)
             self._games_player(memory)
             self._games_save = lambda: self._games_memory.save(kept, ends)  # (after each battle too)
             try:

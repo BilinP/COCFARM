@@ -55,9 +55,11 @@ def _number(value) -> float | None:
 class Learned:
     """The rows, and what they say of a challenge."""
 
-    def __init__(self, path: str | Path | None = None, now: Callable[[], float] = time.time):
+    def __init__(self, path: str | Path | None = None, now: Callable[[], float] = time.time,
+                 known: Callable[[str], str | None] = lambda key: None):
         self.path = Path(path) if path is not None else None
         self.now = now
+        self.known = known  # a key's proper name, if the bot knows it by now (it was kept as read before)
         self.rows: list[dict] = []
         self._stamp: tuple[int, int] | None = None
         self.refresh()
@@ -85,6 +87,7 @@ class Learned:
             except ValueError:
                 row = None
             if isinstance(row, dict) and isinstance(row.get("key"), str) and isinstance(row.get("result"), str):
+                row["key"] = self.known(row["key"]) or row["key"]
                 rows.append(row)
             else:
                 bad += 1
