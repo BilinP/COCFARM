@@ -1304,17 +1304,20 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
     def _army(self) -> None:
         """attack.army: My Army made it, once each time the setting changes
         (fitted to what this account has unlocked and its army space). With
-        none set the recipe (attack.recipe) is used, as before."""
+        none set the recipe (attack.recipe) is used, as before. A built-in
+        strategy's army is sized to the space My Army shows, and the rows it
+        doesn't name (siege machines) are left as they are."""
         if (self._account or "") in self.read_army:
             self._read_my_army()
             return  # (the army read goes to the setting through the window: nothing built this visit)
-        wanted = self.config.attack.army if army.ENABLED else []
+        wanted, strategy = strategies.army_in_use(self.config.attack), strategies.bringing(self.config.attack)
         if not wanted:
             self._army_recipe()
             return
         key = tuple((e["id"], e["count"]) for e in wanted)
-        if key == self._army_done:
+        if key == self._army_done and self._recipe_done is None:
             return
+        self._army_done = self._recipe_done = None  # (a recipe used since, for a war say: this army is made again)
         links = diag.links(("Army recipe", "attack.recipe"))
         village = self._village_path(self._account)
         kept_file = None if village is None else _army_file(village)
@@ -1325,6 +1328,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             self._army_done, self._army_tries = key, 0
             return
         have = armydata.have(village, kept_file) if village is not None else army.Have(None, None)
+        if strategy is not None:
+            wanted = strategies.army_for(strategy, have)
         root = army_reading.library_root(self.game)
 
         def pictured(unit: int) -> bool:
@@ -1341,7 +1346,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
 
         def refit(space: dict) -> list:
             """The shared army fitted to the space My Army shows (none may have been seen before)."""
-            again, more = army.fit(wanted, replace(have, space=space), pictured)
+            now = replace(have, space=space)
+            again, more = army.fit(wanted if strategy is None else strategies.army_for(strategy, now), now, pictured)
             new = [line for line in more if line not in problems]
             if new:
                 log.warning("Army: the shared army was changed to fit My Army's space: %s", "; ".join(new),
@@ -1355,7 +1361,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                 armydata.save(kept_file, given_up=given_up, today=self._now().date())
 
         try:
-            result, space = army_task.build_army(self.game, kept, fit=refit)
+            result, space = army_task.build_army(self.game, kept, fit=refit,
+                                                 **({} if strategy is None else {"keep_rest": True}))
         except EXTRA_HARD:
             raise
         except Exception:  # (said by _extra, which puts the village back on screen)

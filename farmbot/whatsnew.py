@@ -23,6 +23,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "Wars & raids → Clan wars: on preparation day, COCFARM gives troops to every base on your clan's war map. Pick "
          "the army and its order (Ice Golem, Furnace, Ice Golem, then Archers to start with), for everyone or for each "
          "Clan Castle size. Full bases are skipped, and half-filled ones get only what's missing."),
+        ("New", "Farming setups bring their army",
+         "Load a built-in Barch setup on the Attacking tab and COCFARM builds its army too, sized to your camps. Heroes "
+         "and siege machines stay as they are. Turn off \"Use this army too\" to keep your own."),
         ("Improved", "A simpler window",
          "Each page shows the settings most players use. The rest are under a \"More\" row, or show up once you turn on "
          "the switch they belong to. Nothing was removed, and your settings are kept."),

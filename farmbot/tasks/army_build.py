@@ -371,7 +371,8 @@ def _fill_row(game: Game, row: str, wanted: dict[int, int], label: Rect, band: R
 
 def _build_rows(game: Game, have: dict[str, dict[int, int]] | None, want: dict[str, dict[int, int]],
                 skipped: set[int] | None = None) -> None:
-    """Each row that isn't what's wanted emptied and filled (``have`` None:
+    """Each row that isn't what's wanted emptied and filled, or only filled
+    up when what it has is part of what's wanted (``have`` None:
     what the rows hold isn't known; every row is emptied and filled).
     ``skipped``: as ``_fill_row``'s."""
     pictures = A._library_pictures(game)
@@ -385,10 +386,14 @@ def _build_rows(game: Game, have: dict[str, dict[int, int]] | None, want: dict[s
             continue
         label, band = read[row][0], bands[row]
         below = max(b.y + b.h for b in bands.values())
-        if have is None or have[row]:
+        add = want[row]
+        if have is not None and have[row] and all(add.get(unit, 0) >= n for unit, n in have[row].items()):
+            # (part of it there already, a build cut short by a lost connection say: only the rest is added)
+            add = {unit: n - have[row].get(unit, 0) for unit, n in add.items() if n > have[row].get(unit, 0)}
+        elif have is None or have[row]:
             _empty_row(game, row, label, band, have is not None)
-        if want[row]:
-            _fill_row(game, row, want[row], label, band, below, pictures, skipped)
+        if add:
+            _fill_row(game, row, add, label, band, below, pictures, skipped)
             log.info("Army: the %s row filled", row)
 
 
@@ -532,13 +537,15 @@ def _put_back(game: Game, old: list[Entry], changes: list[tuple[int, int, int]],
     return _matches(now, old, heroes)
 
 
-def build_army(game: Game, wanted: list[Entry], fit=None) -> tuple[bool | None, dict[str, int] | None]:
+def build_army(game: Game, wanted: list[Entry], fit=None,
+               keep_rest: bool = False) -> tuple[bool | None, dict[str, int] | None]:
     """My Army made ``wanted`` (an army that fits: ``army.fit``'s), the
     army window opened and closed again after. ``fit``: given each row's
     room as My Army shows it, the army that fits it (called once My Army
     is read, so an army is fitted to the space even when none was seen
-    before). A unit or hero the game won't give (its card grey or not
-    there) is left out and logged; the rest is built. Returns the result
+    before). ``keep_rest``: a row ``wanted`` has nothing for is left as it
+    is (otherwise it's emptied). A unit or hero the game won't give (its
+    card grey or not there) is left out and logged; the rest is built. Returns the result
     and each row's room as My Army shows it (None if it was never read):
     True: My Army is ``wanted`` less what was left out (the same units and
     counts in each row, every wanted hero in a column; with no heroes
@@ -572,6 +579,9 @@ def build_army(game: Game, wanted: list[Entry], fit=None) -> tuple[bool | None, 
             wanted = fitted
             rows = _wants_rows(wanted)
             heroes = heroes and bool(_heroes_of(wanted))
+        if keep_rest and rows:
+            named = _rows_of(wanted)
+            wanted = wanted + [e for e in old if army.kind_of(e["id"]) in named and not named[army.kind_of(e["id"])]]
         if not wanted or _matches(old, wanted, heroes, rows):
             return True, space
 

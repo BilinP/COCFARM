@@ -17,6 +17,7 @@ digits (My Army's digit glyphs, ``fonts/army``, and ``fonts/request``'s
 from __future__ import annotations
 
 import logging
+import math
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -308,7 +309,15 @@ def _split(masks: list[tuple[int, np.ndarray]], font=None) -> list[np.ndarray]:
             else:
                 out.append(mask)
             continue
-        out += _cut(mask, max(2, round(w / (DIGIT_WIDTH * h))) if w >= JOINED * h else 1)
+        if w < JOINED * h:
+            out.append(mask)
+            continue
+        digits = w / (DIGIT_WIDTH * h)
+        parts = max(2, round(digits))
+        if font is not None:  # (between two counts, wide "00"s say: the one whose worst digit reads better)
+            parts = max({max(2, math.floor(digits)), max(2, math.ceil(digits))},
+                        key=lambda n: (min(font.classify(m)[1] for m in _cut(mask, n)), n == parts))
+        out += _cut(mask, parts)
     return out
 
 
@@ -400,8 +409,10 @@ def _glyph_labels(screen: np.ndarray, vision, region: Rect | None = None) -> lis
         if len(group) < 3:
             continue
         masks = [(x, ((labels[y:y + ph, x:x + pw] == i) * 255).astype(np.uint8)) for x, y, pw, ph, i in group]
-        slash = next((k for k, (_, m) in enumerate(masks) if 0 < k < len(masks) - 1
-                      and (lambda c: c[0].startswith("slash") and c[1] >= SLASH_LIKENESS)(slashes.classify(m))), None)
+        # (the likest, not the first: the 7 of "207/300" looks like one too)
+        likeness = {k: c[1] for k, (_, m) in enumerate(masks) if 0 < k < len(masks) - 1
+                    and (c := slashes.classify(m))[0].startswith("slash") and c[1] >= SLASH_LIKENESS}
+        slash = max(likeness, key=likeness.get, default=None)
         if slash is None:
             continue
         n, m = _digits(_split(masks[:slash], digits), digits), _digits(_split(masks[slash + 1:], digits), digits)

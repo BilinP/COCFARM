@@ -123,7 +123,7 @@ def _army_bot(tmp_path, monkeypatch, results, export_ids=(4000008, 4000058)):
 
     built, used = [], []
 
-    def build_army(game, wanted, fit=None):
+    def build_army(game, wanted, fit=None, keep_rest=False):
         built.append(wanted)
         result = next(results)
         if isinstance(result, BaseException):
@@ -365,3 +365,30 @@ def test_short_of_names_the_units_the_account_cant_take_all_of():
     assert short_of(wanted, [{"id": 1, "count": 5}, {"id": 2, "count": 1}]) == {2}
     assert short_of(wanted, [{"id": 2, "count": 1}]) == {1, 2}
     assert short_of(wanted, wanted) == set()
+
+
+def test_a_built_in_setups_army_is_built_with_the_army_switched_off(tmp_path, monkeypatch):
+    from farmbot import army, strategies
+    from farmbot.tasks import army_build
+
+    monkeypatch.setattr(army, "ENABLED", False)
+    b, _, used = _army_bot(tmp_path, monkeypatch, iter([]), export_ids=(4000000, 4000001))
+    calls = []
+
+    def build_army(game, wanted, fit=None, keep_rest=False):
+        calls.append((fit({"troop": 300, "spell": 11, "siege": 3}), keep_rest))
+        return True, {"troop": 300, "spell": 11, "siege": 3}
+
+    monkeypatch.setattr(army_build, "build_army", build_army)
+    b.config.attack.army = [{"id": 4000000, "count": 100}, {"id": 4000001, "count": 100}]
+    b._army()
+    assert calls == []  # an army read or shared: not until the feature is on
+    b.config.attack.army_name = strategies.named("TH13-15 Farming: Barch").name
+    b._army()
+    b._army()
+    # Sized to the camps My Army shows, not to what was kept when it was loaded; siege machines left alone.
+    assert calls == [([{"id": 4000000, "count": 150}, {"id": 4000001, "count": 150}], True)]
+    b._recipe_done = "War army"  # a war fought with its own recipe since: the farming army is made again
+    b._army()
+    b._army()
+    assert len(calls) == 2 and used == []

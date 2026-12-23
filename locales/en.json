@@ -756,8 +756,7 @@
       "not_known_yet": "not known yet",
       "storage_sizes_cleared": "Storage sizes cleared",
       "every_base_league_bonus_farming": "Every base: League bonus farming is on.",
-      "your_saved_recipe_recipe": "Your saved recipe: {recipe}",
-      "the_army_you_have_now": "The army you have now in the game",
+      "built_for_you_name": "Built for you: {name}",
       "mode_not_changed": "Mode not changed",
       "a_setting_has_a_mistake": "A setting has a mistake: fix the red text first.",
       "copy_name_to": "Copy \"{name}\" to",
@@ -1061,6 +1060,8 @@
       "any_2": "any",
       "one_of_these_is_enough": "One of these is enough: gold {gold}, elixir {elixir}, dark elixir {dark}",
       "at_least_gold_gold_elixir": "At least: gold {gold}, elixir {elixir}, dark elixir {dark}",
+      "your_saved_recipe_recipe": "Your saved recipe: {recipe}",
+      "the_army_you_have_now": "The army you have now in the game",
       "pick_a_mode": "Pick a mode",
       "not_renamed": "Not renamed",
       "not_deleted": "Not deleted",
@@ -1508,9 +1509,12 @@
       "take_a_screenshot_or_open": "Take a screenshot or open one, then drag a box around the button."
     },
     "review_dialog": {
+      "the_bot_builds_it_at": "The bot builds it at its next visit home, sized to your camps. Heroes and siege machines stay as they are.",
       "view_army": "View army",
       "nothing_would_change": "Nothing would change.",
+      "use_this_army_too": "Use this army too",
       "these_settings_change_your_emulator": "These settings change. Your emulator, alerts and storages stay as they are. History (under Share codes) can put them back for 7 days.",
+      "your_saved_recipe_recipe_isn": "Your saved recipe \"{recipe}\" isn't used while it's on.",
       "this_account_can_t_take": "This account can't take the whole army:\n"
     }
   },
