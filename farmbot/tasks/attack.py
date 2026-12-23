@@ -2814,7 +2814,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         sides = human.fewer_sides(game.rng, [s for s in acfg.sides if edges.get(s)]) or acfg.sides
         if len(sides) < len(acfg.sides):
             log.info("This battle goes in from the %s side%s", " and ".join(sides), "" if len(sides) == 1 else "s")
-    zapped, fits, lightning = None, None, {}
+    zapped, fits = None, None
     if dark:
         # Before anything else goes in: the first Lightnings show what a drill gives, with nothing else
         # taking dark elixir meanwhile. Whether the whole bar is on show is seen before them: the card
@@ -2823,8 +2823,6 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         fits = bar_fits(game, cfg)
         zapped = darkrun.zap(game, cfg, drills)
         game.refresh()
-        # (only to know the Lightning by: ``known`` stays as it is, so nothing else is played by role)
-        lightning = known or roles.pictures(game.vision.library)
     quakes_first = quakes_ready(game, cfg, fits)  # Earthquakes open the way, and the troops go in through it
     if quakes_first:
         sides, troop_edges = quake_front(edges, troop_edges, center, sides, focus, game.deploy_origins,
@@ -2958,14 +2956,15 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         spells = [c for c in cards if c.kind == "spell"]
         if dark and spells:
             # Lightning is for the drills only: what they left stays in the bar for the next battle.
-            names = found if known else roles.identify(game.screen, spells, lightning)
+            # (``known`` stays as it is, so nothing else is played by role. None: they can't be told apart.)
+            names = found if known else darkrun.names_of(game, spells)
             # (With Lightning left on it, the card the run cast from is still selected, its picture a
             # little off: not told apart, it would be cast with the others. Only where that card was: used
             # up, the game selects another, which may be a spell to cast that there's no picture of.)
             own = zapped.card if zapped.left and page == zapped.page else None
-            held = [c for c in spells if darkrun.is_lightning(c, names) or (
-                own is not None and c not in names and min(c.right, own.right) > max(c.left, own.left)
-                and armybar.is_selected(game.screen, c))]
+            held = [c for c in spells if darkrun.is_lightning(c, names or {}) or (
+                own is not None and c not in (names or {}) and min(c.right, own.right) > max(c.left, own.left)
+                and (names is None or armybar.is_selected(game.screen, c)))]
             if held:
                 log.info("Dark elixir run: Lightning stays in the bar (%s left)",
                          sum(counts.get(c) or 0 for c in held) or "count not read")

@@ -12,12 +12,15 @@ turn."""
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from farmbot import armybar, darkelixir, roles
 from farmbot.armybar import Card
 from farmbot.config import Config, ZoneConfig
-from farmbot.game import Game, Stopped, T
+from farmbot.device import DeviceError, GameNotInstalled
+from farmbot.game import Game, GameNotInFront, Stopped, T
 from farmbot.geometry import Point, Rect, scaled
 from farmbot.tasks import attack
 
@@ -27,11 +30,17 @@ MOST_ON_ONE = 4  # Lightnings on one drill
 LAST_SHARE = 0.9  # a Lightning that brings under this share of the one before it was the drill's last (live, 22 Dec:
 # equal ones within 1% of each other, the one that destroyed the drill 67-75%)
 LEAST_GAIN = 200  # dark elixir, as shown: a Lightning that brings less is the drill's last (3 went for 150 in all)
+MOST_GAIN = 0.25  # of the dark elixir left: a Lightning that seems to bring more is read once more (live, 22 Dec: 13%
+# at most, a loot boost changing nothing, as both numbers have it; a number with a digit cut off loses half or more)
 STRIKE_WAIT = 2.5  # s for the bolts to land and the loot to count down
 TAP_OFF = 4  # px a spell's tap can land off its spot (attack.cast_one's jitter)
 ROW_RIGHT = 605  # px from the left of End Battle's picture to the right end of Boost Heroes, the last in its row
 NEXT_LEFT = 90  # px from the left of Next's picture to the button's own left end (both measured on two screens)
 BUTTON_BOXES = [box for box in ZoneConfig().exclude if box[1] < 0 < box[2]]  # the settings' boxes for the buttons
+
+
+# What ends the attack, whatever it was doing: Stop, the game crashed or closed, the emulator not answering.
+ENDS_IT = (Stopped, GameNotInFront, DeviceError, GameNotInstalled)
 
 
 @dataclass(frozen=True)
@@ -41,6 +50,18 @@ class Zapped:
     card: Card | None = None  # the card they came from
     page: int = 0  # ...and the screenful of the bar it was seen on
     left: bool = False  # any Lightning still on it: the game keeps it selected (empty, it selects another card)
+
+
+@contextmanager
+def _or_goes_on(doing: str) -> Iterator[None]:
+    """Any other failure in it is logged, and the attack goes on: the army is
+    still to go in."""
+    try:
+        yield
+    except ENDS_IT:
+        raise
+    except Exception:  # noqa: BLE001 - the Lightning is never worth the battle
+        log.exception("Dark elixir run: %s failed; the attack goes on", doing)
 
 
 def look(game: Game) -> tuple[list[Point], Point | None]:
@@ -105,6 +126,15 @@ def is_lightning(card: Card, names: dict[Card, str]) -> bool:
     return roles.spell_role(card, names) == roles.ZAP
 
 
+def names_of(game: Game, spells: list[Card]) -> dict[Card, str] | None:
+    """Which spell each card on the screen last taken is, for a battle that
+    doesn't look at the cards' pictures itself. None: that failed."""
+    names = None
+    with _or_goes_on("telling the spells apart"):
+        names = roles.identify(game.screen, spells, roles.pictures(game.vision.library))
+    return names
+
+
 def _lightning_card(game: Game, cfg: Config) -> Card | None:
     """The Lightning Spell's card, scrolling the bar on to it if need be (a
     big army's spells are past the screen's edge). The bar is left there:
@@ -137,50 +167,80 @@ def _dark_left(game: Game, cfg: Config) -> int | None:
     return (loot.dark or None) if loot is not None else None
 
 
+def _dark_after(game: Game, cfg: Config, left: int | None) -> int | None:
+    """:func:`_dark_left` after a Lightning, with ``left`` before it. Much
+    less than that may be a number cut off (4000 read as 300): kept, every
+    right one after it would look like a misread. So it's read once more,
+    and the higher of the two counts (None: the second one isn't read)."""
+    now = _dark_left(game, cfg)
+    if now is None or left is None or left - now <= left * MOST_GAIN:
+        return now
+    again = _dark_left(game, cfg)
+    return None if again is None else max(now, again)
+
+
 def zap(game: Game, cfg: Config, drills: list[Point]) -> Zapped:
     """Lightning on the ``drills`` in turn, each for as long as it brings
     about as much dark elixir as the one before (``MOST_ON_ONE`` at most).
-    The troop bar is back at its start after."""
+    The troop bar is back at its start after. Something unexpected going
+    wrong (not ``ENDS_IT``) ends the Lightnings, not the attack."""
     if not drills:
         log.info("Dark elixir run: no drill found, so no Lightning")
         return Zapped()
+    cast: list[tuple[Card, int]] = []
+    whole = False
+    with _or_goes_on("the Lightning on the drills"):
+        _zap(game, cfg, drills, cast)
+        whole = True
+    done = Zapped()
+    if cast:
+        card, page = cast[-1]
+        left = True  # (not known: as if there were)
+        with _or_goes_on("looking at the Lightning's card"):
+            if not whole:
+                game.refresh()  # (the screen may be from before the last one)
+            # (by the card itself: a count misread would say so too soon or too late)
+            left = not armybar.is_spent(game.screen, card, cfg.bar)
+        done = Zapped(len(cast), card, page, left)
+    with _or_goes_on("putting the troop bar back"):
+        if getattr(game, "bar_page", 0):
+            attack.rewind_bar(game, cfg)
+        if not whole:
+            attack.rewind_bar(game, cfg)  # (a swipe on may not have been counted: back until it stops)
+    return done
+
+
+def _zap(game: Game, cfg: Config, drills: list[Point], cast: list[tuple[Card, int]]) -> None:
+    """:func:`zap`'s work. Each Lightning goes in ``cast`` as it's sent: its
+    card, and the screenful of the bar that's on."""
     game.refresh()  # (the buttons as they are now)
     clear = [at for at in drills if aimable(at, game, cfg)]
     if len(clear) < len(drills):
         log.info("Dark elixir run: %d drill(s) left alone, under a button or at the screen's edge",
                  len(drills) - len(clear))
     if not clear:
-        return Zapped()
+        return
     card = _lightning_card(game, cfg)
     if card is None:
         log.info("Dark elixir run: no Lightning Spell found in the army: a normal attack")
-        done = Zapped()
-    else:
-        done = _strike(game, cfg, card, clear)
-    if getattr(game, "bar_page", 0):
-        attack.rewind_bar(game, cfg)
-    return done
-
-
-def _strike(game: Game, cfg: Config, card: Card, drills: list[Point]) -> Zapped:
-    """:func:`zap`'s Lightnings, from ``card``."""
+        return
     # The card's box and count are kept from here on: once selected it isn't found by its frame.
     count = attack.read_count(game, card, cfg)
     left = _dark_left(game, cfg)  # (as shown, with any loot boost in it, like the search's number)
-    cast = 0
 
     def spent() -> bool:
         # (a tap on the map with the card empty could drop whatever the game selects next; a
         # count misread too high would allow it, so the card is looked at too)
-        return (count is not None and cast >= count) or armybar.is_spent(game.screen, card, cfg.bar)
+        return (count is not None and len(cast) >= count) or armybar.is_spent(game.screen, card, cfg.bar)
 
-    for at in drills:
+    for at in clear:
         here, before, last, why = 0, left, None, None  # (last: what the one before brought)
         while here < MOST_ON_ONE and not spent():
+            cast.append((card, getattr(game, "bar_page", 0)))
             attack.cast_one(game, card, at, cfg)
-            cast, here = cast + 1, here + 1
+            here += 1
             attack._wait(game, cfg, STRIKE_WAIT, attack.SETTLE)
-            now = _dark_left(game, cfg)
+            now = _dark_after(game, cfg, left)
             if left is None:
                 left, why = now, "not read"  # (nothing to compare with yet: no telling what this one did)
                 break
@@ -207,5 +267,3 @@ def _strike(game: Game, cfg: Config, card: Card, drills: list[Point]) -> Zapped:
             said = f"{got} dark elixir: " + (why or ("the most one drill gets" if here == MOST_ON_ONE
                                                      else "no Lightning left"))
         log.info("Dark elixir run: %d Lightning(s) on the drill at %s, %s", here, at, said)
-    # (by the card itself: a count misread would say so too soon or too late)
-    return Zapped(cast, card, getattr(game, "bar_page", 0), not armybar.is_spent(game.screen, card, cfg.bar))
