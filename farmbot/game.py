@@ -458,6 +458,12 @@ class Stopped(Exception):
     """Raised inside long waits when the bot is asked to stop."""
 
 
+class TakenOver(Stopped):
+    """You're playing in the emulator yourself (bot.manual_pause): the round
+    is dropped where it is. A kind of Stopped, so whatever lets that through
+    lets this through; the bot's run loop waits and goes on."""
+
+
 class GameNotInFront(RuntimeError):
     """Another app is in front of the game (it crashed or closed): taps
     would land in that app instead."""
@@ -645,6 +651,8 @@ class Game:
         self.bar_top: int | None = None
         # In a battle: a look for a reward popup, made every WATCH_EVERY s of a longer wait (see wait).
         self.during_wait: Callable[[], None] | None = None
+        # Whether you're playing in the emulator now (set by the bot): nothing is tapped then.
+        self.hands_off: Callable[[], bool] | None = None
         self.star_plan: dict = {}  # the last battle fought for stars: its plan and times (see farmbot/starlog.py)
         # This round's parts and what the habits add to them (farmbot/timings.py).
         self.ledger = Ledger(clock)
@@ -665,13 +673,20 @@ class Game:
         ``added`` (0 with its habit off). Kept for the "Like a person" tab."""
         self.ledger.note(habit, expected, added)
 
+    def check_stopped(self) -> None:
+        """Raises ``Stopped`` once Stop is pressed, ``TakenOver`` while
+        you're playing in the emulator yourself."""
+        if self.stop_event.is_set():
+            raise Stopped
+        if self.hands_off is not None and self.hands_off():
+            raise TakenOver
+
     def wait(self, seconds: float, exact: bool = False) -> None:
         """Wait ``seconds`` (human-like: a little longer, never shorter).
         ``exact``: just ``seconds``: a battle's own pauses (which vary by
         themselves), or a poll that waits for something to show (a longer
         one wouldn't make the round longer, only the look less often)."""
-        if self.stop_event.is_set():
-            raise Stopped
+        self.check_stopped()
         if not exact:
             longer = human.linger(self.rng, seconds, self.uses("waits"))
             self.note("waits", human.linger_extra(seconds), longer - seconds)
@@ -689,13 +704,21 @@ class Game:
             seconds -= steps * WATCH_EVERY
         self._pause(seconds)
 
+    def rest(self, seconds: float) -> None:
+        """Wait ``seconds``, also while you're playing in the emulator (only Stop ends it)."""
+        if self._sleep is time.sleep:
+            self.stop_event.wait(seconds)
+        else:
+            self._sleep(seconds)
+        if self.stop_event.is_set():
+            raise Stopped
+
     def _pause(self, seconds: float) -> None:
         if self._sleep is time.sleep:
             self.stop_event.wait(seconds)  # "Stop now" cuts the wait short
         else:
             self._sleep(seconds)
-        if self.stop_event.is_set():
-            raise Stopped
+        self.check_stopped()
 
     # -- screen ---------------------------------------------------------
     def refresh(self) -> np.ndarray:
@@ -932,7 +955,10 @@ class Game:
     def check_in_front(self) -> None:
         """Raise ``GameNotInFront`` if another app has come in front of the
         game (a crash drops to the emulator's home screen, whose icons and
-        ads the next taps would open). Looked at every FRONT_CHECK seconds."""
+        ads the next taps would open). Looked at every FRONT_CHECK seconds.
+        First, ``TakenOver`` if you're playing in the emulator."""
+        if self.hands_off is not None and self.hands_off():
+            raise TakenOver
         if not self.package or self.clock() - self._front_checked < FRONT_CHECK:
             return
         front = self.device.foreground_package()
@@ -984,8 +1010,7 @@ class Game:
         press = getattr(self.device, "press", None)
         if press is None:
             return False
-        if self.stop_event.is_set():
-            raise Stopped
+        self.check_stopped()
         self.check_in_front()
         dx, dy = self._offset(3, self.uses("tap_spread"))
         press(round((x + dx) * self.scale), round((y + dy) * self.scale), int(ms))
@@ -999,8 +1024,7 @@ class Game:
         drag = getattr(self.device, "drag", None)
         if drag is None or len(points) < 2:
             return False
-        if self.stop_event.is_set():
-            raise Stopped
+        self.check_stopped()
         self.check_in_front()
         dx, dy = self._offset(3, self.uses("tap_spread"))
         path = human.slide_path([(x + dx, y + dy) for x, y in points], int(ms))
@@ -1020,8 +1044,7 @@ class Game:
         """Tap each point in quick succession: one burst on devices that
         support it, single taps ``pause`` seconds apart otherwise (a list:
         the pause after each tap)."""
-        if self.stop_event.is_set():
-            raise Stopped
+        self.check_stopped()
         self.check_in_front()
         scaled = []
         spread = self.uses("tap_spread")
@@ -1297,8 +1320,7 @@ class Game:
 
     def tap_once(self, x: int, y: int) -> None:
         """Send a verified payment input without a transport retry."""
-        if self.stop_event.is_set():
-            raise Stopped
+        self.check_stopped()
         self.check_in_front()
         self.device.tap_once(round(x * self.scale), round(y * self.scale))
 

@@ -783,6 +783,11 @@ class BotConfig:
     # you for other_device_wait minutes first, "pause" until Resume is pressed.
     other_device: str = "reload"
     other_device_wait: int = 30
+    # A click or a key press in the emulator's own window pauses the farm at
+    # once, until the window has been left alone for manual_wait minutes
+    # (farmbot/manual.py; Windows, with ADB).
+    manual_pause: bool = False
+    manual_wait: int = 3
     theme: str = "auto"  # the window's look: "auto" (follow Windows), "light" or "dark"
     language: str = "en"  # the window's language: a file in locales/ (English when it has none)
     templates: str = "templates"

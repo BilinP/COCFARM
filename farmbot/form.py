@@ -121,6 +121,8 @@ FIELDS = [
     Field("bot.auto_first", "text"),
     Field("bot.other_device", "text"),
     Field("bot.other_device_wait", "int", 1, 720),
+    Field("bot.manual_pause", "bool"),
+    Field("bot.manual_wait", "int", 1, 120),
     Field("builder.corner", "text"),
     Field("builder.use_hero", "bool"),
     Field("builder.troop_delay", "float", 0, 30),

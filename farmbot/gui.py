@@ -9829,6 +9829,14 @@ class FarmbotWindow(FluentWindow):
                     "Then it takes the account back. If you're still playing, your phone is logged out.", "min")
         yield
         self.shown_when("bot.other_device", "bot.other_device_wait", when="wait")
+        self.switch(yours, "bot.manual_pause", FIF.PAUSE, "Pause while you play in the emulator",
+                    "Click or type in the emulator's window and the farm stops tapping at once. It carries on by "
+                    "itself once you've left the window alone.")
+        yield
+        self.number(yours, "bot.manual_wait", FIF.STOP_WATCH, "Carry on after",
+                    "This long without a click or a key press in the emulator. Under 3 min, it may end a battle you "
+                    "left running.", "min")
+        self.shown_when("bot.manual_pause", "bot.manual_wait")
 
     def _stop_tab(self, page: Page) -> Pieces:
         stop = page.add(Group("When to stop"))
