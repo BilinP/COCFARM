@@ -97,6 +97,13 @@ SWITCH_TRIES = 4  # accounts tried in a row when switching (one may lead back to
 # Every account full (resting, with bot.keep_on_when_full): the list is looked at again after this
 # long (seconds), the full marks forgotten (upgrades may have spent the loot since).
 SWITCH_AGAIN = 3600
+# Why an account hands over to the next (``_switch_when_full``): the status shown, then how the log
+# and the notification put it, after the account's name.
+SWITCH_WHY = {
+    "full": ("Account full", " is full", "'s storages are full"),
+    "busy": ("Every builder busy", " has every builder busy", "'s builders are all busy"),
+    "no dark run": ("No dark elixir run to make", " has no dark elixir run to make", " has no dark elixir run to make"),
+}
 ARMY_TRIES = 3  # visits home attack.army is tried at when My Army couldn't be used
 RECIPE_TRIES = 3  # visits home attack.recipe's saved recipes are tried at that couldn't be looked at
 PAUSE_POLL = 0.5  # between looks while paused
@@ -2446,7 +2453,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         bonus = self._star_bonus_due()  # (read on the village: the battle menu covers the strip)
         for_stars = bonus is not None or self._fight_for_games()
         dark = attack.is_dark_run(cfg.attack, for_stars)
-        if dark and not self._dark_run_worth(self._room(before, wanted)):
+        # (A dark elixir run brings home nothing else: its room counts, whichever storages are picked to stop at.)
+        counted = ["dark"] if dark else wanted
+        if dark and not self._dark_run_worth(self._room(before, counted)):
             return self._no_dark_run()
         self.game.ledger.begin("home", "search")
         self.status("Searching for a base")
@@ -2481,7 +2490,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self.game.last_result = None  # (this battle's own, once its result screen is read)
         # (Its note is caught right after Return Home, and read once home.)
         self.game.note_wanted, self.game.games_note = bool(self.config.clan_games.enabled and self._games_going), None
-        self._pending.taken = attack.attack(self.game, cfg, target, room=self._room(before, wanted),
+        self._pending.taken = attack.attack(self.game, cfg, target, room=self._room(before, counted),
                                             for_stars=for_stars,
                                             push=False,  # (fought to its end; the sides stay the army's)
                                             village=self.village)
@@ -2513,7 +2522,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         battle would be left as soon as the army is down). Said once."""
         if self._not_yet("dark", "attacks (Dark elixir run is on)"):
             return False
-        full = room is not None and room.get("dark") == 0
+        if room is None:
+            return True  # (not known this time: as usual, and what was said stays said)
+        full = room.get("dark") == 0
         if full and not self._said_dark_full:
             log.info("Your dark elixir storage is full: no dark elixir runs until there's room (Home village → "
                      "Attacking → End when storages are full; turn it off to keep attacking)",
@@ -2532,7 +2543,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             self.auto_village = "builder"
             log.info("No dark elixir run to make in the home village: switching to the builder base")
             return False
-        self._switch_when_full(dark=True)
+        self._switch_when_full("no dark run")
         return False
 
     def _stop_storage_full(self, wanted: list[str]) -> bool:
@@ -2622,7 +2633,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             return False
         if self._account:
             self._busy_until[self._account] = at
-        return self._switch_when_full(busy=True)
+        return self._switch_when_full("busy")
 
     def _first_free(self, at: float) -> float:
         """When the first account on this emulator is free again: this one's
@@ -2633,13 +2644,16 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         others = [t for name, t in self._busy_until.items() if name != self._account and t > now]
         return min([at, *others])
 
-    def _switch_when_full(self, busy: bool = False, dark: bool = False) -> bool:
-        """Switch accounts when full: this account is full (``busy``: its
-        builders are all busy; ``dark``: it has no dark elixir run to make,
-        and with no other account to farm it plays on), so the game is signed in to the next account
-        of its Switch ID list that is neither (nor played by another farm),
-        and its profile put in place. True if it now plays another account
-        (this round ends; the next farms it)."""
+    def _switch_when_full(self, reason: str = "full") -> bool:
+        """Switch accounts when full: this account is full (or ``reason``, of
+        SWITCH_WHY: "busy", its builders all are; "no dark run", it has no
+        dark elixir run to make, and plays on if there's no other account to
+        farm), so the game is signed in to the next account of its Switch ID
+        list that is neither (nor played by another farm), and its profile
+        put in place. True if it now plays another account (this round ends;
+        the next farms it)."""
+        busy = reason == "busy"
+        shown, logged, told = SWITCH_WHY[reason]
         if not self._switching():
             return False
         if self._switch_accounts is not None and self._switch_accounts < 2:
@@ -2667,9 +2681,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
 
         first = was = self._account
         for _ in range(SWITCH_TRIES):
-            self.status("Every builder busy: switching accounts" if busy else
-                        "No dark elixir run to make: switching accounts" if dark else
-                        "Account full: switching accounts")
+            self.status(f"{shown}: switching accounts")
             cards: list[switch_account.Card] = []
             card = switch_account.switch(self.game, avoid, cards)
             if cards and self._on_switch_list is not None:  # (a card with a line missed: its name unsure)
@@ -2686,11 +2698,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             if who is not None and card.key:
                 self._switch_led[card.key] = who
             if self._account != was and self._account not in out:
-                why = "has every builder busy" if busy else "has no dark elixir run to make" if dark else "is full"
-                log.info("Account %s %s: now farming %s", first, why, self._account)
-                self.notifier.send("Switching accounts", f"{first}" + (
-                    "'s builders are all busy" if busy else " has no dark elixir run to make" if dark else
-                    "'s storages are full") + f". Now farming {self._account}.",
+                log.info("Account %s%s: now farming %s", first, logged, self._account)
+                self.notifier.send("Switching accounts", f"{first}{told}. Now farming {self._account}.",
                                    "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
                 return True
             # The same account again, or a full one: that card isn't tapped again. A busy one's
@@ -2700,7 +2709,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             was = self._account
         log.info("Switch accounts: no other account to farm (every one is full, busy or another farm's)")
         free = self._first_free(float("inf"))
-        if not busy and not dark and free != float("inf"):
+        if reason == "full" and free != float("inf"):
             # Full, with another account's builders busy only a while: waited out, then switched to.
             log.info("Switch accounts: %s is full; the next account is free at %s", first,
                      f"{datetime.fromtimestamp(free) + wakeup.AFTER:%a %H:%M}")

@@ -2983,11 +2983,55 @@ def test_a_full_dark_elixir_storage_starts_no_dark_run(make_game, monkeypatch, c
     (DARK_HOLDS, {"attack__dark_run": False}),
     (DARK_HOLDS, {"storage__dark": 0}),  # what it holds isn't known
     (None, {}),  # nor what's in it
-    (DARK_HOLDS, {"bot__stop_when_full": ["gold"]}),  # the storages that count, picked: the battle isn't left either
     (5_000, {}),
 ])
 def test_a_dark_run_starts_as_usual_otherwise(make_game, monkeypatch, held, settings):
     assert _searches(_dark_bot(make_game, monkeypatch, held=held, **settings))
+
+
+@pytest.mark.parametrize("picked", [[], ["gold", "elixir"], ["gold", "elixir", "dark"]])
+def test_a_full_dark_elixir_storage_counts_whatever_is_picked_to_stop_at(make_game, monkeypatch, picked):
+    bot = _dark_bot(make_game, monkeypatch, held=DARK_HOLDS, bot__stop_when_full=picked)
+    assert not _searches(bot) and not bot.storage_full
+    bot.config.attack.end_when_full = False
+    assert _searches(bot)
+
+
+@pytest.mark.parametrize("picked, settings, room", [
+    ([], {}, {"dark": 195_000}),
+    (["gold", "elixir"], {}, {"dark": 195_000}),
+    (["gold", "elixir"], {"attack__end_when_full": False}, None),
+    (["gold", "elixir"], {"storage__dark": 0}, None),  # (what it holds isn't known)
+    (["gold", "elixir"], {"attack__dark_run": False}, {"gold": 200_000, "elixir": 395_000}),  # as ever
+    (["gold", "elixir"], {"attack__league_bonus": True}, {"gold": 200_000, "elixir": 395_000}),  # no dark run
+])
+def test_a_dark_run_is_told_the_room_for_dark_elixir_whatever_is_picked(make_game, monkeypatch, picked, settings, room):
+    class Fought(Exception):
+        pass
+
+    def fight(game, cfg, target, **kw):
+        given.append(kw["room"])
+        raise Fought
+
+    given = []
+    monkeypatch.setattr(search, "FULL_AMOUNT", 1.0)
+    bot = _dark_bot(make_game, monkeypatch, held=5_000, bot__stop_when_full=picked, **settings)
+    monkeypatch.setattr(search, "search", lambda *a, **k: search.Loot(500_000, 500_000, 4_000))
+    monkeypatch.setattr(attack, "attack", fight)
+    with pytest.raises(Fought):
+        bot.cycle()
+    assert given == [room]
+
+
+def test_a_reading_missed_doesnt_say_the_storage_is_full_again(make_game, monkeypatch, caplog):
+    caplog.set_level("INFO")
+    bot = _dark_bot(make_game, monkeypatch, held=DARK_HOLDS)
+    assert not _searches(bot)
+    bot.held = None
+    assert _searches(bot)  # (not known: as usual)
+    bot.held = DARK_HOLDS
+    assert not _searches(bot)
+    assert caplog.text.count("End when storages are full") == 1
 
 
 @pytest.mark.parametrize("dark", [False, True])

@@ -206,11 +206,16 @@ def ensure(path: Path, config: Config) -> Store:
 
 def _give_new(store: Store, config: Config) -> Store:
     """``store`` with ``DARK`` added, unless it was given already (deleted
-    since, maybe). A mode of the account's own by that name counts as it."""
+    since, maybe). A mode of the account's own by that name counts as it.
+    It's made from the Farm mode: the one in use may be War, with its army."""
     if DARK in store.given or not store.whole:
         return store  # (not whole: saving would lose for good what couldn't be read)
     if DARK not in store.modes:
-        store.modes[DARK] = starting(config)[DARK]
+        try:
+            made = starting(apply(config, store.modes[FARM]))
+        except (KeyError, ValueError, TypeError):  # (no Farm mode, or one that can't be used)
+            made = starting(config)
+        store.modes[DARK] = made[DARK]
     store.given.append(DARK)
     try:
         store.save()

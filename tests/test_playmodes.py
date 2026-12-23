@@ -297,6 +297,34 @@ def test_an_account_with_modes_gets_the_new_one_once(tmp_path):
     assert path.read_bytes() == written  # (once: not made again, nor written every time it's shown)
 
 
+@pytest.mark.parametrize("farm", ["Farm", "gone", "broken switch", "broken minimum"])
+def test_the_new_mode_is_made_from_farm_whatever_mode_is_in_use(tmp_path, farm):
+    path = tmp_path / "Ava.modes.json"
+    _without_dark(path)
+    war = _config()  # War in use, with its own army and settings
+    war.attack.recipe, war.attack.troop_speed, war.search.min_dark = "War army", 9, 8_000
+    war.war.enabled, war.war.strategy, war.search.maintain_only = True, "auto", True
+    playmodes.capture(war, path)
+    data = _on_disk(path)
+    if farm == "gone":
+        del data["modes"]["Farm"]
+    elif farm == "broken switch":
+        data["modes"]["Farm"]["set"]["war.enabled"] = "yes"
+    elif farm == "broken minimum":
+        data["modes"]["Farm"]["search"]["min_dark"] = "lots"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    store = playmodes.ensure(path, war)
+    dark = playmodes.apply(Config(), store.modes["Dark elixir"])
+    assert dark.attack.dark_run and not dark.search.maintain_only
+    if farm == "Farm":
+        assert (dark.attack.recipe, dark.attack.troop_speed, dark.search.min_dark) == ("Farm army", 3, 3_000)
+        assert not dark.war.enabled and dark.war.strategy == Config().war.strategy
+    else:  # (no Farm mode to go by: the settings in use)
+        assert (dark.attack.recipe, dark.attack.troop_speed, dark.search.min_dark) == ("War army", 9, 8_000)
+    assert store.active == "War" and store.modes["War"] == data["modes"]["War"]
+    assert store.modes.get("Farm") == data["modes"].get("Farm")
+
+
 @pytest.mark.parametrize("old", [False, True])
 def test_deleted_it_stays_deleted(tmp_path, old):
     path = tmp_path / "Ava.modes.json"
