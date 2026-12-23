@@ -16,9 +16,9 @@ from dataclasses import dataclass
 
 from farmbot import armybar, darkelixir, roles
 from farmbot.armybar import Card
-from farmbot.config import Config
-from farmbot.game import Game, Stopped
-from farmbot.geometry import Point, Rect
+from farmbot.config import Config, ZoneConfig
+from farmbot.game import Game, Stopped, T
+from farmbot.geometry import Point, Rect, scaled
 from farmbot.tasks import attack
 
 log = logging.getLogger(__name__)
@@ -30,6 +30,9 @@ LEAST_GAIN = 200  # dark elixir, as shown: a Lightning that brings less is the d
 BEFORE_LOOKS = 3  # screens before the army goes in, for two that show the dark elixir
 STRIKE_WAIT = 2.5  # s for the bolts to land and the loot to count down
 TAP_OFF = 4  # px a spell's tap can land off its spot (attack.cast_one's jitter)
+ROW_RIGHT = 605  # px from the left of End Battle's picture to the right end of Boost Heroes, the last in its row
+NEXT_LEFT = 90  # px from the left of Next's picture to the button's own left end (both measured on two screens)
+BUTTON_BOXES = [box for box in ZoneConfig().exclude if box[1] < 0 < box[2]]  # the settings' boxes for the buttons
 
 
 @dataclass(frozen=True)
@@ -56,17 +59,43 @@ def look(game: Game) -> tuple[list[Point], Point | None]:
     return drills, next((f.at for f in found if f.kind == darkelixir.STORAGE), None)
 
 
+def _buttons(game: Game) -> list[Rect] | None:
+    """Where a tap could press a battle button, going by the screen last
+    taken: End Battle and the boosts in one (boosts have no picture of their
+    own, so their place counts whether they show or not), and Next. None
+    unless End Battle and Next are both found: their size isn't sure then.
+    (The first spell takes the boosts and Next away and makes End Battle
+    Surrender, in its place: nothing comes up between them.)"""
+    if not (game.has(T.END_BATTLE) and game.has(T.NEXT)):
+        return None
+    end, following = game.find(T.END_BATTLE), game.find(T.NEXT)
+    if end is None or following is None:
+        return None
+    w, h = game.size
+    clear = round(scaled(attack.BUTTON_ROW_MARGIN, w))
+    right = end.x - end.w // 2 + ROW_RIGHT + clear
+    left = following.x - following.w // 2 - NEXT_LEFT - clear
+    if right >= left:
+        return None  # (not where they belong: one of them is something else)
+    return [Rect(0, end.y - end.h // 2 - clear, right, h),
+            Rect(left, following.y - following.h // 2 - clear, w - left, h)]
+
+
 def aimable(at: Point, game: Game, cfg: Config) -> bool:
     """Whether a spell on ``at`` lands on the map, going by the screen last
     taken: not on the loot, the battle buttons (Next and End Battle work
     until something is dropped, the boosts too), the speed button or the
-    troop bar, wherever round ``at`` the tap lands."""
+    troop bar, wherever round ``at`` the tap lands. With the buttons not all
+    found, nothing in their row or below is."""
     w, h = game.size
-    boxes = [Rect.from_list(values).resolve(w, h) for values in cfg.zone.exclude]
-    buttons = attack.button_row_top(game)
+    buttons = _buttons(game)
+    row = attack.button_row_top(game) if buttons is None else None
+    # (the settings' boxes are only roughly where the buttons are)
+    boxes = [Rect.from_list(values).resolve(w, h) for values in cfg.zone.exclude
+             if buttons is None or values not in BUTTON_BOXES] + (buttons or [])
     for x in (at[0] - TAP_OFF, at[0], at[0] + TAP_OFF):
         for y in (at[1] - TAP_OFF, at[1], at[1] + TAP_OFF):
-            if (any(box.contains((x, y)) for box in boxes) or (buttons is not None and y >= buttons)
+            if (any(box.contains((x, y)) for box in boxes) or (row is not None and y >= row)
                     or attack.in_corner((x, y), w, h)):
                 return False
     return attack.clear_of_bar([at], game, cfg) == [at]

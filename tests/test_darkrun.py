@@ -200,6 +200,68 @@ def test_nothing_at_or_under_the_battle_buttons_is_aimed_at(battle):
     assert darkrun.aimable((1000, top - 20), game, cfg)
 
 
+def scouted(width, end, following):
+    """A base being scouted, the buttons where they are on real screens this
+    wide (``end``, ``following``: End Battle's and Next's pictures; None: not found)."""
+    screen = np.full((920, width, 3), blank_screen()[0, 0], np.uint8)
+    for name, at in (("buttons/end_battle", end), ("buttons/next", following)):
+        if at:
+            draw_button(screen, name, *at)
+    return lambda device: screen
+
+
+# As measured, 22 December. (To the pixel: 1177 wide, Next at (1039, 671); the drawn ones aren't found at odd sizes.)
+NARROW, WIDE = (1178, (30, 718), (1040, 672)), (2000, (160, 680), (1730, 628))
+
+
+@pytest.mark.parametrize("shown, at, fine", [
+    (NARROW, (685, 711), True),  # live: a drill between Boost Heroes and Next, with nothing over it
+    (NARROW, (800, 700), True),
+    (NARROW, (900, 650), True),
+    (NARROW, (285, 670), True),  # above the row
+    (NARROW, (100, 712), False),  # End Battle (17-170, from y 708)
+    (NARROW, (176, 712), False),  # between it and Boost Army
+    (NARROW, (285, 712), False),  # Boost Army (183-387)
+    (NARROW, (500, 712), False),  # Boost Heroes (405-610)
+    (NARROW, (625, 712), False),  # just beside it
+    (NARROW, (500, 696), False),  # just above it
+    (NARROW, (1000, 700), False),  # Next (954-1168, from y 660)
+    (NARROW, (940, 700), False),  # just beside it
+    (NARROW, (980, 648), False),  # just above it
+    (NARROW, (1100, 600), False),  # the speed button
+    (NARROW, (685, 725), False),  # so near the troop bar that a spell is moved off it
+    (NARROW, (685, 850), False),  # on it
+    (NARROW, (100, 100), False),  # the loot
+    (WIDE, (1000, 700), True),
+    (WIDE, (1500, 700), True),
+    (WIDE, (225, 690), False),  # End Battle (145-306, from y 666)
+    (WIDE, (660, 690), False),  # Boost Heroes (552-764)
+    (WIDE, (780, 690), False),  # just beside it
+    (WIDE, (1650, 690), False),  # Next (1640-1864, from y 616)
+    (WIDE, (1620, 690), False),  # just beside it
+])
+def test_only_the_buttons_themselves_are_kept_clear_of(battle, shown, at, fine):
+    game = battle(screens=scouted(*shown))
+    game.refresh()
+    assert darkrun.aimable(at, game, Config()) is fine
+
+
+@pytest.mark.parametrize("end, following", [(None, None), (NARROW[1], None), (None, NARROW[2])])
+def test_with_a_button_not_found_the_whole_row_is_kept_clear_of(battle, end, following):
+    game = battle(screens=scouted(NARROW[0], end, following))
+    game.refresh()
+    assert not darkrun.aimable((685, 711), game, Config())
+    assert darkrun.aimable((685, 600), game, Config())
+
+
+def test_a_box_of_your_own_is_kept_clear_of_too(battle):
+    game, cfg = battle(screens=scouted(*NARROW)), Config()
+    game.refresh()
+    cfg.zone.exclude.append([600, -240, 200, 60])
+    assert not darkrun.aimable((685, 711), game, cfg)
+    assert darkrun.aimable((850, 711), game, cfg)
+
+
 def test_no_lightning_in_the_army_says_so_and_casts_nothing(battle, caplog):
     caplog.set_level(logging.INFO)
     game = battle([3000], card=None)
