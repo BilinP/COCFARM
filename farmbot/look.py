@@ -6,7 +6,7 @@ the loading screen being up before the rest of COCFARM loads."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtGui import QColor, QPainter, QPainterPath
 
 
 class Tone:
@@ -36,6 +36,12 @@ PANEL = Tone("#303236", "#ffffff")
 EDGE = Tone("#383a3f", "#e2e5ea")  # around a panel, and the page
 DIVIDER = Tone("#3f4146", "#e9ebef")  # between two settings of a panel
 
+WELL = Tone("#292b2e", "#f6f8fa")  # inside an open section: a step down from its panel
+# An open section's own colour, by its place on the page: whatever is next to
+# it has another, told apart by the colour-blind too. No red: that's a problem.
+SECTIONS = (Tone("#3f8fe8", "#0a62b8"), Tone("#cf7a35", "#b45a14"), Tone("#9a72ea", "#7a45d0"),
+            Tone("#1fa58f", "#0b8a76"))
+
 # Buttons and the like: white text on the light theme's accent reads 6:1; the dark theme's carry dark text.
 ACCENT = Tone("#62a8f5", "#0a62b8")
 ON_ACCENT = Tone("#0b1a2e", "#ffffff")  # text on an ACCENT background
@@ -61,6 +67,8 @@ HEADING_PX = 16  # a group's heading, or a card's own
 HELP_PX = 12  # what a setting does, under its name
 AFTER_ICON = 48  # where a setting's text starts: dividers do too
 DIVIDER_END = 16
+SECTION_IN = 6  # an open section's box, in from its panel's sides
+SECTION_BAR = 3  # the line down its side
 
 
 def panel(painter: QPainter, rect: QRect | QRectF, dark: bool, radius: float = RADIUS) -> None:
@@ -83,6 +91,42 @@ def rows(painter: QPainter, cards: list, dark: bool) -> None:
     shown = sorted((c.geometry() for c in cards), key=QRect.top)
     for above in shown[:-1]:
         divider(painter, above.left(), above.right(), above.bottom(), dark, cards[0].isRightToLeft())
+
+
+def _mix(over: QColor, under: QColor, share: float) -> QColor:
+    return QColor(*(round(a * share + b * (1 - share)) for a, b in
+                    zip(over.getRgb()[:3], under.getRgb()[:3], strict=True)))
+
+
+def section_title(colour: int, inner: bool, dark: bool) -> QColor:
+    """What's behind an open section's title: its colour, faintly (help text on it still reads 4.5:1)."""
+    return _mix(SECTIONS[colour % len(SECTIONS)].of(dark), PANEL.of(dark),
+                (0.08 if inner else 0.18) if dark else (0.04 if inner else 0.11))
+
+
+def section(painter: QPainter, width: float, top: float, bottom: float, header: bool, dark: bool, colour: int,
+            inner: bool, mirrored: bool = False) -> None:
+    """An open section: one box round its title and what's in it, in its own
+    colour, drawn in two parts (``header``, or what's below it; the other
+    one's side lies outside what is painted). A section ``inner`` to another
+    is a raised box outlined all round, where an outer one is sunk, its title
+    tinted, with a line down its side."""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    own, on = SECTIONS[colour % len(SECTIONS)].of(dark), PANEL.of(dark)
+    side = 0 if inner else SECTION_IN
+    box = QPainterPath()
+    box.addRoundedRect(QRectF(side + 0.5, top + 0.5, width - 2 * side - 1, bottom - top - 1), RADIUS, RADIUS)
+    painter.setPen(own if inner else _mix(own, on, 0.45))
+    if header:
+        painter.setBrush(section_title(colour, inner, dark))
+    else:
+        painter.setBrush(on if inner else WELL.of(dark))
+    painter.drawPath(box)
+    if not header and not inner:
+        painter.setClipPath(box, Qt.ClipOperation.IntersectClip)
+        painter.fillRect(QRectF(width - side - SECTION_BAR if mirrored else side, top, SECTION_BAR, bottom - top), own)
+    painter.restore()
 
 
 def settings_in(holder) -> list:
@@ -121,6 +165,8 @@ def _paint_fold_header(self, _event) -> None:
 
     fold = self.parentWidget()
     if _in_panel(fold):
+        if hasattr(fold, "paint_open"):
+            fold.paint_open(QPainter(self), self.rect(), header=True)
         return
     painter = QPainter(self)
     below = 2 * RADIUS if getattr(fold, "isExpand", False) else 0  # (open: no lower corners)

@@ -1653,8 +1653,9 @@ class Page(SmoothScrollArea):
 
     def follow(self, *widgets: QWidget) -> None:
         """``widgets`` are about to open: from now on :meth:`follow_to`
-        scrolls the page down along with them, until all of them show (or,
-        taller than the window, from their top on)."""
+        scrolls the page down along with them, until they're in the middle of
+        the window (too tall for that: until all of them show, or from their
+        top on). It never scrolls up: what was clicked stays in view."""
         self._followed.stop()
         self._opening = (list(widgets), self.verticalScrollBar().value(), 0.0)
 
@@ -1669,7 +1670,11 @@ class Page(SmoothScrollArea):
         ends = [w.mapTo(body, QPoint(0, w.height())).y() for w in widgets if body.isAncestorOf(w)]
         if not tops:
             return
-        want = min(max(ends) + self.FOLLOW_ROOM - self.viewport().height(), min(tops) - self.FOLLOW_ROOM)
+        top, end, view = min(tops), max(ends), self.viewport().height()
+        if end - top + 2 * self.FOLLOW_ROOM <= view:
+            want = (top + end - view) // 2
+        else:
+            want = min(end + self.FOLLOW_ROOM - view, top - self.FOLLOW_ROOM)
         to = round(start + (want - start) * x)
         if to > self.verticalScrollBar().value():
             self.verticalScrollBar().setValue(to)
@@ -2113,13 +2118,37 @@ class FoldCard(ExpandSettingCard):
         self._filling: Pieces | None = None
         self.fill_soon: Callable[[FoldCard, Callable[[], None]], None] | None = None  # the window's: fills it in pieces
         self._opening = False  # clicked, and opens once it's filled
+        self.colour, self.inner = 0, False  # how it's drawn open (see _take_colour)
+
+    def _take_colour(self) -> None:
+        """Its colour while open, by its place among the sections beside it
+        (so they all differ, and each keeps its own); one inside another
+        section is drawn as such, and has another colour than that one."""
+        outer, page = _outer_fold(self), _page_of(self)
+        beside = [f for f in page.findChildren(FoldCard) if _outer_fold(f) is outer] if page is not None else []
+        self.inner = outer is not None
+        self.colour = (beside.index(self) if self in beside else 0) + (outer.colour + 1 if outer is not None else 0)
+
+    def paint_open(self, painter: QPainter, on: QRect, header: bool) -> None:
+        """Its box, while any of it is open: on its title row (``header``), or on what's below."""
+        inside = self.height() - self.card.height()
+        if inside <= 0:
+            return
+        reach = 4 * look.RADIUS  # (past the edge where the two parts meet: no corners there)
+        painter.save()
+        painter.setClipRect(on)
+        painter.setOpacity(min(1.0, inside / 60))  # (comes and goes with it)
+        top, bottom = (4, on.height() + reach) if header else (-reach, on.height() - 6)
+        look.section(painter, on.width(), top, bottom, header, isDarkTheme(), self.colour, self.inner,
+                     self.isRightToLeft())
+        painter.restore()
 
     def paintEvent(self, event) -> None:  # noqa: N802 (Qt's name)
         painter, dark = QPainter(self.viewport()), isDarkTheme()
         width = self.viewport().width()
         if not getattr(self.parentWidget(), "is_panel", False):
             look.panel(painter, QRect(0, -20, width, self.viewport().height() + 20), dark)
-        look.divider(painter, 0, width, 0, dark, self.isRightToLeft())
+        self.paint_open(painter, self.viewport().rect(), header=False)
         self._paint_rows(painter, dark)
 
     def _paint_rows(self, painter: QPainter, dark: bool) -> None:
@@ -2184,6 +2213,8 @@ class FoldCard(ExpandSettingCard):
         self._measure()
         self.isExpand = isExpand
         self.setProperty("isExpand", isExpand)
+        if isExpand:
+            self._take_colour()
         self.card.update()  # (its lower corners: square while open)
         self.verticalScrollBar().setValue(0)
         if at is None:
@@ -2216,6 +2247,7 @@ class FoldCard(ExpandSettingCard):
         top = self.viewportMargins().top()
         covered = self.expandAni.currentValue() or 0
         self.setFixedHeight(max(top + self._inside - round(covered), top))
+        self.card.update()  # (its title row's tint)
         if self.page is not None:
             self.page.follow_to(1 - covered / max(self._inside, 1))
 
@@ -2229,6 +2261,7 @@ class FoldCard(ExpandSettingCard):
         top = self.viewportMargins().top()
         if getattr(self, "roll", None) is None:
             self.setFixedHeight(top + self._measure() if self.isExpand else top)
+        self.card.update()
         if self.page is not None:
             self.page.follow_end()
             self.page = None
@@ -2242,7 +2275,7 @@ class MoreCard(FoldCard):
     def __init__(self, icon, title: str, content: str):
         super().__init__(icon, title, content)
         self.help_text = content
-        self.viewLayout.setContentsMargins(24, 1, 0, 6)
+        self.viewLayout.setContentsMargins(24, 1, 18, 14)
         _mirror_margins(self.viewLayout)
         self.viewLayout.setSpacing(0)
         # A card inside may grow taller once it has the open view's width.
@@ -2255,6 +2288,14 @@ class MoreCard(FoldCard):
     def _paint_rows(self, painter: QPainter, dark: bool) -> None:
         painter.translate(self.view.mapTo(self.viewport(), QPoint(0, 0)))
         look.rows(painter, look.settings_in(self.view), dark)
+
+
+def _outer_fold(fold: QWidget) -> FoldCard | None:
+    """The section ``fold`` is inside, if any."""
+    parent = fold.parentWidget()
+    while parent is not None and not isinstance(parent, (FoldCard, Page)):
+        parent = parent.parentWidget()
+    return parent if isinstance(parent, FoldCard) else None
 
 
 def _folded_in(card: QWidget) -> list[FoldCard]:

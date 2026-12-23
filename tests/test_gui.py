@@ -4357,6 +4357,112 @@ def test_the_side_bar_opens_and_closes_gently_or_at_once(app, tmp_path, monkeypa
         window.close()
 
 
+def test_open_sections_have_colours_of_their_own(app, tmp_path):
+    from farmbot import gui, look
+    from farmbot.gui import FarmbotWindow, FoldCard, _outer_fold, _page_of
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show()
+        window.build_all_pages()
+        beside = {}
+        folds = window.findChildren(FoldCard)
+        for fold in folds:
+            fold.fill_now()
+        for fold in sorted(folds, key=lambda f: _outer_fold(f) is not None):  # (an outer one is open first)
+            fold.setExpand(True)
+            outer = _outer_fold(fold)
+            assert fold.inner == (outer is not None), gui.card_title(fold)
+            beside.setdefault(outer or _page_of(fold), []).append(fold.colour % len(look.SECTIONS))
+            if outer is not None:
+                assert fold.colour % len(look.SECTIONS) != outer.colour % len(look.SECTIONS)
+        assert any(isinstance(holder, FoldCard) for holder in beside)
+        for colours in beside.values():
+            assert len(set(colours)) == len(colours)
+    finally:
+        window.close()
+
+
+def test_an_open_section_is_drawn_so_and_a_closed_one_is_not(app, tmp_path):
+    from farmbot import look
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+
+    def title_row(fold):
+        return fold.card.grab().toImage().pixelColor(fold.card.width() // 2, 8).name()
+
+    try:
+        window.show()
+        window.show_page("Home village", "army")
+        _pump(app, 0.3)
+        body = window.pages["Home village"].tab_pages["army"]
+        one, two = (f for f in body.findChildren(type(window.more_battle)) if f.isVisible())
+        closed = title_row(one)
+        for fold in (one, two):
+            fold.setExpand(True)
+        _pump(app, 0.8)
+        assert len({closed, title_row(one), title_row(two)}) == 3
+        side = one.viewport().grab().toImage().pixelColor(look.SECTION_IN + 1, 60)
+        assert side.name() == look.SECTIONS[one.colour].of(_dark()).name()
+        one.setExpand(False)
+        _pump(app, 0.8)
+        assert title_row(one) == closed
+    finally:
+        window.close()
+
+
+def _dark():
+    from qfluentwidgets import isDarkTheme
+
+    return isDarkTheme()
+
+
+@pytest.mark.parametrize("dark", [True, False])
+def test_help_text_reads_well_on_an_open_sections_title(dark):
+    from farmbot import look
+
+    def light(colour):
+        parts = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+                 for c in (colour.redF(), colour.greenF(), colour.blueF())]
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+    for colour in range(len(look.SECTIONS)):
+        for inner in (True, False):
+            behind = look.section_title(colour, inner, dark)
+            high, low = sorted((light(look.MUTED.of(dark)), light(behind)), reverse=True)
+            assert (high + 0.05) / (low + 0.05) >= 4.5, (colour, inner)
+
+
+@pytest.mark.parametrize("moving", [True, False])
+def test_what_take_breaks_brings_in_is_centred(app, tmp_path, monkeypatch, moving):
+    from PySide6.QtCore import QPoint
+
+    from farmbot import motion
+    from farmbot.gui import FarmbotWindow, _page_of
+
+    monkeypatch.setattr(motion, "enabled", lambda: moving)
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.resize(1000, 660)
+        window.show()
+        window.build_all_pages()
+        window._set_value("schedule.enabled", True)  # (its hours show: the page is long enough to scroll)
+        window.show_page("How it plays")
+        _pump(app, 0.8)
+        card = window.cards["schedule.breaks"]
+        body = _page_of(card)
+        body.verticalScrollBar().setValue(0)
+        card.controls[0].setChecked(True)
+        _pump(app, 1.0)
+        last = window.cards["schedule.break_minutes_min"]
+        top = card.mapTo(body.viewport(), QPoint(0, 0)).y()
+        end = last.mapTo(body.viewport(), QPoint(0, last.height())).y()
+        assert last.isVisible() and abs((top + end) / 2 - body.viewport().height() / 2) <= 2
+    finally:
+        window.close()
+
+
 def test_moving_with_the_keyboard_shows_where_it_is(app, tmp_path):
     from farmbot.gui import FarmbotWindow
     from PySide6.QtCore import QPoint, Qt
