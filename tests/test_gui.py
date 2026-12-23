@@ -4463,6 +4463,87 @@ def test_what_take_breaks_brings_in_is_centred(app, tmp_path, monkeypatch, movin
         window.close()
 
 
+def test_whats_around_a_section_inside_another_moves_with_it(app, tmp_path):
+    """At every step: its own title stays put, and the rows below are right
+    under it. (They were placed frames later, and jumped about.)"""
+    from farmbot.gui import FarmbotWindow, FoldCard, _outer_fold, _page_of
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.resize(1000, 660)
+        window.show()
+        window.build_all_pages()
+        window._set_value("upgrade.enabled", True)
+        window.show_page("Home village", "upgrades")
+        _pump(app, 0.8)
+        inner = next(f for f in window.findChildren(FoldCard) if _outer_fold(f) is not None and f.isEnabled())
+        outer, body = _outer_fold(inner), _page_of(inner)
+        outer.setExpand(True)
+        _pump(app, 0.8)
+        rows = outer.viewLayout
+        below = next(w for n in range(rows.indexOf(inner) + 1, rows.count())
+                     if (w := rows.itemAt(n).widget()) is not None and not w.isHidden())
+        top, off, steps = inner.y(), [], []
+
+        def look_at(*_) -> None:
+            steps.append(inner.height())
+            right = (inner.y() == top and below.y() == inner.y() + inner.height()
+                     and outer.height() == outer.card.height() + outer.view.height()
+                     and body.verticalScrollBar().maximum() == body.widget().height() - body.viewport().height())
+            if not right:
+                off.append((inner.y(), inner.height(), below.y(), outer.height(), outer.view.height()))
+
+        inner.expandAni.valueChanged.connect(look_at)
+        for opened in (True, False):
+            steps.clear()
+            inner.toggleExpand()
+            _pump(app, 1.0)
+            assert inner.isExpand is opened and len(steps) > 3
+        assert not off
+    finally:
+        window.close()
+
+
+def test_whats_below_take_breaks_doesnt_bounce_as_it_closes(app, tmp_path):
+    """Scrolled to the page's end, what's below stays put until the page
+    can't scroll any more, then goes up: never down and up again."""
+    from PySide6.QtCore import QPoint
+
+    from farmbot import gui
+    from farmbot.gui import FarmbotWindow, Roll, _page_of
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    step = Roll.step
+    try:
+        window.resize(1000, 660)
+        window.show()
+        window.build_all_pages()
+        window._set_value("schedule.enabled", True)
+        window._set_value("schedule.breaks", True)
+        window.show_page("How it plays")
+        _pump(app, 1.0)
+        card = window.cards["schedule.breaks"]
+        body, group = _page_of(card), card.parentWidget()
+        bar = body.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        ends = []
+
+        def stepped(self, x: float) -> None:
+            step(self, x)
+            ends.append((bar.value(), bar.maximum(), body.widget().height() - body.viewport().height(),
+                         group.mapTo(body.viewport(), QPoint(0, group.height())).y()))
+
+        gui.Roll.step = stepped
+        card.controls[0].setChecked(False)
+        _pump(app, 1.0)
+        assert len(ends) > 3 and all(most == long for _, most, long, _ in ends)  # (its length, at once)
+        still = [y for value, most, _, y in ends if most > body.END_ROOM]
+        assert max(still, default=0) - min(still, default=0) <= 1
+    finally:
+        gui.Roll.step = step
+        window.close()
+
+
 def test_moving_with_the_keyboard_shows_where_it_is(app, tmp_path):
     from farmbot.gui import FarmbotWindow
     from PySide6.QtCore import QPoint, Qt

@@ -1648,6 +1648,16 @@ class Page(SmoothScrollArea):
             if w is not None and w is not self.banner:
                 w.setEnabled(not (whole and text))
 
+    def fit_now(self) -> None:
+        """Its new length, at once. Qt gives it a frame later: scrolled down,
+        what's below a closing section went up with it, then was pushed back
+        down as the page got shorter, at every frame."""
+        body, view = self.widget(), self.viewport().size()
+        for _ in range(2):  # (its room at the end goes by its length: see _room_at_end)
+            body.layout().activate()
+            least = max(body.minimumSizeHint().height(), body.heightForWidth(view.width()))
+            body.resize(view.width(), max(view.height(), least))
+
     # ---- what opens on it is scrolled into view
     FOLLOW_ROOM = 16  # px left around what's scrolled into view
 
@@ -1701,11 +1711,12 @@ class Page(SmoothScrollArea):
 
     def _room_at_end(self, _low: int = 0, high: int = 0) -> None:
         """Room under the end of a page that scrolls, none added to one that
-        fits (it would only make it scroll). Decided on how far it would
-        scroll without the room, so adding it doesn't flip the decision."""
+        fits (it would only make it scroll), and in between no more than it
+        scrolls: all of it coming or going at once was a jolt. Decided on how
+        far it would scroll without the room, so adding it changes nothing."""
         margins = self.layout_.contentsMargins()
         overflow = high - (margins.bottom() - self.bottom)
-        want = max(self.END_ROOM, self.bottom) if overflow > 0 else self.bottom
+        want = self.bottom + max(0, min(overflow, self.END_ROOM - self.bottom))
         if margins.bottom() != want:
             margins.setBottom(want)
             self.layout_.setContentsMargins(margins)
@@ -1870,6 +1881,9 @@ def _relayout_group(group: "SettingCardGroup") -> None:
         group.setMinimumHeight(height)
         group.resize(group.width(), height)
     group.updateGeometry()
+    page = _page_of(group)
+    if page is not None and page.isVisible():
+        page.fit_now()
 
 
 def _refit(card: QWidget) -> None:
@@ -2253,8 +2267,21 @@ class FoldCard(ExpandSettingCard):
 
     def _adjustViewSize(self):
         h = self._measure()
-        if self.isExpand and not self._moving() and getattr(self, "roll", None) is None:
+        if getattr(self, "roll", None) is not None:
+            return
+        if self.isExpand and not self._moving():
             self.setFixedHeight(self.card.height() + h)
+        if self.isExpand or self._moving():
+            self._place_inside()
+
+    def _place_inside(self) -> None:
+        """What's inside, placed by its new height at once. Qt does it a
+        frame or two later, and until then spreads the settings over the old
+        one: they jumped about while a section among them opened or closed."""
+        self.view.updateGeometry()
+        self.scrollWidget.resize(self.viewport().width(), max(self._inside, self.viewport().height()))
+        self.scrollLayout.activate()
+        self.viewLayout.activate()
 
     def _settle(self) -> None:
         """Once it's done moving: exactly its header, or header and inside."""
