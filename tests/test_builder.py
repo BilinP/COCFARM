@@ -1,6 +1,8 @@
 """Builder base: reading the troop bar and picking where to go in, on real
 860 x 672 battle screens."""
 
+import pytest
+
 from farmbot.config import BuilderConfig, Config, load_config, PROFILE
 from farmbot.tasks import builder
 
@@ -287,6 +289,33 @@ def test_a_boat_behind_the_battle_button_is_dragged_into_view_first(real_vision)
     boat = builder._find_scaled(game, builder.T.BB_HOME_BOAT)
     assert boat is not None and builder._behind_battle(game, boat)
     assert not builder._behind_battle(game, (341, 699))
+
+
+@pytest.mark.parametrize("comes", [0, 1])  # the popup there at once, or only after the first drag
+def test_the_star_bonus_over_the_boat_is_closed_before_sailing_home(monkeypatch, comes):
+    # It came up as the bot stopped: the boat under it wasn't found, and the game stayed in the builder base.
+    from types import SimpleNamespace
+
+    looks, swipes, tapped, popup = [], [], [], [True]
+
+    def find(game, name):
+        looks.append(name)
+        return None if popup[0] else (916, 110)
+
+    def clear(game, rounds):
+        if len(swipes) < comes:
+            return 0
+        was, popup[0] = popup[0], False
+        return int(was)
+
+    game = SimpleNamespace(zoom_out=lambda: None, refresh=lambda: None, wait=lambda s: None,
+                           swipe=lambda *a: swipes.append(a), tap=lambda *a: tapped.append(a))
+    monkeypatch.setattr(builder, "in_builder_base", lambda game, refresh=True: True)
+    monkeypatch.setattr(builder, "_find_scaled", find)
+    monkeypatch.setattr(builder.village, "clear_popups", clear)
+    monkeypatch.setattr(builder, "_home_loaded", lambda game, timeout: True)
+    assert builder.go_to_home_village(game)
+    assert tapped == [(916, 110)] and len(swipes) == comes
 
 
 def test_no_boat_however_the_view_is_dragged_gives_up(real_vision):

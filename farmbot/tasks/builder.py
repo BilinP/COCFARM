@@ -237,18 +237,27 @@ def _boat_at_first_base(game: Game) -> tuple[int, int] | None:
     return _find_scaled(game, T.BB_BUILDER_BOAT)
 
 
+def _boat_uncovered(game: Game) -> tuple[int, int] | None:
+    """The boat home, looked for again once a popup over it is closed (the
+    Star Bonus comes a few seconds after the battle that earned it)."""
+    boat = _find_scaled(game, T.BB_BUILDER_BOAT)
+    if boat is None and village.clear_popups(game, rounds=2):
+        boat = _find_scaled(game, T.BB_BUILDER_BOAT)
+    return boat
+
+
 def go_to_home_village(game: Game) -> bool:
     """Sail back from the builder base. True if it did."""
     if not in_builder_base(game):
         return False
     game.zoom_out()
-    boat = _find_scaled(game, T.BB_BUILDER_BOAT)
+    boat = _boat_uncovered(game)
     if boat is None:
         # Fresh from loading, the dock sits under the resource bars (top
         # right): drag the map down to bring it into view.
         game.swipe(*BOAT_DRAG)
         game.wait(DRAG_SETTLE)
-        boat = _find_scaled(game, T.BB_BUILDER_BOAT)
+        boat = _boat_uncovered(game)
     if boat is None:
         log.info("Boat home not in view: looking for it at the first base")
         boat = _boat_at_first_base(game)
