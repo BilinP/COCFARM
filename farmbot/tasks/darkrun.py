@@ -27,6 +27,7 @@ MOST_ON_ONE = 4  # Lightnings on one drill
 LAST_SHARE = 0.9  # a Lightning that brings under this share of the one before it was the drill's last (live, 22 Dec:
 # equal ones within 1% of each other, the one that destroyed the drill 67-75%)
 LEAST_GAIN = 200  # dark elixir, as shown: a Lightning that brings less is the drill's last (3 went for 150 in all)
+BEFORE_LOOKS = 3  # screens before the army goes in, for two that show the dark elixir
 STRIKE_WAIT = 2.5  # s for the bolts to land and the loot to count down
 TAP_OFF = 4  # px a spell's tap can land off its spot (attack.cast_one's jitter)
 
@@ -106,6 +107,21 @@ def _dark_left(game: Game, cfg: Config) -> int | None:
     game.refresh()
     loot = attack.loot_left(game, cfg)
     return (loot.dark or None) if loot is not None else None
+
+
+def before_army(game: Game, cfg: Config) -> int | None:
+    """The base's dark elixir once the Lightning is done and before the army
+    goes in: what the army takes is counted from it. The lower of two
+    readings (one too high would say the army took some), or None without
+    two."""
+    read: list[int] = []
+    for _ in range(BEFORE_LOOKS):
+        now = _dark_left(game, cfg)
+        if now is not None:
+            read.append(now)
+        if len(read) == 2:
+            return min(read)
+    return None
 
 
 def zap(game: Game, cfg: Config, drills: list[Point]) -> Zapped:
