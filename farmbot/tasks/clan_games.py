@@ -140,6 +140,8 @@ NAMES = {
     "crushing the crushers": "builder",
     "bombs away": "builder",
     "fire all barrels": "builder",
+    "unguarding the posts": "builder",
+    "breaking glass": "builder",
     "building breakdown": "destroy",
     "elixir pump elimination": "destroy",
     "hero level hunter": "destroy",  # (the enemy's heroes: they fall with the base)
