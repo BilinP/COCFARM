@@ -1129,6 +1129,11 @@ def play(game: Game, cfg: ClanGamesConfig, builder: bool, memory: Memory | None 
             close_board(game)
             if not open_board(game):
                 return visit
+            landed = read_score(game)
+            if landed is not None:
+                score = landed
+                if memory is not None:
+                    memory.score = landed[0]
             done = read_progress(game) if going(game) else None
         if going(game):
             return _while_going(game, cfg, memory, done, score, full)
@@ -1168,6 +1173,9 @@ def _while_going(game: Game, cfg, memory: Memory | None, done: tuple[int, int] |
     """A challenge is going: kept on, or traded in when it's stuck or its storage is full."""
     kept = memory.going if memory is not None and memory.sure else None
     what = kept or read_going(game)
+    if what and memory is not None and memory.going is not None and \
+            key_of(what[0], memory.learned) == key_of(memory.going[0], memory.learned):
+        what = (memory.going[0], what[1])  # (the same, read a little differently: its points are kept)
     if memory is not None:
         if what and what != memory.going:
             if memory.attempt is not None and memory.attempt["key"] != key_of(what[0], memory.learned):

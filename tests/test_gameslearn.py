@@ -375,6 +375,18 @@ def test_a_challenge_not_seen_going_isnt_given_up_on(tmp_path, monkeypatch, draw
     assert visit.wait == (clan_games.LOOK_EVERY if drawn_late else clan_games.UNSURE_WAIT)
 
 
+def test_a_going_challenge_read_differently_keeps_its_points(monkeypatch):
+    monkeypatch.setattr(clan_games, "read_going", lambda game: ("Bombs Away!", "builder"))
+    memory = clan_games.Memory(going=("B0Mbs Away!", "builder"), going_points=300, progress=1)  # (a restart: not sure)
+    memory.began(tile("B0Mbs Away!", "builder", 300))
+    clan_games._while_going(None, type("Cfg", (), {"stuck_after": "3", "trade_in": True})(), memory, (1, 2), None, ())
+    assert memory.going_points == 300 and memory.sure and memory.attempt is not None
+    monkeypatch.setattr(clan_games, "read_going", lambda game: ("Gold Grab", "loot"))
+    memory.sure = False
+    clan_games._while_going(None, type("Cfg", (), {"stuck_after": "3", "trade_in": True})(), memory, (1, 2), None, ())
+    assert memory.going == ("Gold Grab", "loot") and memory.going_points is None and memory.attempt is None
+
+
 # -- the search for a single battle's loot -----------------------------------------
 def test_a_single_battles_loot_sets_the_search_minimum(make_game):
     from test_clan_games import _games_bot
