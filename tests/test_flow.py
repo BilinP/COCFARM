@@ -2962,3 +2962,292 @@ def test_loot_taken_never_counts_more_left_than_scouting_saw():
     target, left = Loot(160_000, 350_000, 0), Loot(80_000, 180_000, 2_000)
     assert 0.45 < attack.taken_share(target, left, Config()) < 0.55
 
+
+# ------------------------------------------------- a dark elixir run that can't be made (attack.dark_run)
+
+
+DARK_HOLDS = 200_000  # what the dark elixir storage of _dark_bot holds
+
+
+def _dark_bot(make_game, monkeypatch, held=5_000, th=None, gold=100_000, elixir=5_000, **settings):
+    """A bot set to make dark elixir runs, with ``held`` dark elixir at home
+    (and ``gold`` and ``elixir``, of the 300,000 and 400,000 that fit);
+    ``bot.searched_for``: what each search it starts asks for."""
+    from farmbot import townhall
+    from test_village_data import _export
+
+    game, _ = make_game(lambda d: _bars_screen(set()))
+    cfg = _sized(Config())
+    cfg.storage.dark, cfg.attack.dark_run, cfg.search.min_dark = DARK_HOLDS, True, 3_000
+    for path, value in settings.items():
+        section, key = path.split("__")
+        setattr(getattr(cfg, section), key, value)
+    bot = Bot(game, cfg)
+    if th:
+        bot.village = townhall.parse(_export(th=th))
+    bot.searched_for, bot.kept, bot.held = [], [], held
+    monkeypatch.setattr(bot, "read_resources", lambda shift=0: (
+        None if bot.held is None else search.Loot(gold, elixir, bot.held)))
+    monkeypatch.setattr(bot, "maintain_village", lambda: bot.kept.append("village"))
+    monkeypatch.setattr(bot, "war_attacks", lambda: bot.kept.append("war"))
+    monkeypatch.setattr(bot, "ranked_attacks", lambda: bot.kept.append("ranked"))
+    monkeypatch.setattr(bot.notifier, "send", lambda *a, **k: None)
+    monkeypatch.setattr(search, "start_search", lambda *a, **k: 0)
+
+    def look(game, wants, *args, **kw):
+        bot.searched_for.append((wants, kw))
+        raise search.SearchError("searching")
+
+    monkeypatch.setattr(search, "search", look)
+    return bot
+
+
+def _searches(bot) -> bool:
+    """Whether a round goes on to search for a base."""
+    before = len(bot.searched_for)
+    try:
+        assert bot.cycle() is False
+    except search.SearchError:
+        pass
+    return len(bot.searched_for) > before
+
+
+def test_no_dark_elixir_yet_never_attacks_in_a_dark_run(make_game, monkeypatch, caplog):
+    caplog.set_level("INFO")
+    bot = _dark_bot(make_game, monkeypatch, th=6)
+    assert not _searches(bot) and not _searches(bot)
+    assert caplog.text.count("dark elixir comes at Town Hall 7") == 1  # said once
+    assert bot.kept == ["village", "war", "ranked"] * 2 and not bot.storage_full  # the rest goes on
+    bot.config.attack.dark_run = False
+    assert _searches(bot) and bot.searched_for[-1][0].min_dark == 0  # (as ever without it)
+    assert _searches(_dark_bot(make_game, monkeypatch, th=7))
+
+
+def test_a_full_dark_elixir_storage_starts_no_dark_run(make_game, monkeypatch, caplog):
+    caplog.set_level("INFO")
+    bot = _dark_bot(make_game, monkeypatch, held=DARK_HOLDS)
+    assert not _searches(bot) and not _searches(bot)
+    assert caplog.text.count("End when storages are full") == 1  # said once, with the setting to turn off
+    assert bot.kept == ["village", "war", "ranked"] * 2 and not bot.storage_full
+    bot.held = 5_000  # spent on an upgrade
+    assert _searches(bot)
+    bot.held = DARK_HOLDS
+    assert not _searches(bot)
+    assert caplog.text.count("End when storages are full") == 2  # (full again: said again)
+
+
+@pytest.mark.parametrize("held, settings", [
+    (DARK_HOLDS, {"attack__end_when_full": False}),  # turned off: it keeps attacking
+    (DARK_HOLDS, {"attack__dark_run": False}),
+    (DARK_HOLDS, {"storage__dark": 0}),  # what it holds isn't known
+    (None, {}),  # nor what's in it
+    (5_000, {}),
+])
+def test_a_dark_run_starts_as_usual_otherwise(make_game, monkeypatch, held, settings):
+    assert _searches(_dark_bot(make_game, monkeypatch, held=held, **settings))
+
+
+@pytest.mark.parametrize("picked", [[], ["gold", "elixir"], ["gold", "elixir", "dark"]])
+def test_a_full_dark_elixir_storage_counts_whatever_is_picked_to_stop_at(make_game, monkeypatch, picked):
+    bot = _dark_bot(make_game, monkeypatch, held=DARK_HOLDS, bot__stop_when_full=picked)
+    assert not _searches(bot) and not bot.storage_full
+    bot.config.attack.end_when_full = False
+    assert _searches(bot)
+
+
+@pytest.mark.parametrize("picked, settings, room", [
+    ([], {}, {"dark": 195_000}),
+    (["gold", "elixir"], {}, {"dark": 195_000}),
+    (["gold", "elixir"], {"attack__end_when_full": False}, None),
+    (["gold", "elixir"], {"storage__dark": 0}, None),  # (what it holds isn't known)
+    (["gold", "elixir"], {"attack__dark_run": False}, {"gold": 200_000, "elixir": 395_000}),  # as ever
+    (["gold", "elixir"], {"attack__league_bonus": True}, {"gold": 200_000, "elixir": 395_000}),  # no dark run
+])
+def test_a_dark_run_is_told_the_room_for_dark_elixir_whatever_is_picked(make_game, monkeypatch, picked, settings, room):
+    class Fought(Exception):
+        pass
+
+    def fight(game, cfg, target, **kw):
+        given.append(kw["room"])
+        raise Fought
+
+    given = []
+    monkeypatch.setattr(search, "FULL_AMOUNT", 1.0)
+    bot = _dark_bot(make_game, monkeypatch, held=5_000, bot__stop_when_full=picked, **settings)
+    monkeypatch.setattr(search, "search", lambda *a, **k: search.Loot(500_000, 500_000, 4_000))
+    monkeypatch.setattr(attack, "attack", fight)
+    with pytest.raises(Fought):
+        bot.cycle()
+    assert given == [room]
+
+
+def test_a_reading_missed_doesnt_say_the_storage_is_full_again(make_game, monkeypatch, caplog):
+    caplog.set_level("INFO")
+    bot = _dark_bot(make_game, monkeypatch, held=DARK_HOLDS)
+    assert not _searches(bot)
+    bot.held = None
+    assert _searches(bot)  # (not known: as usual)
+    bot.held = DARK_HOLDS
+    assert not _searches(bot)
+    assert caplog.text.count("End when storages are full") == 1
+
+
+@pytest.mark.parametrize("dark", [False, True])
+def test_imperfect_choices_never_take_a_base_under_the_minimum_in_a_dark_run(make_game, monkeypatch, dark):
+    bot = _dark_bot(make_game, monkeypatch, attack__dark_run=dark, human__enabled=True, human__near_misses=True)
+    assert _searches(bot) and bool(bot.searched_for[0][1]["near"]) is not dark
+
+
+def test_a_dark_run_that_doesnt_start_waits_between_rounds(make_game, monkeypatch):
+    from farmbot.bot import IDLE_WAIT
+    from farmbot.game import Stopped
+
+    bot = _dark_bot(make_game, monkeypatch, held=DARK_HOLDS, bot__loop_delay=1.0)
+    rests = []
+
+    def rest(seconds):
+        rests.append(seconds)
+        if len(rests) == 3:
+            raise Stopped
+
+    monkeypatch.setattr(bot, "_rest_after_round", rest)
+    bot.run()
+    assert len(rests) == 3 and min(rests) >= IDLE_WAIT and not bot.searched_for
+
+
+def test_a_dark_run_that_doesnt_start_goes_on_to_the_builder_base_in_auto(make_game, monkeypatch):
+    def auto():
+        return _dark_bot(make_game, monkeypatch, held=DARK_HOLDS, bot__mode="auto",
+                         bot__stop_when_full=["gold", "elixir", "dark"])
+
+    bot = auto()
+    assert not _searches(bot) and bot.playing() == "builder" and not bot.storage_full
+    bot._village_full("builder")  # full there too: home again, where the rest goes on
+    assert not _searches(bot) and bot.playing() == "home" and not bot.storage_full
+    bot = auto()
+    bot._no_boat = True
+    assert not _searches(bot) and bot.playing() == "home"
+
+
+@pytest.mark.parametrize("th, held", [(None, DARK_HOLDS), (6, 5_000)], ids=["storage full", "no dark elixir yet"])
+@pytest.mark.parametrize("kind", ["star bonus", "clan games", "league bonus", "plain"])
+def test_only_a_battle_that_would_be_a_dark_run_is_held_back(make_game, monkeypatch, kind, th, held):
+    from farmbot import starbonus
+    from farmbot.tasks import clan_games
+
+    class Fought(Exception):
+        pass
+
+    def battle(dark):
+        """What the round's search and battle were given with dark_run on or off; None: it made none."""
+        bot = _dark_bot(make_game, monkeypatch, held=held, th=th, attack__dark_run=dark, human__enabled=True,
+                        human__near_misses=True, attack__league_bonus=kind == "league bonus")
+        earned = 2 if kind == "star bonus" else 5
+        monkeypatch.setattr(starbonus, "read", lambda game: starbonus.Stars(earned, 5))
+        if kind == "clan games":
+            bot.config.clan_games.enabled = bot.config.clan_games.fight_on = True
+            bot._games_going = ("Star Collector", "stars")
+            monkeypatch.setattr(clan_games, "phase", lambda now: ("games", now))
+        made = []
+
+        def look(game, wants, *args, **kw):
+            made.append((wants, kw["near"]))
+            return search.Loot(500_000, 500_000, 0)
+
+        def fight(game, cfg, target, **kw):
+            made.append(kw["for_stars"])
+            assert not attack.is_dark_run(cfg.attack, kw["for_stars"])
+            raise Fought
+
+        monkeypatch.setattr(search, "search", look)
+        monkeypatch.setattr(attack, "attack", fight)
+        try:
+            assert bot.cycle() is False
+        except Fought:
+            return made
+        assert not made
+        return None
+
+    as_ever = battle(False)
+    assert as_ever[0][1] and as_ever[1] is (kind in ("star bonus", "clan games"))
+    assert battle(True) == (None if kind == "plain" else as_ever)  # (its "Imperfect choices" too)
+
+
+FULL = {"gold": 300_000, "elixir": 400_000}  # what _dark_bot's gold and elixir storages hold
+
+
+@pytest.mark.parametrize("picked", [["gold"], ["gold", "elixir"], ["gold", "elixir", "dark"]])
+@pytest.mark.parametrize("settings", [{}, {"bot__keep_on_when_full": True}, {"bot__mode": "auto"}],
+                         ids=["stop", "rest", "auto"])
+def test_full_gold_and_elixir_dont_hold_a_dark_run_back(make_game, monkeypatch, caplog, picked, settings):
+    # The setup tour picks gold and elixir: once both were full, no dark elixir run was ever made.
+    caplog.set_level("INFO")
+    bot = _dark_bot(make_game, monkeypatch, bot__stop_when_full=picked, **FULL, **settings)
+    monkeypatch.setattr(bot, "_switch_when_full", lambda *a: pytest.fail("the account was switched"))
+    assert _searches(bot) and _searches(bot)
+    assert not bot.storage_full and not bot.resting_full and bot.playing() == "home" and not bot.full_villages
+    assert "torage full" not in caplog.text
+
+
+def test_dark_runs_go_on_one_after_another_with_gold_and_elixir_full(make_game, monkeypatch):
+    bot = _dark_bot(make_game, monkeypatch, bot__stop_when_full=["gold", "elixir"], **FULL)
+    rooms = []
+    monkeypatch.setattr(search, "FULL_AMOUNT", 1.0)
+    monkeypatch.setattr(search, "search", lambda *a, **k: search.Loot(500_000, 500_000, 4_000))
+    monkeypatch.setattr(attack, "attack", lambda game, cfg, target, **kw: rooms.append(kw["room"]) or 0.5)
+    monkeypatch.setattr(bot, "_home_after_battle", lambda: True)
+    monkeypatch.setattr(bot, "_star_bonus_window", lambda: False)
+    assert bot.cycle() is True and bot.cycle() is True
+    assert rooms == [{"dark": 195_000}] * 2 and bot.attacks == 2 and not bot.storage_full
+
+
+@pytest.mark.parametrize("picked, stops", [(["gold", "elixir"], False), (["dark"], True),
+                                           (["gold", "elixir", "dark"], True)])
+def test_with_all_three_storages_full_no_dark_run_is_made(make_game, monkeypatch, caplog, picked, stops):
+    # As with room for gold and elixir: the rounds go on without attacks. Picked to stop at, dark elixir stops it.
+    caplog.set_level("INFO")
+    bot = _dark_bot(make_game, monkeypatch, held=DARK_HOLDS, bot__stop_when_full=picked, **FULL)
+    assert not _searches(bot) and bot.storage_full is stops
+    assert ("no dark elixir runs until there's room" in caplog.text) is not stops
+    bot = _dark_bot(make_game, monkeypatch, held=DARK_HOLDS, bot__stop_when_full=picked, bot__mode="auto", **FULL)
+    assert not _searches(bot) and bot.playing() == "builder" and not bot.storage_full
+
+
+@pytest.mark.parametrize("kind", ["star bonus", "clan games", "league bonus", "plain"])
+@pytest.mark.parametrize("dark", [False, True])
+def test_full_storages_stop_any_other_battle_as_ever(make_game, monkeypatch, caplog, kind, dark):
+    from farmbot import starbonus
+    from farmbot.tasks import clan_games
+
+    if dark and kind == "plain":
+        return  # (a dark elixir run)
+    caplog.set_level("INFO")
+    bot = _dark_bot(make_game, monkeypatch, attack__dark_run=dark, attack__league_bonus=kind == "league bonus",
+                    bot__stop_when_full=["gold", "elixir"], **FULL)
+    reads = []
+    monkeypatch.setattr(starbonus, "read", lambda game: reads.append(1) or starbonus.Stars(
+        2 if kind == "star bonus" else 5, 5))
+    if kind == "clan games":
+        bot.config.clan_games.enabled = bot.config.clan_games.fight_on = True
+        bot._games_going = ("Star Collector", "stars")
+        monkeypatch.setattr(clan_games, "phase", lambda now: ("games", now))
+    assert not _searches(bot) and bot.storage_full
+    assert "Storage full (gold, elixir): stopping" in caplog.text
+    assert "fought" not in caplog.text  # (no battle comes, so none is announced)
+    if not dark or kind == "league bonus":
+        assert not reads  # (stopped before the Star Bonus is looked at, as before)
+
+
+@pytest.mark.parametrize("held, settings, goes", [
+    (5_000, {}, True),
+    (5_000, {"attack__dark_run": False}, False),
+    (5_000, {"attack__league_bonus": True}, False),
+    (5_000, {"search__maintain_only": True}, False),
+    (DARK_HOLDS, {}, False),  # nowhere for any loot to go
+    (DARK_HOLDS, {"attack__end_when_full": False}, True),
+])
+def test_the_town_halls_rest_is_told_of_a_dark_run_to_make(make_game, monkeypatch, held, settings, goes):
+    bot = _dark_bot(make_game, monkeypatch, held=held, **FULL, **settings)
+    told = []
+    monkeypatch.setattr(bot, "_rest_for_town_hall", lambda loot, dark_run=False: told.append(dark_run) or True)
+    assert not _searches(bot) and told == [goes]

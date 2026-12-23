@@ -717,3 +717,30 @@ def test_every_n_attacks_starts_a_new_round_without_a_wasted_look(make_game, mon
     assert bot._switch_after_attacks() and bot._account == "Max"
     bot.attacks = 2
     assert bot._switch_after_attacks() and bot._account == "Ava" and len(looks) == 2
+
+
+# ---- a dark elixir run that can't start (attack.dark_run): no attacks to count, so its turn is handed on
+
+
+def test_an_account_with_no_dark_run_to_make_hands_over_its_turn(make_game, monkeypatch):
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max"])
+    sent, looks = [], []
+    monkeypatch.setattr(bot.notifier, "send", lambda title, text="", *a, **k: sent.append(text))
+    real = switch_account.switch
+    monkeypatch.setattr(switch_account, "switch", lambda g, avoid, seen=None: looks.append(1) or real(g, avoid, seen))
+    _every(monkeypatch, 3)
+    assert not bot._switch_after_attacks()  # (0 of 3, and no attack ever comes)
+    assert bot._no_dark_run() is False and bot._account == "Max"
+    assert len(sent) == 1 and "dark elixir" in sent[0] and "full" not in sent[0]
+    # Max can't make one either: the rest of the round goes on, the list not opened every round.
+    for _ in range(4):
+        assert bot._no_dark_run() is False
+    assert bot._account == "Max" and len(looks) == 2 and not bot.storage_full
+
+
+def test_with_no_dark_run_to_make_the_game_stays_open_for_the_rest(make_game, monkeypatch):
+    # (A full account closes the game till a busy one is free: this one still donates and upgrades.)
+    bot, _ = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max"])
+    bot._busy_until["Max"] = bot._now().timestamp() + 3600
+    monkeypatch.setattr(bot, "_leave_until", lambda at: pytest.fail("the game was closed"))
+    assert bot._no_dark_run() is False and bot._account == "Ava"

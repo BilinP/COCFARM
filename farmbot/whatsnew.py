@@ -90,6 +90,14 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Fixed", "Earthquakes used on every scenery",
          "On a scenery with the card's own colours, such as a desert, the Earthquake card could be read a little off "
          "and count as not brought: the walls then stayed up for your troops."),
+        ("New", "Dark elixir mode",
+         "Pick it on the Dashboard to farm dark elixir: Lightning Spells go on the drills, the troops toward the dark "
+         "elixir storage, and the battle ends once most of it is taken. Bring 5 or 6 Lightning Spells."),
+        ("Fixed", "The game closes with nothing left to research",
+         "With Close the game on, a free laboratory with nothing it can start kept the game open while every builder "
+         "was busy."),
+        ("Fixed", "The elixir cart is found wherever it shows",
+         "On the Builder Base, a cart a little out of its usual place on the screen was missed, even when full."),
     ],
     "1.15.0": [
         ("New", "Modes: pick how an account plays",

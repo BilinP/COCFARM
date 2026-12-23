@@ -210,7 +210,7 @@ def _sync_accent() -> None:
         setThemeColor(colour, lazy=True)  # (what's out of view gets it when it's shown)
 # Top-level pages, most used first; Ctrl+1... follow this order.
 # The modes an account starts with (farmbot/playmodes.py), named here so the languages have them.
-MODE_NAMES = ("Farm", "War", "Ranked", "Donate only", "Builder only", "Both villages")
+MODE_NAMES = ("Farm", "Dark elixir", "War", "Ranked", "Donate only", "Builder only", "Both villages")
 MODE_HELP = "A saved way to play: farm, war, ranked or donate. Your changes are kept in it."
 PAGES = ("Dashboard", "Home village", "Builder base", "Wars & raids", "How it plays", "History", "Settings", "Farms")
 # Pages of before 1.16, still named by older log links and notes: (page, tab) -> where it is now (None: any tab).
@@ -7931,6 +7931,9 @@ class FarmbotWindow(FluentWindow):
                       "Spread: all round. Toward the loot: next to the biggest loot. By the base: picked "
                       "for each base.",
                       {"spread": "Spread", "loot": "Toward the loot", "layout": "By the base"}, width=120)
+        self.switch(deploy, "attack.dark_run", Glyph.BOLT, "Dark elixir run",
+                    "Lightning on the dark elixir drills, then troops toward the dark elixir storage. Bring "
+                    "Lightning Spells.")
         yield
         self.switch(deploy, "attack.star_bonus", Glyph.TROPHY, "Earn the daily Star Bonus",
                     "Battles are fought for stars until the day's five Star Bonus stars are lit.")

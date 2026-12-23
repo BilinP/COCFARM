@@ -940,11 +940,11 @@ def open_funnel(game: Game, cfg: Config, ends: tuple[Point, Point], troops: list
     return [c for c in went if c.kind == "single"]
 
 
-def quakes_ready(game: Game, cfg: Config) -> bool:
+def quakes_ready(game: Game, cfg: Config, fits: bool | None = None) -> bool:
     """Earthquakes to cast first, on the troops' way in: chosen, on show on
     the bar's first screenful (a bar that scrolls shows its spells last), and
     enough to open a wall (``quakes_per_spot``; a count not read is taken as
-    enough)."""
+    enough). ``fits``: whether the whole bar is on show, if that's known."""
     acfg = cfg.attack
     game.quake_screen = 0  # (screens the bar is swiped on to reach them: 0, on show at the start)
     if acfg.spells not in QUAKE_SPELLS or acfg.quake_aim != "path":
@@ -953,7 +953,7 @@ def quakes_ready(game: Game, cfg: Config) -> bool:
     counts = [read_count(game, c, cfg) for c in quakes]
     if not quakes:
         # A big army: the bar scrolls, and its spells are on its last screen.
-        game.quake_screen, counts = far_quakes(game, cfg)
+        game.quake_screen, counts = far_quakes(game, cfg, fits)
         if not game.quake_screen:
             log.info("Earthquakes: none brought: the troops go in as usual")
             return False
@@ -966,11 +966,11 @@ def quakes_ready(game: Game, cfg: Config) -> bool:
     return True
 
 
-def far_quakes(game: Game, cfg: Config) -> tuple[int, list[int | None]]:
+def far_quakes(game: Game, cfg: Config, fits: bool | None = None) -> tuple[int, list[int | None]]:
     """The Earthquakes past the screen's edge on a bar that scrolls: how many
     swipes on they are (0 if they aren't anywhere) and their counts. The bar
-    is swiped back to its start after."""
-    if bar_fits(game, cfg):
+    is swiped back to its start after. ``fits``: as :func:`quakes_ready`'s."""
+    if bar_fits(game, cfg) if fits is None else fits:
         return 0, []
     found: tuple[int, list[int | None]] = (0, [])
     for swipes in range(1, BAR_PAGES):
@@ -1897,6 +1897,82 @@ def storages_filled(target: Loot, left: Loot, room: dict[str, int]) -> bool:
     return bool(room) and all(getattr(target, k) - getattr(left, k) >= space for k, space in room.items())
 
 
+def dark_only(loot: Loot) -> Loot:
+    """``loot``'s dark elixir alone: what a dark elixir run goes by."""
+    return replace(loot, gold=0, elixir=0)
+
+
+DARK_NO_LOOT = 30.0  # s without dark elixir before a dark elixir run is left, at least: it comes in lots far apart
+# (live, 22 Dec: 17 s without any, then 9,400 at once)
+GONE_LOOKS = 3  # looks in a row with the dark elixir at 0 that mean all of it is taken
+
+
+class DarkReadings:
+    """The loot left in a dark elixir run's battle, look by look.
+
+    One number cut off (4000 read as 300) would end the battle, or hide
+    every right reading after it. So a drop of the dark elixir waits for the
+    next look that reads it: lower than before too, it's taken, at the
+    higher of the two; back up, it's dropped. ``read_loot`` gives 0 for a
+    number it can't make out and for one that isn't there any more: after a
+    good reading, ``GONE_LOOKS`` of them in a row are taken for the latter."""
+
+    def __init__(self) -> None:
+        self.moved = False  # whether the last look showed loot coming in (of the kind that counts by then)
+        self._loot: Loot | None = None  # the least of each kind, the dark elixir as confirmed (0: not yet)
+        self._waiting = 0  # a lower dark elixir reading, not confirmed yet
+        self._zeros = 0  # looks in a row with it at 0
+        self._fell = False
+
+    @property
+    def gone(self) -> bool:
+        """Whether all the dark elixir is taken."""
+        return self._zeros >= GONE_LOOKS
+
+    @property
+    def came(self) -> bool:
+        """Whether the army has brought any dark elixir."""
+        return self._fell or self.gone
+
+    @property
+    def read(self) -> bool:
+        """Whether the dark elixir is known (else it's 0 in ``loot``)."""
+        return self._loot is not None and self._loot.dark > 0
+
+    @property
+    def loot(self) -> Loot | None:
+        """The loot left, as far as it's sure; None before any was read."""
+        return replace(self._loot, dark=0) if self._loot and self.gone else self._loot
+
+    def look(self, loot: Loot | None) -> None:
+        """Takes in what a look read (None: gold or elixir unread, which says nothing)."""
+        self.moved = False
+        if loot is None:
+            return
+        before, came = self._loot or Loot(loot.gold + 1, loot.elixir, 0), self.came
+        # (each kind by itself: gold misread doesn't hide the dark elixir)
+        self._loot = Loot(min(loot.gold, before.gold), min(loot.elixir, before.elixir),
+                          self._confirmed(loot.dark, before.dark))
+        fell = self._loot.dark < before.dark
+        self._fell = self._fell or fell
+        other = (self._loot.gold, self._loot.elixir) != (before.gold, before.elixir)
+        self.moved = fell or self._zeros == GONE_LOOKS or (other and not came)
+
+    def _confirmed(self, now: int, good: int) -> int:
+        """The dark elixir left with ``now`` read after ``good`` (0: none yet)."""
+        waiting, self._waiting = self._waiting, 0
+        if not now:
+            self._zeros += 1 if good or waiting else 0
+            return waiting or good
+        self._zeros = 0
+        if good and now >= good:
+            return good
+        if waiting and now >= waiting:
+            return now
+        self._waiting = now  # (falling at every look, each one confirms the one before)
+        return waiting or good
+
+
 STAR_BATTLE = 240.0  # s a battle fought for stars may take: its 3 min, the 30 s before it, and a margin
 END_SETTINGS = "Attacking → When to end the battle"  # where the rules that end a battle are set, for the log
 
@@ -1904,12 +1980,13 @@ END_SETTINGS = "Attacking → When to end the battle"  # where the rules that en
 def end_reason(acfg, *, bonus: bool = False, at_end_damage: bool = False, at_stars: bool = False,
                full: bool = False, enough: bool = False, stalled: bool = False, damage: int | None = None,
                stars: int | None = None, share: float = 0.0, no_loot: float = 0.0, league_damage: bool = False,
-               elapsed: float = 0.0) -> tuple[str, tuple[tuple[str, str], ...]]:
+               elapsed: float = 0.0, dark: bool = False) -> tuple[str, tuple[tuple[str, str], ...]]:
     """Why a battle is being ended, for the log: what happened and the
     setting that asked for it (where it is), so a player whose battles end
     sooner than they expect can see which rule did it and change it.
     With it, the settings named, as (title as written, config path): the
-    window makes each title a link to its setting (:func:`diag.links`)."""
+    window makes each title a link to its setting (:func:`diag.links`).
+    ``dark``: only the dark elixir counted (a dark elixir run)."""
     where = END_SETTINGS
     if bonus:
         return ("%d%% damage, the league bonus is paid in full (%s → League bonus farming, Leave at this damage: "
@@ -1924,15 +2001,20 @@ def end_reason(acfg, *, bonus: bool = False, at_end_damage: bool = False, at_sta
                 % (stars, "" if stars == 1 else "s", where, acfg.end_at_stars),
                 (("End at this many stars", "attack.end_at_stars"),))
     if full:
-        return ("the storages are full (%s → End when storages are full; turn it off to keep attacking)" % where,
+        what = "dark elixir storage is" if dark else "storages are"
+        return ("the %s full (%s → End when storages are full; turn it off to keep attacking)" % (what, where),
                 (("End when storages are full", "attack.end_when_full"),))
     if enough:
-        return ("%d%% of the base's loot taken (%s → Leave once this much loot is taken: "
-                "%d%%; 0 turns it off)" % (share * 100, where, round(acfg.end_at_loot_share * 100)),
+        what = "dark elixir" if dark else "loot"
+        return ("%d%% of the base's %s taken (%s → Leave once this much loot is taken: "
+                "%d%%; 0 turns it off)" % (share * 100, what, where, round(acfg.end_at_loot_share * 100)),
                 (("Leave once this much loot is taken", "attack.end_at_loot_share"),))
     if stalled:
-        what = "no loot or damage gained" if league_damage else "no loot gained"
+        what = ("no loot or damage gained" if league_damage else "no dark elixir gained" if dark
+                else "no loot gained")
         varied = "" if round(no_loot) == round(acfg.no_loot_seconds) else ", varied a little each battle"
+        if dark and no_loot == DARK_NO_LOOT:
+            varied = ", but at least %ds once dark elixir comes in" % DARK_NO_LOOT
         return ("%s for %ds (%s → Leave when the loot stops, with Leave after no loot for: %ds%s; "
                 "raise it to stay longer, or turn Leave when the loot stops off)"
                 % (what, no_loot, where, acfg.no_loot_seconds, varied),
@@ -1942,7 +2024,7 @@ def end_reason(acfg, *, bonus: bool = False, at_end_damage: bool = False, at_sta
 
 def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
                   room: dict[str, int] | None = None, for_stars: bool = False,
-                  league: bool = False) -> float | None:
+                  league: bool = False, dark: bool = False) -> float | None:
     """Wait for the battle to end. End it early once the available loot has
     stopped dropping, or once ``end_at_loot_share`` of the ``target`` loot
     (what scouting reported) is taken, or once what's taken fills the
@@ -1954,7 +2036,11 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
     destroyed, the troops gone, or the game's own clock), however the
     loot stands. ``league``: league bonus farming: it ends as soon as the
     Overall Damage reaches ``league_bonus_damage`` too, looked at often
-    (the battle plays at 4x)."""
+    (the battle plays at 4x). ``dark``: a dark elixir run: the share taken
+    and the room left are the dark elixir's alone, and once the army has
+    brought its first, so is the loot that must keep coming in (until then
+    any does: a storage in the middle of the base takes a while to reach),
+    with ``DARK_NO_LOOT`` s between two lots of it at least."""
     acfg = cfg.attack
     if for_stars:
         acfg = replace(acfg, end_when_no_loot=False, end_at_loot_share=0.0, end_when_full=False,
@@ -1963,6 +2049,12 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
     started = last_change = game.clock()
     if for_stars and game.star_plan:
         game.star_plan.setdefault("times", {})["battle"] = started
+    goal = target  # what the share taken and the room left are counted from
+    if dark:
+        # (With a loot boost on, both the target and the numbers in battle are as shown, boosted.)
+        goal = dark_only(target) if target and target.dark else None  # (0: not read while scouting)
+        room = {"dark": room["dark"]} if room and "dark" in room else None
+    seen = DarkReadings()  # (a dark elixir run's)
     last_loot = None
     can_return = game.has(T.RETURN_HOME) and game.has(T.SURRENDER_OK)
     # Human-like: how long without loot before leaving, and the share of
@@ -1970,7 +2062,7 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
     spread = cfg.human.uses("end_spread")
     no_loot = human.end_wait(game.rng, acfg.no_loot_seconds, spread)
     enough_share = human.end_share(game.rng, acfg.end_at_loot_share, spread)
-    room = room if target and acfg.end_when_full else None
+    room = room if goal and acfg.end_when_full else None
     filled_once = False  # full on two readings in a row: one misread doesn't end it
     end_damage = 0 if for_stars else round(acfg.end_at_damage * 100)
     end_stars = 0 if for_stars else acfg.end_at_stars
@@ -2017,24 +2109,35 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
             lit = result.battle_stars(game.screen)
             stars = None if lit is None else result.stars_earned(lit)
             at_stars = at_stars + 1 if stars is not None and stars >= end_stars else 0
-        looks_at_loot = acfg.end_when_no_loot or (target and acfg.end_at_loot_share) or room
+        looks_at_loot = acfg.end_when_no_loot or ((goal or dark) and acfg.end_at_loot_share) or room
         if watch and loot_read_at is not None and now - loot_read_at < 2:
             looks_at_loot = False  # (league: the damage is looked at often, the loot as before)
         loot = loot_left(game, cfg) if looks_at_loot else None
         if looks_at_loot:
             loot_read_at = now
         # Loot only goes down in a battle: a higher reading is a misread.
-        if loot is not None and loot != last_loot and (last_loot is None or _not_more(loot, last_loot)):
+        if dark:
+            seen.look(loot)
+            last_loot, last_change = seen.loot, now if seen.moved else last_change
+        elif loot is not None and loot != last_loot and (last_loot is None or _not_more(loot, last_loot)):
             last_loot, last_change = loot, now
         used = getattr(game, "reward_used_at", None)
         if used is not None and used > last_change:
             last_change = used  # (a reward's troops or spell just went in: they get their own time to take loot)
-        stalled = acfg.end_when_no_loot and last_loot is not None and now - last_change >= no_loot
+        wait = max(no_loot, DARK_NO_LOOT) if dark and seen.came else no_loot
+        stalled = acfg.end_when_no_loot and last_loot is not None and now - last_change >= wait
         stalled = stalled and not getattr(game, "reward_pending", None)  # (a reward's card still on its way)
-        share = taken_share(target, last_loot, cfg) if target and last_loot else 0.0
+        counted = last_loot
+        if dark:
+            counted = dark_only(last_loot) if seen.read else None
+        share = taken_share(goal, counted, cfg) if goal and counted else 0.0
+        if seen.gone:
+            share = 1.0  # (all of it, scouted or not)
         enough = bool(acfg.end_at_loot_share) and share >= enough_share
         full = False
-        if looks_at_loot:  # (league: two readings in a row, not two looks at one)
+        if dark:
+            full = bool(room) and counted is not None and storages_filled(goal, counted, room)  # (confirmed already)
+        elif looks_at_loot:  # (league: two readings in a row, not two looks at one)
             filled_now = bool(room) and loot is not None and storages_filled(target, last_loot, room)
             full, filled_once = filled_once and filled_now, filled_now
         bonus = at_damage >= LEAGUE_READS
@@ -2042,10 +2145,11 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
         if bonus or at_end or stalled or enough or full or now - started >= acfg.battle_timeout:
             why, links = end_reason(
                 acfg, bonus=bonus, at_end_damage=at_end_damage >= LEAGUE_READS, at_stars=at_end, full=full,
-                enough=enough, stalled=stalled, damage=damage, stars=stars, share=share, no_loot=no_loot,
-                league_damage=league and font is not None, elapsed=now - started)
+                enough=enough, stalled=stalled, damage=damage, stars=stars, share=share, no_loot=wait,
+                league_damage=league and font is not None, elapsed=now - started,
+                dark=dark and (seen.came or enough or full))  # (else any loot would have kept it going)
             log.info("Ending battle: %s", why, extra=diag.links(*links))
-            if stalled:
+            if stalled and wait == no_loot:  # (else the habit added nothing: it's the least a dark run waits)
                 game.note("end_spread", human.end_wait_extra(acfg.no_loot_seconds), no_loot - acfg.no_loot_seconds)
             if not can_return:
                 # Without the Return Home / Okay pictures, closing the game is
@@ -2068,7 +2172,13 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
     if for_stars and game.star_plan:
         game.star_plan.setdefault("times", {})["end"] = game.clock()
     taken = taken_share(target, last_loot, cfg) if target and last_loot else None
-    if taken is not None:
+    if seen.gone or (goal and seen.read):
+        # The share returned is still all the loot's: it's shown beside all the base offered.
+        log.info("Took %d%% of the base's dark elixir",
+                 100 if seen.gone else taken_share(goal, dark_only(last_loot), cfg) * 100)
+    elif dark and goal:
+        taken = None  # (its dark elixir never read: no telling)
+    elif taken is not None:
         log.info("Took %d%% of the base's loot", taken * 100)
     game.wait(1.0)
     found = game.find(T.RETURN_HOME) or _wait_for_result(game, RESULT_TIMEOUT)
@@ -2440,7 +2550,7 @@ class LootFront:
 
 
 def loot_front(game: Game, cfg: Config, edges: dict[str, list[Point]], target: Loot | None = None,
-               layout: bool = False) -> LootFront | None:
+               layout: bool = False, toward: Point | None = None) -> LootFront | None:
     """For troops going toward the loot: each big heap of loot on the base
     (storages spread round it make several), the side nearest it and the
     stretch of that side's points nearest it, troops split between those
@@ -2451,7 +2561,8 @@ def loot_front(game: Game, cfg: Config, edges: dict[str, list[Point]], target: L
     ``farmbot/lootspots.py``); ``target``, the base's loot as scouted,
     weighs gold against elixir. ``layout`` ("By the base" placement): how
     the loot sits on the base also decides how troops go in (see
-    :func:`lootspots.by_layout`)."""
+    :func:`lootspots.by_layout`). ``toward`` (a dark elixir run's storage):
+    the one place to go for, so no loot is looked for."""
     from farmbot.tasks.village import _keep_screen
 
     origins = game.deploy_origins or {}
@@ -2459,6 +2570,11 @@ def loot_front(game: Game, cfg: Config, edges: dict[str, list[Point]], target: L
     if not usable:
         log.info("Toward the loot: the base's edge wasn't found; troops spread as usual")
         return None
+    if toward is not None:
+        width, side = game.size[0], plan.nearest_side(edges, usable, toward)
+        log.info("Toward the Dark Elixir Storage at %s: troops go in from the %s side, on the points nearest it",
+                 toward, side)
+        return LootFront([side], {s: lootspots.front(edges[s], toward, width) for s in usable}, [toward])
     screen = game.screen if game.screen is not None else game.refresh()
     _keep_screen(LOOT_SCREENS, screen)  # (to cut loot building pictures from)
     outline = game.deploy_outline or [p for s in usable for p in edges[s]]  # (the whole base)
@@ -2571,6 +2687,14 @@ def mend_slid_pinch(game: Game) -> bool:
     return True
 
 
+def is_dark_run(acfg: AttackConfig, for_stars: bool, war_map: bool = False) -> bool:
+    """Whether the battle fought with ``acfg`` is a dark elixir run (see
+    tasks/darkrun.py): never one fought for stars (war, ranked, the Star
+    Bonus, the Clan Games) or for the league bonus. (The bot asks it before
+    a search too: a run with nothing to bring home isn't started.)"""
+    return acfg.dark_run and not (for_stars or war_map or acfg.league_bonus)
+
+
 def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, int] | None = None,
            for_stars: bool = False, war_map: bool = False, village: Village | None = None,
            push: bool = True) -> float | None:
@@ -2596,6 +2720,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         log.info("League bonus farming: the whole army down at once, leaving at %d%% damage",
                  cfg.attack.league_bonus_damage * 100, extra=diag.links(("League bonus farming", "attack.league_bonus")))
     acfg = cfg.attack
+    dark = is_dark_run(acfg, for_stars, war_map)
     game.reward_picks = (acfg.reward_first, acfg.reward_second, acfg.reward_final)
     game.rewards_seen, game.reward_picked, game.reward_points = 0, False, None
     game.reward_cards = []
@@ -2646,7 +2771,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             log.warning("Deploy points: the base still wasn't found after zooming out (the view may be zoomed "
                         "in); dropping troops on the fixed lines")
     # The commander (off unless ai.commander says so) plans the battle: from here on, by a copy of the settings.
-    head = None if league else commander.begin(game, cfg, mode, edges, center, started)
+    # (Not a dark elixir run: that has its own plan.)
+    head = None if league or dark else commander.begin(game, cfg, mode, edges, center, started)
     if head is not None:
         cfg = head.cfg
         acfg = cfg.attack
@@ -2654,6 +2780,12 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         spells_by_role = by_role or acfg.spells == "auto"
         known = roles.pictures(game.vision.library) if spells_by_role else {}
         game.unit_pictures = known
+    drills: list[Point] = []
+    storage: Point | None = None  # the Dark Elixir Storage, for a dark elixir run's army to go at
+    if dark:
+        from farmbot.tasks import darkrun
+
+        drills, storage = darkrun.look(game)
     sides = acfg.sides
     # Fought for stars: the whole army in from one side (or corner), the rest kept as spares,
     # facing what the bot knows of the base (the Clan Castle to lure, an air army's Air Defenses).
@@ -2666,10 +2798,10 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                              read.toward) if pushed else None
     if pushed and head is not None and edges.get(head.plan.side):
         focus = [head.plan.side]
-    toward_loot = not pushed and acfg.placement in ("loot", "layout")
+    toward_loot = dark or not pushed and acfg.placement in ("loot", "layout")
     by_base = acfg.placement == "layout"
     troop_edges = edges  # where troops and heroes go: toward the loot, each side's stretch nearest it
-    loot_pick = loot_front(game, cfg, edges, target, by_base) if toward_loot else None
+    loot_pick = loot_front(game, cfg, edges, target, by_base, toward=storage) if toward_loot else None
     if for_stars:
         kept = sorted(BASE_SCREENS.glob("*.png")) if pushed and acfg.star_focus != "spread" else []  # (read_army_and_base's)
         game.star_plan.update(push=list(focus or []), kind=read.kind, air_defenses=list(read.air_defenses),
@@ -2691,7 +2823,16 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         sides = human.fewer_sides(game.rng, [s for s in acfg.sides if edges.get(s)]) or acfg.sides
         if len(sides) < len(acfg.sides):
             log.info("This battle goes in from the %s side%s", " and ".join(sides), "" if len(sides) == 1 else "s")
-    quakes_first = quakes_ready(game, cfg)  # Earthquakes open the way, and the troops go in through it
+    zapped, fits = None, None
+    if dark:
+        # Before anything else goes in: the first Lightnings show what a drill gives, with nothing else
+        # taking dark elixir meanwhile. Whether the whole bar is on show is seen before them: the card
+        # stays selected after (raised, in a white frame) and may not be found then, and with it the
+        # last on show, a bar that goes on past the screen's edge would look as if it ended there.
+        fits = bar_fits(game, cfg)
+        zapped = darkrun.zap(game, cfg, drills)
+        game.refresh()
+    quakes_first = quakes_ready(game, cfg, fits)  # Earthquakes open the way, and the troops go in through it
     if quakes_first:
         sides, troop_edges = quake_front(edges, troop_edges, center, sides, focus, game.deploy_origins,
                                          game.rng, game.size[0])
@@ -2742,6 +2883,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         (the points were measured on it, and sat inside the base): the
         deploy points are found again on the zoomed-out one."""
         nonlocal edges, center, edge_points, fixed_points, over_base, spot, rescued, troop_edges, sides, spare, quake_at
+        nonlocal storage
         if rescued or edge_points.seen_land or fixed_points.seen_land:
             return None
         rescued = True
@@ -2752,9 +2894,11 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                     "points again")
         edges, center = deploy_edges(game, cfg, war_map)
         troop_edges = edges
+        if dark:
+            _, storage = darkrun.look(game)  # (the storage only: the drills had their Lightning)
         if toward_loot:
             # (looked for again on the zoomed-out view)
-            pick = loot_front(game, cfg, edges, target, by_base)
+            pick = loot_front(game, cfg, edges, target, by_base, toward=storage)
             if pick:
                 sides, troop_edges = pick.sides, {**edges, **pick.stretches}
             else:
@@ -2785,7 +2929,9 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     led_at: float | None = None  # when they went (their abilities' clocks start there)
 
     far = quakes_first and game.quake_screen  # (the Earthquakes past the edge: the bar was seen to scroll)
-    scrolls = bool(far) or (not bar_fits(game, cfg) and scroll_bar(game, cfg))
+    if fits is None:  # (a dark elixir run saw it before its Lightning)
+        fits = bool(far) or bar_fits(game, cfg)
+    scrolls = bool(far) or (not fits and scroll_bar(game, cfg))
     if scrolls:
         log.info("The troop bar scrolls: deploying it a screenful at a time")
         if not far:
@@ -2817,7 +2963,23 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         singles = [c for c in cards if c.kind == "castle"
                    or (c.kind in ("single", "siege") and not _out_already(game.screen, c))]
         note_heroes(game, singles)
-        spells = spells_to_cast(game, [c for c in cards if c.kind == "spell"], cfg)
+        spells = [c for c in cards if c.kind == "spell"]
+        if dark and spells:
+            # Lightning is for the drills only: what they left stays in the bar for the next battle.
+            # (``known`` stays as it is, so nothing else is played by role. None: they can't be told apart.)
+            names = found if known else darkrun.names_of(game, spells)
+            # (With Lightning left on it, the card the run cast from is still selected, its picture a
+            # little off: not told apart, it would be cast with the others. Only where that card was: used
+            # up, the game selects another, which may be a spell to cast that there's no picture of.)
+            own = zapped.card if zapped.left and page == zapped.page else None
+            held = [c for c in spells if darkrun.is_lightning(c, names or {}) or (
+                own is not None and c not in (names or {}) and min(c.right, own.right) > max(c.left, own.left)
+                and (names is None or armybar.is_selected(game.screen, c)))]
+            if held:
+                log.info("Dark elixir run: Lightning stays in the bar (%s left)",
+                         sum(counts.get(c) or 0 for c in held) or "count not read")
+                spells = [c for c in spells if c not in held]
+        spells = spells_to_cast(game, spells, cfg)
         quakes = quake_cards(game, spells) if acfg.spells in QUAKE_SPELLS else []
         if far and page > 0:  # (cast before anyone went down: a card on show here is spent, or nearly)
             spells = [c for c in spells if c not in quakes or not armybar.is_spent(game.screen, c, cfg.bar)]
@@ -3122,7 +3284,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     game.refresh()
     speed_up(game, cfg)  # everything is down: troops, spells, heroes and siege (and their abilities)
     try:
-        taken = finish_battle(game, cfg, target, room, for_stars, league)
+        taken = finish_battle(game, cfg, target, room, for_stars, league, dark=dark)
         commander.finish(game, cfg, mode, head, last_result, taken)
         return taken
     finally:

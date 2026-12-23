@@ -41,3 +41,19 @@ def test_the_settings_named_come_with_their_paths():
     for title, _ in links:
         assert title in why
     assert _end_reason(acfg, elapsed=180)[1] == ()
+
+
+def test_the_reason_names_dark_elixir():
+    acfg = Config().attack
+    assert "no dark elixir gained for 15s" in end_reason(acfg, stalled=True, no_loot=15, dark=True)
+    assert "92% of the base's dark elixir taken" in end_reason(acfg, enough=True, share=0.92, dark=True)
+    assert "the dark elixir storage is full" in end_reason(acfg, full=True, dark=True)
+
+
+def test_a_dark_runs_reasons_name_the_same_settings():
+    acfg = Config().attack
+    for rule in ("stalled", "enough", "full"):
+        why, links = _end_reason(acfg, **{rule: True}, dark=True)
+        assert links and links == _end_reason(acfg, **{rule: True})[1]
+        for title, _ in links:
+            assert title in why
