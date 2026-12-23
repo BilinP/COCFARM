@@ -213,7 +213,7 @@ def _give_new(store: Store, config: Config) -> Store:
     if DARK not in store.modes:
         try:
             made = starting(apply(config, store.modes[FARM]))
-        except (KeyError, ValueError, TypeError):  # (no Farm mode, or one that can't be used)
+        except (KeyError, ValueError, TypeError, AttributeError):  # (no Farm mode, or one that can't be used)
             made = starting(config)
         store.modes[DARK] = made[DARK]
     store.given.append(DARK)

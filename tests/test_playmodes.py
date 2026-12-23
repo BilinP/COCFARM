@@ -297,7 +297,7 @@ def test_an_account_with_modes_gets_the_new_one_once(tmp_path):
     assert path.read_bytes() == written  # (once: not made again, nor written every time it's shown)
 
 
-@pytest.mark.parametrize("farm", ["Farm", "gone", "broken switch", "broken minimum"])
+@pytest.mark.parametrize("farm", ["Farm", "gone", "broken switch", "broken minimum", "broken army name"])
 def test_the_new_mode_is_made_from_farm_whatever_mode_is_in_use(tmp_path, farm):
     path = tmp_path / "Ava.modes.json"
     _without_dark(path)
@@ -312,6 +312,8 @@ def test_the_new_mode_is_made_from_farm_whatever_mode_is_in_use(tmp_path, farm):
         data["modes"]["Farm"]["set"]["war.enabled"] = "yes"
     elif farm == "broken minimum":
         data["modes"]["Farm"]["search"]["min_dark"] = "lots"
+    elif farm == "broken army name":
+        data["modes"]["Farm"]["attack"]["army_name"] = 5
     path.write_text(json.dumps(data), encoding="utf-8")
     store = playmodes.ensure(path, war)
     dark = playmodes.apply(Config(), store.modes["Dark elixir"])
