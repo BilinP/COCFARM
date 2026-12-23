@@ -1217,7 +1217,10 @@
       "searching": "กำลังค้นหา",
       "builder_base": "ฐานช่างก่อสร้าง",
       "you_have_gold_gold_elixir": "คุณมี  ทอง {gold}  ·  น้ำยา {elixir}  ·  น้ำยามืด {dark}",
-      "closed_until_until_windows_opens": "ปิดจนถึง {until}: Windows จะเปิด COCFARM สำหรับการอัปเกรดถัดไป"
+      "closed_until_until_windows_opens": "ปิดจนถึง {until}: Windows จะเปิด COCFARM สำหรับการอัปเกรดถัดไป",
+      "month_by_month": "รายเดือน",
+      "month": "เดือน",
+      "older_attacks_are_added_up": "การโจมตีเก่าถูกรวมเป็นรายเดือนไว้ด้านล่าง สเปรดชีตมีทุกการโจมตี"
     },
     "farms_page": {
       "farms": "ฟาร์ม",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "เล่นเกมแคลน",
       "attacks_bases_with_join": "โจมตีฐานที่มี {join}",
       "attacks_any_base": "โจมตีฐานใดก็ได้"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "ฐานช่างก่อสร้าง แล้วหมู่บ้านหลัก",
+      "home_village_then_builder_base": "หมู่บ้านหลัก แล้วฐานช่างก่อสร้าง",
+      "until_kinds_storages_are_full": "จนกว่าคลังเก็บ{kinds}จะเต็ม",
+      "when": "เมื่อไร",
+      "until_you_stop_it": "จนกว่าคุณจะหยุด",
+      "no_attacks": "ไม่โจมตี",
+      "also_does": "ทำสิ่งนี้ด้วย",
+      "bases_with_join": "ฐานที่มี {join}",
+      "any_base": "ฐานใดก็ได้"
     }
   },
   "friendly": {

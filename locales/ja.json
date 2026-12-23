@@ -1217,7 +1217,10 @@
       "searching": "検索中",
       "builder_base": "ナイトモード",
       "you_have_gold_gold_elixir": "所持  ゴールド {gold}  ·  エリクサー {elixir}  ·  ダーク {dark}",
-      "closed_until_until_windows_opens": "{until} まで終了中：次のアップグレードのために Windows が COCFARM を開きます"
+      "closed_until_until_windows_opens": "{until} まで終了中：次のアップグレードのために Windows が COCFARM を開きます",
+      "month_by_month": "月ごと",
+      "month": "月",
+      "older_attacks_are_added_up": "古い攻撃は下で月ごとに合計しています。表計算ではすべての攻撃を見られます。"
     },
     "farms_page": {
       "farms": "ファーム",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "クランイベントに参加",
       "attacks_bases_with_join": "{join}のある村を攻撃",
       "attacks_any_base": "どの村でも攻撃"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "ナイトモード、次にホーム村",
+      "home_village_then_builder_base": "ホーム村、次にナイトモード",
+      "until_kinds_storages_are_full": "{kinds}貯蔵庫が満杯になるまで",
+      "when": "いつ",
+      "until_you_stop_it": "停止するまで",
+      "no_attacks": "攻撃なし",
+      "also_does": "ほかにすること",
+      "bases_with_join": "{join}のある村",
+      "any_base": "どの村でも"
     }
   },
   "friendly": {

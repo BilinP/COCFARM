@@ -1217,7 +1217,10 @@
       "searching": "Szukanie",
       "builder_base": "Bazy Budowniczego",
       "you_have_gold_gold_elixir": "Masz  złoto {gold}  ·  eliksir {elixir}  ·  czarny {dark}",
-      "closed_until_until_windows_opens": "Zamknięte do {until}: Windows otworzy COCFARM na następne ulepszenie"
+      "closed_until_until_windows_opens": "Zamknięte do {until}: Windows otworzy COCFARM na następne ulepszenie",
+      "month_by_month": "Miesiąc po miesiącu",
+      "month": "Miesiąc",
+      "older_attacks_are_added_up": "Starsze ataki są zsumowane poniżej według miesięcy. Arkusz zawiera każdy z nich."
     },
     "farms_page": {
       "farms": "Farmy",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "gra w Igrzyska Klanowe",
       "attacks_bases_with_join": "atakuje bazy, gdzie jest: {join}",
       "attacks_any_base": "atakuje każdą bazę"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Baza Budowniczego, potem wioska główna",
+      "home_village_then_builder_base": "Wioska główna, potem Baza Budowniczego",
+      "until_kinds_storages_are_full": "Aż magazyny ({kinds}) będą pełne",
+      "when": "Kiedy",
+      "until_you_stop_it": "Aż go zatrzymasz",
+      "no_attacks": "Bez ataków",
+      "also_does": "Robi też",
+      "bases_with_join": "Bazy, gdzie jest: {join}",
+      "any_base": "Każda baza"
     }
   },
   "friendly": {

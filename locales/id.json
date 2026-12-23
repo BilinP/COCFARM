@@ -1217,7 +1217,10 @@
       "searching": "Mencari",
       "builder_base": "Markas Tukang",
       "you_have_gold_gold_elixir": "Kamu punya  emas {gold}  ·  elixir {elixir}  ·  gelap {dark}",
-      "closed_until_until_windows_opens": "Ditutup sampai {until}: Windows membuka COCFARM untuk upgrade berikutnya"
+      "closed_until_until_windows_opens": "Ditutup sampai {until}: Windows membuka COCFARM untuk upgrade berikutnya",
+      "month_by_month": "Per bulan",
+      "month": "Bulan",
+      "older_attacks_are_added_up": "Serangan lama dijumlahkan per bulan di bawah. Spreadsheet memuat semuanya satu per satu."
     },
     "farms_page": {
       "farms": "Farm",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "memainkan Permainan Klan",
       "attacks_bases_with_join": "menyerang markas dengan {join}",
       "attacks_any_base": "menyerang markas apa pun"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Markas Tukang, lalu desa utama",
+      "home_village_then_builder_base": "Desa utama, lalu Markas Tukang",
+      "until_kinds_storages_are_full": "Sampai gudang {kinds} penuh",
+      "when": "Kapan",
+      "until_you_stop_it": "Sampai kamu menghentikannya",
+      "no_attacks": "Tanpa serangan",
+      "also_does": "Juga melakukan",
+      "bases_with_join": "Markas dengan {join}",
+      "any_base": "Markas apa pun"
     }
   },
   "friendly": {

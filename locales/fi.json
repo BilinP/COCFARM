@@ -1217,7 +1217,10 @@
       "searching": "Etsitään",
       "builder_base": "rakentajan tukikohta",
       "you_have_gold_gold_elixir": "Sinulla on  kulta {gold}  ·  eliksiiri {elixir}  ·  tumma {dark}",
-      "closed_until_until_windows_opens": "Suljettu {until} asti: Windows avaa COCFARMin seuraavaa päivitystä varten"
+      "closed_until_until_windows_opens": "Suljettu {until} asti: Windows avaa COCFARMin seuraavaa päivitystä varten",
+      "month_by_month": "Kuukausittain",
+      "month": "Kuukausi",
+      "older_attacks_are_added_up": "Vanhemmat hyökkäykset on laskettu alla yhteen kuukausittain. Taulukossa on niistä jokainen."
     },
     "farms_page": {
       "farms": "Farmit",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "pelaa Klaanipelejä",
       "attacks_bases_with_join": "hyökkää tukikohtiin, saalis: {join}",
       "attacks_any_base": "hyökkää mihin tahansa tukikohtaan"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Rakentajan tukikohta, sitten kotikylä",
+      "home_village_then_builder_base": "Kotikylä, sitten rakentajan tukikohta",
+      "until_kinds_storages_are_full": "Kunnes varastot ({kinds}) ovat täynnä",
+      "when": "Milloin",
+      "until_you_stop_it": "Kunnes pysäytät sen",
+      "no_attacks": "Ei hyökkäyksiä",
+      "also_does": "Tekee myös",
+      "bases_with_join": "Tukikohdat, joissa {join}",
+      "any_base": "Mikä tahansa tukikohta"
     }
   },
   "friendly": {

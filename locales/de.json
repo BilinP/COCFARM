@@ -1217,7 +1217,10 @@
       "searching": "Suche",
       "builder_base": "Bauarbeiterbasis",
       "you_have_gold_gold_elixir": "Du hast  Gold {gold}  ·  Elixier {elixir}  ·  Dunkel {dark}",
-      "closed_until_until_windows_opens": "Geschlossen bis {until}: Windows öffnet COCFARM für die nächste Verbesserung"
+      "closed_until_until_windows_opens": "Geschlossen bis {until}: Windows öffnet COCFARM für die nächste Verbesserung",
+      "month_by_month": "Monat für Monat",
+      "month": "Monat",
+      "older_attacks_are_added_up": "Ältere Angriffe sind unten nach Monat zusammengezählt. Die Tabelle enthält jeden einzelnen."
     },
     "farms_page": {
       "farms": "Farmen",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "spielt die Clanspiele",
       "attacks_bases_with_join": "greift Basen an mit: {join}",
       "attacks_any_base": "greift jede Basis an"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Bauarbeiterbasis, dann Heimatdorf",
+      "home_village_then_builder_base": "Heimatdorf, dann Bauarbeiterbasis",
+      "until_kinds_storages_are_full": "Bis die Lager ({kinds}) voll sind",
+      "when": "Wann",
+      "until_you_stop_it": "Bis du es stoppst",
+      "no_attacks": "Keine Angriffe",
+      "also_does": "Macht auch",
+      "bases_with_join": "Basen mit {join}",
+      "any_base": "Jede Basis"
     }
   },
   "friendly": {

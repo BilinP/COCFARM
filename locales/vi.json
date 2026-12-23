@@ -1217,7 +1217,10 @@
       "searching": "Đang tìm",
       "builder_base": "Căn cứ Thợ xây",
       "you_have_gold_gold_elixir": "Bạn có  vàng {gold}  ·  dầu {elixir}  ·  dầu đen {dark}",
-      "closed_until_until_windows_opens": "Đóng đến {until}: Windows mở COCFARM cho nâng cấp kế tiếp"
+      "closed_until_until_windows_opens": "Đóng đến {until}: Windows mở COCFARM cho nâng cấp kế tiếp",
+      "month_by_month": "Theo từng tháng",
+      "month": "Tháng",
+      "older_attacks_are_added_up": "Các trận tấn công cũ được cộng theo tháng ở bên dưới. Bảng tính có đủ từng trận."
     },
     "farms_page": {
       "farms": "Farm",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "chơi Trò chơi Clan",
       "attacks_bases_with_join": "tấn công căn cứ có {join}",
       "attacks_any_base": "tấn công mọi căn cứ"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Căn cứ Thợ xây, rồi làng chính",
+      "home_village_then_builder_base": "Làng chính, rồi Căn cứ Thợ xây",
+      "until_kinds_storages_are_full": "Đến khi kho {kinds} đầy",
+      "when": "Khi nào",
+      "until_you_stop_it": "Đến khi bạn dừng",
+      "no_attacks": "Không tấn công",
+      "also_does": "Cũng làm",
+      "bases_with_join": "Căn cứ có {join}",
+      "any_base": "Mọi căn cứ"
     }
   },
   "friendly": {

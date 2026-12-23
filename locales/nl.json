@@ -1217,7 +1217,10 @@
       "searching": "Zoeken",
       "builder_base": "bouwmeesterbasis",
       "you_have_gold_gold_elixir": "Je hebt  goud {gold}  ·  elixer {elixir}  ·  donker {dark}",
-      "closed_until_until_windows_opens": "Gesloten tot {until}: Windows opent COCFARM voor de volgende upgrade"
+      "closed_until_until_windows_opens": "Gesloten tot {until}: Windows opent COCFARM voor de volgende upgrade",
+      "month_by_month": "Maand voor maand",
+      "month": "Maand",
+      "older_attacks_are_added_up": "Oudere aanvallen zijn hieronder per maand opgeteld. In de spreadsheet staat elke aanval."
     },
     "farms_page": {
       "farms": "Farms",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "speelt de Clanspellen",
       "attacks_bases_with_join": "valt bases aan met {join}",
       "attacks_any_base": "valt elke basis aan"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Bouwmeesterbasis, dan thuisdorp",
+      "home_village_then_builder_base": "Thuisdorp, dan bouwmeesterbasis",
+      "until_kinds_storages_are_full": "Tot de opslagen voor {kinds} vol zijn",
+      "when": "Wanneer",
+      "until_you_stop_it": "Tot je het stopt",
+      "no_attacks": "Geen aanvallen",
+      "also_does": "Doet ook",
+      "bases_with_join": "Bases met {join}",
+      "any_base": "Elke basis"
     }
   },
   "friendly": {

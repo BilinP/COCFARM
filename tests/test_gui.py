@@ -4205,6 +4205,22 @@ def test_history_shows_the_time_picked_everywhere_on_the_page(app, tmp_path, mon
         window.close()
 
 
+def test_what_the_base_offered_is_said_in_the_windows_language(app, tmp_path, monkeypatch):
+    from farmbot import gui_lang, history_view
+    from farmbot.gui import FarmbotWindow
+
+    monkeypatch.chdir(tmp_path)
+    _attacks(tmp_path / "attacks.csv", [0])
+    gui_lang.install(app, "de")
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("History")
+        assert window.history_table.item(1, 2).data(history_view.LOOT)[:2] == ("465k", "von 800k")
+    finally:
+        window.close()
+        gui_lang.uninstall(app)
+
+
 def test_history_with_only_old_attacks_shows_what_they_add_up_to(app, tmp_path, monkeypatch):
     from farmbot.gui import FarmbotWindow
 

@@ -1217,7 +1217,10 @@
       "searching": "Пошук",
       "builder_base": "база будівельника",
       "you_have_gold_gold_elixir": "У вас  золото {gold}  ·  еліксир {elixir}  ·  чорний {dark}",
-      "closed_until_until_windows_opens": "Закрито до {until}: Windows відкриє COCFARM для наступного покращення"
+      "closed_until_until_windows_opens": "Закрито до {until}: Windows відкриє COCFARM для наступного покращення",
+      "month_by_month": "За місяцями",
+      "month": "Місяць",
+      "older_attacks_are_added_up": "Старіші атаки підсумовано за місяцями нижче. У таблиці є кожна з них."
     },
     "farms_page": {
       "farms": "Ферми",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "грає в Кланові ігри",
       "attacks_bases_with_join": "атакує бази, де досить: {join}",
       "attacks_any_base": "атакує будь-яку базу"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "База будівельника, потім рідне село",
+      "home_village_then_builder_base": "Рідне село, потім база будівельника",
+      "until_kinds_storages_are_full": "Доки сховища ({kinds}) не заповняться",
+      "when": "Коли",
+      "until_you_stop_it": "Доки ви не зупините",
+      "no_attacks": "Без атак",
+      "also_does": "Також робить",
+      "bases_with_join": "Бази, де досить: {join}",
+      "any_base": "Будь-яка база"
     }
   },
   "friendly": {

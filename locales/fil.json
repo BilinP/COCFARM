@@ -1217,7 +1217,10 @@
       "searching": "Naghahanap",
       "builder_base": "builder base",
       "you_have_gold_gold_elixir": "Mayroon ka  gold {gold}  ·  elixir {elixir}  ·  dark {dark}",
-      "closed_until_until_windows_opens": "Sarado hanggang {until}: bubuksan ng Windows ang COCFARM para sa susunod na upgrade"
+      "closed_until_until_windows_opens": "Sarado hanggang {until}: bubuksan ng Windows ang COCFARM para sa susunod na upgrade",
+      "month_by_month": "Bawat buwan",
+      "month": "Buwan",
+      "older_attacks_are_added_up": "Pinagsama-sama ayon sa buwan sa ibaba ang mga lumang attack. Nasa spreadsheet ang bawat isa."
     },
     "farms_page": {
       "farms": "Farms",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "naglalaro ng Clan Games",
       "attacks_bases_with_join": "inaatake ang bases na may {join}",
       "attacks_any_base": "inaatake ang kahit anong base"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Builder base, saka home village",
+      "home_village_then_builder_base": "Home village, saka builder base",
+      "until_kinds_storages_are_full": "Hanggang mapuno ang {kinds} storages",
+      "when": "Kailan",
+      "until_you_stop_it": "Hanggang ihinto mo",
+      "no_attacks": "Walang attack",
+      "also_does": "Ginagawa rin",
+      "bases_with_join": "Bases na may {join}",
+      "any_base": "Kahit anong base"
     }
   },
   "friendly": {

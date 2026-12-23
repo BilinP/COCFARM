@@ -1217,7 +1217,10 @@
       "searching": "جارٍ البحث",
       "builder_base": "قاعدة البنّاء",
       "you_have_gold_gold_elixir": "لديك  ذهب {gold}  ·  إكسير {elixir}  ·  أسود {dark}",
-      "closed_until_until_windows_opens": "مغلق حتى {until}: يفتح Windows برنامج COCFARM للترقية التالية"
+      "closed_until_until_windows_opens": "مغلق حتى {until}: يفتح Windows برنامج COCFARM للترقية التالية",
+      "month_by_month": "شهرًا بشهر",
+      "month": "الشهر",
+      "older_attacks_are_added_up": "الهجمات الأقدم مجموعة حسب الشهر في الأسفل. يعرض جدول البيانات كل هجوم."
     },
     "farms_page": {
       "farms": "المزارع",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "يلعب ألعاب العشيرة",
       "attacks_bases_with_join": "يهاجم القواعد التي فيها {join}",
       "attacks_any_base": "يهاجم أي قاعدة"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "قاعدة البنّاء، ثم القرية الرئيسية",
+      "home_village_then_builder_base": "القرية الرئيسية، ثم قاعدة البنّاء",
+      "until_kinds_storages_are_full": "حتى تمتلئ مخازن {kinds}",
+      "when": "متى",
+      "until_you_stop_it": "حتى توقفه",
+      "no_attacks": "بلا هجمات",
+      "also_does": "يفعل أيضًا",
+      "bases_with_join": "قواعد فيها {join}",
+      "any_base": "أي قاعدة"
     }
   },
   "friendly": {

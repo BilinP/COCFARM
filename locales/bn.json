@@ -1217,7 +1217,10 @@
       "searching": "খোঁজা হচ্ছে",
       "builder_base": "বিল্ডার বেস",
       "you_have_gold_gold_elixir": "আপনার আছে  গোল্ড {gold}  ·  এলিক্সির {elixir}  ·  ডার্ক {dark}",
-      "closed_until_until_windows_opens": "{until} পর্যন্ত বন্ধ: পরের আপগ্রেডের জন্য Windows COCFARM খুলবে"
+      "closed_until_until_windows_opens": "{until} পর্যন্ত বন্ধ: পরের আপগ্রেডের জন্য Windows COCFARM খুলবে",
+      "month_by_month": "মাস অনুযায়ী",
+      "month": "মাস",
+      "older_attacks_are_added_up": "পুরোনো অ্যাটাকগুলো নিচে মাস অনুযায়ী যোগ করা আছে। স্প্রেডশিটে প্রতিটি অ্যাটাক আছে।"
     },
     "farms_page": {
       "farms": "ফার্ম",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "ক্ল্যান গেমস খেলে",
       "attacks_bases_with_join": "{join} থাকা বেসে অ্যাটাক করে",
       "attacks_any_base": "যেকোনো বেসে অ্যাটাক করে"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "বিল্ডার বেস, তারপর হোম ভিলেজ",
+      "home_village_then_builder_base": "হোম ভিলেজ, তারপর বিল্ডার বেস",
+      "until_kinds_storages_are_full": "{kinds} স্টোরেজ না ভরা পর্যন্ত",
+      "when": "কখন",
+      "until_you_stop_it": "আপনি না থামানো পর্যন্ত",
+      "no_attacks": "কোনো অ্যাটাক নয়",
+      "also_does": "আরও যা করে",
+      "bases_with_join": "{join} থাকা বেস",
+      "any_base": "যেকোনো বেস"
     }
   },
   "friendly": {

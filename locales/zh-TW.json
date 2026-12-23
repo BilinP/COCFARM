@@ -1217,7 +1217,10 @@
       "searching": "搜尋中",
       "builder_base": "建築大師基地",
       "you_have_gold_gold_elixir": "你擁有  金幣 {gold}  ·  聖水 {elixir}  ·  暗黑重油 {dark}",
-      "closed_until_until_windows_opens": "關閉至 {until}：Windows 會為下一項升級開啟 COCFARM"
+      "closed_until_until_windows_opens": "關閉至 {until}：Windows 會為下一項升級開啟 COCFARM",
+      "month_by_month": "按月統計",
+      "month": "月份",
+      "older_attacks_are_added_up": "較早的攻擊已在下方按月加總。試算表中有每一次攻擊。"
     },
     "farms_page": {
       "farms": "農場",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "參加部落競賽",
       "attacks_bases_with_join": "攻擊符合條件的基地：{join}",
       "attacks_any_base": "攻擊任何基地"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "建築大師基地，然後主村莊",
+      "home_village_then_builder_base": "主村莊，然後建築大師基地",
+      "until_kinds_storages_are_full": "直到{kinds}倉庫滿",
+      "when": "何時",
+      "until_you_stop_it": "直到你停止",
+      "no_attacks": "不攻擊",
+      "also_does": "還會做",
+      "bases_with_join": "符合條件的基地：{join}",
+      "any_base": "任何基地"
     }
   },
   "friendly": {

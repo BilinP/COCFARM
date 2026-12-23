@@ -1217,7 +1217,10 @@
       "searching": "Поиск",
       "builder_base": "базу строителя",
       "you_have_gold_gold_elixir": "У вас  золото {gold}  ·  эликсир {elixir}  ·  тёмный {dark}",
-      "closed_until_until_windows_opens": "Закрыто до {until}: Windows откроет COCFARM для следующего улучшения"
+      "closed_until_until_windows_opens": "Закрыто до {until}: Windows откроет COCFARM для следующего улучшения",
+      "month_by_month": "По месяцам",
+      "month": "Месяц",
+      "older_attacks_are_added_up": "Более старые атаки сложены по месяцам ниже. В таблице есть каждая из них."
     },
     "farms_page": {
       "farms": "Фермы",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "играет в Игры кланов",
       "attacks_bases_with_join": "атакует базы, где есть: {join}",
       "attacks_any_base": "атакует любую базу"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "База строителя, затем родная деревня",
+      "home_village_then_builder_base": "Родная деревня, затем база строителя",
+      "until_kinds_storages_are_full": "Пока хранилища не заполнятся: {kinds}",
+      "when": "Когда",
+      "until_you_stop_it": "Пока вы не остановите",
+      "no_attacks": "Без атак",
+      "also_does": "Также делает",
+      "bases_with_join": "Базы, где есть: {join}",
+      "any_base": "Любая база"
     }
   },
   "friendly": {

@@ -1217,7 +1217,10 @@
       "searching": "Buscando",
       "builder_base": "la Base del constructor",
       "you_have_gold_gold_elixir": "Tienes  oro {gold}  ·  elixir {elixir}  ·  oscuro {dark}",
-      "closed_until_until_windows_opens": "Cerrado hasta {until}: Windows abre COCFARM para la siguiente mejora"
+      "closed_until_until_windows_opens": "Cerrado hasta {until}: Windows abre COCFARM para la siguiente mejora",
+      "month_by_month": "Mes a mes",
+      "month": "Mes",
+      "older_attacks_are_added_up": "Los ataques más antiguos están sumados por mes abajo. La hoja de cálculo los incluye todos."
     },
     "farms_page": {
       "farms": "Granjas",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "juega los Juegos del clan",
       "attacks_bases_with_join": "ataca bases con {join}",
       "attacks_any_base": "ataca cualquier base"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Base del constructor, luego aldea principal",
+      "home_village_then_builder_base": "Aldea principal, luego base del constructor",
+      "until_kinds_storages_are_full": "Hasta que los almacenes de {kinds} estén llenos",
+      "when": "Cuándo",
+      "until_you_stop_it": "Hasta que lo detengas",
+      "no_attacks": "Sin ataques",
+      "also_does": "También hace",
+      "bases_with_join": "Bases con {join}",
+      "any_base": "Cualquier base"
     }
   },
   "friendly": {

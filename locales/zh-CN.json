@@ -1217,7 +1217,10 @@
       "searching": "搜索中",
       "builder_base": "建筑大师基地",
       "you_have_gold_gold_elixir": "你拥有  金币 {gold}  ·  圣水 {elixir}  ·  暗黑重油 {dark}",
-      "closed_until_until_windows_opens": "关闭至 {until}：Windows 会为下一个升级打开 COCFARM"
+      "closed_until_until_windows_opens": "关闭至 {until}：Windows 会为下一个升级打开 COCFARM",
+      "month_by_month": "按月统计",
+      "month": "月份",
+      "older_attacks_are_added_up": "较早的进攻已在下方按月汇总。电子表格中有每一次进攻。"
     },
     "farms_page": {
       "farms": "农场",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "参加部落竞赛",
       "attacks_bases_with_join": "进攻满足条件的基地：{join}",
       "attacks_any_base": "进攻任何基地"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "建筑大师基地，然后家乡",
+      "home_village_then_builder_base": "家乡，然后建筑大师基地",
+      "until_kinds_storages_are_full": "直到{kinds}储存库满",
+      "when": "何时",
+      "until_you_stop_it": "直到你停止",
+      "no_attacks": "不进攻",
+      "also_does": "还会做",
+      "bases_with_join": "满足条件的基地：{join}",
+      "any_base": "任何基地"
     }
   },
   "friendly": {

@@ -1217,7 +1217,10 @@
       "searching": "Mencari",
       "builder_base": "Pangkalan Pembina",
       "you_have_gold_gold_elixir": "Anda ada  emas {gold}  ·  eliksir {elixir}  ·  gelap {dark}",
-      "closed_until_until_windows_opens": "Ditutup sehingga {until}: Windows membuka COCFARM untuk naik taraf seterusnya"
+      "closed_until_until_windows_opens": "Ditutup sehingga {until}: Windows membuka COCFARM untuk naik taraf seterusnya",
+      "month_by_month": "Mengikut bulan",
+      "month": "Bulan",
+      "older_attacks_are_added_up": "Serangan lama dijumlahkan mengikut bulan di bawah. Hamparan menyenaraikan setiap satu."
     },
     "farms_page": {
       "farms": "Ladang",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "bermain Permainan Klan",
       "attacks_bases_with_join": "menyerang pangkalan dengan {join}",
       "attacks_any_base": "menyerang apa-apa pangkalan"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Pangkalan Pembina, kemudian kampung utama",
+      "home_village_then_builder_base": "Kampung utama, kemudian Pangkalan Pembina",
+      "until_kinds_storages_are_full": "Sehingga gudang {kinds} penuh",
+      "when": "Bila",
+      "until_you_stop_it": "Sehingga anda menghentikannya",
+      "no_attacks": "Tiada serangan",
+      "also_does": "Juga melakukan",
+      "bases_with_join": "Pangkalan dengan {join}",
+      "any_base": "Apa-apa pangkalan"
     }
   },
   "friendly": {

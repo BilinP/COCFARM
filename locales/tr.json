@@ -1217,7 +1217,10 @@
       "searching": "Aranıyor",
       "builder_base": "İnşaatçı Üssü",
       "you_have_gold_gold_elixir": "Elindeki  altın {gold}  ·  iksir {elixir}  ·  kara {dark}",
-      "closed_until_until_windows_opens": "{until} saatine kadar kapalı: Windows sonraki geliştirme için COCFARM'ı açar"
+      "closed_until_until_windows_opens": "{until} saatine kadar kapalı: Windows sonraki geliştirme için COCFARM'ı açar",
+      "month_by_month": "Aylara göre",
+      "month": "Ay",
+      "older_attacks_are_added_up": "Eski saldırılar aşağıda aylara göre toplandı. Tabloda her saldırı tek tek var."
     },
     "farms_page": {
       "farms": "Farmlar",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "Klan Oyunlarını oynar",
       "attacks_bases_with_join": "şu ganimeti olan üslere saldırır: {join}",
       "attacks_any_base": "her üsse saldırır"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "İnşaatçı Üssü, sonra ana köy",
+      "home_village_then_builder_base": "Ana köy, sonra İnşaatçı Üssü",
+      "until_kinds_storages_are_full": "{kinds} depoları dolana kadar",
+      "when": "Ne zaman",
+      "until_you_stop_it": "Sen durdurana kadar",
+      "no_attacks": "Saldırı yok",
+      "also_does": "Ayrıca yapar",
+      "bases_with_join": "Şu ganimeti olan üsler: {join}",
+      "any_base": "Herhangi bir üs"
     }
   },
   "friendly": {

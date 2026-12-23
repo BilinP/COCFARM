@@ -1217,7 +1217,10 @@
       "searching": "Caută",
       "builder_base": "Builder Base",
       "you_have_gold_gold_elixir": "Ai  aur {gold}  ·  elixir {elixir}  ·  negru {dark}",
-      "closed_until_until_windows_opens": "Închis până la {until}: Windows deschide COCFARM pentru următoarea îmbunătățire"
+      "closed_until_until_windows_opens": "Închis până la {until}: Windows deschide COCFARM pentru următoarea îmbunătățire",
+      "month_by_month": "Lună de lună",
+      "month": "Lună",
+      "older_attacks_are_added_up": "Atacurile mai vechi sunt adunate pe luni mai jos. Tabelul le conține pe toate."
     },
     "farms_page": {
       "farms": "Ferme",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "joacă Clan Games",
       "attacks_bases_with_join": "atacă baze cu {join}",
       "attacks_any_base": "atacă orice bază"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Builder Base, apoi satul principal",
+      "home_village_then_builder_base": "Satul principal, apoi Builder Base",
+      "until_kinds_storages_are_full": "Până când depozitele de {kinds} sunt pline",
+      "when": "Când",
+      "until_you_stop_it": "Până îl oprești",
+      "no_attacks": "Fără atacuri",
+      "also_does": "Mai face",
+      "bases_with_join": "Baze cu {join}",
+      "any_base": "Orice bază"
     }
   },
   "friendly": {

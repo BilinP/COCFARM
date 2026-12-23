@@ -1217,7 +1217,10 @@
       "searching": "Söker",
       "builder_base": "byggarbasen",
       "you_have_gold_gold_elixir": "Du har  guld {gold}  ·  elixir {elixir}  ·  mörkt {dark}",
-      "closed_until_until_windows_opens": "Stängd till {until}: Windows öppnar COCFARM för nästa uppgradering"
+      "closed_until_until_windows_opens": "Stängd till {until}: Windows öppnar COCFARM för nästa uppgradering",
+      "month_by_month": "Månad för månad",
+      "month": "Månad",
+      "older_attacks_are_added_up": "Äldre attacker är summerade per månad nedan. Kalkylarket har med varje attack."
     },
     "farms_page": {
       "farms": "Farmer",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "spelar Klanspelen",
       "attacks_bases_with_join": "attackerar baser med {join}",
       "attacks_any_base": "attackerar vilken bas som helst"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Byggarbasen, sedan hembyn",
+      "home_village_then_builder_base": "Hembyn, sedan byggarbasen",
+      "until_kinds_storages_are_full": "Tills förråden för {kinds} är fulla",
+      "when": "När",
+      "until_you_stop_it": "Tills du stoppar den",
+      "no_attacks": "Inga attacker",
+      "also_does": "Gör också",
+      "bases_with_join": "Baser med {join}",
+      "any_base": "Vilken bas som helst"
     }
   },
   "friendly": {

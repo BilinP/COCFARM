@@ -7460,6 +7460,13 @@ class FarmbotWindow(FluentWindow):
         self._show_months(days)
         self._list_attacks()
 
+    @staticmethod
+    def _of(text: str) -> str:
+        """"of 800k" in the window's language: looked up before the amount goes
+        in, being too short a text to be known with one (i18n.TEMPLATE_LETTERS)."""
+        amount = "{amount}"
+        return tr(f"of {amount}").replace(amount, text)
+
     def _list_attacks(self) -> None:
         """The attack list: the newest of the time chosen, each day under its heading."""
         from datetime import date, timedelta
@@ -7483,7 +7490,7 @@ class FarmbotWindow(FluentWindow):
         def amount(key: str, value: int) -> str:
             return f"{value:,}" if key == "dark" else _short(value)  # (dark: "2k of 2k" would say nothing)
 
-        widest = {key: max((tr(f"of {amount(key, getattr(row.target, key))}") for row in listed), key=len, default="")
+        widest = {key: max((self._of(amount(key, getattr(row.target, key))) for row in listed), key=len, default="")
                   for key, _ in RESOURCES}
         r = 0
         for day, attacks in groupby(listed, key=lambda row: row.time.date()):
@@ -7505,7 +7512,7 @@ class FarmbotWindow(FluentWindow):
                     gained = getattr(row.gained, key) if row.gained else None
                     item = QTableWidgetItem("—" if gained is None else f"{gained:,}")
                     item.setData(history_view.LOOT, ("—" if gained is None else amount(key, gained),
-                                                     tr(f"of {amount(key, offered)}"), widest[key]))
+                                                     self._of(amount(key, offered)), widest[key]))
                     item.setToolTip("Not known: the loot screen after this attack couldn't be read"
                                     if gained is None else f"Gained {gained:,} of the {offered:,} the base offered")
                     table.setItem(r, c, item)

@@ -1217,7 +1217,10 @@
       "searching": "Keresés",
       "builder_base": "építőbázis",
       "you_have_gold_gold_elixir": "Készleted:  arany {gold}  ·  elixír {elixir}  ·  sötét {dark}",
-      "closed_until_until_windows_opens": "Bezárva eddig: {until}: a Windows a következő fejlesztéshez megnyitja a COCFARM-ot"
+      "closed_until_until_windows_opens": "Bezárva eddig: {until}: a Windows a következő fejlesztéshez megnyitja a COCFARM-ot",
+      "month_by_month": "Hónapról hónapra",
+      "month": "Hónap",
+      "older_attacks_are_added_up": "A régebbi támadások lent havonta összeadva szerepelnek. A táblázatban mindegyik megvan."
     },
     "farms_page": {
       "farms": "Farmok",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "Klánjátékokat játszik",
       "attacks_bases_with_join": "támad bázisokat, ha van: {join}",
       "attacks_any_base": "bármely bázist megtámad"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Építőbázis, aztán főfalu",
+      "home_village_then_builder_base": "Főfalu, aztán építőbázis",
+      "until_kinds_storages_are_full": "Amíg ezek a raktárak megtelnek: {kinds}",
+      "when": "Mikor",
+      "until_you_stop_it": "Amíg le nem állítod",
+      "no_attacks": "Nem támad",
+      "also_does": "Ezt is csinálja",
+      "bases_with_join": "Bázisok, ahol van: {join}",
+      "any_base": "Bármely bázis"
     }
   },
   "friendly": {

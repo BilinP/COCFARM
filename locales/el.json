@@ -1217,7 +1217,10 @@
       "searching": "Ψάχνει",
       "builder_base": "βάση χτίστη",
       "you_have_gold_gold_elixir": "Έχεις  χρυσό {gold}  ·  ελιξίριο {elixir}  ·  σκοτεινό {dark}",
-      "closed_until_until_windows_opens": "Κλειστό μέχρι {until}: τα Windows ανοίγουν το COCFARM για την επόμενη αναβάθμιση"
+      "closed_until_until_windows_opens": "Κλειστό μέχρι {until}: τα Windows ανοίγουν το COCFARM για την επόμενη αναβάθμιση",
+      "month_by_month": "Ανά μήνα",
+      "month": "Μήνας",
+      "older_attacks_are_added_up": "Οι παλιότερες επιθέσεις αθροίζονται ανά μήνα παρακάτω. Το υπολογιστικό φύλλο τις έχει όλες μία προς μία."
     },
     "farms_page": {
       "farms": "Φάρμες",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "παίζει τα Παιχνίδια Κλαν",
       "attacks_bases_with_join": "χτυπά βάσεις με {join}",
       "attacks_any_base": "χτυπά οποιαδήποτε βάση"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Βάση Χτίστη, μετά χωριό",
+      "home_village_then_builder_base": "Χωριό, μετά Βάση Χτίστη",
+      "until_kinds_storages_are_full": "Μέχρι να γεμίσουν οι αποθήκες ({kinds})",
+      "when": "Πότε",
+      "until_you_stop_it": "Μέχρι να το σταματήσεις",
+      "no_attacks": "Χωρίς επιθέσεις",
+      "also_does": "Κάνει επίσης",
+      "bases_with_join": "Βάσεις με {join}",
+      "any_base": "Οποιαδήποτε βάση"
     }
   },
   "friendly": {

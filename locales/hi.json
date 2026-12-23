@@ -1217,7 +1217,10 @@
       "searching": "खोज रहा है",
       "builder_base": "Builder Base",
       "you_have_gold_gold_elixir": "आपके पास  गोल्ड {gold}  ·  एलिक्सिर {elixir}  ·  डार्क {dark}",
-      "closed_until_until_windows_opens": "{until} तक बंद: अगले अपग्रेड के लिए Windows COCFARM खोलेगा"
+      "closed_until_until_windows_opens": "{until} तक बंद: अगले अपग्रेड के लिए Windows COCFARM खोलेगा",
+      "month_by_month": "महीने के हिसाब से",
+      "month": "महीना",
+      "older_attacks_are_added_up": "पुराने अटैक नीचे महीने के हिसाब से जोड़े गए हैं। स्प्रेडशीट में हर अटैक है।"
     },
     "farms_page": {
       "farms": "फ़ार्म",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "Clan Games खेलता है",
       "attacks_bases_with_join": "{join} वाले बेस पर अटैक करता है",
       "attacks_any_base": "किसी भी बेस पर अटैक करता है"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Builder Base, फिर होम विलेज",
+      "home_village_then_builder_base": "होम विलेज, फिर Builder Base",
+      "until_kinds_storages_are_full": "{kinds} स्टोरेज भरने तक",
+      "when": "कब",
+      "until_you_stop_it": "जब तक आप न रोकें",
+      "no_attacks": "कोई अटैक नहीं",
+      "also_does": "यह भी करता है",
+      "bases_with_join": "{join} वाले बेस",
+      "any_base": "कोई भी बेस"
     }
   },
   "friendly": {

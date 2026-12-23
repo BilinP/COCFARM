@@ -1217,7 +1217,10 @@
       "searching": "در حال جستجو",
       "builder_base": "پایگاه سازنده",
       "you_have_gold_gold_elixir": "دارایی شما  طلا {gold}  ·  اکسیر {elixir}  ·  سیاه {dark}",
-      "closed_until_until_windows_opens": "بسته تا {until}: Windows برای ارتقای بعدی COCFARM را باز می‌کند"
+      "closed_until_until_windows_opens": "بسته تا {until}: Windows برای ارتقای بعدی COCFARM را باز می‌کند",
+      "month_by_month": "ماه به ماه",
+      "month": "ماه",
+      "older_attacks_are_added_up": "حمله‌های قدیمی‌تر در پایین ماه به ماه جمع شده‌اند. صفحه‌گسترده همه حمله‌ها را دارد."
     },
     "farms_page": {
       "farms": "مزرعه‌ها",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "بازی‌های کلن را بازی می‌کند",
       "attacks_bases_with_join": "به پایگاه‌هایی با {join} حمله می‌کند",
       "attacks_any_base": "به هر پایگاهی حمله می‌کند"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "پایگاه سازنده، بعد دهکده اصلی",
+      "home_village_then_builder_base": "دهکده اصلی، بعد پایگاه سازنده",
+      "until_kinds_storages_are_full": "تا وقتی انبارهای {kinds} پر شود",
+      "when": "چه وقت",
+      "until_you_stop_it": "تا وقتی متوقفش کنید",
+      "no_attacks": "بدون حمله",
+      "also_does": "کارهای دیگر",
+      "bases_with_join": "پایگاه‌هایی با {join}",
+      "any_base": "هر پایگاهی"
     }
   },
   "friendly": {

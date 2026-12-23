@@ -1217,7 +1217,10 @@
       "searching": "Recherche",
       "builder_base": "la Base des ouvriers",
       "you_have_gold_gold_elixir": "Vous avez  or {gold}  ·  élixir {elixir}  ·  noir {dark}",
-      "closed_until_until_windows_opens": "Fermé jusqu'à {until} : Windows ouvre COCFARM pour la prochaine amélioration"
+      "closed_until_until_windows_opens": "Fermé jusqu'à {until} : Windows ouvre COCFARM pour la prochaine amélioration",
+      "month_by_month": "Mois par mois",
+      "month": "Mois",
+      "older_attacks_are_added_up": "Les attaques plus anciennes sont additionnées par mois ci-dessous. Le tableur les contient toutes."
     },
     "farms_page": {
       "farms": "Fermes",
@@ -1615,6 +1618,17 @@
       "plays_the_clan_games": "joue aux Jeux de clan",
       "attacks_bases_with_join": "attaque les bases avec {join}",
       "attacks_any_base": "attaque n'importe quelle base"
+    },
+    "plan_facts": {
+      "builder_base_then_home_village": "Base des ouvriers, puis village principal",
+      "home_village_then_builder_base": "Village principal, puis base des ouvriers",
+      "until_kinds_storages_are_full": "Jusqu'à ce que les réservoirs ({kinds}) soient pleins",
+      "when": "Quand",
+      "until_you_stop_it": "Jusqu'à ce que vous l'arrêtiez",
+      "no_attacks": "Pas d'attaques",
+      "also_does": "Fait aussi",
+      "bases_with_join": "Bases avec {join}",
+      "any_base": "N'importe quelle base"
     }
   },
   "friendly": {
