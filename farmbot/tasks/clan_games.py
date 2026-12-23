@@ -1124,6 +1124,13 @@ def army_units(game: Game, wanted: list[str], pictures: dict[str, np.ndarray]) -
 ARMY_FRESH = 2 * 60 * 60  # s an army reading is kept
 
 
+def _at_goal(cfg: ClanGamesConfig, score: tuple[int, int] | None) -> bool:
+    if score is None or score[0] < min(goal_of(cfg), score[1]):
+        return False
+    log.info("Clan Games: your score reached its goal (%d/%d, goal %d)", *score, goal_of(cfg))
+    return True
+
+
 def play(game: Game, cfg: ClanGamesConfig, builder: bool, memory: Memory | None = None,
          per_battle: dict | None = None) -> Visit:
     """Look at the board (the home village showing) and start the best
@@ -1145,8 +1152,7 @@ def play(game: Game, cfg: ClanGamesConfig, builder: bool, memory: Memory | None 
                 memory.score = score[0]
             elif memory.score is not None:
                 score = (memory.score, 10000)  # (as counted: it didn't read)
-        if score is not None and score[0] >= min(goal_of(cfg), score[1]):
-            log.info("Clan Games: your score reached its goal (%d/%d, goal %d)", *score, goal_of(cfg))
+        if _at_goal(cfg, score):
             return Visit(capped=True, wait=24 * 60 * 60)
         done = read_progress(game) if going(game) else None
         if going(game) and ((done is not None and done[0] >= done[1]) or game.find_all(T.CG_MEDAL)):
@@ -1170,6 +1176,8 @@ def play(game: Game, cfg: ClanGamesConfig, builder: bool, memory: Memory | None 
                 score = landed
                 if memory is not None:
                     memory.score = landed[0]
+                if _at_goal(cfg, score):
+                    return Visit(capped=True, wait=24 * 60 * 60)
             done = read_progress(game) if going(game) else None
         if going(game):
             return _while_going(game, cfg, memory, done, score)

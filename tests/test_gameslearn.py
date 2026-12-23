@@ -464,6 +464,24 @@ def test_only_the_challenge_chosen_is_started(monkeypatch, lost, opens, started)
     assert all(state["opened"])  # (never the other one's window)
 
 
+def test_the_goal_is_seen_as_the_last_points_land(monkeypatch):
+    """10,000 reached with Bombs Away!: the bot looked for a next challenge and fought on (23 December)."""
+    from types import SimpleNamespace
+
+    from farmbot.config import ClanGamesConfig
+
+    scores = [(9450, 10000), (10000, 10000)]
+    for name, value in (("ready", True), ("open_board", True), ("going", True), ("read_progress", (4, 4)),
+                        ("close_board", None)):
+        monkeypatch.setattr(clan_games, name, lambda *a, value=value, **k: value)
+    monkeypatch.setattr(clan_games, "read_score", lambda game: scores.pop(0))
+    monkeypatch.setattr(clan_games, "read_board", lambda game: pytest.fail("looked for another challenge"))
+    game = SimpleNamespace(wait=lambda *a, **k: None, find_all=lambda *a, **k: [])
+    memory = clan_games.Memory(going=("Bombs Away!", "builder"), going_points=600)
+    visit = clan_games.play(game, ClanGamesConfig(enabled=True, goal="10000"), True, memory)
+    assert visit.capped and memory.score == 10000 and memory.going is None
+
+
 def test_clan_capitals_raids_are_still_left_alone():
     assert clan_games.classify("Something New", "Win 2 Clan Capital raid battles") is None
     assert clan_games.classify("Weekend Raid", "Use 5 raid attacks") is None
