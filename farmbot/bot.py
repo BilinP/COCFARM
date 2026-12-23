@@ -70,6 +70,10 @@ TREASURY_FULL_RETRY = timedelta(hours=1)  # with the storages full, or nothing c
 STORAGE_RECHECK = 3600.0  # seconds: a storage that looks full is measured again before spending, at most this often
 IDLE_WAIT = 60.0  # seconds between village rounds when not attacking
 IDLE_MOST = 600.0  # attacking off: a wait for the next chat check or collecting is at most this long (s)
+LAB_LOOKS = 2  # rounds in a row a free laboratory has nothing to start before it's taken as having nothing left
+# The buildings whose level decides what the laboratory can research.
+RESEARCH_BUILDINGS = tuple(i for i, name in gamedata.BUILDINGS.items() if name in (
+    "Laboratory", "Barracks", "Dark Barracks", "Spell Factory", "Dark Spell Factory", "Workshop"))
 IDLE_LOOK = (40.0, 120.0)  # s between idle looks around while waiting (clan.idle_actions)
 IDLE_CHECK = 15.0  # s between looks at the schedule (a play period ending) while waiting
 WAKE_REREAD = timedelta(minutes=30)  # Close between upgrades: village data this old is read again (at most this often)
@@ -302,6 +306,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._schedule_wake = schedule_wake
         self._upgrade_report: tuple[dict, int] | None = None  # this round's upgrades: what they found, started
         self.left_until: datetime | None = None  # closed until then (Windows opens COCFARM again)
+        self._lab_looks = 0  # rounds in a row the free laboratory had nothing to start, the storages full
+        self._lab_spent: tuple | None = None  # what the account was like when that was seen (see _lab_state)
         self._wake_said: str | None = None  # why it doesn't close, once said
         self._wake_read_at: datetime | None = None  # when it last read the village data for that
         # The builder base's last upgrades: what they found, and when (seconds since 1970).
@@ -2116,6 +2122,38 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             out[slot] = left is not None and not left
         return out
 
+    def _lab_state(self) -> tuple:
+        """What decides which research there is to start: another account,
+        a building that unlocks some, bigger storages or other picks, and
+        there may be some again."""
+        built = self.village.buildings if self.village is not None else {}
+        sizes = self._storage_sizes("home")
+        return (self._account, self.village.town_hall if self.village is not None else 0,
+                tuple(built.get(i) for i in RESEARCH_BUILDINGS), sizes.get("elixir"), sizes.get("dark"),
+                tuple(self._planned_upgrade().research_only))
+
+    def _look_at_lab(self, report: dict, started: int) -> None:
+        """Whether the laboratory is free with nothing left to start: the
+        storages that pay for research full, and none started, LAB_LOOKS
+        rounds in a row (one look could miss a row). The list read through
+        once a day can't say so: it may be from before the last research."""
+        if "lab_free" not in report:
+            return  # (research wasn't looked at this round)
+        if not (report.get("lab_nothing") and report["lab_free"]) or started:
+            self._lab_looks = 0
+            if report["lab_free"] == 0:
+                self._lab_spent = None  # (researching: there was some)
+            return
+        pays = {"elixir", "dark"} - ({"dark"} & set(self.locked()))
+        if not pays <= self.full_storages("home"):
+            self._lab_looks = 0
+            return
+        self._lab_looks += 1
+        state = self._lab_state()
+        if self._lab_looks >= LAB_LOOKS and self._lab_spent != state:
+            self._lab_spent = state
+            log.info("Upgrades: the laboratory is free, but there's nothing left it can research: not waiting for it")
+
     def _village_recent(self) -> bool:
         """The village data is from the last WAKE_REREAD (its own time)."""
         stamp = self.village.timestamp if self.village is not None else 0
@@ -2230,10 +2268,13 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             return self.playing() != "home"
         report, started = found if found is not None else ({}, 0)
         wanted = {**self._home_slots_wanted(), **self._bb_slots_wanted()}
+        self._look_at_lab(report, started)
 
         def decide() -> tuple[str, float | None, list[str]]:
             free = {"builders": report.get("builders_left"), "lab": report.get("lab_free"), **self._bb_free()}
             spent = {**self._slots_left(wanted), **self._bb_spent()}
+            if self._lab_spent is not None and self._lab_spent == self._lab_state():
+                spent["lab"] = True
             what_, at_ = wakeup.decide(wanted, free, spent, wakeup.ends(self.village, self._now().timestamp()))
             return what_, at_, wakeup.needing(wanted, free, spent)
 

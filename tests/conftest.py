@@ -4,6 +4,7 @@ tests need no emulator. Real screenshots live in ``tests/fixtures``."""
 from __future__ import annotations
 
 import functools
+import os
 from pathlib import Path
 
 import random
@@ -49,6 +50,9 @@ def _enough_open_files() -> None:
 
 _no_console_windows()
 _enough_open_files()
+# Qt draws no real windows, whichever test makes the QApplication: a file run on
+# its own that didn't ask for this flashed its windows up on the screen.
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
 @pytest.fixture(autouse=True)

@@ -157,7 +157,9 @@ def upgrade(game: Game, cfg: Config, read_resources: Reader, full: set[str], las
     couldn't be read, or a row wouldn't upgrade. And "town_hall": the
     Town Hall's upgrade was started; "builders_left": the builders it
     may use still free after it, and "lab_free": the laboratory's free
-    researchers (None: not read; left out: research isn't upgraded). ``survey``: the lists due a read
+    researchers (None: not read; left out: research isn't upgraded), and
+    "lab_nothing": research was looked for with the laboratory free, and
+    there was none the loot pays for. ``survey``: the lists due a read
     through for what's left to upgrade (``farmbot/upgradable.py``), done
     first. Returns how many were started."""
     ucfg = cfg.upgrade
@@ -213,6 +215,7 @@ def upgrade(game: Game, cfg: Config, read_resources: Reader, full: set[str], las
                 report["lab_free"] = 0
             elif "research" in kinds:
                 report["lab_free"] = tab_free(game, "army") if _list_open(game, lst) else None
+                report["lab_nothing"] = bool(seen.get("lab_nothing"))
             no_builder = "building" in kinds and free is not None and builders <= 0
             report["idle"] = bool(not done and (seen.get("looked") or no_builder) and not seen.get("failed")
                                   and not seen.get("broken") and not _passed_over(game))
@@ -396,7 +399,8 @@ def _in_order(game: Game, kinds: list[str], spend: dict[str, tuple[str, ...]], f
         if kind == "pets":
             done += _pets(game, budget, read_resources)
         elif kind == "research":
-            started_ = _research(game, money, budget, read_resources, lst, research)
+            started_ = _research(game, money, budget, read_resources, lst, research,
+                                 **({} if seen is None else {"seen": seen}))
             done += started_
             if left is not None:
                 left["research"] = started_
@@ -824,7 +828,13 @@ def _sorted_pages(game: Game, key: tuple, sort: str, pages: int, amount: int) ->
 
 
 def _research(game: Game, money: list[str], budget: dict[str, int], read_resources: Reader, lst: BuildList,
-              picks: tuple[str, ...] | None = None) -> int:
+              picks: tuple[str, ...] | None = None, seen: dict | None = None) -> int:
+    """The laboratory's research, if it's free: 1 if one was started.
+    ``seen`` gets "lab_nothing": it's free, and the list was looked through
+    with no row the budget covers (False: busy, a row that wouldn't start,
+    names not read, or the list closed)."""
+    if seen is not None:
+        seen["lab_nothing"] = False
     if not lst.builder_base and tab_free(game, "army") == 0:
         # The researcher's count under the tab ("0/1") shows from any tab:
         # a busy laboratory isn't opened.
@@ -844,7 +854,7 @@ def _research(game: Game, money: list[str], budget: dict[str, int], read_resourc
         log.info("Upgrades: the laboratory is busy")
         return 0
     if picks:
-        return _picked_research(game, money, budget, read_resources, lst, picks)
+        return _picked_research(game, money, budget, read_resources, lst, picks, seen)
     for resource in money:
         # The Star Laboratory's research is all elixir: its filter only sorts.
         button = None if lst.builder_base else lst.resource_filter[resource]
@@ -854,11 +864,19 @@ def _research(game: Game, money: list[str], budget: dict[str, int], read_resourc
         if row is not None:
             # One researcher: whatever happened, that's it for this round.
             return int(started(_spend(game, row, budget, read_resources, "research", lst)))
+    _lab_nothing(game, seen)
     return 0
 
 
+def _lab_nothing(game: Game, seen: dict | None) -> None:
+    """Research was looked for and there was none to start (unless the list closed under the look)."""
+    if seen is not None:
+        game.refresh()
+        seen["lab_nothing"] = list_shown(game)
+
+
 def _picked_research(game: Game, money: list[str], budget: dict[str, int], read_resources: Reader,
-                     lst: BuildList, picks: tuple[str, ...]) -> int:
+                     lst: BuildList, picks: tuple[str, ...], seen: dict | None = None) -> int:
     """The one researcher, on the first of the research picked that what's
     in ``budget`` covers (of one, the dearest). 1 if it was started. (The
     Star Laboratory's research is all elixir: its filter only sorts.)"""
@@ -884,6 +902,7 @@ def _picked_research(game: Game, money: list[str], budget: dict[str, int], read_
     found.sort(key=lambda f: (f[0], -f[1].price))
     if not found:
         log.info("Upgrades: no research of that picked is covered by %s", " or ".join(money))
+        _lab_nothing(game, seen)
         return 0
     for _, row, name in found:
         if not set_filter(game, button(row.kind), None, T.SORT_COST_MAX, lst):
