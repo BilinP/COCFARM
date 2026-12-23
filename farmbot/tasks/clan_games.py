@@ -145,6 +145,11 @@ NAMES = {
     "building breakdown": "destroy",
     "elixir pump elimination": "destroy",
     "hero level hunter": "destroy",  # (the enemy's heroes: they fall with the base)
+    "king level hunter": "destroy",
+    "queen level hunter": "destroy",
+    "warden level hunter": "destroy",
+    "champion level hunter": "destroy",
+    "prince level hunter": "destroy",
     "bad weather day": "unit",
     "building boom boom": "builder",
     "builder hall blow up": "builder",
@@ -160,7 +165,7 @@ NAMES = {
     "rocking along": "unit",
     "icy onslaught": "unit",
     "battle blimp boogie": "unit",
-    "reigning champion": "unit",  # (a star using the Royal Champion: a hero's isn't told apart)  # (with a Battle Blimp: taken only if the army has the unit it shows)
+    "reigning champion": "unit",  # (a star using the Royal Champion)  # (with a Battle Blimp: taken only if the army has the unit it shows)
 }
 # What each loot challenge fills; its storage (near) full, it's skipped: it
 # can hardly go on (a full storage takes nothing in).
@@ -233,6 +238,7 @@ class Memory:
     known: list[tuple[np.ndarray, int | None, str, str, str | None]] = field(default_factory=list)
     army: dict[str, bool] = field(default_factory=dict)
     army_read: float | None = None  # game clock when the army was looked at
+    heroes: tuple[str, ...] = ()  # the heroes in the last home battle fought for a challenge ("king"...)
     going: tuple[str, str | None] | None = None  # the challenge going: its name and kind
     going_points: int | None = None  # what it's worth
     sure: bool = False  # ``going`` was seen this run (one kept from before is looked at once: it may be stale)
@@ -310,7 +316,7 @@ class Memory:
             return
         data = {"ends": ends.isoformat() if ends else None, "going": list(self.going) if self.going else None,
                 "going_points": self.going_points, "score": self.score, "progress": self.progress,
-                "idle": self.idle, "attempt": self.attempt,
+                "idle": self.idle, "attempt": self.attempt, "heroes": list(self.heroes),
                 "known": [{"picture": sig.astype(int).ravel().tolist(), "points": points, "name": name,
                            "text": text, "kind": kind} for sig, points, name, text, kind in self.known]}
         try:
@@ -339,6 +345,7 @@ class Memory:
             memory.going = (going[0], going[1]) if going else None
             memory.going_points, memory.score = data.get("going_points"), data.get("score")
             memory.progress, memory.idle = data.get("progress"), int(data.get("idle") or 0)
+            memory.heroes = tuple(h for h in data.get("heroes") or () if isinstance(h, str))
             attempt = data.get("attempt")
             if isinstance(attempt, dict) and {"key", "name", "battles", "seconds", "last", "score"} <= attempt.keys():
                 memory.attempt = attempt
@@ -461,7 +468,9 @@ def goal_of(cfg: ClanGamesConfig) -> int:
 PER_BATTLE = {"stars": 1.5, "destroy": 2.0, "unit": 1.0, "builder": 2.0,
               "gold": 600_000, "elixir": 600_000, "dark": 4_000}
 # ...where it isn't what its kind brings: by name, else by what's counted ("Destroy 150x Buildings").
-PER_BATTLE_OF = {"speedy stars": 1.0, "sudden stars": 1.0, "hero level hunter": 150, "builder battle destructor": 100,
+PER_BATTLE_OF = {"speedy stars": 1.0, "sudden stars": 1.0, "hero level hunter": 150, "king level hunter": 50,
+                 "queen level hunter": 50, "warden level hunter": 40, "champion level hunter": 25,
+                 "prince level hunter": 40, "builder battle destructor": 100,
                  "building breakdown": 60}
 BUILDINGS_PER_BATTLE = {"destroy": 60, "builder": 40}
 GUESS_BATTLES = 5.0  # a challenge whose number didn't read
@@ -475,9 +484,11 @@ def need_of(text: str) -> int | None:
     """The number a challenge's sentence asks for ("Loot 500,000 Gold": 500000)."""
     # ("Only Stars earned in the first 60 seconds count": not an amount. "60" also reads "GO")
     text = re.sub(r"(?<![A-Za-z\d])[0-9IlOoSG]{1,3}\s*se[a-z]+", " ", text or "")
-    found = [int(re.sub(r"\D", "", n)) for n in re.findall(r"\d[\d,.]*", text)]
-    # ("10x" read "IOX", "1x" "lx", "60x" "GOX", "4x" "Ax": a count before its x)
-    for count in re.findall(r"(?<![A-Za-z])([0-9IlOoSGA]{1,3})\s?[xX](?![A-Za-z])", text):
+    # ("worth of" also reads "worth 09": no amount starts with a 0)
+    found = [int(re.sub(r"\D", "", n)) for n in re.findall(r"(?<!\d)[1-9][\d,.]*", text)]
+    # ("10x" read "IOX", "1x" "lx", "60x" "GOX", "4x" "Ax": a count before its x,
+    # and "10 levels" "IO lovds")
+    for count in re.findall(r"(?<![A-Za-z])([0-9IlOoSGA]{1,3})(?:\s?[xX](?![A-Za-z])|\s+l[eo]v)", text):
         digits = count.translate(str.maketrans("IlOoSGA", "1100564"))
         if digits.isdigit():
             found.append(int(digits))
@@ -1236,6 +1247,25 @@ def _from_board(game: Game, cfg, builder: bool, memory: Memory | None, full, per
     return visit
 
 
+HERO_WORDS = {"king": "king", "queen": "queen", "warden": "warden", "champion": "champion", "prince": "prince",
+              "duke": "duke"}  # (the hero's name in the sentence -> as the battle's bar tells it)
+
+
+def hero_in(name: str, text: str) -> str | None:
+    """The hero of yours a "star using" challenge asks for ("king"...), if it's one."""
+    if known_name(name) == "reigning champion":
+        return "champion"
+    words = _plain(text).split()
+    return next((hero for word, hero in HERO_WORDS.items() if _has(words, word, 5)), None)
+
+
+def _army_has(tile: Tile, army: dict[str, bool], memory: Memory | None) -> bool:
+    """The unit the challenge asks for is in the army; a hero: in the last battle."""
+    if tile.unit:
+        return army.get(tile.unit, False)
+    return memory is not None and hero_in(tile.name, tile.text) in memory.heroes
+
+
 def cant_do(tile: Tile, builder: bool, memory: Memory | None) -> bool:
     """A challenge the farm can't do: not one to take, Builder Base battles
     while the builder base isn't farmed, or a unit the army hasn't (as
@@ -1243,7 +1273,7 @@ def cant_do(tile: Tile, builder: bool, memory: Memory | None) -> bool:
     if not tile.kind or (tile.kind == "builder" and not builder):
         return True
     if tile.kind == "unit":
-        return memory is None or not memory.army.get(tile.unit or "", False)
+        return memory is None or not _army_has(tile, memory.army, memory)
     return False
 
 
@@ -1290,7 +1320,7 @@ def _choose(game: Game, tiles: list[Tile], builder: bool, memory: Memory | None,
             log.info("Clan Games: the army has %s", ", ".join(u for u, there in has.items() if there) or "none of "
                      + ", ".join(units))
     for tile in doable:
-        if tile.kind == "unit" and not has.get(tile.unit or "", False):
+        if tile.kind == "unit" and not _army_has(tile, has, memory):
             continue
         return tile
     return None

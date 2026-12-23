@@ -2560,6 +2560,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     game.star_plan = {"times": {"start": game.clock()}} if for_stars else {}
     game.later_spells = []
     game.hero_cards = {}  # (each screenful of the bar: where each hero's card is, read while they're lit)
+    game.heroes_out = set()  # (which heroes went out, told while the Clan Games are played)
     game.recharging = []  # (heroes whose ability may come back: ability_again)
     game.frozen_at = -roles.FROZEN_GAP  # (a new battle: nothing frozen yet)
     game.bar_page = 0  # (the bar at its start)
@@ -2955,6 +2956,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         # One more go for any hero that was refused, now on other points.
         here += place_singles(game, [c for c in singles if c not in here], edge_points, cfg, fixed_points, own)
         here += walked
+        if getattr(game, "note_wanted", False) and here:  # (a Clan Games challenge may ask for a hero)
+            game.heroes_out |= set(name_heroes(game.screen, here, hero_pictures(game)))
         singles_seen += len(singles)
         troops_seen += len(troops)
         placed_total += len(here)

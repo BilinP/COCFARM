@@ -210,6 +210,8 @@ def test_an_unknown_challenge_is_kept_once(tmp_path):
     ("BReakiN9 Glass", "mstroy 2x Sbar in Buihcy", "breaking glass", "builder", 2, True),
     ("FiRe All BaRReIs!", "Destroy 2K Mulbi Mortar in Battles.", "fire all barrels", "builder", 2, True),
     ("HeR0 Level HuNteR", "Knock out 100 levels worut of Heroes in", "hero level hunter", "destroy", 100, False),
+    ("QueeN Level HuNteR", "Knock IO lovds worth 09 Queen in Multiplayer B*ties.", "queen level hunter", "destroy", 10,
+     False),
     ("BuildiNg Bneakdow", "150K Eilildtngs in Battles.", "building breakdown", "destroy", 150, False),
     ("ElixiR Pump EliMiNati0N", "Destroy 5x Elixir Collector", "elixir pump elimination", "destroy", 5, False),
 ])
@@ -294,6 +296,46 @@ def test_short_progress_reads_by_its_digits(monkeypatch):
         title = vision.find(g.screen, T.CG_TITLE)
         monkeypatch.setattr(clan_games, "_title", lambda g, title=title: title)
         assert clan_games.read_score(g) == score
+
+
+def test_a_heros_challenge_is_taken_when_that_hero_fights(monkeypatch):
+    champion = tile("ReigNiNg CyaMPiON", "unit", 500, "Eun a sbar in 3k rndtVlayor bths using")  # read live
+    queen = tile("QueeNs GaMbit", "unit", 300, "Earn a star using the Archer Queen")
+    stars = tile("Star Collector", "stars", 100)
+    assert clan_games.hero_in(champion.name, champion.text) == "champion"
+    assert clan_games.hero_in(queen.name, queen.text) == "queen"
+    assert clan_games.hero_in("Battle Blimp Boogie", "Earn a star using a Battle Blimp") is None
+    monkeypatch.setattr(clan_games, "tell", lambda *a: None)
+    monkeypatch.setattr(clan_games, "_close_popup", lambda game: None)
+    monkeypatch.setitem(clan_games._scroll, "page", 0)
+    memory = clan_games.Memory()
+    pick = lambda: clan_games._choose(None, [champion, queen, stars], True, memory, {})  # noqa: E731
+    assert pick() is stars and clan_games.cant_do(queen, True, memory)  # (no battle seen yet)
+    memory.heroes = ("king", "queen")
+    assert pick() is queen and clan_games.cant_do(champion, True, memory)
+    memory.heroes = ("champion", "king")
+    assert pick() is champion
+
+
+@pytest.mark.parametrize("bar, hero", [("revive_heroes_lit_bob", "champion"), ("bar_queen_bob", "queen")])
+def test_the_battles_bar_tells_which_heroes_went_out(bar, hero):
+    from types import SimpleNamespace
+
+    from conftest import REPO_TEMPLATES
+    from farmbot import armybar
+    from test_walk import _bar
+    from farmbot.tasks import attack
+    from farmbot.vision import TemplateLibrary, Vision
+
+    screen = fixture(f"{bar}.webp")
+    pictures = attack.hero_pictures(SimpleNamespace(vision=Vision(TemplateLibrary(REPO_TEMPLATES))))
+    assert hero in attack.name_heroes(screen, armybar.find_cards(screen, _bar()), pictures)
+
+
+def test_the_heroes_are_kept_over_a_restart(tmp_path):
+    ends = datetime(2026, 12, 28, 8, tzinfo=timezone.utc)
+    clan_games.Memory(heroes=("king", "queen")).save(tmp_path / "Ava.clan_games.json", ends)
+    assert clan_games.Memory.load(tmp_path / "Ava.clan_games.json", ends).heroes == ("king", "queen")
 
 
 # -- the search for a single battle's loot -----------------------------------------
