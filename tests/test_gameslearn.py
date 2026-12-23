@@ -383,11 +383,11 @@ def test_a_going_challenge_read_differently_keeps_its_points(monkeypatch):
     monkeypatch.setattr(clan_games, "read_going", lambda game: ("Bombs Away!", "builder"))
     memory = clan_games.Memory(going=("B0Mbs Away!", "builder"), going_points=300, progress=1)  # (a restart: not sure)
     memory.began(tile("B0Mbs Away!", "builder", 300))
-    clan_games._while_going(None, type("Cfg", (), {"stuck_after": "3", "trade_in": True})(), memory, (1, 2), None, ())
+    clan_games._while_going(None, type("Cfg", (), {"stuck_after": "3", "trade_in": True})(), memory, (1, 2), None)
     assert memory.going_points == 300 and memory.sure and memory.attempt is not None
     monkeypatch.setattr(clan_games, "read_going", lambda game: ("Gold Grab", "loot"))
     memory.sure = False
-    clan_games._while_going(None, type("Cfg", (), {"stuck_after": "3", "trade_in": True})(), memory, (1, 2), None, ())
+    clan_games._while_going(None, type("Cfg", (), {"stuck_after": "3", "trade_in": True})(), memory, (1, 2), None)
     assert memory.going == ("Gold Grab", "loot") and memory.going_points is None and memory.attempt is None
 
 
@@ -410,14 +410,6 @@ def test_a_hero_missed_in_one_battle_is_still_known():
     assert memory.heroes == ("king", "queen")
     memory.saw_heroes({"queen"})  # (twice without: the King isn't used any more)
     assert memory.heroes == ("queen",)
-
-
-def test_one_battles_loot_is_taken_with_full_storages():
-    """Elixir Challenge was done with 31.5M of 31.5M elixir, none of it gained (23 December)."""
-    full = {"gold", "elixir"}
-    assert not clan_games._filled("ElixiR CHaIIeNge", "at least 500000 Elixi Prom a sirvb BUe.", full)
-    assert not clan_games._filled("Gold Challenge", "", full)
-    assert clan_games._filled("Gold Grab", "Loot 400000 total Gold", full)
 
 
 @pytest.mark.parametrize("lost, opens, started", [
@@ -496,4 +488,6 @@ def test_a_single_battles_loot_sets_the_search_minimum(make_game):
     assert bot._room(full, ["gold"]) is None
     bot._games_memory.began(tile("Gold Grab", "loot", text="Loot 400000 total Gold"))
     assert bot._games_wants(wants) is wants  # (any battle's gold counts)
+    assert bot._room(full, ["gold"]) is None  # (nor with a full storage: seen 23 December)
+    bot._games_going = ("Star Collector", "stars")
     assert bot._room(full, ["gold"]) == {"gold": 0}

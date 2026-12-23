@@ -51,7 +51,7 @@ import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Collection
+from typing import TYPE_CHECKING, Callable
 
 import cv2
 import numpy as np
@@ -62,7 +62,6 @@ from farmbot.geometry import Rect
 
 if TYPE_CHECKING:
     from farmbot.config import ClanGamesConfig
-    from farmbot.tasks.search import Loot
 
 log = logging.getLogger(__name__)
 
@@ -175,9 +174,9 @@ NAMES = {
     "queen supreme": "unit",  # (a star in 3 battles using the Archer Queen)
     "reigning champion": "unit",  # (a star using the Royal Champion)  # (with a Battle Blimp: taken only if the army has the unit it shows)
 }
-# What each loot challenge fills; its storage (near) full, it's skipped: it
-# can hardly go on (a full storage takes nothing in). One battle's loot
-# (``SINGLE``) counts all the same.
+# What each loot challenge is for. What a battle won counts even with that
+# storage full (seen 23 December: Elixir Challenge done, Gold Grab at
+# 378,762/800,000 after a battle, with nothing gained): none is skipped for it.
 LOOT_OF = {
     "gold grab": ("gold",),
     "elixir embezzlement": ("elixir",),
@@ -188,7 +187,6 @@ LOOT_OF = {
     "elixir challenge": ("elixir",),
 }
 SINGLE = ("gold challenge", "elixir challenge", "dark elixir challenge")  # looted in one battle, not in all
-CLOSE_TO_FULL = 0.9  # of what a storage holds: from here it counts as full for loot challenges
 NAME_ALIKE = 0.75  # how alike a read name and a known one must be (OCR reads "Stan Collect0R")
 WORD_ALIKE = 0.8  # the same for single words of the sentence
 # Words of a challenge the farm can't do: it's never taken, whatever else it says.
@@ -590,19 +588,6 @@ def loot_for(name: str, text: str = "") -> tuple[str, ...]:
     if _has(words, "gold"):
         return ("gold",)
     return ("gold", "elixir", "dark")
-
-
-def nearly_full(loot: Loot, maxes: dict[str, int]) -> set[str]:
-    """The storages full or close to it (``CLOSE_TO_FULL``): ``loot``
-    (what's in them) against ``maxes`` (what they hold)."""
-    return {k for k, most in maxes.items() if most and getattr(loot, k, 0) >= most * CLOSE_TO_FULL}
-
-
-def _filled(name: str, text: str, full) -> bool:
-    """A loot challenge every storage of which is (near) full. Not one for a
-    single battle's loot: what the battle won counts, even if none fits
-    (Elixir Challenge, 500,000 with elixir full: done in one, 23 December)."""
-    return bool(full) and not single(name, text) and all(r in full for r in loot_for(name, text))
 
 
 def unit_on(art: np.ndarray, pictures: dict[str, np.ndarray]) -> str | None:
@@ -1138,13 +1123,11 @@ def army_units(game: Game, wanted: list[str], pictures: dict[str, np.ndarray]) -
 ARMY_FRESH = 2 * 60 * 60  # s an army reading is kept
 
 
-def play(game: Game, cfg: ClanGamesConfig, builder: bool, memory: Memory | None = None, full: Collection[str] = (),
+def play(game: Game, cfg: ClanGamesConfig, builder: bool, memory: Memory | None = None,
          per_battle: dict | None = None) -> Visit:
     """Look at the board (the home village showing) and start the best
     challenge the farm can do; with none, trade one in (``cfg.trade_in``).
-    ``builder``: Builder Base battles count (the builder base is farmed).
-    ``full``: the storages full or close to it: loot challenges for them
-    are skipped (and one going is traded in, ``cfg.trade_in``)."""
+    ``builder``: Builder Base battles count (the builder base is farmed)."""
     visit = Visit()
     _scroll.update(page=0, swipe=None)
     if not ready(game):
@@ -1188,20 +1171,20 @@ def play(game: Game, cfg: ClanGamesConfig, builder: bool, memory: Memory | None 
                     memory.score = landed[0]
             done = read_progress(game) if going(game) else None
         if going(game):
-            return _while_going(game, cfg, memory, done, score, full)
+            return _while_going(game, cfg, memory, done, score)
         if memory is not None and memory.going is not None:
             finished = True  # it's over: its points may still be flying to the score
             game.wait(MEDALS_WAIT)
             game.screen = None
             game.refresh()
             if going(game):  # (the board was still being drawn: it's going after all)
-                return _while_going(game, cfg, memory, read_progress(game), score, full)
+                return _while_going(game, cfg, memory, read_progress(game), score)
             if not game.find_all(T.CG_MEDAL):
                 # None can be started, so it may be going and just not seen: nothing is given up on.
                 log.info("Clan Games: can't tell whether %r is still going; looking again soon", memory.going[0])
                 return Visit(going=True, wait=UNSURE_WAIT, kind=memory.going[1], name=memory.going[0])
             _over(memory, read_score(game))
-        return _from_board(game, cfg, builder, memory, full, per_battle, finished, visit)
+        return _from_board(game, cfg, builder, memory, per_battle, finished, visit)
     finally:
         close_board(game)
 
@@ -1221,8 +1204,8 @@ def _over(memory: Memory, score: tuple[int, int] | None) -> None:
 
 
 def _while_going(game: Game, cfg, memory: Memory | None, done: tuple[int, int] | None,
-                 score: tuple[int, int] | None, full) -> Visit:
-    """A challenge is going: kept on, or traded in when it's stuck or its storage is full."""
+                 score: tuple[int, int] | None) -> Visit:
+    """A challenge is going: kept on, or traded in when it's stuck."""
     kept = memory.going if memory is not None and memory.sure else None
     what = kept or read_going(game)
     if what and memory is not None and memory.going is not None and \
@@ -1248,23 +1231,12 @@ def _while_going(game: Game, cfg, memory: Memory | None, done: tuple[int, int] |
             memory.new_going(None)
             return Visit(traded=True, wait=TRASH_WAIT)
         log.info("Clan Games: couldn't trade in %r (no progress in %d battles)", name or "?", memory.idle)
-    if kind == "loot" and name and _filled(name, "", full):
-        if not cfg.trade_in:
-            log.info("Clan Games: %r is going, but its storage is (nearly) full", name)
-            return Visit(going=True, wait=LOOK_EVERY, kind=kind, name=name)
-        if trash_going(game):
-            log.info("Clan Games: traded in %r: its storage is (nearly) full", name)
-            if memory is not None:
-                memory.ended(gameslearn.TRASHED, "its storage is (nearly) full", TRASH_WAIT)
-                memory.new_going(None)
-            return Visit(traded=True, wait=TRASH_WAIT)
-        log.info("Clan Games: couldn't trade in %r (its storage is nearly full)", name)
     log.info("Clan Games: %s is going%s%s", repr(name) if name else "a challenge",
              f", {done[0]}/{done[1]} done" if done else "", f" (score {score[0]}/{score[1]})" if score else "")
     return Visit(going=True, wait=LOOK_EVERY, kind=kind, name=name)
 
 
-def _from_board(game: Game, cfg, builder: bool, memory: Memory | None, full, per_battle: dict | None,
+def _from_board(game: Game, cfg, builder: bool, memory: Memory | None, per_battle: dict | None,
                 finished: bool, visit: Visit) -> Visit:
     """None going: start the best challenge on the board, or trade one in. ``finished``: one
     was just done (one the farm can't do may be cleared out first); ``visit``: returned when
@@ -1276,7 +1248,7 @@ def _from_board(game: Game, cfg, builder: bool, memory: Memory | None, full, per
     pictures = _unit_pictures(game)
     for tile in tiles:
         tile.unit = unit_on(tile.art, pictures)
-    chosen = _choose(game, tiles, builder, memory, pictures, full, per_battle)
+    chosen = _choose(game, tiles, builder, memory, pictures, per_battle)
     cant = [t for t in tiles if t.name and cant_do(t, builder, memory)]
     others = [t for t in tiles if t is not chosen and t.name and not cant_do(t, builder, memory)]
     if (chosen is not None and finished and cant and cfg.trade_in and getattr(cfg, "clear_out", False)
@@ -1353,7 +1325,7 @@ def cant_do(tile: Tile, builder: bool, memory: Memory | None) -> bool:
 
 
 def _choose(game: Game, tiles: list[Tile], builder: bool, memory: Memory | None,
-            pictures: dict[str, np.ndarray], full=(), per_battle: dict | None = None) -> Tile | None:
+            pictures: dict[str, np.ndarray], per_battle: dict | None = None) -> Tile | None:
     """The challenge to start, of those the farm can do: the most points
     for the minutes it takes (:func:`per_minute`). Each is
     opened (or recalled) only as needed, best first."""
@@ -1369,11 +1341,6 @@ def _choose(game: Game, tiles: list[Tile], builder: bool, memory: Memory | None,
         tell(game, tile, memory)
     _close_popup(game)
     doable = [t for t in tiles if t.kind and (t.kind != "builder" or builder)]
-    filled = [t for t in doable if t.kind == "loot" and _filled(t.name, t.text, full)]
-    if filled:
-        log.info("Clan Games: skipping %s: %s storage is (nearly) full", ", ".join(repr(t.name) for t in filled),
-                 "/".join(sorted(full)))
-        doable = [t for t in doable if t not in filled]
     if memory is not None and memory.learned is not None:
         memory.learned.refresh()
     rates = {id(t): per_minute(t, memory, per_battle) for t in doable}
