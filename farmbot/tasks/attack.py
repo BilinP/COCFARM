@@ -1323,6 +1323,14 @@ def name_heroes(screen: np.ndarray, cards: list[Card], pictures: dict[str, list[
     return {hero: card for hero, (_, card) in best.items()}
 
 
+def note_heroes(game: Game, cards: list[Card]) -> None:
+    """While the Clan Games are played, which heroes the battle has (a
+    challenge may ask for one). Looked at before they go out and after: a
+    card's art changes then, and the pictures are of one or the other."""
+    if getattr(game, "note_wanted", False) and cards and game.screen is not None:
+        game.heroes_out |= set(name_heroes(game.screen, cards, hero_pictures(game)))
+
+
 def revive(game: Game, cfg: Config, spell: LaterSpell) -> None:
     """A Revive Spell: once a hero it's for (``revive_heroes``; none picked:
     any) has fallen, its card, then the fallen hero's card on the bar. One
@@ -2746,8 +2754,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             troops = roles.troop_order(troops, found)  # tanks, up close, Wall Breakers, ranged
         singles = [c for c in cards if c.kind == "castle"
                    or (c.kind in ("single", "siege") and not _out_already(game.screen, c))]
-        if getattr(game, "note_wanted", False):  # (a Clan Games challenge may ask for a hero: told before any tap)
-            game.heroes_out |= set(name_heroes(game.screen, singles, hero_pictures(game)))
+        note_heroes(game, singles)
         spells = spells_to_cast(game, [c for c in cards if c.kind == "spell"], cfg)
         quakes = quake_cards(game, spells) if acfg.spells in QUAKE_SPELLS else []
         if far and page > 0:  # (cast before anyone went down: a card on show here is spent, or nearly)
@@ -2958,6 +2965,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         # One more go for any hero that was refused, now on other points.
         here += place_singles(game, [c for c in singles if c not in here], edge_points, cfg, fixed_points, own)
         here += walked
+        note_heroes(game, here)
         singles_seen += len(singles)
         troops_seen += len(troops)
         placed_total += len(here)

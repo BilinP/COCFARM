@@ -320,8 +320,8 @@ def test_a_heros_challenge_is_taken_when_that_hero_fights(monkeypatch):
     assert pick() is champion
 
 
-@pytest.mark.parametrize("bar, hero", [("revive_heroes_lit_bob", "champion"), ("bar_queen_bob", "queen")])
-def test_the_battles_bar_tells_which_heroes_went_out(bar, hero):
+def test_the_battles_bar_tells_which_heroes_went_out():
+    """Before they go out and after: their cards' art changes."""
     from types import SimpleNamespace
 
     from conftest import REPO_TEMPLATES
@@ -330,9 +330,12 @@ def test_the_battles_bar_tells_which_heroes_went_out(bar, hero):
     from farmbot.tasks import attack
     from farmbot.vision import TemplateLibrary, Vision
 
-    screen = fixture(f"{bar}.webp")
-    pictures = attack.hero_pictures(SimpleNamespace(vision=Vision(TemplateLibrary(REPO_TEMPLATES))))
-    assert hero in attack.name_heroes(screen, armybar.find_cards(screen, _bar()), pictures)
+    game = SimpleNamespace(vision=Vision(TemplateLibrary(REPO_TEMPLATES)), heroes_out=set(), note_wanted=False)
+    for bar, wanted, told in (("bar_queen_bob", False, set()), ("bar_queen_bob", True, {"queen"}),
+                              ("revive_heroes_lit_bob", True, {"queen", "warden", "champion", "king", "duke"})):
+        game.screen, game.note_wanted = fixture(f"{bar}.webp"), wanted
+        attack.note_heroes(game, armybar.find_cards(game.screen, _bar()))
+        assert game.heroes_out == told
 
 
 def test_the_heroes_are_kept_over_a_restart(tmp_path):
