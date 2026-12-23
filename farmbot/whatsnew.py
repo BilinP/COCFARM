@@ -78,6 +78,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "They count even when nothing fits in your storages, so they're no longer skipped or traded in."),
         ("Fixed", "Clan Games: the wrong challenge could be started",
          "The bot now checks which challenge it opened before it starts it."),
+        ("New", "Lightning on the Air Defenses",
+         "War and ranked attacks with an air army now go from one Air Defense to the next, moving on once each is "
+         "destroyed. Home village → Army → Spells → Lightning on the Air Defenses does the same when farming."),
         ("New", "A commander for your attacks",
          "Settings → Help → Attack commander, off until you turn it on: it plans war and ranked attacks (the "
          "side, the waves, the spells) and can give orders during the battle, by COCFARM's own rules or your Ollama."),

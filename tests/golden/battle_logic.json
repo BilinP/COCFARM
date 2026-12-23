@@ -2559,7 +2559,8 @@
     "walk_time": 60.0,
     "warden_mode": "auto",
     "wave_speed": 9,
-    "waves": 1
+    "waves": 1,
+    "zap_air_defenses": false
    }
   ],
   "path_spots": [

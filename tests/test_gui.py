@@ -604,7 +604,7 @@ MAPPING = {
                                "attack.speed_up", "attack.league_bonus", "attack.league_bonus_damage", "attack.star_bonus",
                                "attack.reward_first", "attack.reward_second", "attack.reward_final", "attack.end_when_no_loot", "attack.no_loot_seconds",
                                "attack.end_at_loot_share", "attack.end_at_damage", "attack.end_at_stars", "attack.end_when_full", "redline.enabled", "zone.enabled"],
-    "Home village/army": ["attack.recipe", "attack.spell_placement", "attack.spells", "attack.unit_roles", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead", "attack.totem_reach", "attack.spell_spot", "attack.use_siege",
+    "Home village/army": ["attack.recipe", "attack.spell_placement", "attack.spells", "attack.unit_roles", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead", "attack.zap_air_defenses", "attack.totem_reach", "attack.spell_spot", "attack.use_siege",
                           "attack.super_troops", "attack.hero_abilities", "attack.hero_ability_delay",
                           "attack.ability_health", "attack.ability_max_wait", "attack.hero_walk",
                           "attack.walk_time", "attack.walk_invisibility_health", "attack.walk_fox",

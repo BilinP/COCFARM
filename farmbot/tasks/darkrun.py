@@ -12,7 +12,7 @@ turn."""
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -61,7 +61,7 @@ def _or_goes_on(doing: str) -> Iterator[None]:
     except ENDS_IT:
         raise
     except Exception:  # noqa: BLE001 - the Lightning is never worth the battle
-        log.exception("Dark elixir run: %s failed; the attack goes on", doing)
+        log.exception("Before the army: %s failed; the attack goes on", doing)
 
 
 def look(game: Game) -> tuple[list[Point], Point | None]:
@@ -187,10 +187,17 @@ def zap(game: Game, cfg: Config, drills: list[Point]) -> Zapped:
     if not drills:
         log.info("Dark elixir run: no drill found, so no Lightning")
         return Zapped()
+    return lightnings(game, cfg, lambda cast: _zap(game, cfg, drills, cast), "the Lightning on the drills")
+
+
+def lightnings(game: Game, cfg: Config, work: Callable[[list[tuple[Card, int]]], None], doing: str) -> Zapped:
+    """``work`` casts Lightnings, putting each in the list it's given as it's
+    sent; then the troop bar is put back at its start. Something unexpected
+    going wrong in it (not ``ENDS_IT``) ends the Lightnings, not the attack."""
     cast: list[tuple[Card, int]] = []
     whole = False
-    with _or_goes_on("the Lightning on the drills"):
-        _zap(game, cfg, drills, cast)
+    with _or_goes_on(doing):
+        work(cast)
         whole = True
     done = Zapped()
     if cast:

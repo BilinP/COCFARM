@@ -2824,6 +2824,21 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         if len(sides) < len(acfg.sides):
             log.info("This battle goes in from the %s side%s", " and ".join(sides), "" if len(sides) == 1 else "s")
     zapped, fits = None, None
+    keep_lightning = dark  # what's left of it stays in the bar for the next battle
+    may_zap = acfg.spells in ("auto", "all") and not dark and head is None  # (a commander's orders are its own)
+    air_defenses = read.air_defenses if may_zap else []
+    if may_zap and acfg.zap_air_defenses and not for_stars:
+        air_defenses = buildings.find(game.vision, game.refresh(), T.AIR_DEFENSE, buildings.AIR_DEFENSE_LIKENESS)
+        keep_lightning = True
+    if air_defenses:
+        from farmbot.tasks import airzap
+
+        fits = bar_fits(game, cfg)  # (before the first, as below)
+        struck = airzap.zap(game, cfg, air_defenses, [p for s in sides for p in troop_edges.get(s, [])], for_stars)
+        zapped = struck.zapped
+        # (any Lightning left goes on one that still stands, or where it went before)
+        read.air_defenses = [a for a in read.air_defenses if a not in struck.gone]
+        game.refresh()
     if dark:
         # Before anything else goes in: the first Lightnings show what a drill gives, with nothing else
         # taking dark elixir meanwhile. Whether the whole bar is on show is seen before them: the card
@@ -2964,19 +2979,21 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                    or (c.kind in ("single", "siege") and not _out_already(game.screen, c))]
         note_heroes(game, singles)
         spells = [c for c in cards if c.kind == "spell"]
-        if dark and spells:
-            # Lightning is for the drills only: what they left stays in the bar for the next battle.
+        if keep_lightning and spells:
+            # Lightning is for the drills (or Air Defenses) only: what they left stays in the bar for the next battle.
             # (``known`` stays as it is, so nothing else is played by role. None: they can't be told apart.)
+            from farmbot.tasks import darkrun
+
             names = found if known else darkrun.names_of(game, spells)
             # (With Lightning left on it, the card the run cast from is still selected, its picture a
             # little off: not told apart, it would be cast with the others. Only where that card was: used
             # up, the game selects another, which may be a spell to cast that there's no picture of.)
-            own = zapped.card if zapped.left and page == zapped.page else None
+            own = zapped.card if zapped and zapped.left and page == zapped.page else None
             held = [c for c in spells if darkrun.is_lightning(c, names or {}) or (
                 own is not None and c not in (names or {}) and min(c.right, own.right) > max(c.left, own.left)
                 and (names is None or armybar.is_selected(game.screen, c)))]
             if held:
-                log.info("Dark elixir run: Lightning stays in the bar (%s left)",
+                log.info("Lightning stays in the bar (%s left)",
                          sum(counts.get(c) or 0 for c in held) or "count not read")
                 spells = [c for c in spells if c not in held]
         spells = spells_to_cast(game, spells, cfg)

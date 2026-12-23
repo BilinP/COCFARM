@@ -8084,6 +8084,10 @@ class FarmbotWindow(FluentWindow):
         self._explain("attack.totem_reach", "From the base's middle (0%) to the red line (100%), a little more or "
                       "less each time. Troops from every side: all round the base. From fewer: along those sides. "
                       "Ring Earthquakes too.")
+        self.switch(spells, "attack.zap_air_defenses", Glyph.BOLT, "Lightning on the Air Defenses",
+                    "When farming: Lightning Spells destroy the Air Defenses before your army goes in, for an army "
+                    "that flies. War and ranked attacks with an air army always do this.")
+        yield
         self.switch(spells, "attack.rage_ahead", Glyph.TARGET, "Rage ahead of the troops",
                     "From one side: Rage and Haste Spells one at a time just ahead of the troops, not all at once.")
         yield
@@ -11420,6 +11424,7 @@ class FarmbotWindow(FluentWindow):
         "bases": {"dark": ("search.min_dark",)},
         "army": {"spells": ("attack.spells", "attack.unit_roles", "attack.spell_placement", "attack.spell_spot", "attack.quakes_per_spot",
                              "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead",
+                             "attack.zap_air_defenses",
                              "attack.totem_reach"),
                       "heroes": ("attack.hero_abilities", "attack.hero_ability_delay", "attack.ability_health",
                                  "attack.ability_max_wait", "attack.hero_walk", "attack.walk_time",
