@@ -3025,3 +3025,47 @@ def test_a_dark_run_that_doesnt_start_goes_on_to_the_builder_base_in_auto(make_g
     bot = auto()
     bot._no_boat = True
     assert not _searches(bot) and bot.playing() == "home"
+
+
+@pytest.mark.parametrize("th, held", [(None, DARK_HOLDS), (6, 5_000)], ids=["storage full", "no dark elixir yet"])
+@pytest.mark.parametrize("kind", ["star bonus", "clan games", "league bonus", "plain"])
+def test_only_a_battle_that_would_be_a_dark_run_is_held_back(make_game, monkeypatch, kind, th, held):
+    from farmbot import starbonus
+    from farmbot.tasks import clan_games
+
+    class Fought(Exception):
+        pass
+
+    def battle(dark):
+        """What the round's search and battle were given with dark_run on or off; None: it made none."""
+        bot = _dark_bot(make_game, monkeypatch, held=held, th=th, attack__dark_run=dark, human__enabled=True,
+                        human__near_misses=True, attack__league_bonus=kind == "league bonus")
+        earned = 2 if kind == "star bonus" else 5
+        monkeypatch.setattr(starbonus, "read", lambda game: starbonus.Stars(earned, 5))
+        if kind == "clan games":
+            bot.config.clan_games.enabled = bot.config.clan_games.fight_on = True
+            bot._games_going = ("Star Collector", "stars")
+            monkeypatch.setattr(clan_games, "phase", lambda now: ("games", now))
+        made = []
+
+        def look(game, wants, *args, **kw):
+            made.append((wants, kw["near"]))
+            return search.Loot(500_000, 500_000, 0)
+
+        def fight(game, cfg, target, **kw):
+            made.append(kw["for_stars"])
+            assert not attack.is_dark_run(cfg.attack, kw["for_stars"])
+            raise Fought
+
+        monkeypatch.setattr(search, "search", look)
+        monkeypatch.setattr(attack, "attack", fight)
+        try:
+            assert bot.cycle() is False
+        except Fought:
+            return made
+        assert not made
+        return None
+
+    as_ever = battle(False)
+    assert as_ever[0][1] and as_ever[1] is (kind in ("star bonus", "clan games"))
+    assert battle(True) == (None if kind == "plain" else as_ever)  # (its "Imperfect choices" too)

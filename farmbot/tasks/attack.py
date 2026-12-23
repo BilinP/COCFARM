@@ -2673,6 +2673,14 @@ def mend_slid_pinch(game: Game) -> bool:
     return True
 
 
+def is_dark_run(acfg: AttackConfig, for_stars: bool, war_map: bool = False) -> bool:
+    """Whether the battle fought with ``acfg`` is a dark elixir run (see
+    tasks/darkrun.py): never one fought for stars (war, ranked, the Star
+    Bonus, the Clan Games) or for the league bonus. (The bot asks it before
+    a search too: a run with nothing to bring home isn't started.)"""
+    return acfg.dark_run and not (for_stars or war_map or acfg.league_bonus)
+
+
 def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, int] | None = None,
            for_stars: bool = False, war_map: bool = False, village: Village | None = None,
            push: bool = True) -> float | None:
@@ -2698,7 +2706,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         log.info("League bonus farming: the whole army down at once, leaving at %d%% damage",
                  cfg.attack.league_bonus_damage * 100, extra=diag.links(("League bonus farming", "attack.league_bonus")))
     acfg = cfg.attack
-    dark = acfg.dark_run and not (for_stars or war_map or league)  # a dark elixir run (see tasks/darkrun.py)
+    dark = is_dark_run(acfg, for_stars, war_map)
     game.reward_picks = (acfg.reward_first, acfg.reward_second, acfg.reward_final)
     game.rewards_seen, game.reward_picked, game.reward_points = 0, False, None
     game.reward_cards = []

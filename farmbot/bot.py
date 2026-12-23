@@ -2442,10 +2442,12 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                 log.info("Not searching: %s gold is below %s", f"{gold:,}", f"{least:,}")
                 self._no_battle()
                 return False
-        if cfg.attack.dark_run and not self._dark_run_worth(self._room(before, wanted)):
-            return self._no_dark_run()
         self.checkpoint()
         bonus = self._star_bonus_due()  # (read on the village: the battle menu covers the strip)
+        for_stars = bonus is not None or self._fight_for_games()
+        dark = attack.is_dark_run(cfg.attack, for_stars)
+        if dark and not self._dark_run_worth(self._room(before, wanted)):
+            return self._no_dark_run()
         self.game.ledger.begin("home", "search")
         self.status("Searching for a base")
         boosts = cfg.attack.super_troops and not self._not_yet("super_troops", "super troop boosts")
@@ -2469,7 +2471,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         target = search.search(self.game, wants, cfg.regions, self._base_seen, zoom_out=self._left_zoomed_in,
                                look=self.game.uses("look_at_bases"),
                                # (A dark elixir run takes no base under its minimum, near or not.)
-                               near=self.game.uses("near_misses") and not cfg.attack.dark_run,
+                               near=self.game.uses("near_misses") and not dark,
                                judge=self._loot_reach)
         self._left_zoomed_in = False
         self.game.ledger.begin("home", "battle")
@@ -2480,7 +2482,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         # (Its note is caught right after Return Home, and read once home.)
         self.game.note_wanted, self.game.games_note = bool(self.config.clan_games.enabled and self._games_going), None
         self._pending.taken = attack.attack(self.game, cfg, target, room=self._room(before, wanted),
-                                            for_stars=bonus is not None or self._fight_for_games(),
+                                            for_stars=for_stars,
                                             push=False,  # (fought to its end; the sides stay the army's)
                                             village=self.village)
         fought = getattr(self.game, "last_result", None)
@@ -2505,7 +2507,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         return True
 
     def _dark_run_worth(self, room: dict[str, int] | None) -> bool:
-        """Whether a dark elixir run (attack.dark_run) has anything to bring
+        """Whether a dark elixir run (attack.is_dark_run) has anything to bring
         home: not before the account has dark elixir (its minimum is dropped
         then, so any base would do), nor with no ``room`` for it at home (the
         battle would be left as soon as the army is down). Said once."""
