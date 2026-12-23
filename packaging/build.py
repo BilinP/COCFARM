@@ -1,7 +1,8 @@
 """Build COCFARM (farmbot) as a folder with COCFARM.exe in it, and zip it.
 
     pip install -e . pyinstaller
-    python packaging/build.py
+    python packaging/build.py            # texts may still wait for their translation
+    python packaging/build.py --release  # none may: what the workflow runs for a release
 
 Run it on Windows to get a Windows exe (PyInstaller can't cross-compile);
 the GitHub Actions "windows-exe" workflow does that on every push, and
@@ -119,6 +120,24 @@ def make_zip(folder: Path, archive: Path) -> Path:
     return archive
 
 
+def languages_ready(problems: list[str], release: bool) -> bool:
+    """Whether the language files (``problems``: what locales.check found)
+    allow a build. New and changed texts are translated in one pass at a
+    release, so only a release needs them all: any other build names them
+    and goes on. Anything else wrong stops every build."""
+    import locales
+
+    waiting = [] if release else [p for p in problems if locales.waits(p)]
+    wrong = [p for p in problems if p not in waiting]
+    if waiting:
+        texts = {p.split(": ", 1)[1] for p in waiting if locales.NEEDED in p}
+        print(f"warning: {len(texts)} text(s) wait for their translation (shown in English until the next release):\n  "
+              + "\n  ".join(sorted(texts)), file=sys.stderr)  # (stderr: takes any character on any console)
+    if wrong:
+        print("error: the language files need work first:\n  " + "\n  ".join(wrong), file=sys.stderr)
+    return not wrong
+
+
 def main() -> int:
     # dist/COCFARM is a working COCFARM once run (the Start menu may point to
     # it): its settings and accounts would go with it.
@@ -127,13 +146,10 @@ def main() -> int:
         print(f"error: {APP} holds a COCFARM's own data ({', '.join(kept)}); "
               "move them somewhere safe (or delete them) first", file=sys.stderr)
         return 1
-    # Every language says what the English says: a text changed since it was translated stops the build.
     sys.path.insert(0, str(ROOT / "packaging"))
     import locales
 
-    problems = locales.check()
-    if problems:
-        print("error: the language files need work first:\n  " + "\n  ".join(problems), file=sys.stderr)
+    if not languages_ready(locales.check(), release="--release" in sys.argv[1:]):
         return 1
     shutil.rmtree(DIST, ignore_errors=True)
     shutil.rmtree(ROOT / "build", ignore_errors=True)

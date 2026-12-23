@@ -240,6 +240,35 @@ def test_a_changed_english_text_is_reported_until_every_language_translates_it_a
     assert i18n.tr(i18n.flatten(changed)[key]) == i18n.flatten(changed)[key]
 
 
+def test_texts_waiting_for_translation_stop_only_a_release(tmp_path, capsys, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "packaging"))
+    import build
+
+    def meta(code):
+        return {"code": code, "name": code, "native_name": code}
+    english = {"meta": meta("en"), "gui": {"new": "Reworded {n}", "same": "Gold {n}"}}
+    french = {"meta": meta("fr"), "gui": {"old": "Avant {n}", "same": "Or {n}"}}
+    (tmp_path / "en.json").write_text(json.dumps(english), encoding="utf-8")
+    (tmp_path / "fr.json").write_text(json.dumps(french), encoding="utf-8")
+    problems = locale_tool.check(tmp_path, code=False)
+    assert len(problems) == 2  # the new wording, and the old one's translation
+    assert build.languages_ready(problems, release=False)
+    said = capsys.readouterr().err
+    assert "1 text(s) wait" in said and "gui.new" in said and "error" not in said
+    assert not build.languages_ready(problems, release=True)
+    assert build.languages_ready([], release=True)
+    french["gui"]["same"] = "Or"  # a broken translation stops any build
+    (tmp_path / "fr.json").write_text(json.dumps(french), encoding="utf-8")
+    capsys.readouterr()
+    assert not build.languages_ready(locale_tool.check(tmp_path, code=False), release=False)
+    assert "other placeholders" in capsys.readouterr().err
+
+
+def test_the_workflow_builds_a_release_with_every_text_translated():
+    steps = (ROOT / ".github" / "workflows" / "windows-exe.yml").read_text(encoding="utf-8")
+    assert "python packaging/build.py ${{ steps.release.outputs.tag != '' && '--release' || '' }}" in steps
+
+
 def test_a_translation_keeping_an_english_plural_ending_is_reported(tmp_path):
     english = {"meta": {"code": "en", "name": "English", "native_name": "English"},
                "gui": {"a": "{n} attack{n2}", "b": "{amount} gold and {amount2} elixir"}}
