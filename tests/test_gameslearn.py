@@ -261,6 +261,14 @@ def test_the_town_hall_comes_from_the_kept_village(make_game, monkeypatch):
     assert memory.army_name == "4000008x10, 26000002x3"
 
 
+def test_a_name_the_bot_doesnt_know_is_learned_as_one(tmp_path):
+    """It reads a little differently each time: still the same challenge."""
+    book = learned(tmp_path, row("wizard wallop wham"))
+    assert clan_games.key_of("WizaRd WaIIop WHaN", book) == "wizard wallop wham"
+    assert clan_games.key_of("Something Else", book) == "something else"
+    assert clan_games.key_of("FiRe All BaRReIs!") == "fire all barrels"  # read live
+
+
 # -- the search for a single battle's loot -----------------------------------------
 def test_a_single_battles_loot_sets_the_search_minimum(make_game):
     from test_clan_games import _games_bot

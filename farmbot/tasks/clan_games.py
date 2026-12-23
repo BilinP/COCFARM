@@ -139,6 +139,7 @@ NAMES = {
     "builder battle destructor": "builder",
     "crushing the crushers": "builder",
     "bombs away": "builder",
+    "fire all barrels": "builder",
     "building breakdown": "destroy",
     "elixir pump elimination": "destroy",
     "hero level hunter": "destroy",  # (the enemy's heroes: they fall with the base)
@@ -246,7 +247,7 @@ class Memory:
 
     def began(self, tile: "Tile") -> None:
         """``tile``'s challenge was started: its row begins."""
-        self.attempt = {"key": key_of(tile.name), "name": tile.name, "text": tile.text, "kind": tile.kind,
+        self.attempt = {"key": key_of(tile.name, self.learned), "name": tile.name, "text": tile.text, "kind": tile.kind,
                         "points": tile.points, "need": need_of(tile.text), "town_hall": self.town_hall,
                         "army": self.army_name, "battles": 0, "seconds": 0.0, "last": self.now(),
                         "score": self.score}
@@ -502,10 +503,16 @@ def battles_for(tile: "Tile", per_battle: dict | None = None) -> float:
     return max(1.0, need / rate) if rate > 0 else GUESS_BATTLES
 
 
-def key_of(name: str) -> str:
+def key_of(name: str, learned: gameslearn.Learned | None = None) -> str:
     """What a challenge is learned under: its known name ("Gold Qab" is
-    Gold Grab), else its name as read."""
-    return known_name(name) or _plain(name)
+    Gold Grab), else the one ``learned`` it's most like (it reads a little
+    differently each time), else its name as read."""
+    known, plain = known_name(name), _plain(name)
+    if known or not plain or learned is None:
+        return known or plain
+    alike = {row["key"]: difflib.SequenceMatcher(None, plain, row["key"]).ratio() for row in learned.rows}
+    best = max(alike, key=alike.get, default=None)
+    return best if best is not None and alike[best] >= NAME_ALIKE else plain
 
 
 def single(name: str, text: str = "") -> bool:
@@ -522,7 +529,7 @@ def per_minute(tile: "Tile", memory: "Memory | None" = None, per_battle: dict | 
     minutes = battles_for(tile, per_battle) * BATTLE_MINUTES["builder" if builder else "home"] + SAIL_MINUTES * builder
     trust, odds = WORTH.get(tile.kind or "", 0.8), 1.0
     if memory is not None and memory.learned is not None:
-        key, th = key_of(tile.name), memory.town_hall
+        key, th = key_of(tile.name, memory.learned), memory.town_hall
         minutes, known = memory.learned.minutes(key, th, need_of(tile.text), minutes,
                                                 scales=not single(tile.name, tile.text))
         trust += (1.0 - trust) * known  # (a guess about its kind: less of one the more is known)
@@ -1105,7 +1112,7 @@ def _while_going(game: Game, cfg, memory: Memory | None, done: tuple[int, int] |
     what = kept or read_going(game)
     if memory is not None:
         if what and what != memory.going:
-            if memory.attempt is not None and memory.attempt["key"] != key_of(what[0]):
+            if memory.attempt is not None and memory.attempt["key"] != key_of(what[0], memory.learned):
                 memory.ended(gameslearn.TRASHED, f"{what[0]!r} is going instead")
             memory.new_going(what)  # (another than was kept: its points aren't known)
         memory.going, memory.sure = what, True
