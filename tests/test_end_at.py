@@ -195,7 +195,7 @@ def dark_battle(make_game, caplog):
     from conftest import draw_button
     from test_flow import near, scout_screen
 
-    def fight(loot, target=(GOLD, GOLD, DARK), dark=True, room=None, dark_before=None, **settings):
+    def fight(loot, target=(GOLD, GOLD, DARK), dark=True, room=None, **settings):
         state = {}
 
         def screens(device):
@@ -220,8 +220,7 @@ def dark_battle(make_game, caplog):
             setattr(cfg.attack, name, value)
         caplog.clear()
         caplog.set_level("INFO")
-        taken = attack.finish_battle(game, cfg, target=target and Loot(*target), room=room, dark=dark,
-                                     dark_before=dark_before)
+        taken = attack.finish_battle(game, cfg, target=target and Loot(*target), room=room, dark=dark)
         return state.get("left"), caplog.text, taken
     return fight
 
@@ -419,32 +418,6 @@ def test_a_full_dark_elixir_storage_waits_for_no_more_than_the_confirmed_drop(da
     when, said, _ = dark_battle(by_look(4000, 3400), room={"dark": 500})
     assert when == pytest.approx(4, abs=0.5) and "the dark elixir storage is full" in said
     when, said, _ = dark_battle(by_look(4000, 3400, 4000), room={"dark": 500})
-    assert when >= 60 and TIME in said
-
-
-def test_dark_elixir_taken_before_the_watch_makes_it_the_only_loot_that_counts(dark_battle):
-    # Live, 22 December: 10,651 after the Lightning, 2,651 at the first look, the gold still coming in.
-    live = {"target": (GOLD, GOLD, 10_801), "dark_before": 10_651}
-    when, said, _ = dark_battle(by_look(2_651), **live)
-    assert 15 <= when < 19 and NO_DARK in said and "Took 75% of the base's dark elixir" in said
-    when, said, _ = dark_battle(by_look(*[2_651] * 6, 651), **live)  # (more of it within the wait: taken too)
-    assert when == pytest.approx(14, abs=0.5) and "93% of the base's dark elixir taken" in said
-
-
-@pytest.mark.parametrize("before, dark", [
-    (4000, (4000,)),  # the army hasn't taken any
-    (3900, (4000,)),  # (cut off or misread low)
-    (None, (3000,)),  # not read: no telling
-    (4000, (300, 4000)),  # the first look cut off
-    (4000, (4000, 300, 4000)),
-])
-def test_other_loot_keeps_a_dark_run_going_with_no_dark_elixir_surely_taken_before_the_watch(dark_battle, before, dark):
-    when, said, _ = dark_battle(by_look(*dark), dark_before=before)
-    assert when >= 60 and TIME in said
-
-
-def test_dark_elixir_before_the_watch_says_nothing_to_another_battle(dark_battle):
-    when, said, _ = dark_battle(by_look(3000), dark=False, dark_before=4000)
     assert when >= 60 and TIME in said
 
 

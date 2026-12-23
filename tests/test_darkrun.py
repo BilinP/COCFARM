@@ -709,43 +709,9 @@ def test_the_commander_does_not_plan_a_dark_run(raid, monkeypatch, dark):
 @pytest.mark.parametrize("kind, dark", [({}, True), ({"for_stars": True}, False), ({"war_map": True}, False)])
 def test_only_a_dark_run_ends_by_the_dark_elixir(raid, monkeypatch, kind, dark):
     asked = []
-    monkeypatch.setattr(attack, "finish_battle", lambda *args, dark=False, **kw: asked.append(dark))
+    monkeypatch.setattr(attack, "finish_battle", lambda *args, dark=False: asked.append(dark))
     raid([ARCHERS], found=[storage()]).fight(**kind)
     assert asked == [dark]
-
-
-# What the army is measured from (dark elixir after the Lightning, or before the troops): each number is one look.
-@pytest.mark.parametrize("looks, before", [
-    ([3000, 3000], 3000),
-    ([8000, 3000], 3000),  # one misread high would say the army had taken some
-    ([None, 3000, 3000], 3000),
-    ([3000, 0, 3000], 3000),
-    ([3000, None, None], None),  # one alone isn't sure
-    ([None, None, None], None),
-])
-def test_the_dark_elixir_before_the_army_takes_two_readings(battle, looks, before):
-    assert darkrun.before_army(battle(looks), Config()) == before
-
-
-@pytest.mark.parametrize("army, left", [([ARCHERS, LIGHTNING], 2200), ([ARCHERS], 3000)])
-def test_the_battle_is_told_the_dark_elixir_from_after_the_lightning(raid, monkeypatch, army, left):
-    told = []
-    r = raid(army, found=[drill(), storage()], stand_ins=False)
-    monkeypatch.setattr(attack, "loot_left", lambda game, cfg: Loot(
-        1, 1, 3000 - 400 * min(len(r.of("lightning_spell")), 2) - 1000 * bool(r.of("archer"))))
-    monkeypatch.setattr(attack, "finish_battle", lambda *args, dark_before=None, **kw: told.append(dark_before))
-    r.fight(target=Loot(1, 1, 3000))
-    assert told == [left]  # (nor the army's 1000 in it, nor the Lightning's as the army's)
-
-
-def test_no_more_dark_elixir_before_the_army_than_the_search_saw(raid, monkeypatch):
-    told = []
-    for searched in (3000, 0):  # (0: not read then)
-        r = raid([ARCHERS], found=[storage()])
-        monkeypatch.setattr(attack, "loot_left", lambda game, cfg: Loot(1, 1, 8000))
-        monkeypatch.setattr(attack, "finish_battle", lambda *args, dark_before=None, **kw: told.append(dark_before))
-        r.fight(target=Loot(1, 1, searched))
-    assert told == [3000, 8000]
 
 
 def test_off_by_default_and_then_the_finder_is_never_called(raid, monkeypatch):

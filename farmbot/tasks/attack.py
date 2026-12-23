@@ -1905,12 +1905,9 @@ class DarkReadings:
     next look that reads it: lower than before too, it's taken, at the
     higher of the two; back up, it's dropped. ``read_loot`` gives 0 for a
     number it can't make out and for one that isn't there any more: after a
-    good reading, ``GONE_LOOKS`` of them in a row are taken for the latter.
-    ``before``: the dark elixir before the army went in (None: not known).
-    The first sure reading being lower, the army has brought some already."""
+    good reading, ``GONE_LOOKS`` of them in a row are taken for the latter."""
 
-    def __init__(self, before: int | None = None) -> None:
-        self._before = before
+    def __init__(self) -> None:
         self.moved = False  # whether the last look showed loot coming in (of the kind that counts by then)
         self._loot: Loot | None = None  # the least of each kind, the dark elixir as confirmed (0: not yet)
         self._waiting = 0  # a lower dark elixir reading, not confirmed yet
@@ -1947,8 +1944,7 @@ class DarkReadings:
         self._loot = Loot(min(loot.gold, before.gold), min(loot.elixir, before.elixir),
                           self._confirmed(loot.dark, before.dark))
         fell = self._loot.dark < before.dark
-        taken_before = bool(self._before) and not before.dark and 0 < self._loot.dark < self._before
-        self._fell = self._fell or fell or taken_before
+        self._fell = self._fell or fell
         other = (self._loot.gold, self._loot.elixir) != (before.gold, before.elixir)
         self.moved = fell or self._zeros == GONE_LOOKS or (other and not came)
 
@@ -2016,7 +2012,7 @@ def end_reason(acfg, *, bonus: bool = False, at_end_damage: bool = False, at_sta
 
 def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
                   room: dict[str, int] | None = None, for_stars: bool = False,
-                  league: bool = False, dark: bool = False, dark_before: int | None = None) -> float | None:
+                  league: bool = False, dark: bool = False) -> float | None:
     """Wait for the battle to end. End it early once the available loot has
     stopped dropping, or once ``end_at_loot_share`` of the ``target`` loot
     (what scouting reported) is taken, or once what's taken fills the
@@ -2031,10 +2027,7 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
     (the battle plays at 4x). ``dark``: a dark elixir run: the share taken
     and the room left are the dark elixir's alone, and once the army has
     brought its first, so is the loot that must keep coming in (until then
-    any does: a storage in the middle of the base takes a while to reach).
-    ``dark_before``: the base's dark elixir before the army went in, after
-    any Lightning: less at the first looks here, and the army has brought
-    its first already."""
+    any does: a storage in the middle of the base takes a while to reach)."""
     acfg = cfg.attack
     if for_stars:
         acfg = replace(acfg, end_when_no_loot=False, end_at_loot_share=0.0, end_when_full=False,
@@ -2048,7 +2041,7 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
         # (With a loot boost on, both the target and the numbers in battle are as shown, boosted.)
         goal = dark_only(target) if target and target.dark else None  # (0: not read while scouting)
         room = {"dark": room["dark"]} if room and "dark" in room else None
-    seen = DarkReadings(dark_before)  # (a dark elixir run's)
+    seen = DarkReadings()  # (a dark elixir run's)
     last_loot = None
     can_return = game.has(T.RETURN_HOME) and game.has(T.SURRENDER_OK)
     # Human-like: how long without loot before leaving, and the share of
@@ -2816,7 +2809,6 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         if len(sides) < len(acfg.sides):
             log.info("This battle goes in from the %s side%s", " and ".join(sides), "" if len(sides) == 1 else "s")
     zapped, fits, lightning = None, None, {}
-    dark_before = None  # the dark elixir the army finds (a dark elixir run's)
     if dark:
         # Before anything else goes in: the first Lightnings show what a drill gives, with nothing else
         # taking dark elixir meanwhile. Whether the whole bar is on show is seen before them: the card
@@ -2824,9 +2816,6 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         # last on show, a bar that goes on past the screen's edge would look as if it ended there.
         fits = bar_fits(game, cfg)
         zapped = darkrun.zap(game, cfg, drills)
-        dark_before = darkrun.before_army(game, cfg)
-        if dark_before and target and target.dark:
-            dark_before = min(dark_before, target.dark)  # (more than the search saw is a misread)
         game.refresh()
         # (only to know the Lightning by: ``known`` stays as it is, so nothing else is played by role)
         lightning = known or roles.pictures(game.vision.library)
@@ -3269,7 +3258,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     game.refresh()
     speed_up(game, cfg)  # everything is down: troops, spells, heroes and siege (and their abilities)
     try:
-        taken = finish_battle(game, cfg, target, room, for_stars, league, dark=dark, dark_before=dark_before)
+        taken = finish_battle(game, cfg, target, room, for_stars, league, dark=dark)
         commander.finish(game, cfg, mode, head, last_result, taken)
         return taken
     finally:
