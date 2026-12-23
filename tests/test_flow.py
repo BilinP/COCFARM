@@ -2979,6 +2979,7 @@ def _dark_bot(make_game, monkeypatch, held=5_000, th=None, gold=100_000, elixir=
     game, _ = make_game(lambda d: _bars_screen(set()))
     cfg = _sized(Config())
     cfg.storage.dark, cfg.attack.dark_run, cfg.search.min_dark = DARK_HOLDS, True, 3_000
+    cfg.bot.history = ""  # (no attacks.csv in the folder the tests run from)
     for path, value in settings.items():
         section, key = path.split("__")
         setattr(getattr(cfg, section), key, value)
