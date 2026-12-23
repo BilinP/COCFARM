@@ -59,6 +59,11 @@ class Slide(QWidget):
         self.back = _behind(page)
         if self.back.alpha() == 255:
             self._picture(body, view.height(), page.verticalScrollBar().value(), ends_at)
+        self.moving = sum(cut.height for cut in self.cuts)
+        self.ends_at, self.reach_full = ends_at, page.overflow()  # (with all of it showing)
+        self._bar = page.delegate.vScrollBar
+        self._thumb: tuple[int, float, float, int, float, float] | None = None  # see aim
+        self._aim: int | None = None
         view.installEventFilter(self)
         self.setGeometry(view.rect().adjusted(SIDE, 0, -SIDE, 0))
 
@@ -146,8 +151,40 @@ class Slide(QWidget):
         hidden = sum(cut.height - cut.showing() for cut in self.cuts)
         return body.childrenRect().bottom() + 1 + hidden
 
+    # ---- the scroll bar's thumb
+    def aim(self, shows: int) -> None:
+        """What moves now ends with ``shows`` px of it showing. The thumb
+        goes straight from where it is to where it will be: following the
+        page's length and how far it's scrolled, it went up, then down."""
+        self._aim = shows
+
+    def _aimed(self, shows: int) -> tuple[int, float, float, int, float, float]:
+        """From: how much showed, the thumb's top and end; to: the same."""
+        bar, handle = self._bar, self._bar.handle
+        reach = self.page.reach_from(self.reach_full, self.moving - shows)
+        value = min(self.ends_at if shows > self._shown() else self.page.verticalScrollBar().value(), reach)
+        room, view = bar._grooveLength(), self.page.height()
+        size = max(30, int(room * view / max(reach + view, 1)))
+        top = bar._padding + int(value / max(reach, 1) * (room - size))
+        return self._shown(), handle.y(), handle.y() + handle.height(), shows, top, top + size
+
+    def _shown(self) -> int:
+        return sum(cut.showing() for cut in self.cuts)
+
+    def _move_thumb(self) -> None:
+        if self._aim is not None:
+            self._thumb, self._aim = self._aimed(self._aim), None
+        if self._thumb is None:
+            return
+        was, top, end, will, to_top, to_end = self._thumb
+        x = (self._shown() - was) / (will - was) if will != was else 1.0
+        y, stop = round(top + (to_top - top) * x), round(end + (to_end - end) * x)
+        self._bar.handle.setFixedHeight(max(stop - y, 1))
+        self._bar.handle.move(self._bar.handle.x(), y)
+
     def step(self, *_) -> None:
         """What moves has moved on."""
+        self._move_thumb()
         if self.covers():
             self.update()
         else:
@@ -159,6 +196,8 @@ class Slide(QWidget):
             return
         page, self.page = self.page, None
         page.viewport().removeEventFilter(self)
+        self._bar._adjustHandleSize()
+        self._bar._adjustHandlePos()
         if getattr(page, "slide", None) is self:
             page.slide = None
         self.hide()
@@ -167,6 +206,8 @@ class Slide(QWidget):
     def eventFilter(self, _obj, event) -> bool:  # noqa: N802 (Qt's name)
         if event.type() in (QEvent.Type.Resize, QEvent.Type.Hide):
             self.end()
+        elif event.type() == QEvent.Type.Wheel:  # (scrolled meanwhile: it follows the page again)
+            self._thumb = self._aim = None
         return False
 
     def paintEvent(self, _event) -> None:  # noqa: N802 (Qt's name)

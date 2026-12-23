@@ -4649,6 +4649,46 @@ def test_a_section_turned_back_part_way_keeps_its_picture(app, tmp_path):
         window.close()
 
 
+@pytest.mark.parametrize("part", [0.5, 1.0])
+def test_closing_a_section_doesnt_make_the_scroll_bar_jump(app, tmp_path, part):
+    """The page was thrown to its closed length at the click, then came back:
+    the bar leapt up and slid down. It goes straight to its place."""
+    from farmbot.gui import FarmbotWindow, FoldCard, _outer_fold, _page_of
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.resize(1000, 660)
+        window.show()
+        window.build_all_pages()
+        window._set_value("upgrade.enabled", True)
+        window.show_page("Home village", "upgrades")
+        _pump(app, 0.8)
+        inner = next(f for f in window.findChildren(FoldCard) if _outer_fold(f) is not None and f.isEnabled())
+        outer, body = _outer_fold(inner), _page_of(inner)
+        bar, handle = body.verticalScrollBar(), body.delegate.vScrollBar.handle
+        for fold in (outer, inner):
+            fold.toggleExpand()
+            _pump(app, 0.8)
+        for fold in (inner, outer):
+            bar.setValue(round(bar.maximum() * part))
+            _pump(app, 0.05)
+            was, thumb = bar.value(), handle.y()
+            fold.toggleExpand()
+            assert bar.value() == was and abs(handle.y() - thumb) <= 1
+            tops, seen = [thumb], 0
+            while body.slide is not None:
+                seen += 1
+                tops.append(handle.y())
+                _pump(app, 0.01)
+            tops.append(handle.y())
+            assert seen > 5  # (pictured all the way)
+            moves = [b - a for a, b in zip(tops, tops[1:])]
+            assert min(moves) >= 0 or max(moves) <= 0, tops
+            assert abs(moves[-1]) <= 4  # (and it's at its place by then)
+    finally:
+        window.close()
+
+
 def test_moving_with_the_keyboard_shows_where_it_is(app, tmp_path):
     from farmbot.gui import FarmbotWindow
     from PySide6.QtCore import QPoint, Qt

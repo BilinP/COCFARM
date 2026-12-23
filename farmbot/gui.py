@@ -35,7 +35,7 @@ from typing import Any, Callable, Iterable, Iterator
 
 import numpy as np
 from PySide6.QtCore import (QAbstractAnimation, QEvent, QFileInfo, QObject, QPoint, QRect, QRectF,
-                            QSize, QStringListModel, Qt, QTimer, QVariantAnimation)
+                            QSignalBlocker, QSize, QStringListModel, Qt, QTimer, QVariantAnimation)
 from PySide6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import (QAbstractButton, QAbstractScrollArea, QApplication, QCompleter, QFileDialog, QFileIconProvider, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
                                QFrame, QListWidgetItem, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
@@ -1695,10 +1695,10 @@ class Page(SmoothScrollArea):
     # ---- while something on it opens or closes, it's drawn from a picture
     slide: Slide | None = None
 
-    def picture(self, cuts: list[Cut], live: list[QWidget], top: int | None = None) -> None:
+    def picture(self, cuts: list[Cut], live: list[QWidget], shows: int, top: int | None = None) -> None:
         """Cover it with a picture of itself, all of ``cuts`` showing, until
-        they've moved (:class:`~farmbot.slide.Slide`). ``top``: where what's
-        scrolled to the middle starts."""
+        they've moved (:class:`~farmbot.slide.Slide`), ``shows`` px of them
+        left in the end. ``top``: where what's scrolled to the middle starts."""
         if self.slide is not None:
             self.slide.end()
         bar = self.verticalScrollBar()
@@ -1706,6 +1706,7 @@ class Page(SmoothScrollArea):
         if top is not None and cuts:
             ends_at = max(ends_at, min(self._middle_of(top, max(c.top + c.height for c in cuts)), bar.maximum()))
         self.slide = Slide(self, cuts, live, ends_at)
+        self.slide.aim(shows)
 
     def slide_on(self) -> None:
         """What moves has its place for this frame."""
@@ -1739,6 +1740,18 @@ class Page(SmoothScrollArea):
 
     END_ROOM = 40  # px under the last card of a page that scrolls: its end doesn't sit on the window's edge
 
+    def _spare(self, overflow: int) -> int:
+        return max(0, min(overflow, self.END_ROOM - self.bottom))
+
+    def overflow(self) -> int:
+        """How far down it would scroll without the room at its end."""
+        return self.verticalScrollBar().maximum() - (self.layout_.contentsMargins().bottom() - self.bottom)
+
+    def reach_from(self, overflow: int, less: int) -> int:
+        """How far down it scrolls with that :meth:`overflow` once its settings are ``less`` px shorter."""
+        overflow -= less
+        return max(0, overflow + self._spare(overflow))
+
     def _room_at_end(self, _low: int = 0, high: int = 0) -> None:
         """Room under the end of a page that scrolls, none added to one that
         fits (it would only make it scroll), and in between no more than it
@@ -1746,7 +1759,7 @@ class Page(SmoothScrollArea):
         far it would scroll without the room, so adding it changes nothing."""
         margins = self.layout_.contentsMargins()
         overflow = high - (margins.bottom() - self.bottom)
-        want = self.bottom + max(0, min(overflow, self.END_ROOM - self.bottom))
+        want = self.bottom + self._spare(overflow)
         if margins.bottom() != want:
             margins.setBottom(want)
             self.layout_.setContentsMargins(margins)
@@ -2042,7 +2055,8 @@ class Roll(QObject):
         cuts = cuts_for_settings([card for card in self.cards if card.height() > 0], body)
         if cuts:
             tops = [w.mapTo(body, QPoint(0, 0)).y() for w in beside] + [cuts[0].top]
-            self.on.picture(cuts, beside, min(tops) if self.page is not None else None)
+            shows = sum(end for _, end, _ in self.cards.values())
+            self.on.picture(cuts, beside, shows, min(tops) if self.page is not None else None)
 
     def step(self, x: float) -> None:
         for card, (start, end, _) in self.cards.items():
@@ -2297,10 +2311,11 @@ class FoldCard(ExpandSettingCard):
         if at is None:
             at = self._inside if isExpand else 0
         end = 0 if isExpand else self._inside
-        self.expandAni.setStartValue(at)
-        self.expandAni.setEndValue(end)
         ms = motion.length(motion.travel(end - at))  # (turned back early, it has less far to go)
-        self.expandAni.setDuration(ms)
+        with QSignalBlocker(self.expandAni):  # (it tells its end as it's set, before it starts: the page jumped there)
+            self.expandAni.setStartValue(at)
+            self.expandAni.setEndValue(end)
+            self.expandAni.setDuration(ms)
         self._turn_arrow(isExpand, ms)
         self._picture(at)
         self.expandAni.start()
@@ -2311,12 +2326,14 @@ class FoldCard(ExpandSettingCard):
         page = _page_of(self)
         if page is None or not self.isVisible() or not motion.enabled() or self._inside <= 0:
             return
+        shows = self._inside if self.isExpand else 0
         if page.slide is not None and page.slide.cuts[0].widgets == [self]:
+            page.slide.aim(shows)
             return
         self.setFixedHeight(self.card.height() + self._inside)
         self._place_inside()
         _refit(self)
-        page.picture([cut_for_section(self, page.widget())], [self.card],
+        page.picture([cut_for_section(self, page.widget())], [self.card], shows,
                      self.mapTo(page.widget(), QPoint(0, 0)).y() if self.isExpand else None)
         self.setFixedHeight(self.card.height() + self._inside - round(covered))
         _refit(self)
