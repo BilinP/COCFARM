@@ -1,9 +1,11 @@
-"""Optional: a read-only page in a browser with what the farms are doing.
+"""Optional: a page in a browser with what the farms are doing.
 
-Off until turned on (Settings → App → Dashboard in a browser). It only
-shows: each farm's status, today's attacks and loot, the accounts side by
-side and the latest attacks. Nothing on it starts, stops or changes
-anything, and it never shows the alert addresses, tokens or the log.
+Off until turned on (Settings → App → Dashboard in a browser). It shows
+each farm's status, today's attacks and loot, the accounts side by side and
+the latest attacks, never the alert addresses or the log. Nothing on it
+starts, stops or changes anything unless "Allow control" (``web.control``,
+off by default) is on too: then each farm has Start, Pause, Resume, Stop and
+its mode, sent as a POST with the token in it.
 
 It answers on this PC only (127.0.0.1), unless "Open from other devices" is
 on: then other devices on the network reach it too. Either way each request
@@ -22,11 +24,12 @@ import socket
 import threading
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 log = logging.getLogger(__name__)
 
 REFRESH = 30  # seconds between the page's own reloads
+MOST_SENT = 4096  # bytes in what a button sends
 
 
 def new_token() -> str:
@@ -61,12 +64,33 @@ def _table(headers: list[str], rows: list[list]) -> str:
     return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
 
 
-def render(snap: dict) -> str:
-    """The page for ``snap`` (see :meth:`Dashboard.snapshot`'s keys)."""
+ACTIONS = {"start": "Start", "pause": "Pause", "resume": "Resume", "stop": "Stop"}  # and "mode", with its name
+
+
+def _controls(farm: dict, token: str) -> str:
+    """Farm ``farm``'s buttons (its ``actions``) and mode picker (its ``modes``)."""
+    def form(inside: str) -> str:
+        return (f"<form method='post' action='/do'><input type='hidden' name='token' value='{html.escape(token)}'>"
+                f"<input type='hidden' name='farm' value='{int(farm['farm'])}'>{inside}</form>")
+
+    buttons = "".join(f"<button name='do' value='{do}'>{ACTIONS[do]}</button>" for do in farm.get("actions", []))
+    parts = [form(buttons)] if buttons else []
+    if farm.get("modes"):
+        options = "".join(f"<option{' selected' if m == farm.get('mode') else ''}>{html.escape(m)}</option>"
+                          for m in farm["modes"])
+        parts.append(form("<input type='hidden' name='do' value='mode'>"
+                          f"<select name='mode' aria-label='Mode'>{options}</select><button>Change mode</button>"))
+    return "".join(parts)
+
+
+def render(snap: dict, token: str | None = None) -> str:
+    """The page for ``snap`` (see :meth:`Dashboard.snapshot`'s keys), with
+    the farms' controls when given the ``token`` they send."""
     farms = "".join(
         f"<div class='card'><div class='label'>Farm {f['farm']}{' · ' + html.escape(f['account']) if f.get('account') else ''}"
         f"</div><div class='big'>{_cell(f.get('state'))}</div><div>{_cell(f.get('headline'))}</div>"
-        f"<div class='muted'>{html.escape(f.get('detail') or '')}</div></div>"
+        f"<div class='muted'>{html.escape(f.get('detail') or '')}</div>"
+        f"{_controls(f, token) if token else ''}</div>"
         for f in snap.get("farms", []))
     tiles = "".join(
         f"<div class='card'><div class='label'>{html.escape(label)}</div><div class='big'>{_cell(value)}</div>"
@@ -88,10 +112,12 @@ def render(snap: dict) -> str:
         "table{width:100%;border-collapse:collapse;background:var(--card);border-radius:10px;overflow:hidden}",
         "th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}",
         "th:first-child,td:first-child{text-align:left}.scroll{overflow-x:auto}",
+        "form{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}",
+        "button,select{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:8px}",
         "</style></head><body>",
         f"<h1>COCFARM {html.escape(snap.get('version', ''))}</h1>",
         f"<div class='muted'>Updated {html.escape(snap.get('updated', ''))} · reloads every {REFRESH} s · "
-        "read only</div>",
+        f"{'control on' if token else 'read only'}</div>",
         f"<h2>Farms</h2><div class='grid'>{farms or '<div class=muted>No farm open</div>'}</div>",
         f"<h2>Attacks</h2><div class='grid'>{tiles}</div>" if tiles else "",
     ]
@@ -117,13 +143,16 @@ def render(snap: dict) -> str:
 
 class Dashboard:
     """The page's server: ``snapshot`` (called on the server's thread: no
-    Qt in it) gives what's shown."""
+    Qt in it) gives what's shown. ``control`` (on that thread too) does what
+    a button asks: the farm, what to do (``ACTIONS`` or "mode") and the
+    mode's name. None: the page only shows."""
 
     def __init__(self, snapshot: Callable[[], dict], port: int, lan: bool = False, token: str = "",
-                 host: str | None = None):
+                 host: str | None = None, control: Callable[[int, str, str], None] | None = None):
         if not token:
             raise ValueError("a token is needed for the dashboard page")
         self.snapshot, self.lan, self.token, self.wanted_port = snapshot, lan, token, port
+        self.control = control
         dashboard = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -140,12 +169,46 @@ class Dashboard:
                 self.end_headers()
                 self.wfile.write(body)
 
+            def _allowed(self, fields: dict) -> bool:
+                given = (fields.get("token") or [""])[0]
+                if hmac.compare_digest(given.encode(errors="replace"), dashboard.token.encode()):
+                    return True
+                self._send(403, b"COCFARM: this page needs its access token (see Settings > App)",
+                           "text/plain; charset=utf-8")
+                return False
+
+            def do_POST(self):
+                self.close_connection = True  # (what isn't read of a body too long isn't taken for a request)
+                length = self.headers.get("Content-Length") or ""
+                if not length.isdecimal() or int(length) > MOST_SENT:
+                    self._send(400, b"Bad request", "text/plain; charset=utf-8")
+                    return
+                fields = parse_qs(self.rfile.read(int(length)).decode("utf-8", "replace"))
+                if not self._allowed(fields):
+                    return
+                if dashboard.control is None:
+                    self._send(403, b"COCFARM: this page only shows (Settings > App > Allow control)",
+                               "text/plain; charset=utf-8")
+                    return
+                farm, do, mode = ((fields.get(name) or [""])[0] for name in ("farm", "do", "mode"))
+                if urlparse(self.path).path != "/do" or not (farm.isascii() and farm.isdecimal()) \
+                        or not (do in ACTIONS or do == "mode" and mode):
+                    self._send(400, b"Bad request", "text/plain; charset=utf-8")
+                    return
+                try:
+                    dashboard.control(int(farm), do, mode)
+                except Exception:
+                    log.exception("Dashboard: %s farm %s failed", do, farm)
+                    self._send(500, b"COCFARM couldn't do that (see its log)", "text/plain; charset=utf-8")
+                    return
+                self.send_response(303)  # (back to the page, so reloading it doesn't send it again)
+                self.send_header("Location", f"/?token={quote(dashboard.token)}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
             def do_GET(self):
                 url = urlparse(self.path)
-                given = (parse_qs(url.query).get("token") or [""])[0]
-                if not hmac.compare_digest(given.encode(), dashboard.token.encode()):
-                    self._send(403, b"COCFARM: this page needs its access token (see Settings > App)",
-                               "text/plain; charset=utf-8")
+                if not self._allowed(parse_qs(url.query)):
                     return
                 if url.path not in ("/", "/api"):
                     self._send(404, b"Not found", "text/plain; charset=utf-8")
@@ -159,7 +222,7 @@ class Dashboard:
                 if url.path == "/api":
                     self._send(200, json.dumps(snap).encode(), "application/json")
                 else:
-                    self._send(200, render(snap).encode(), "text/html; charset=utf-8")
+                    self._send(200, render(snap, dashboard.token if dashboard.control else None).encode(), "text/html; charset=utf-8")
 
         self.server = ThreadingHTTPServer((host or ("0.0.0.0" if lan else "127.0.0.1"), port), Handler)
         self.server.daemon_threads = True

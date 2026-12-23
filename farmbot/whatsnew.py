@@ -29,6 +29,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("New", "Play in the emulator yourself",
          "How it plays → When to play → Pause while you play in the emulator: click in its window and the farm stops "
          "tapping at once, then carries on once you've left it alone for 3 minutes (or as long as you set)."),
+        ("New", "Control your farms from the browser page",
+         "Settings → App → Dashboard in a browser → Allow control: start, pause and stop each farm from your phone, "
+         "and change its mode."),
         ("Improved", "A simpler window",
          "Each page shows the settings most players use. The rest are under a \"More\" row, or show up once you turn on "
          "the switch they belong to. Nothing was removed, and your settings are kept."),
