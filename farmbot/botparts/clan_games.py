@@ -158,7 +158,7 @@ class ClanGamesMixin:
             return
         name = self._games_going[0] or "the challenge"
         part, self.game.games_note = getattr(self.game, "games_note", None), None
-        note = None if part is None else clan_games.note_says(part)
+        note = None if part is None else clan_games.note_says(part, self.game.vision)
         memory = self._games_memory
         try:
             self._note_battle(note, memory, name, village)

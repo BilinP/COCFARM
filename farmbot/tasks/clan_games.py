@@ -788,14 +788,45 @@ def read_progress(game: Game) -> tuple[int, int] | None:
         return None
     bx, by, bw, bh = PROGRESS_FROM_GOING
     x, y = clock.point
-    return _read_fraction(game.screen[max(0, y + by):y + by + bh, max(0, x + bx):x + bx + bw])
+    return _read_fraction(game.screen[max(0, y + by):y + by + bh, max(0, x + bx):x + bx + bw], game.vision)
 
 
-def _read_fraction(part: np.ndarray) -> tuple[int, int] | None:
-    """A white "8/10" on a bar: the white alone first (the bar's yellow
-    behind it confuses the OCR), then as it is."""
+# Digit pictures in the bars' typeface, and the "/" (in the first). The OCR leaves out a text as short as "1/2".
+FRACTION_FONTS = ("fonts/request", "fonts/army", "fonts/count", "fonts/capital_count")
+FRACTION_LIKENESS = 0.7  # each character's, at least (right ones: 0.79 and up)
+
+
+def _glyph_fraction(part: np.ndarray, vision) -> tuple[int, int] | None:
+    """The bar's "8/10" by the pictures of its digits, or None if any
+    character is in doubt."""
+    from farmbot import text
+
+    glyphs = []
+    for name in FRACTION_FONTS:
+        try:
+            glyphs += vision.font(name).glyphs
+        except (FileNotFoundError, ValueError):
+            continue
+    if not glyphs:
+        return None
+    font = text.Font(glyphs)
+    said = ""
+    for _, mask in text._split_joined(text.pieces(part, Rect(0, 0, part.shape[1], part.shape[0]))):
+        char, likeness = font.classify(mask)
+        if likeness < FRACTION_LIKENESS:
+            return None
+        said += "/" if char == "slash" else char
+    return _fraction([said]) if re.fullmatch(r"\d+/\d+", said) else None
+
+
+def _read_fraction(part: np.ndarray, vision=None) -> tuple[int, int] | None:
+    """A white "8/10" on a bar: by the pictures of its digits, else by the
+    OCR, the white alone first (the bar's yellow behind it confuses it)."""
     if not part.size:
         return None
+    seen = _glyph_fraction(part, vision) if vision is not None else None
+    if seen is not None:
+        return seen
     hsv = cv2.cvtColor(part, cv2.COLOR_BGR2HSV)
     white = ((hsv[..., 1] < 60) & (hsv[..., 2] > 200)).astype(np.uint8) * 255
     plain = cv2.copyMakeBorder(cv2.cvtColor(255 - white, cv2.COLOR_GRAY2BGR), 10, 10, 10, 10,
@@ -844,11 +875,14 @@ def catch_note(game: Game, wait: float = NOTE_WAIT) -> np.ndarray | None:
     return game.screen[max(0, title.y + y):title.y + y + h, max(0, title.x + x):title.x + x + w].copy()
 
 
-def note_says(part: np.ndarray) -> str | tuple[int, int]:
+def note_says(part: np.ndarray, vision=None) -> str | tuple[int, int]:
     """What a note's bar says: "done" ("Completed!"), the progress (3, 10),
     or "" if it doesn't read."""
     if part is None or not part.size:
         return ""
+    seen = _glyph_fraction(part, vision) if vision is not None else None
+    if seen is not None:
+        return seen
     lines = _ocr(part, 2.0)
     if _completed(lines):
         return "done"
@@ -859,7 +893,7 @@ def read_note(game: Game, wait: float = NOTE_WAIT) -> str | tuple[int, int] | No
     """The challenge's note: "done", its progress, "" for one seen but not
     read, or ``None`` with no note."""
     part = catch_note(game, wait)
-    return None if part is None else note_says(part)
+    return None if part is None else note_says(part, game.vision)
 
 
 def read_score(game: Game) -> tuple[int, int] | None:
@@ -870,7 +904,7 @@ def read_score(game: Game) -> tuple[int, int] | None:
     bx, by, bw, bh = SCORE_BOX
     x, y = title.point
     screen = game.screen
-    return _read_fraction(screen[max(0, y + by):y + by + bh, max(0, x + bx):x + bx + bw])
+    return _read_fraction(screen[max(0, y + by):y + by + bh, max(0, x + bx):x + bx + bw], game.vision)
 
 
 def _popup_button(game: Game):

@@ -269,6 +269,30 @@ def test_a_name_the_bot_doesnt_know_is_learned_as_one(tmp_path):
     assert clan_games.key_of("FiRe All BaRReIs!") == "fire all barrels"  # read live
 
 
+def test_short_progress_reads_by_its_digits(monkeypatch):
+    """"1/2" is too short for the OCR (23 December); "Completed!" isn't a number."""
+    from conftest import REPO_TEMPLATES
+    from farmbot.vision import TemplateLibrary, Vision
+
+    monkeypatch.setattr(clan_games, "_ocr", lambda image, zoom: [])
+    vision = Vision(TemplateLibrary(REPO_TEMPLATES), default_threshold=0.85)
+
+    def note(shot):
+        screen = fixture(f"clan_games/{shot}.webp")
+        title, (x, y, w, h) = vision.find(screen, T.CG_NOTE), clan_games.NOTE_BAR
+        return screen[title.y + y:title.y + y + h, title.x + x:title.x + x + w]
+
+    assert clan_games.note_says(note("bob_note_1_of_2"), vision) == (1, 2)
+    assert clan_games.note_says(note("village_note_done"), vision) == ""  # (the OCR's to read)
+    game = type("Game", (), {})
+    for shot, score in (("board_gold_grab", (1900, 10000)), ("board_after_done", (1100, 10000)), ("bob_board", (0, 10000))):
+        g = game()
+        g.screen, g.vision = fixture(f"clan_games/{shot}.webp"), vision
+        title = vision.find(g.screen, T.CG_TITLE)
+        monkeypatch.setattr(clan_games, "_title", lambda g, title=title: title)
+        assert clan_games.read_score(g) == score
+
+
 # -- the search for a single battle's loot -----------------------------------------
 def test_a_single_battles_loot_sets_the_search_minimum(make_game):
     from test_clan_games import _games_bot

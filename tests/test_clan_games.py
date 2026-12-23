@@ -174,6 +174,7 @@ def test_play_leaves_a_going_challenge_alone(repo_vision, monkeypatch):
 
 
 def test_play_stops_at_the_score_cap(repo_vision, monkeypatch):
+    monkeypatch.setattr(clan_games, "_glyph_fraction", lambda part, vision: None)  # (the score the OCR reads here)
     monkeypatch.setattr(clan_games, "_ocr", lambda image, zoom: ["10000/10000"])
     game = showing(repo_vision, "board_free")
     visit = clan_games.play(game, SimpleNamespace(trade_in=True), builder=False)
@@ -182,6 +183,7 @@ def test_play_stops_at_the_score_cap(repo_vision, monkeypatch):
 
 def test_play_stops_at_the_goal(repo_vision, monkeypatch):
     """4,000 is the bonus tier some stop at: past it with "Play up to 4,000", no challenge is taken."""
+    monkeypatch.setattr(clan_games, "_glyph_fraction", lambda part, vision: None)  # (the score the OCR reads here)
     monkeypatch.setattr(clan_games, "_ocr", lambda image, zoom: ["4100/10000"])
     visit = clan_games.play(showing(repo_vision, "board_free"), SimpleNamespace(trade_in=True, goal="4000"),
                             builder=False)
@@ -195,6 +197,7 @@ def test_play_stops_at_the_goal(repo_vision, monkeypatch):
 
 def test_the_score_is_counted_when_it_doesnt_read(repo_vision, monkeypatch):
     """The score didn't read: the last one read plus the challenges done since counts toward the goal."""
+    monkeypatch.setattr(clan_games, "_glyph_fraction", lambda part, vision: None)  # (the score the OCR reads here)
     monkeypatch.setattr(clan_games, "_ocr", lambda image, zoom: [])
     memory = clan_games.Memory(score=3800)
     visit = clan_games.play(showing(repo_vision, "board_free"), SimpleNamespace(trade_in=False, goal="4000"),
@@ -465,7 +468,7 @@ def test_the_board_waits_for_the_note_while_fighting_on(make_game, monkeypatch):
     calls, notes = [], []
     monkeypatch.setattr(clan_games, "play", lambda game, cfg, builder, memory, full=(), per_battle=None: calls.append(1) or clan_games.Visit(
         going=True, kind="stars", name="Star Collector", wait=clan_games.LOOK_EVERY))
-    monkeypatch.setattr(clan_games, "note_says", lambda part: notes.pop(0))
+    monkeypatch.setattr(clan_games, "note_says", lambda part, vision=None: notes.pop(0))
     bot, _, clock = _games_bot(make_game, datetime(2026, 11, 23, 12, 0))
     bot.config.clan_games.stuck_after = "0"  # (a stuck challenge: its own test)
     real_note = bot._games_note
@@ -765,7 +768,7 @@ def test_a_builder_challenge_going_sends_the_bot_to_builder_battles(make_game, m
     monkeypatch.setattr(clan_games, "play", lambda game, cfg, builder, memory, full=(), per_battle=None: seen.append(builder) or
                         clan_games.Visit(started="Builder Hall Blow Up", kind="builder", name="Builder Hall Blow Up",
                                          wait=clan_games.LOOK_EVERY))
-    monkeypatch.setattr(clan_games, "note_says", lambda part: notes.pop(0))
+    monkeypatch.setattr(clan_games, "note_says", lambda part, vision=None: notes.pop(0))
     bot, _, clock = _games_bot(make_game, datetime(2026, 11, 23, 12, 0))
     bot.config.bot.mode = "home"
     assert bot.playing() == "home"
@@ -830,7 +833,7 @@ def test_a_challenge_stuck_for_a_few_battles_is_traded_in(repo_vision, monkeypat
 def test_its_battles_with_no_progress_are_counted(make_game, monkeypatch):
     """No note, or one no further: counted (its own village's battles only); then the board is looked at."""
     notes, calls = [], []
-    monkeypatch.setattr(clan_games, "note_says", lambda part: notes.pop(0))
+    monkeypatch.setattr(clan_games, "note_says", lambda part, vision=None: notes.pop(0))
     monkeypatch.setattr(clan_games, "play", lambda game, cfg, builder, memory, full=(), per_battle=None: calls.append(1) or
                         clan_games.Visit(going=True, kind="destroy", name="Destroy X-Bows", wait=clan_games.LOOK_EVERY))
     bot, _, clock = _games_bot(make_game, datetime(2026, 11, 23, 12, 0))
