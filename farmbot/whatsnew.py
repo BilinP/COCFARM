@@ -22,6 +22,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("New", "A commander for your attacks",
          "Advanced → Bug report → Attack commander, off until you turn it on: it plans war and ranked attacks (the "
          "side, the waves, the spells) and can give orders during the battle, by COCFARM's own rules or your Ollama."),
+        ("Improved", "Rage waits for your troops on their way in",
+         "With Rage ahead of the troops on, the first Rage Spell is down before your troops are, and the others land "
+         "deeper in the base, so your troops run through them instead of leaving them behind."),
         ("Fixed", "Troops from reward popups are always sent out",
          "In special events, a reward's troops could stay on the bar to the end of the battle: when your own army was "
          "all out already, and with event troops like the Ice Minion."),

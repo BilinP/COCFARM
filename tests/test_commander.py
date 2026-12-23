@@ -528,6 +528,22 @@ def test_earthquakes_and_a_funnel_still_go_first(make_game, monkeypatch, tmp_pat
         assert max(b.times(2) + b.times(3)) < min(b.times(0))
     assert log_lines(tmp_path, "order") and log_lines(tmp_path, "result")[0]["failures"] == 0
 
+@pytest.mark.parametrize("ahead", [True, False])
+def test_the_first_rage_ahead_is_down_before_the_troops(make_game, monkeypatch, ahead):
+    """22 Dec: timed from the drop, the first Rage landed behind Valkyries already on their way in."""
+    monkeypatch.setattr(attack, "quake_cards", lambda game, spells: [c for c in spells if 700 < c.left < 830])
+    monkeypatch.setattr(attack, "_cards_like", lambda game, spells, name: [])
+    cfg = settings(how="off")
+    cfg.attack.rage_ahead, cfg.attack.quake_aim = ahead, "path"
+    b = Fought(make_game, monkeypatch, cfg, bar=QUAKE_BAR, names=QUAKE_NAMES)
+    troops = b.times(0) + b.times(1)
+    assert b.all_out() and b.once()
+    first = [t for t in b.times(5) if t < min(troops)]
+    assert len(first) == (1 if ahead else 0)
+    if ahead:
+        assert max(b.times(4)) < first[0]  # (the walls are opened before it)
+        assert max(b.times(5)) > max(troops)  # the other one follows the troops
+
 
 def test_a_hero_walk_goes_first_and_the_army_follows(make_game, monkeypatch, tmp_path):
     from test_walk import _champion_walk

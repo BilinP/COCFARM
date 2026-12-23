@@ -1167,7 +1167,7 @@ def cast_round_rim(game: Game, card: Card, edges: dict[str, list[Point]], center
 
 RAGE_FIRST = 4.0  # rage_ahead: s after the troops are down that the first Rage goes, as they reach the walls
 RAGE_GAP = 9.0  # ...and between one Rage and the next (Valkyries fight their way in slowly)
-RAGE_DEPTH = 0.25  # the first this far in along the way (0: the deploy line, 1: the centre)
+RAGE_DEPTH = 0.6  # the first this far in along the way (0: the deploy line, 1: the centre)
 RAGE_STEP = 0.12  # each next one this much further in (30 Nov: 0.2 every 6 s ran well ahead of the Valkyries)
 RAGE_DEEPEST = 0.85
 
@@ -2987,6 +2987,16 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             placed_total += len(out) + left.placed - len(here)
             troops_out = troops_out or left.landed
             led_at = left.heroes_at if left.heroes_at is not None else led_at
+        if acfg.rage_ahead and focus and troops and not (commanding or scrolls):
+            # The first Rage lies on the way in before the troops do; the others follow once they're down.
+            for card in [c for c in spells if c not in quakes and roles.spell_role(c, found) == roles.PUSH]:
+                at = plan.push_spot(troop_edges, center, sides, 0.35)
+                log.info("Rage before the troops: one on %s", at)
+                cast_one(game, card, at, cfg)
+                if counts.get(card) == 1:
+                    spells = [c for c in spells if c is not card]
+                elif counts.get(card):
+                    counts[card] -= 1
         remaining = dict(counts)
         unfinished: list[Card] = []
         troops_at = None  # when the troops went down (the last wave)
