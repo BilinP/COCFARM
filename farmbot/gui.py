@@ -1508,6 +1508,15 @@ class WheelScroll(QObject):
         return True
 
 
+class SettingSlider(Slider):
+    """A setting's slider: dragged, clicked or moved with the arrow keys. The
+    mouse wheel only scrolls the page: a slider that came under the pointer
+    on the way would change its setting unnoticed."""
+
+    def wheelEvent(self, event) -> None:  # noqa: N802 (Qt's name)
+        event.ignore()  # (what's around it gets it: the page)
+
+
 class Page(SmoothScrollArea):
     """A scrolling page of setting groups. Without a title it's the body of
     a tab (the tabbed page above it shows the title)."""
@@ -5269,7 +5278,7 @@ class FarmbotWindow(FluentWindow):
         return self._card(group, path, icon, title, help_text, w)
 
     def speed(self, group, path: str, icon, title: str, help_text: str) -> Card:
-        slider = Slider(Qt.Horizontal)
+        slider = SettingSlider(Qt.Horizontal)
         slider.setRange(1, 9)
         slider.setFixedWidth(220)
         value = StrongBodyLabel(str(slider.value()))  # setting it to 1 (its least) changes nothing, so no signal
@@ -5292,7 +5301,7 @@ class FarmbotWindow(FluentWindow):
 
     def stars(self, group, path: str, icon, title: str, help_text: str) -> Card:
         """A 0-3 slider for a number of stars, with the number beside it."""
-        slider = Slider(Qt.Horizontal)
+        slider = SettingSlider(Qt.Horizontal)
         slider.setRange(0, 3)
         slider.setPageStep(1)
         slider.setFixedWidth(140)
@@ -5307,7 +5316,7 @@ class FarmbotWindow(FluentWindow):
     def share(self, group, path: str, icon, title: str, help_text: str, storage: str, noun: str) -> Card:
         """A 0-100% slider for a share of what a storage holds, with that
         amount beside it (``storage``: the path of the storage's size)."""
-        slider = Slider(Qt.Horizontal)
+        slider = SettingSlider(Qt.Horizontal)
         slider.setRange(0, 100)
         slider.setFixedWidth(160)
         amount = StrongBodyLabel("")
@@ -8874,7 +8883,7 @@ class FarmbotWindow(FluentWindow):
         are. All but one (0, kept as 0 so it follows a new hut) by default."""
         from farmbot.tasks.upgrade import builder_limit
 
-        slider = Slider(Qt.Horizontal)
+        slider = SettingSlider(Qt.Horizontal)
         slider.setFixedWidth(180)
         shown = StrongBodyLabel("")
         shown.setFixedWidth(90)

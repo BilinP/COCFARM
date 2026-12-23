@@ -4255,6 +4255,64 @@ def test_the_wheel_over_the_attack_list_turns_the_page(app, tmp_path, monkeypatc
         window.close()
 
 
+def test_the_wheel_scrolls_the_page_and_never_changes_a_setting(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QSlider
+
+    from farmbot import motion
+    from farmbot.gui import FarmbotWindow, _page_of
+
+    monkeypatch.setattr(motion, "enabled", lambda: False)
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+
+    def turn(widget, by):
+        spot = widget.rect().center()
+        app.sendEvent(widget, QWheelEvent(QPointF(spot), QPointF(widget.mapToGlobal(spot)), QPoint(), QPoint(0, by),
+                                          Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False))
+
+    try:
+        window.resize(1000, 640)
+        window.show()
+        window.build_all_pages()
+        app.processEvents()
+        sliders = 0
+        for path, binding in window.bindings.items():
+            for widget in binding.widgets:
+                widget.setEnabled(True)
+                if isinstance(widget, QSlider):
+                    sliders += 1
+                    if widget.maximum() < 2:  # (Builders to use, before the village data says how many there are)
+                        widget.setRange(0, 5)
+                    widget.setValue((widget.minimum() + widget.maximum()) // 2)  # (room both ways)
+                    before = widget.value()
+                    for by in (120, -120, -120):
+                        turn(widget, by)
+                        assert widget.value() == before, path
+                else:
+                    before = binding.get()
+                    for by in (120, -120, -120):
+                        turn(widget, by)
+                        assert binding.get() == before, path
+        assert sliders >= 4
+
+        window.go_to_setting("attack.troop_speed")  # (in a fold: opened)
+        _pump(app, 2)
+        slider = window.bindings["attack.troop_speed"].widgets[0]
+        bar, before = _page_of(slider).verticalScrollBar(), slider.value()
+        for by in (-120, 120):  # sent as a mouse does: it reaches the page behind the slider
+            middle = slider.mapTo(window, slider.rect().center())
+            assert slider.isVisible() and window.childAt(middle) in (slider, *slider.children())
+            at = bar.value()
+            QTest.wheelEvent(window.windowHandle(), QPointF(middle), QPoint(0, by))
+            _pump(app, 0.1)
+            assert (bar.value() - at) * by < 0  # over a slider too, the page turns
+            assert slider.value() == before
+    finally:
+        window.close()
+
+
 def test_moving_with_the_keyboard_shows_where_it_is(app, tmp_path):
     from farmbot.gui import FarmbotWindow
     from PySide6.QtCore import QPoint, Qt
