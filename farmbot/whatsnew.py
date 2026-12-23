@@ -57,6 +57,8 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "side."),
         ("Fixed", "The Dashboard fits a small window",
          "Its right side was cut off while B.O.B was being unlocked and the side bar was open."),
+        ("Fixed", "Long links show from their start",
+         "Your Discord webhook and Telegram bot token showed only their end."),
         ("New", "Undo",
          "Deleted a mode or a setup, or cleared your army or storage sizes? Press Undo to get it back."),
     ],

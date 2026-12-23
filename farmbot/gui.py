@@ -306,7 +306,17 @@ def bind_switch(w: SwitchButton) -> Binding:
 
 
 def bind_line(w: LineEdit) -> Binding:
-    return Binding(w.text, lambda v: w.setText(str(v)), w.textChanged.connect, [w])
+    def show_start() -> None:
+        # A text longer than its box (a link, a token) shows its start, not its end; not while it's typed in.
+        if not w.hasFocus():
+            w.setCursorPosition(0)
+
+    def set_(value: Any) -> None:
+        w.setText(str(value))
+        show_start()
+
+    w.editingFinished.connect(show_start)  # (left after typing or pasting one)
+    return Binding(w.text, set_, w.textChanged.connect, [w])
 
 
 def with_commas(w: LineEdit) -> LineEdit:

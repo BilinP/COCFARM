@@ -4205,6 +4205,29 @@ def test_history_shows_the_time_picked_everywhere_on_the_page(app, tmp_path, mon
         window.close()
 
 
+def test_a_link_longer_than_its_box_shows_its_start(app, tmp_path):
+    from PySide6.QtWidgets import QWidget
+    from farmbot.gui import FarmbotWindow
+
+    link = "https://discord.com/api/webhooks/123456/" + "a" * 90
+    (tmp_path / "farmbot.toml").write_text(f'[notify]\ndiscord_webhook = "{link}"\n', encoding="utf-8")
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.build_all_pages()
+        for path in ("notify.discord_webhook", "notify.telegram_token"):
+            box = window.bindings[path].widgets[0]
+            if path.endswith("token"):
+                assert box.cursorPosition() == 0
+                box.setFocus()
+                box.insert("1" * 90)  # pasted: the end is shown while it's typed in...
+                assert box.cursorPosition() == 90
+                QWidget.clearFocus(box)
+                box.editingFinished.emit()  # ...and its start once it's left
+            assert box.cursorPosition() == 0 and len(box.text()) >= 90
+    finally:
+        window.close()
+
+
 def test_what_the_base_offered_is_said_in_the_windows_language(app, tmp_path, monkeypatch):
     from farmbot import gui_lang, history_view
     from farmbot.gui import FarmbotWindow
