@@ -1216,6 +1216,72 @@ class FoundMenu(CompleterMenu):
         return super().exec(QPoint(left, pos.y()), ani, aniType)
 
 
+class SideBarMotion(QObject):
+    """How the side bar opens and closes (its ≡ button). Fluent's own took
+    150 ms, a third of the way in its first step, and the names, the current
+    page's highlight and the search box stayed their full width until they
+    snapped at the end. Here it sets off gently, they shrink, grow and fade
+    along with it, and another click part-way turns it round."""
+
+    CLOSED = 48  # px, as Fluent's
+
+    def __init__(self, panel):
+        super().__init__(panel)
+        self.panel = panel
+        self.ani = panel.expandAni
+        self.ani.setEasingCurve(motion.GLIDE)
+        self.ani.setDuration(motion.length(motion.SIDE))
+        self.ani.valueChanged.connect(lambda *_: self._along())
+        self.ani.finished.connect(self._settled)
+        panel.menuButton.clicked.disconnect(panel.toggle)
+        panel.menuButton.clicked.connect(self.toggle)
+
+    def toggle(self, *_) -> None:
+        panel, ani = self.panel, self.ani
+        ani.setDuration(motion.length(motion.SIDE))  # (Windows' animations may have been turned on or off since)
+        if ani.state() != QAbstractAnimation.Running:
+            panel.toggle()
+            return
+        width, opening = panel.width(), bool(ani.property("expand"))
+        ani.stop()
+        if opening:
+            panel.collapse()
+            return
+        panel.expand()  # (it starts from closed: from where it is instead)
+        ani.stop()
+        ani.setStartValue(QRect(panel.pos(), QSize(width, panel.height())))
+        ani.start()
+
+    def _along(self) -> None:
+        """What's in the side bar, as wide and as clear as it's open."""
+        width = self.panel.width()
+        open_ = max(0.0, min(1.0, (width - self.CLOSED) / max(self.panel.expandWidth - self.CLOSED, 1)))
+        for item in self.panel.items.values():
+            w = item.widget
+            if w.isCompacted:
+                continue
+            across = round(40 + (w.EXPAND_WIDTH - 40) * open_)  # (40: as Fluent's closed ones)
+            for part in (w, getattr(w, "itemWidget", None)):
+                if part is not None:
+                    part.setFixedWidth(across)
+            self._names(w, max(0.0, open_ * 1.4 - 0.4))  # (gone before there's no room for them)
+        # The page makes room in the same step, not the next (in Arabic and
+        # Persian, the side bar stood past the window's edge until it did).
+        self.panel.window().layout().activate()
+
+    @staticmethod
+    def _names(w: QWidget, clear: float) -> None:
+        light, dark = QColor(w.lightTextColor), QColor(w.darkTextColor)
+        light.setAlphaF(clear)
+        dark.setAlphaF(clear)
+        w.setTextColor(light, dark)
+
+    def _settled(self) -> None:
+        self._along()
+        for item in self.panel.items.values():
+            self._names(item.widget, 1.0)  # (closed: not drawn, but there when it's opened at once)
+
+
 class FindSetting(NavigationWidget):
     """The side bar's search box: type a word or two of any setting, pick it,
     and the window goes to it. With the side bar collapsed: a button that opens it."""
@@ -4567,6 +4633,7 @@ class FarmbotWindow(FluentWindow):
         # Keep page names visible next to the icons (recognition over recall).
         self.navigationInterface.setExpandWidth(200)
         self.navigationInterface.setMinimumExpandWidth(900)
+        self.side_bar = SideBarMotion(self.navigationInterface.panel)
         self.resize(1160, 780)
         self.setMinimumSize(980, 640)
         # Theme first: set once every widget exists, it would restyle them all again (seconds).

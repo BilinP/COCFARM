@@ -1,4 +1,4 @@
-"""How things move in the window: three lengths (and :func:`travel` for what
+"""How things move in the window: four lengths (and :func:`travel` for what
 opens), two easings, and Windows' "Animation effects" setting respected (off: everything happens at once).
 Only Qt is imported here (the loading screen uses it too)."""
 
@@ -11,6 +11,7 @@ from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QObject, QPointF, Q
 
 QUICK = 120  # ms: something small answering (a wheel notch settling, an arrow turning)
 SWAP = 160  # one thing in another's place (a page over its preview)
+SIDE = 300  # the side bar opening or closing: the whole page moves over with it
 MOVE = 220  # something growing, shrinking or crossing the window (a fold)
 EASE = QEasingCurve.Type.OutCubic  # quick off the mark, then settling
 

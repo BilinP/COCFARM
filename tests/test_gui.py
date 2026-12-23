@@ -4313,6 +4313,50 @@ def test_the_wheel_scrolls_the_page_and_never_changes_a_setting(app, tmp_path, m
         window.close()
 
 
+@pytest.mark.parametrize("moving", [True, False])
+def test_the_side_bar_opens_and_closes_gently_or_at_once(app, tmp_path, monkeypatch, moving):
+    from farmbot import motion
+    from farmbot.gui import FarmbotWindow
+
+    monkeypatch.setattr(motion, "enabled", lambda: moving)
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show()
+        _pump(app, 0.3)
+        panel = window.navigationInterface.panel
+        item = panel.items["history"].widget
+        button, full = panel.menuButton, item.width()
+        assert panel.width() == 200 and full > 150
+
+        button.click()
+        if not moving:
+            _pump(app, 0.05)
+            assert panel.width() == 48 and item.isCompacted
+            button.click()
+            _pump(app, 0.05)
+            assert panel.width() == 200 and item.width() == full and item.darkTextColor.alpha() == 255
+            return
+        ani = panel.expandAni
+        ani.pause()  # (looked at where it is, however busy the PC)
+        ani.setCurrentTime(ani.duration() // 10)
+        assert 170 < panel.width() < 200  # setting off gently, not a third of the way at once
+        ani.setCurrentTime(ani.duration() // 3)
+        part_way = panel.width()
+        assert 48 < part_way < 200 and item.width() < full and item.darkTextColor.alpha() < 255
+        ani.resume()
+        button.click()  # changed their mind: it opens again from where it is
+        assert ani.property("expand") and abs(ani.startValue().width() - part_way) <= 20
+        _pump(app, 0.8)
+        assert panel.width() == 200 and item.width() == full and item.darkTextColor.alpha() == 255
+        button.click()
+        _pump(app, 0.8)
+        assert panel.width() == 48 and item.isCompacted
+        window._dock_side_bar()  # opened at once (Ctrl+F): its names are there
+        assert panel.width() == 200 and item.width() == full and item.darkTextColor.alpha() == 255
+    finally:
+        window.close()
+
+
 def test_moving_with_the_keyboard_shows_where_it_is(app, tmp_path):
     from farmbot.gui import FarmbotWindow
     from PySide6.QtCore import QPoint, Qt

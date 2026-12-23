@@ -40,6 +40,8 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Improved", "What you open stays in view",
          "Open a section or turn on a switch, and the page scrolls until you see all of what it brings in. It opens "
          "smoothly too, unless animations are off in Windows."),
+        ("Improved", "The side bar opens and closes smoothly",
+         "Its names fade and the page moves over with it. Press the button again part-way and it turns round."),
         ("Fixed", "Scrolling no longer changes a setting",
          "The mouse wheel only scrolls the page, also when the pointer is over a slider such as Builders to use."),
         ("New", "Undo",
