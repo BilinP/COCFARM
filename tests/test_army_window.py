@@ -876,3 +876,40 @@ def test_the_cards_size_is_the_largest_in_any_row():
     screen[170:195, 10:90] = (200, 120, 60)  # (a spell card seen only at its top)
     bands = {"troop": Rect(0, 0, 400, 136), "spell": Rect(0, 150, 400, 136)}
     assert A.card_size(screen, bands) == 80
+
+
+def test_a_row_the_army_doesnt_name_is_left_as_it_is(_ocr, _window):
+    game = _Building({"troop": [("archer", 1)], "spell": [("rage_spell", 1)]})
+    _ocr.append(game)
+    assert B.build_army(game, [{"id": DRAGON, "count": 3}], keep_rest=True) == (True, SPACE)
+    assert game.army["troop"] == [["dragon", 3]] and [list(e) for e in game.army["spell"]] == [["rage_spell", 1]]
+
+
+def test_207_of_300_is_read_with_its_7_a_7_and_its_zeros_two(_ocr):
+    """The label as drawn live on a half-built army: the 7 was taken for
+    the "/" and the joined "00" cut in three, so My Army couldn't be read."""
+    rows = [".######...######....######......##...#####.....######....######..",
+            "....###..########......###.....###.....####...########..########.",
+            "....####.###..###......##......##.......###..####..###..###..###.",
+            "....########..###.....###.....##........##...###...#######...###.",
+            "..####..####...##.....##......##......####...###...#######...###.",
+            ".###....####...##....###.....##.........###..###...#######...###.",
+            "####....####..###....###.....##.........###..###...#######...###.",
+            "####.....###..###...###.....###........####..####..###..##...###.",
+            "#######..########...###.....##.......######...########..########.",
+            "...........###..................................###.......###...."]
+    screen = np.full((920, 1177, 3), (55, 85, 125), np.uint8)
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c == "#":
+                screen[296 + y, 541 + x] = (255, 255, 255)
+    labels = A._glyph_labels(screen, Vision(TemplateLibrary(TEMPLATES), 0.8))
+    assert [text for _, text in labels] == ["207/300"]
+
+
+def test_a_row_part_built_is_filled_up_not_emptied(_ocr, _window):
+    game = _Building({"troop": [("dragon", 2)], "spell": [("rage_spell", 1)]})
+    _ocr.append(game)
+    wanted = [{"id": DRAGON, "count": 5}, {"id": RAGE, "count": 1}]
+    assert B.build_army(game, wanted) == (True, SPACE)
+    assert game.added == ["dragon"] * 3 and game.army["troop"] == [["dragon", 5]]

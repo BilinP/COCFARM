@@ -237,3 +237,79 @@ def test_the_dashboard_picks_the_mode_and_wars_and_raids_what_its_battles_are_fo
         window.close()
         window.deleteLater()
         app.processEvents()
+
+
+BARB, ARCH, SQUAD, HEAL, RAGE, POISON = 4000000, 4000001, 4000195, 26000001, 26000002, 26000009
+
+
+def _counts(entries):
+    return {e["id"]: e["count"] for e in entries}
+
+
+def test_a_farming_strategy_brings_an_army_that_fills_the_camps():
+    from farmbot import army
+
+    everything = {BARB, ARCH, SQUAD, HEAL, RAGE, POISON}
+    for strategy in strategies.STRATEGIES:
+        for troop in (70, 135, 200, 225, 300, 340):
+            for spell in (0, 2, 4, 7, 11):
+                have = army.Have(everything, {"troop": troop, "spell": spell, "siege": 1})
+                entries = strategies.army_for(strategy, have)
+                if strategy.kind == strategies.WAR:
+                    assert entries == []
+                    continue
+                used = {"troop": 0, "spell": 0}
+                for e in entries:
+                    used[army.kind_of(e["id"])] += army.housing(e["id"]) * e["count"]
+                assert used == {"troop": troop, "spell": spell if "spell" in strategy.parts else 0}
+                assert army.fit(entries, have) == (entries, []) or SQUAD in _counts(entries)
+
+
+def test_a_strategys_army_has_only_what_the_account_unlocked():
+    from farmbot import army
+
+    barch = strategies.named("TH13-15 Farming: Barch")
+    space = {"troop": 300, "spell": 11, "siege": 3}
+    full = strategies.army_for(barch, army.Have({BARB, ARCH, SQUAD, HEAL, RAGE, POISON}, space))
+    assert _counts(full) == {BARB: 142, ARCH: 143, SQUAD: 1, RAGE: 3, HEAL: 2, POISON: 1}
+    # No squad in the village data (read before squads came, say): its room goes to the troops.
+    assert _counts(strategies.army_for(barch, army.Have({BARB, ARCH, HEAL}, space))) == {BARB: 150, ARCH: 150, HEAL: 5}
+    assert strategies.army_for(barch, army.Have(None, None))  # nothing read yet: a usual size
+
+
+@pytest.mark.parametrize("recipe, war_next", [("", True), ("My farm", False)])
+def test_loading_a_farming_strategy_brings_its_army(tmp_path, monkeypatch, recipe, war_next):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("qfluentwidgets")
+    from farmbot import army, gui, instances
+
+    monkeypatch.setattr(army, "ENABLED", False)  # (as released)
+    app = gui.create_app()
+    monkeypatch.setattr(instances, "emulators", lambda: [])
+    monkeypatch.setattr(instances, "choices", lambda cfg=None: [])
+    monkeypatch.setattr(gui.FarmbotWindow, "LAZY_PAGES", False)
+    shown = []
+    monkeypatch.setattr(gui.ReviewDialog, "exec", lambda self: shown.append(self) or True)
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.bindings["attack.recipe"].set(recipe)
+        barch = strategies.named("TH13-15 Farming: Barch")
+        window.setup_name.setText(barch.name)
+        window._load_setup()
+        assert shown[0].use_army.isChecked() is (recipe == "")  # (a saved recipe of theirs isn't dropped unasked)
+        attack = window.config.attack
+        assert (strategies.bringing(attack) is barch) is (recipe == "")
+        assert attack.placement == "spread" and attack.recipe == recipe
+        if war_next:
+            assert not window.army_card.isHidden()
+            assert window._autosave()
+            from farmbot.config import load_config
+            kept = load_config(tmp_path / "farmbot.toml").attack
+            assert strategies.bringing(kept) is barch and kept.army == attack.army
+            window.setup_name.setText("TH13-15 War: Queen walk and Yetis")
+            window._load_setup()  # brings none: the Barch army doesn't stay under it
+            assert shown[1].use_army is None and window.config.attack.army == []
+    finally:
+        window.close()
+        window.deleteLater()
+        app.processEvents()

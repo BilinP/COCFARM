@@ -3394,14 +3394,23 @@ def test_a_read_the_running_bot_couldnt_do_is_said(app, tmp_path, monkeypatch):
     assert window.config.attack.army == [{"id": 4000001, "count": 7}]
 
 
-def test_while_the_army_is_switched_off_the_army_tab_has_no_army_card(app, tmp_path, monkeypatch):
+def test_while_the_army_is_switched_off_the_army_card_shows_only_a_built_in_setups_army(app, tmp_path, monkeypatch):
     from farmbot import army, gui
 
     monkeypatch.setattr(army, "ENABLED", False)
     window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
     try:
         window.show_page("Home village", "army")
-        assert getattr(window, "army_card", None) is None
+        assert window.army_card.isHidden() and getattr(window, "read_army_button", None) is None
+        window.config.attack.army = [{"id": 4000000, "count": 9}]  # (one read or shared: not built, so not shown)
+        window._show_army()
+        assert window.army_card.isHidden() and window.bindings["attack.recipe"].widgets[0].isEnabled()
+        window.config.attack.army_name = "TH13-15 Farming: Barch"
+        window._show_army()
+        assert not window.army_card.isHidden() and not window.bindings["attack.recipe"].widgets[0].isEnabled()
+        assert "TH13-15 Farming: Barch: 9 Barbarian" in window.army_card.contentLabel.text()
+        window._clear_army()
+        assert window.army_card.isHidden() and window.config.attack.army_name == ""
         assert "attack.recipe" in window.bindings  # (the saved recipe by its name stays)
         window._tick()  # (no army file watched)
     finally:
@@ -3477,7 +3486,7 @@ def _review(monkeypatch, answer=True, meanwhile=None):
     shown = []
 
     class Review:
-        def __init__(self, title, rows, army, short, problems, root, parent):
+        def __init__(self, title, rows, army, short, problems, root, parent, brings=None, recipe=""):
             shown.append({"title": title, "rows": rows, "army": army, "short": short, "problems": problems})
 
         def exec(self):

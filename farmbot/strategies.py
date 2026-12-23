@@ -2,9 +2,11 @@
 one for farming and one for war in each group of Town Hall levels.
 
 A strategy is its army, named in words, and the attack settings that suit
-it. Saved recipes are each account's own, so none comes with it: the army
-is saved in the game as a recipe once and named under Army recipe
-(``attack.recipe``), which the bot then makes the army. Only the
+it. One with ``parts`` brings its army too (:func:`army_for`): sized to the
+account's camps and what it has unlocked, kept in ``attack.army`` with the
+strategy's name in ``attack.army_name``, and built by the bot. For the
+others the army is saved in the game as a recipe once and named under Army
+recipe (``attack.recipe``), which the bot then makes the army. Only the
 strategy's settings change: the rest of the Attack tab stays as you have
 it. They are listed among the attack setups; a war strategy
 can instead be used in war battles alone (``war.strategy``), the farming
@@ -25,6 +27,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 
+from farmbot import army
 from farmbot.config import AttackConfig, _merge
 
 FARM, WAR = "farm", "war"
@@ -38,10 +41,13 @@ class Strategy:
     army: str  # its army, in words
     how: str  # how the bot plays it
     settings: dict = field(default_factory=dict)  # [attack] settings it sets; the rest are left as they are
+    parts: tuple[str, ...] = ()  # the rows of the army it brings ("troop", "spell"); () if it brings none
 
     @property
     def tip(self) -> str:
         """Its army and how to attack with it, for a tooltip."""
+        if self.parts:
+            return f"Army: {self.army}\n{self.how}"
         return (f"Army: {self.army}\nSave it in the game as a recipe (Battle, Edit Army) and name it under Army "
                 f"recipe: the bot makes it your army.\n{self.how}")
 
@@ -53,7 +59,7 @@ _FARM_BARCH = {"placement": "spread", "waves": 2, "hero_walk": "off", "funnel": 
 BARCH_HOW = ("Round the whole base in two waves, the Barbarians a step ahead of the Archers: they take the "
              "collectors and outer storages. Rage goes round the outer part with them, a Heal once a hero is "
              "hurt, and the loot rules end the battle once the loot stops coming in.")
-BARCH_SPELLS = " Rage and Heal Spells."
+BARCH_SPELLS = " Rage and Heal Spells, and a Poison Spell if there's room."
 # War: the whole army from one side, spells following the push in.
 _WAR_SIDE = {"star_focus": "side", "hero_walk": "off", "funnel": "off", "spells": "auto", "quake_aim": "spots",
              "star_spell_delay": 6.0, "star_spell_depth": 0.4, "unit_roles": True}
@@ -61,21 +67,21 @@ _WAR_SIDE = {"star_focus": "side", "hero_walk": "off", "funnel": "off", "spells"
 STRATEGIES: tuple[Strategy, ...] = (
     Strategy("TH3-6 Farming: Barch", range(3, 7), FARM,
              "Barbarians and Archers, about half and half. No spells needed.",
-             BARCH_HOW, _FARM_BARCH),
+             BARCH_HOW, _FARM_BARCH, ("troop",)),
     Strategy("TH3-6 War: Giants and Wall Breakers", range(3, 7), WAR,
              "Giants, a few Wall Breakers, Archers and Wizards; Heal or Rage spells.",
              "In from two neighbouring sides; the spells go in after them.",
              {**_WAR_SIDE, "star_focus": "corner"}),
     Strategy("TH7-9 Farming: Barch", range(7, 10), FARM,
              "Barbarians and Archers, about half and half; at TH8 and up the Barch Squad too." + BARCH_SPELLS,
-             BARCH_HOW, _FARM_BARCH),
+             BARCH_HOW, _FARM_BARCH, ("troop", "spell")),
     Strategy("TH7-9 War: Mass Dragons", range(7, 10), WAR,
              "Dragons in every camp; Rage spells (not Lightning: the bot can't aim at the Air Defenses).",
              "The Dragons and heroes from one side; the Rages follow them in.",
              {**_WAR_SIDE, "star_spell_delay": 8.0, "star_spell_depth": 0.35}),
     Strategy("TH10-12 Farming: Barch", range(10, 13), FARM,
              "Barbarians and Archers, about half and half, and the Barch Squad." + BARCH_SPELLS,
-             BARCH_HOW, _FARM_BARCH),
+             BARCH_HOW, _FARM_BARCH, ("troop", "spell")),
     Strategy("TH10-12 War: Electro Dragon spam", range(10, 13), WAR,
              "Electro Dragons in every camp, the rest Balloons; Rage spells.",
              "From one side toward the Air Defenses (the bot knows the Electro Dragon's card); the Rages "
@@ -83,7 +89,7 @@ STRATEGIES: tuple[Strategy, ...] = (
              _WAR_SIDE),
     Strategy("TH13-15 Farming: Barch", range(13, 16), FARM,
              "Barbarians and Archers, about half and half, and the Barch Squad." + BARCH_SPELLS,
-             BARCH_HOW, _FARM_BARCH),
+             BARCH_HOW, _FARM_BARCH, ("troop", "spell")),
     Strategy("TH13-15 War: Queen walk and Yetis", range(13, 16), WAR,
              "the Archer Queen with 4-5 Healers; Yetis or Super Yetis, Witches or the Golem Witch Squad; "
              "4 Earthquakes, 2 Invisibility, Rage.",
@@ -92,7 +98,7 @@ STRATEGIES: tuple[Strategy, ...] = (
              {**_WAR_SIDE, "hero_walk": "queen", "quake_aim": "path", "quakes_per_spot": 4, "walk_time": 60.0}),
     Strategy("TH16-19 Farming: Barch", range(16, 20), FARM,
              "Barbarians and Archers, about half and half, and the Barch Squad." + BARCH_SPELLS,
-             BARCH_HOW, _FARM_BARCH),
+             BARCH_HOW, _FARM_BARCH, ("troop", "spell")),
     Strategy("TH16-19 War: Champion charge Yetis", range(16, 20), WAR,
              "the Royal Champion; Super Yetis (or Root Riders), the P.E.K.K.A Titan Squad from TH17; "
              "4 Earthquakes, Invisibility, Rage.",
@@ -123,6 +129,49 @@ def applied(attack: AttackConfig, strategy: Strategy) -> AttackConfig:
                                                                          attack.deploy_lines.items()})
     _merge(attack, dict(strategy.settings), "attack.")
     return attack
+
+
+BARBARIAN, ARCHER, BARCH_SQUAD = 4000000, 4000001, 4000195
+HEAL, RAGE, POISON = 26000001, 26000002, 26000009
+USUAL_SPACE = {"troop": 200, "spell": 11}  # until My Army has been read; the bot sizes the army again as it builds it
+
+
+def army_for(strategy: Strategy, have: army.Have) -> list[army.Entry]:
+    """The army ``strategy`` brings (``attack.army`` entries), filling the
+    camps and using only what the account ``have``; [] if it brings none.
+    Siege machines and heroes aren't in it: they're left as they are."""
+    space = USUAL_SPACE if have.space is None else have.space
+    counts: dict[int, int] = {}
+    if "troop" in strategy.parts:
+        room = space.get("troop", 0)
+        # (only a squad the village data shows: one the game doesn't offer would leave its room empty)
+        size = army.housing(BARCH_SQUAD)
+        if BARCH_SQUAD in (have.units or ()) and room >= 2 * size:
+            counts[BARCH_SQUAD] = 1
+            room -= size
+        counts[BARBARIAN], counts[ARCHER] = room // 2, room - room // 2
+    if "spell" in strategy.parts:
+        room = space.get("spell", 0)
+        rage, heal, poison = (have.units is None or unit in have.units for unit in (RAGE, HEAL, POISON))
+        pairs = room // 2  # (a Rage or a Heal takes two)
+        heals = pairs * 2 // 5 if rage and heal else pairs if heal else 0
+        counts[RAGE] = pairs - heals if rage else 0
+        counts[HEAL] = heals
+        counts[POISON] = room % 2 if poison else 0
+    order = (BARBARIAN, ARCHER, BARCH_SQUAD, RAGE, HEAL, POISON)
+    return [{"id": unit, "count": counts[unit]} for unit in order if counts.get(unit)]
+
+
+def bringing(attack: AttackConfig) -> Strategy | None:
+    """The strategy whose army ``attack.army`` is, or None."""
+    found = named(attack.army_name) if attack.army else None
+    return found if found is not None and found.parts else None
+
+
+def army_in_use(attack: AttackConfig) -> list[army.Entry]:
+    """``attack.army`` when the bot builds it: a strategy's always, another
+    (read or shared) only while ``army.ENABLED``."""
+    return attack.army if army.ENABLED or bringing(attack) is not None else []
 
 
 def ordered(town_hall: int | None) -> list[Strategy]:

@@ -3521,6 +3521,8 @@ def review_rows(changed: list, cards: dict, old: Config, new: Config) -> list[tu
     rows = []
     for change in sorted(changed, key=lambda c: order.index(c.path.split(".")[0])
                          if c.path.split(".")[0] in order else len(order)):
+        if change.path == "attack.army_name":  # (the army's own row says it)
+            continue
         section, key = change.path.split(".", 1)
         card = cards.get(change.path)
         name = card.titleLabel.text() if card is not None else key.replace("_", " ").capitalize()
@@ -3540,12 +3542,16 @@ class ReviewDialog(BelowTitleBar, MessageBoxBase):
     or Cancel; nothing to change, only Close."""
 
     def __init__(self, title: str, rows: list[tuple[str, str, str, str]], army_: list | None, short: set,
-                 problems: list[str], root: Path, parent: QWidget):
+                 problems: list[str], root: Path, parent: QWidget, brings: list | None = None, recipe: str = ""):
+        """``brings``: the army a built-in setup brings, with a switch for
+        using it (``use_army``), off at first when the account's own saved
+        ``recipe`` would no longer be used."""
         from farmbot import army
 
         super().__init__(parent)
+        self.use_army: SwitchButton | None = None
         self.viewLayout.addWidget(SubtitleLabel(title))
-        if not rows:
+        if not rows and not brings:
             self.viewLayout.addWidget(_wrapping(BodyLabel("Nothing would change.")))
             self.yesButton.setText("Close")
             self.cancelButton.hide()
@@ -3583,14 +3589,30 @@ class ReviewDialog(BelowTitleBar, MessageBoxBase):
             body.setFixedWidth(560)
             high = int(parent.window().height() * 0.6) if parent is not None else 440
             scroll.setFixedHeight(max(120, min(body.sizeHint().height(), high)))
-            self.viewLayout.addWidget(scroll)
+            if rows:
+                self.viewLayout.addWidget(scroll)
+            else:
+                scroll.deleteLater()
+            if brings:
+                self.use_army = SwitchButton()
+                self.use_army.setChecked(not recipe)
+                line = QHBoxLayout()
+                line.addWidget(StrongBodyLabel("Use this army too"), 1)
+                line.addWidget(self.use_army)
+                self.viewLayout.addLayout(line)
+                self.viewLayout.addWidget(_wrapping(BodyLabel(army.describe(brings))))
+                about = tr("The bot builds it at its next visit home, sized to your camps. Heroes and siege machines "
+                           "stay as they are.")
+                if recipe:
+                    about += " " + tr(f"Your saved recipe \"{recipe}\" isn't used while it's on.")
+                self.viewLayout.addWidget(_wrapping(tint(CaptionLabel(about), MUTED)))
             if problems:
                 self.viewLayout.addWidget(_wrapping(tint(CaptionLabel(
                     "This account can't take the whole army:\n" + "\n".join(f"  • {p}" for p in problems)), BAD)))
             self.yesButton.setText("Apply")
-            if army_ and army.ENABLED:
+            if brings or (army_ and army.ENABLED):
                 view = PushButton(FIF.PEOPLE, "View army")
-                view.clicked.connect(lambda: ArmyDialog(army_, short, root, self.window()).exec())
+                view.clicked.connect(lambda: ArmyDialog(brings or army_, short, root, self.window()).exec())
                 self.buttonLayout.insertWidget(0, view)
         self.setClosableOnMaskClicked(True)
         self.widget.setMinimumWidth(620)
@@ -5682,6 +5704,8 @@ class FarmbotWindow(FluentWindow):
 
     def _show_plan(self, form: dict[str, Any], values: dict[str, Any]) -> None:
         """The Dashboard's "Loot to look for" and "Army": what's set."""
+        from farmbot import strategies
+
         def least(kind: str) -> str:
             amount = values.get(f"search.min_{kind}") or 0
             return f"{amount:,}" if amount else tr("any")
@@ -5697,7 +5721,9 @@ class FarmbotWindow(FluentWindow):
             loot = f"At least: gold {gold}, elixir {elixir}, dark elixir {dark}"
         self.loot_row.setContent(loot)
         recipe = str(form.get("attack.recipe") or "").strip()
-        self.army_row.setContent(f"Your saved recipe: {recipe}" if recipe else "The army you have now in the game")
+        strategy = strategies.bringing(self.config.attack)
+        self.army_row.setContent(f"Built for you: {strategy.name}" if strategy is not None else
+                                 f"Your saved recipe: {recipe}" if recipe else "The army you have now in the game")
 
     def _mode_card(self, group) -> Card:
         self.mode_box = ComboBox()
@@ -7935,15 +7961,17 @@ class FarmbotWindow(FluentWindow):
                       "name: the bot makes it your army, and a setup keeps it. Empty: the army is left as it is.")
         from farmbot import army
 
-        if army.ENABLED:  # (off until the next release: no Army card)
+        clear_army = TransparentPushButton(FIF.DELETE, "Clear")
+        clear_army.clicked.connect(self._clear_army)
+        if army.ENABLED:  # (off until the next release: the card shows only a built-in setup's army)
             self.read_army_button = PushButton(FIF.SYNC, "Read my army from the game")
             self.read_army_button.setToolTip("Reads your army from My Army (Battle, Edit Army), so a share code "
                                              "carries it. Nothing is started: the game must already be open.")
             self.read_army_button.clicked.connect(self._read_my_army)
-            clear_army = TransparentPushButton(FIF.DELETE, "Clear")
-            clear_army.clicked.connect(self._clear_army)
             self.army_card = self._card(yours, None, FIF.PEOPLE, "Army", "", self.read_army_button, clear_army)
-            self._show_army()
+        else:
+            self.army_card = self._card(yours, None, FIF.PEOPLE, "Army", "", clear_army)
+        self._show_army()
         yield
         heroes = MoreCard(FIF.CERTIFICATE, "Hero options", "Abilities, hero walks, the Grand Warden and Revive Spells")
         self.switch(yours, "attack.super_troops", FIF.ASTERISK, "Activate super troops",
@@ -8505,7 +8533,7 @@ class FarmbotWindow(FluentWindow):
             if path.startswith("attack."):
                 key = path.split(".", 1)[1]
                 setattr(new.attack, key, copy.deepcopy(getattr(theirs, key)))
-        new.attack.army = clean_army(theirs.army)
+        new.attack.army, new.attack.army_name = clean_army(theirs.army), theirs.army_name
         if self._review_and_apply(f"Load \"{name}\"?", f'Loaded setup "{name}"', new):
             notice(InfoBarIcon.SUCCESS, "Setup loaded", f"The attack settings are now \"{name}\"'s.", duration=3000,
                    parent=self)
@@ -8561,19 +8589,28 @@ class FarmbotWindow(FluentWindow):
                if skipped else "The settings are back as they were.", duration=4000, parent=self)
         return True
 
-    def _review_and_apply(self, title: str, label: str, new: Config) -> bool:
+    def _review_and_apply(self, title: str, label: str, new: Config, brings: tuple[str, list] | None = None) -> bool:
         """The settings ``new`` would change, shown in the Review window; on
         Apply, the old values kept a week (History) and the new ones put in.
-        True once applied."""
+        True once applied. ``brings``: a built-in setup's name and its army,
+        put in too if its switch in the window is left on."""
         from farmbot import army
 
         changed = snapshots.changes(self.config, new)
         wanted = new.attack.army if any(c.path == "attack.army" for c in changed) else []
+        if brings is not None:
+            wanted = brings[1]
         kept, problems = self._army_fit(wanted)
         box = ReviewDialog(title, review_rows(changed, self.cards, self.config, new), wanted or None,
                            army.short_of(wanted, kept) if wanted else set(),
-                           [_army_problem(line) for line in problems], self.library().root, self)
-        if not box.exec() or not changed:
+                           [_army_problem(line) for line in problems], self.library().root, self,
+                           brings=brings[1] if brings is not None else None, recipe=self.config.attack.recipe)
+        if not box.exec():
+            return False
+        if brings is not None and box.use_army is not None and box.use_army.isChecked():
+            new.attack.army_name, new.attack.army = brings[0], copy.deepcopy(brings[1])
+            changed = snapshots.changes(self.config, new)
+        if not changed:
             return False
         self._apply_changes(label, new, changed)
         return True
@@ -8604,29 +8641,40 @@ class FarmbotWindow(FluentWindow):
         """``army.fit`` for the account in use: the army it can take, and
         what of ``wanted`` it can't (lines: none for an empty army), with
         what the bot can't pick for want of a picture."""
-        from farmbot import army, armydata
+        from farmbot import army
         from farmbot.tasks import army as army_reading
 
         if not wanted:
             return [], []
+        root = self.library().root
+        return army.fit(wanted, self._army_have(), lambda unit: army_reading.has_picture(unit, root))
+
+    def _army_have(self):
+        """What the account in use has unlocked and its army space (``army.Have``)."""
+        from farmbot import army, armydata
+
         profile = self.config.profiles.active or None
         try:
-            have = armydata.have(self.village_file(profile), self.army_file(profile))
+            return armydata.have(self.village_file(profile), self.army_file(profile))
         except Exception:  # no farm folder yet
             log.debug("No village data to check the army with", exc_info=True)
-            have = army.Have(None, None)
-        root = self.library().root
-        return army.fit(wanted, have, lambda unit: army_reading.has_picture(unit, root))
+            return army.Have(None, None)
 
     def _show_army(self) -> None:
-        """The Army card: attack.army as a short list, or what an empty one means."""
-        from farmbot import army
+        """The Army card: attack.army as a short list, or what an empty one
+        means (with army.ENABLED off, only there for a built-in setup's army)."""
+        from farmbot import army, strategies
 
         card = getattr(self, "army_card", None)
         if card is None:  # (the Attack tab isn't built yet: shown when it is)
             return
-        wanted = self.config.attack.army
+        wanted = strategies.army_in_use(self.config.attack)
         summary = army.describe(wanted) if wanted else ""
+        strategy = strategies.bringing(self.config.attack)
+        if strategy is not None:
+            summary = f"{strategy.name}: {summary}"
+        if not army.ENABLED:
+            card.setVisible(bool(wanted))
         card.contentLabel.setText(f"{summary}\nThe Army recipe above isn't used while an army is set." if summary
                                   else "None: the army is left as it is (or the recipe above makes it)")
         if "attack.recipe" in self.bindings:  # (greyed: an army set wins over it)
@@ -8637,20 +8685,21 @@ class FarmbotWindow(FluentWindow):
         """An army read in the game: attack.army from now on (saved)."""
         from farmbot.config import clean_army
 
-        self.config.attack.army = clean_army(read)
+        self.config.attack.army, self.config.attack.army_name = clean_army(read), ""
         self._show_army()
         self._changed()
 
     def _clear_army(self) -> None:
-        def give(army: list) -> None:
-            self.config.attack.army = army
+        def give(army: list, name: str) -> None:
+            self.config.attack.army, self.config.attack.army_name = army, name
             self._show_army()
             self._changed()
 
-        before, account = self.config.attack.army, self.config.profiles.active
-        give([])
+        before, name = self.config.attack.army, self.config.attack.army_name
+        account = self.config.profiles.active
+        give([], "")
         if before:
-            undo_notice("Army cleared", lambda: self.config.profiles.active == account and give(before), self)
+            undo_notice("Army cleared", lambda: self.config.profiles.active == account and give(before, name), self)
 
     def _watch_army_file(self) -> Path | None:
         """The army file of the account in use, looked at once so only a
@@ -8825,7 +8874,9 @@ class FarmbotWindow(FluentWindow):
             notice(InfoBarIcon.SUCCESS, "Army", "Read: share codes carry it now", duration=4000, parent=self)
 
     def _load_strategy(self, strategy) -> None:
-        """A built-in strategy: its settings over the tab's as they are now."""
+        """A built-in strategy: its settings over the tab's as they are now,
+        and its army if it brings one and it's wanted. Another built-in
+        strategy's army goes (it doesn't suit these settings)."""
         from farmbot import strategies
         from farmbot.config import Config
 
@@ -8834,7 +8885,11 @@ class FarmbotWindow(FluentWindow):
         new = copy.deepcopy(self.config)
         for path in strategy.settings:  # (star_focus and the like too: not on the window, kept in the file)
             setattr(new.attack, path, copy.deepcopy(getattr(theirs, path)))
-        if self._review_and_apply(f"Load \"{strategy.name}\"?", f'Loaded setup "{strategy.name}"', new):
+        if strategies.bringing(new.attack) is not None:
+            new.attack.army, new.attack.army_name = [], ""
+        army_ = strategies.army_for(strategy, self._army_have())
+        if self._review_and_apply(f"Load \"{strategy.name}\"?", f'Loaded setup "{strategy.name}"', new,
+                                  brings=(strategy.name, army_) if army_ else None):
             notice(InfoBarIcon.SUCCESS, f"\"{strategy.name}\" loaded", strategy.tip, duration=15000, parent=self)
 
     def _delete_setup(self) -> None:
