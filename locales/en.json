@@ -26,6 +26,7 @@
       "light": "Light",
       "dark": "Dark",
       "farm": "Farm",
+      "dark_elixir": "Dark elixir",
       "war": "War",
       "donate_only": "Donate only",
       "builder_only": "Builder only",
@@ -56,7 +57,6 @@
       "is_not_running_start_it": "is not running. Start it",
       "gold": "Gold",
       "elixir": "Elixir",
-      "dark_elixir": "Dark elixir",
       "ore": "Ore"
     },
     "farmbot_window": {
@@ -195,6 +195,8 @@
       "laid_out_like_the_map": "Laid out like the map. Troops spread over the sides you turn on.",
       "troops_go": "Troops go",
       "spread_all_round_toward_the": "Spread: all round. Toward the loot: next to the biggest loot. By the base: picked for each base.",
+      "dark_elixir_run": "Dark elixir run",
+      "lightning_on_the_dark_elixir": "Lightning on the dark elixir drills, then troops toward the dark elixir storage. Bring Lightning Spells.",
       "where_on_a_side": "Where on a side",
       "along_the_red_line_or": "Along the red line, or around the buildings",
       "follow_the_red_line": "Follow the red line",

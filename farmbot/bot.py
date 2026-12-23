@@ -357,6 +357,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._zoom_due = False  # back from a battle the village isn't zoomed out: done by the first job needing it
         self._centred_in_a_row = 0  # rounds the village came back centred by itself (RECENTRE_RETIRE: no more looks)
         self._warned_minimums: dict[str, int] = {}  # loot minimums no base meets, once logged
+        self._said_dark_full = False  # "dark elixir storage full: no dark elixir run" said, till there's room
         self._break_due: int | None = None  # attacks between breaks, picked at random
         self._break_at: float | None = None  # breaks by minutes of play: the clock when the next is due
         self._played_from: float | None = None  # ...and when this stretch of play began
@@ -468,7 +469,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             self._games_going, self._games_quiet, self._games_kept = None, 0, False
             self._games_save = None  # (the other account's file)
             self._walls_known, self._builder_walls_known = {}, {}
-            self.village, self._said_locked = None, set()
+            self.village, self._said_locked, self._said_dark_full = None, set(), False
             self._bb_report, self._bb_started, self._bb_sent_home, self._wake_visit = None, False, False, None
             self._recipe_done, self._recipe_tries = None, 0  # (that account's recipes)
             self._army_done, self._army_tries = None, 0  # (and army)
@@ -2441,6 +2442,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                 log.info("Not searching: %s gold is below %s", f"{gold:,}", f"{least:,}")
                 self._no_battle()
                 return False
+        if cfg.attack.dark_run and not self._dark_run_worth(self._room(before, wanted)):
+            return self._no_dark_run()
         self.checkpoint()
         bonus = self._star_bonus_due()  # (read on the village: the battle menu covers the strip)
         self.game.ledger.begin("home", "search")
@@ -2464,7 +2467,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             wants = wants.scaled(0)
         seen = self.searched
         target = search.search(self.game, wants, cfg.regions, self._base_seen, zoom_out=self._left_zoomed_in,
-                               look=self.game.uses("look_at_bases"), near=self.game.uses("near_misses"),
+                               look=self.game.uses("look_at_bases"),
+                               # (A dark elixir run takes no base under its minimum, near or not.)
+                               near=self.game.uses("near_misses") and not cfg.attack.dark_run,
                                judge=self._loot_reach)
         self._left_zoomed_in = False
         self.game.ledger.begin("home", "battle")
@@ -2498,6 +2503,35 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._ai_suggest()
         self.status(f"Attack {self.attacks} done")
         return True
+
+    def _dark_run_worth(self, room: dict[str, int] | None) -> bool:
+        """Whether a dark elixir run (attack.dark_run) has anything to bring
+        home: not before the account has dark elixir (its minimum is dropped
+        then, so any base would do), nor with no ``room`` for it at home (the
+        battle would be left as soon as the army is down). Said once."""
+        if self._not_yet("dark", "attacks (Dark elixir run is on)"):
+            return False
+        full = room is not None and room.get("dark") == 0
+        if full and not self._said_dark_full:
+            log.info("Your dark elixir storage is full: no dark elixir runs until there's room (Home village → "
+                     "Attacking → End when storages are full; turn it off to keep attacking)",
+                     extra=diag.links(("End when storages are full", "attack.end_when_full")))
+        self._said_dark_full = full
+        return not full
+
+    def _no_dark_run(self) -> bool:
+        """No dark elixir run to make: on to the builder base (mode "auto") or
+        the next account (switching on), which full storages or attacks made
+        would never bring about here. Else the rounds go on without attacks.
+        False: no attack this round."""
+        self._no_battle()
+        if (self.config.bot.mode == "auto" and "builder" not in self.full_villages and not self._no_boat
+                and "builder_base" not in self.locked() and not self._extra_off("builder")):
+            self.auto_village = "builder"
+            log.info("No dark elixir run to make in the home village: switching to the builder base")
+            return False
+        self._switch_when_full(dark=True)
+        return False
 
     def _stop_storage_full(self, wanted: list[str]) -> bool:
         """The ``wanted`` storages are full: on to the builder base (mode "auto"), or the run
@@ -2597,9 +2631,10 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         others = [t for name, t in self._busy_until.items() if name != self._account and t > now]
         return min([at, *others])
 
-    def _switch_when_full(self, busy: bool = False) -> bool:
+    def _switch_when_full(self, busy: bool = False, dark: bool = False) -> bool:
         """Switch accounts when full: this account is full (``busy``: its
-        builders are all busy), so the game is signed in to the next account
+        builders are all busy; ``dark``: it has no dark elixir run to make,
+        and with no other account to farm it plays on), so the game is signed in to the next account
         of its Switch ID list that is neither (nor played by another farm),
         and its profile put in place. True if it now plays another account
         (this round ends; the next farms it)."""
@@ -2630,7 +2665,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
 
         first = was = self._account
         for _ in range(SWITCH_TRIES):
-            self.status("Every builder busy: switching accounts" if busy else "Account full: switching accounts")
+            self.status("Every builder busy: switching accounts" if busy else
+                        "No dark elixir run to make: switching accounts" if dark else
+                        "Account full: switching accounts")
             cards: list[switch_account.Card] = []
             card = switch_account.switch(self.game, avoid, cards)
             if cards and self._on_switch_list is not None:  # (a card with a line missed: its name unsure)
@@ -2647,10 +2684,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             if who is not None and card.key:
                 self._switch_led[card.key] = who
             if self._account != was and self._account not in out:
-                why = "has every builder busy" if busy else "is full"
+                why = "has every builder busy" if busy else "has no dark elixir run to make" if dark else "is full"
                 log.info("Account %s %s: now farming %s", first, why, self._account)
-                self.notifier.send("Switching accounts", f"{first}'s " + (
-                    "builders are all busy" if busy else "storages are full") + f". Now farming {self._account}.",
+                self.notifier.send("Switching accounts", f"{first}" + (
+                    "'s builders are all busy" if busy else " has no dark elixir run to make" if dark else
+                    "'s storages are full") + f". Now farming {self._account}.",
                                    "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
                 return True
             # The same account again, or a full one: that card isn't tapped again. A busy one's
@@ -2660,7 +2698,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             was = self._account
         log.info("Switch accounts: no other account to farm (every one is full, busy or another farm's)")
         free = self._first_free(float("inf"))
-        if not busy and free != float("inf"):
+        if not busy and not dark and free != float("inf"):
             # Full, with another account's builders busy only a while: waited out, then switched to.
             log.info("Switch accounts: %s is full; the next account is free at %s", first,
                      f"{datetime.fromtimestamp(free) + wakeup.AFTER:%a %H:%M}")

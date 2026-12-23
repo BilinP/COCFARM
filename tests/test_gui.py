@@ -591,7 +591,7 @@ MAPPING = {
                            "search.sound_on_match", "search.min_own_gold_share",
                            "search.maintain_only", "search.max_searches",
                            "search.lower_after", "search.lower_by", "search.min_loot_reach"],
-    "Home village/attacking": ["attack.sides", "attack.placement", "attack.waves", "attack.troop_speed", "attack.wave_speed",
+    "Home village/attacking": ["attack.sides", "attack.placement", "attack.dark_run", "attack.waves", "attack.troop_speed", "attack.wave_speed",
                                "attack.speed_up", "attack.league_bonus", "attack.league_bonus_damage", "attack.star_bonus",
                                "attack.reward_first", "attack.reward_second", "attack.reward_final", "attack.end_when_no_loot", "attack.no_loot_seconds",
                                "attack.end_at_loot_share", "attack.end_at_damage", "attack.end_at_stars", "attack.end_when_full", "redline.enabled", "zone.enabled"],

@@ -220,7 +220,7 @@ def _sync_accent() -> None:
         setThemeColor(colour)
 # Top-level pages, most used first; Ctrl+1... follow this order.
 # The modes an account starts with (farmbot/playmodes.py), named here so the languages have them.
-MODE_NAMES = ("Farm", "War", "Ranked", "Donate only", "Builder only", "Both villages")
+MODE_NAMES = ("Farm", "Dark elixir", "War", "Ranked", "Donate only", "Builder only", "Both villages")
 MODE_HELP = ("How this account plays: its army, attack and search settings, and what it does (farm, war, ranked, "
              "donate). Your changes are kept in the mode in use. Each account has its own modes.")
 PAGES = ("Dashboard", "Home village", "Builder base", "Wars & raids", "When to play", "Like a person", "History",
@@ -6446,6 +6446,9 @@ class FarmbotWindow(FluentWindow):
                       "Spread: all round. Toward the loot: next to the biggest loot. By the base: picked "
                       "for each base.",
                       {"spread": "Spread", "loot": "Toward the loot", "layout": "By the base"}, width=120)
+        self.switch(deploy, "attack.dark_run", Glyph.BOLT, "Dark elixir run",
+                    "Lightning on the dark elixir drills, then troops toward the dark elixir storage. Bring "
+                    "Lightning Spells.")
         line = MoreCard("Where on a side", "Along the red line, or around the buildings")
         self.switch(line, "redline.enabled", Glyph.CROSSHAIR, "Follow the red line",
                     "Along the thin boundary the game draws around a base.")

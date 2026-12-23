@@ -2905,3 +2905,123 @@ def test_loot_taken_never_counts_more_left_than_scouting_saw():
     target, left = Loot(160_000, 350_000, 0), Loot(80_000, 180_000, 2_000)
     assert 0.45 < attack.taken_share(target, left, Config()) < 0.55
 
+
+# ------------------------------------------------- a dark elixir run that can't be made (attack.dark_run)
+
+
+DARK_HOLDS = 200_000  # what the dark elixir storage of _dark_bot holds
+
+
+def _dark_bot(make_game, monkeypatch, held=5_000, th=None, **settings):
+    """A bot set to make dark elixir runs, with ``held`` dark elixir at home;
+    ``bot.searched_for``: what each search it starts asks for."""
+    from farmbot import townhall
+    from test_village_data import _export
+
+    game, _ = make_game(lambda d: _bars_screen(set()))
+    cfg = _sized(Config())
+    cfg.storage.dark, cfg.attack.dark_run, cfg.search.min_dark = DARK_HOLDS, True, 3_000
+    for path, value in settings.items():
+        section, key = path.split("__")
+        setattr(getattr(cfg, section), key, value)
+    bot = Bot(game, cfg)
+    if th:
+        bot.village = townhall.parse(_export(th=th))
+    bot.searched_for, bot.kept, bot.held = [], [], held
+    monkeypatch.setattr(bot, "read_resources", lambda shift=0: (
+        None if bot.held is None else search.Loot(100_000, 5_000, bot.held)))
+    monkeypatch.setattr(bot, "maintain_village", lambda: bot.kept.append("village"))
+    monkeypatch.setattr(bot, "war_attacks", lambda: bot.kept.append("war"))
+    monkeypatch.setattr(bot, "ranked_attacks", lambda: bot.kept.append("ranked"))
+    monkeypatch.setattr(bot.notifier, "send", lambda *a, **k: None)
+    monkeypatch.setattr(search, "start_search", lambda *a, **k: 0)
+
+    def look(game, wants, *args, **kw):
+        bot.searched_for.append((wants, kw))
+        raise search.SearchError("searching")
+
+    monkeypatch.setattr(search, "search", look)
+    return bot
+
+
+def _searches(bot) -> bool:
+    """Whether a round goes on to search for a base."""
+    before = len(bot.searched_for)
+    try:
+        assert bot.cycle() is False
+    except search.SearchError:
+        pass
+    return len(bot.searched_for) > before
+
+
+def test_no_dark_elixir_yet_never_attacks_in_a_dark_run(make_game, monkeypatch, caplog):
+    caplog.set_level("INFO")
+    bot = _dark_bot(make_game, monkeypatch, th=6)
+    assert not _searches(bot) and not _searches(bot)
+    assert caplog.text.count("dark elixir comes at Town Hall 7") == 1  # said once
+    assert bot.kept == ["village", "war", "ranked"] * 2 and not bot.storage_full  # the rest goes on
+    bot.config.attack.dark_run = False
+    assert _searches(bot) and bot.searched_for[-1][0].min_dark == 0  # (as ever without it)
+    assert _searches(_dark_bot(make_game, monkeypatch, th=7))
+
+
+def test_a_full_dark_elixir_storage_starts_no_dark_run(make_game, monkeypatch, caplog):
+    caplog.set_level("INFO")
+    bot = _dark_bot(make_game, monkeypatch, held=DARK_HOLDS)
+    assert not _searches(bot) and not _searches(bot)
+    assert caplog.text.count("End when storages are full") == 1  # said once, with the setting to turn off
+    assert bot.kept == ["village", "war", "ranked"] * 2 and not bot.storage_full
+    bot.held = 5_000  # spent on an upgrade
+    assert _searches(bot)
+    bot.held = DARK_HOLDS
+    assert not _searches(bot)
+    assert caplog.text.count("End when storages are full") == 2  # (full again: said again)
+
+
+@pytest.mark.parametrize("held, settings", [
+    (DARK_HOLDS, {"attack__end_when_full": False}),  # turned off: it keeps attacking
+    (DARK_HOLDS, {"attack__dark_run": False}),
+    (DARK_HOLDS, {"storage__dark": 0}),  # what it holds isn't known
+    (None, {}),  # nor what's in it
+    (DARK_HOLDS, {"bot__stop_when_full": ["gold"]}),  # the storages that count, picked: the battle isn't left either
+    (5_000, {}),
+])
+def test_a_dark_run_starts_as_usual_otherwise(make_game, monkeypatch, held, settings):
+    assert _searches(_dark_bot(make_game, monkeypatch, held=held, **settings))
+
+
+@pytest.mark.parametrize("dark", [False, True])
+def test_imperfect_choices_never_take_a_base_under_the_minimum_in_a_dark_run(make_game, monkeypatch, dark):
+    bot = _dark_bot(make_game, monkeypatch, attack__dark_run=dark, human__enabled=True, human__near_misses=True)
+    assert _searches(bot) and bool(bot.searched_for[0][1]["near"]) is not dark
+
+
+def test_a_dark_run_that_doesnt_start_waits_between_rounds(make_game, monkeypatch):
+    from farmbot.bot import IDLE_WAIT
+    from farmbot.game import Stopped
+
+    bot = _dark_bot(make_game, monkeypatch, held=DARK_HOLDS, bot__loop_delay=1.0)
+    rests = []
+
+    def rest(seconds):
+        rests.append(seconds)
+        if len(rests) == 3:
+            raise Stopped
+
+    monkeypatch.setattr(bot, "_rest_after_round", rest)
+    bot.run()
+    assert len(rests) == 3 and min(rests) >= IDLE_WAIT and not bot.searched_for
+
+
+def test_a_dark_run_that_doesnt_start_goes_on_to_the_builder_base_in_auto(make_game, monkeypatch):
+    def auto():
+        return _dark_bot(make_game, monkeypatch, held=DARK_HOLDS, bot__mode="auto",
+                         bot__stop_when_full=["gold", "elixir", "dark"])
+
+    bot = auto()
+    assert not _searches(bot) and bot.playing() == "builder" and not bot.storage_full
+    bot._village_full("builder")  # full there too: home again, where the rest goes on
+    assert not _searches(bot) and bot.playing() == "home" and not bot.storage_full
+    bot = auto()
+    bot._no_boat = True
+    assert not _searches(bot) and bot.playing() == "home"

@@ -212,7 +212,7 @@ def test_the_dashboard_picks_the_mode_and_wars_and_raids_what_its_battles_are_fo
     try:
         box = window.mode_box
         names = [box.itemText(i) for i in range(box.count())]
-        assert names[:5] == ["Farm", "War", "Ranked", "Donate only", "Builder only"] and box.currentText() == "Farm"
+        assert names[:6] == ["Farm", "Dark elixir", "War", "Ranked", "Donate only", "Builder only"] and box.currentText() == "Farm"
         assert "war.strategy" not in window.mirrors and "ranked.strategy" not in window.mirrors  # (not on the Dashboard)
         for path in ("war.strategy", "ranked.strategy"):  # another mode can be picked with those attacks off
             assert window._value(path) == "off" and window.bindings[path].widgets[0].isEnabled()
