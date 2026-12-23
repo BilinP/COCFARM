@@ -411,6 +411,14 @@ def test_a_hero_missed_in_one_battle_is_still_known():
     assert memory.heroes == ("queen",)
 
 
+def test_one_battles_loot_is_taken_with_full_storages():
+    """Elixir Challenge was done with 31.5M of 31.5M elixir, none of it gained (23 December)."""
+    full = {"gold", "elixir"}
+    assert not clan_games._filled("ElixiR CHaIIeNge", "at least 500000 Elixi Prom a sirvb BUe.", full)
+    assert not clan_games._filled("Gold Challenge", "", full)
+    assert clan_games._filled("Gold Grab", "Loot 400000 total Gold", full)
+
+
 def test_clan_capitals_raids_are_still_left_alone():
     assert clan_games.classify("Something New", "Win 2 Clan Capital raid battles") is None
     assert clan_games.classify("Weekend Raid", "Use 5 raid attacks") is None
@@ -428,5 +436,12 @@ def test_a_single_battles_loot_sets_the_search_minimum(make_game):
     bot._games_memory.began(tile("Gold CHaIIeNge", "loot", text="ab loasb 200000 Gdd From a single Battle."))
     got = bot._games_wants(wants)
     assert (got.min_gold, got.min_elixir, got.match_any) == (230_000, 0, False)
+    # Full storages don't end its battle: they'd end it at once, before it brought anything.
+    from farmbot.tasks.search import Loot
+
+    bot.config.attack.end_when_full, bot.config.storage.gold = True, 1_000_000
+    full = Loot(1_000_000, 0, 0)
+    assert bot._room(full, ["gold"]) is None
     bot._games_memory.began(tile("Gold Grab", "loot", text="Loot 400000 total Gold"))
     assert bot._games_wants(wants) is wants  # (any battle's gold counts)
+    assert bot._room(full, ["gold"]) == {"gold": 0}

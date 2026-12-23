@@ -175,7 +175,8 @@ NAMES = {
     "reigning champion": "unit",  # (a star using the Royal Champion)  # (with a Battle Blimp: taken only if the army has the unit it shows)
 }
 # What each loot challenge fills; its storage (near) full, it's skipped: it
-# can hardly go on (a full storage takes nothing in).
+# can hardly go on (a full storage takes nothing in). One battle's loot
+# (``SINGLE``) counts all the same.
 LOOT_OF = {
     "gold grab": ("gold",),
     "elixir embezzlement": ("elixir",),
@@ -597,8 +598,10 @@ def nearly_full(loot: Loot, maxes: dict[str, int]) -> set[str]:
 
 
 def _filled(name: str, text: str, full) -> bool:
-    """A loot challenge every storage of which is (near) full."""
-    return bool(full) and all(r in full for r in loot_for(name, text))
+    """A loot challenge every storage of which is (near) full. Not one for a
+    single battle's loot: what the battle won counts, even if none fits
+    (Elixir Challenge, 500,000 with elixir full: done in one, 23 December)."""
+    return bool(full) and not single(name, text) and all(r in full for r in loot_for(name, text))
 
 
 def unit_on(art: np.ndarray, pictures: dict[str, np.ndarray]) -> str | None:

@@ -133,12 +133,17 @@ class ClanGamesMixin:
         units = ", ".join("x".join(str(v) for v in entry.values()) for entry in attack.army)  # (the game's ids)
         memory.army_name = attack.army_name or attack.recipe or units or "as set in the game"
 
+    def _games_single(self) -> bool:
+        """The challenge going is for one battle's loot: it counts even with the storages full."""
+        attempt = self._games_memory.attempt
+        return bool(self.config.clan_games.enabled and self._games_going and attempt
+                    and clan_games.single(attempt["name"], attempt.get("text", "")))
+
     def _games_wants(self, wants):
         """The search minimums (``wants``) for the challenge going: one that a
         single battle must do needs a base that holds that much."""
         attempt = self._games_memory.attempt
-        if not (self.config.clan_games.enabled and self._games_going and attempt and attempt.get("need")
-                and clan_games.single(attempt["name"], attempt.get("text", ""))):
+        if not (self._games_single() and attempt.get("need")):
             return wants
         kinds = clan_games.loot_for(attempt["name"], attempt.get("text", ""))
         if len(kinds) != 1:

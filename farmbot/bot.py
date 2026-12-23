@@ -1294,6 +1294,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
     def _room(self, before: Loot | None, wanted: list[str]) -> dict[str, int] | None:
         """What the home storages that count (``wanted``, or all whose size
         is known) can still take: the battle ends once that's taken."""
+        if self._games_single():
+            return None  # (the battle's loot counts for the Clan Games, whether it fits or not)
         maxes = self._storage_sizes("home")
         if not self.config.attack.end_when_full or before is None or not maxes:
             return None
