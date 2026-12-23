@@ -159,6 +159,7 @@ NAMES = {
     "destroy inferno towers": "destroy",
     "mortar mauling": "destroy",
     "gold storage raid": "destroy",
+    "lord of destruction": "destroy",  # (300% in all: every battle adds its own)
     "elixir storage raid": "destroy",
     "destroy air defenses": "destroy",
     "destroy x bows": "destroy",
@@ -440,7 +441,7 @@ def classify(name: str, text: str, unit: str | None = None, builder_card: bool =
     if _has(words, "using"):  # ("... using the Royal Champion", "... using a Battle Blimp"): only with that one
         return "unit"
     builder = _has(words, "builder")
-    if _has(words, "destroy"):
+    if _has(words, "destroy") or (_has(words, "destruction") and re.search(r"\d\s?%", text)):
         return "builder" if builder else "destroy"
     if builder:
         return "builder" if _has(words, "battles") or _has(words, "stars") else None
@@ -475,12 +476,13 @@ def goal_of(cfg: ClanGamesConfig) -> int:
 PER_BATTLE = {"stars": 1.5, "destroy": 2.0, "unit": 1.0, "builder": 2.0,
               "gold": 600_000, "elixir": 600_000, "dark": 4_000}
 # ...where it isn't what its kind brings: by name, else by what's counted ("Destroy 150x Buildings").
+PERCENT_PER_BATTLE = 75  # destruction, where a challenge counts it
 PER_BATTLE_OF = {"speedy stars": 1.0, "sudden stars": 1.0, "hero level hunter": 150, "king level hunter": 50,
                  "queen level hunter": 50, "warden level hunter": 40, "champion level hunter": 25,
                  "prince level hunter": 40, "builder battle destructor": 100,
                  "building breakdown": 60, "elixir pump elimination": 4, "destroy tesla towers": 3,
                  "mortar mauling": 3, "destroy bomb towers": 1, "gold storage raid": 3,
-                 "elixir storage raid": 3}
+                 "elixir storage raid": 3, "lord of destruction": PERCENT_PER_BATTLE}
 BUILDINGS_PER_BATTLE = {"destroy": 60, "builder": 40}
 GUESS_BATTLES = 5.0  # a challenge whose number didn't read
 SINGLE_BATTLES = 1.5  # one a single good battle does
@@ -519,6 +521,8 @@ def battles_for(tile: "Tile", per_battle: dict | None = None) -> float:
         rate = max(rates.get(k, 0) for k in loot_for(tile.name, tile.text))
     elif known in PER_BATTLE_OF:
         rate = PER_BATTLE_OF[known]
+    elif tile.kind == "destroy" and re.search(r"\d\s?%", tile.text):
+        rate = PERCENT_PER_BATTLE
     elif tile.kind in BUILDINGS_PER_BATTLE and _has(_plain(tile.text).split(), "buildings"):
         rate = BUILDINGS_PER_BATTLE[tile.kind]
     else:

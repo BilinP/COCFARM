@@ -216,6 +216,7 @@ def test_an_unknown_challenge_is_kept_once(tmp_path):
     ("DestR0Y Bomb ToweRs", "2x Bornb Tower in Wlbiplayor", "destroy bomb towers", "destroy", 2, False),
     ("DestR0Y INfeRNO ToweRs", "Destroy 12x hferno Tower in", "destroy inferno towers", "destroy", 12, False),
     ("Gold Stonage Raid", "Gx Gold Storage Wltiplayor", "gold storage raid", "destroy", 6, False),
+    ("Lond of DestRucti0N", "a 300% desbmction From Bties.", "lord of destruction", "destroy", 300, False),
     ("BuildiNg Bneakdow", "150K Eilildtngs in Battles.", "building breakdown", "destroy", 150, False),
     ("ElixiR Pump EliMiNati0N", "Destroy 5x Elixir Collector", "elixir pump elimination", "destroy", 5, False),
 ])
@@ -386,6 +387,11 @@ def test_a_going_challenge_read_differently_keeps_its_points(monkeypatch):
     memory.sure = False
     clan_games._while_going(None, type("Cfg", (), {"stuck_after": "3", "trade_in": True})(), memory, (1, 2), None, ())
     assert memory.going == ("Gold Grab", "loot") and memory.going_points is None and memory.attempt is None
+
+
+def test_destruction_in_percent_is_told_whatever_its_name():
+    assert clan_games.classify("Mystery", "Gather a total of 200% destruction from Multiplayer Battles.") == "destroy"
+    assert clan_games.battles_for(tile("Mystery", "destroy", text="a total of 300% destruction")) == 4
 
 
 def test_clan_capitals_raids_are_still_left_alone():
