@@ -372,12 +372,12 @@ def test_a_window_that_closes_while_paging_gets_no_tap(monkeypatch):
         def wait(self, seconds, exact=False):
             pass
 
-    def scroll_row(game, rows, dy, to_end=False, back=False):
+    def scroll_row(game, rows, dy, to_end=False, back=False, win=None):
         game.screen = game.shown = shown_closed  # (the window closed as the row moved)
         return None
 
-    monkeypatch.setattr(D, "_title_on", lambda game, screen: 0 if screen is shown_open else None)
-    monkeypatch.setattr(D, "read_cards", lambda screen, rows, pictures, dy: [_card("Barbarian")])
+    monkeypatch.setattr(D, "_title_on", lambda game, screen, win=None: 0 if screen is shown_open else None)
+    monkeypatch.setattr(D, "read_cards", lambda screen, rows, pictures, dy, win=None: [_card("Barbarian")])
     monkeypatch.setattr(D, "scroll_row", scroll_row)
     game = Shown()
     assert D._give(game, D.TROOP_ROWS, ["Giant"], True, None, 5) == 0
@@ -395,9 +395,9 @@ def _steps(monkeypatch, cfg, troops, spells=()):
 
     monkeypatch.setattr(D, "wait_for_cards", lambda game: 0)
     monkeypatch.setattr(D, "_pictures", lambda folder: [])
-    monkeypatch.setattr(D, "read_cards", lambda screen, rows, pictures, dy=0: list(spells if rows == D.SPELL_ROWS else troops))
+    monkeypatch.setattr(D, "read_cards", lambda screen, rows, pictures, dy=0, win=None: list(spells if rows == D.SPELL_ROWS else troops))
     monkeypatch.setattr(D, "pays_with_gems", lambda screen, cards: False)
-    monkeypatch.setattr(D, "_title_on", lambda game, screen: 0)
+    monkeypatch.setattr(D, "_title_on", lambda game, screen, win=None: 0)
     monkeypatch.setattr(D, "_give", give)
     game = SimpleNamespace(screen=np.zeros((10, 10, 3), np.uint8), vision=SimpleNamespace(library=SimpleNamespace(root=".")))
     D.donate_open_window(game, cfg)
@@ -552,9 +552,9 @@ def test_the_units_a_request_names_are_given_before_the_rest(monkeypatch):
 
     monkeypatch.setattr(D, "wait_for_cards", lambda game: 0)
     monkeypatch.setattr(D, "_pictures", lambda folder: [])
-    monkeypatch.setattr(D, "read_cards", lambda screen, rows, pictures, dy=0: [])
+    monkeypatch.setattr(D, "read_cards", lambda screen, rows, pictures, dy=0, win=None: [])
     monkeypatch.setattr(D, "pays_with_gems", lambda screen, cards: False)
-    monkeypatch.setattr(D, "_title_on", lambda game, screen: 0)
+    monkeypatch.setattr(D, "_title_on", lambda game, screen, win=None: 0)
     monkeypatch.setattr(D, "read_castle", lambda game, screen, button: None)
     monkeypatch.setattr(D, "siege_room_left", lambda game, request, button: False)
     monkeypatch.setattr(D, "requested_units", lambda screen, button, pictures, cards=(): next(reads))

@@ -19,6 +19,10 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("New", "Fill your clan's war bases",
+         "Wars & raids → Clan wars: on preparation day, COCFARM gives troops to every base on your clan's war map. Pick "
+         "the army and its order (Ice Golem, Furnace, Ice Golem, then Archers to start with), for everyone or for each "
+         "Clan Castle size. Full bases are skipped, and half-filled ones get only what's missing."),
         ("Improved", "A simpler window",
          "Each page shows the settings most players use. The rest are under a \"More\" row, or show up once you turn on "
          "the switch they belong to. Nothing was removed, and your settings are kept."),

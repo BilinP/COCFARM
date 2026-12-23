@@ -57,7 +57,7 @@ EXTRA_NAMES = {"_collect": "collecting", "_loot_cart": "the loot cart", "_graves
                "_remove_home_obstacles": "removing obstacles",
                "_bb_obstacles": "removing builder base obstacles",
                "_upgrades": "upgrades", "builder": "the Builder Base", "_browse": "looking around the game",
-               "ranked_attacks": "ranked battles", "war_attacks": "clan war attacks",
+               "ranked_attacks": "ranked battles", "war_attacks": "clan war attacks", "war_donations": "war base donations",
                "_army": "the army", "_army_recipe": "the army recipe"}
 ERROR_SCREENS_KEPT = 200  # newest failed-round screens kept; older ones are deleted
 STORAGE_MAX_TRIES = 3  # readings a day of what a village's storages hold, until one works
@@ -344,6 +344,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._games_quiet = 0  # battles fought on since the last look, with no note of the challenge after them
         self._ranked_after: datetime | None = None  # ...and for ranked attacks
         self._war_after: datetime | None = None  # ...and at the clan war
+        self._war_donate_after: dict[str | None, datetime] = {}  # ...and at the clan's war bases, by account
         # Upgrades, last before a battle, leave what they upgraded selected
         # (the battle drops it); if no battle came, it's dropped next round.
         self._left_selected = False
@@ -2398,6 +2399,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._mend_pinch()  # (the village's zoom-out after the last battle is where it shows)
         if self._leave_for_upgrades():
             return False
+        self._extra(self.war_donations)
         self._extra(self.war_attacks)  # before farming: the clan's war comes first
         self._extra(self.ranked_attacks)  # ...then the day's ranked attacks
         before = self.read_resources()
