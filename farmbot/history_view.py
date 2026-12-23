@@ -31,7 +31,7 @@ def _sides(mirrored: bool) -> tuple[Qt.AlignmentFlag, Qt.AlignmentFlag]:
 
 
 class LootBars(QWidget):
-    """One resource's gains, a bar for each day (or hour, week, month), the
+    """One resource's gains, a bar for each day (or hour, week, month...), the
     first and the last named under them. Pointing at one says its amount."""
 
     pointed = Signal(int)  # the bar under the mouse (-1: none), so the other resources' light up with it

@@ -49,6 +49,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Fixed", "Loot totals no longer go below zero",
          "One storage misread by a digit could take millions off your totals. Such a gain now counts as unknown, in "
          "your past attacks too."),
+        ("Improved", "All time opens at once",
+         "History keeps every attack, but no longer reads them all each time. All time also shows what each month "
+         "brought, and its bars turn into quarters and years as they add up."),
         ("New", "Undo",
          "Deleted a mode or a setup, or cleared your army or storage sizes? Press Undo to get it back."),
     ],

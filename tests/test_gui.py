@@ -4144,11 +4144,12 @@ def test_history_shows_the_time_picked_everywhere_on_the_page(app, tmp_path, mon
     from farmbot.gui import FarmbotWindow
 
     monkeypatch.chdir(tmp_path)
-    _attacks(tmp_path / "attacks.csv", [40, 20, 3, 1, 0])
+    _attacks(tmp_path / "attacks.csv", [400, 20, 3, 1, 0])
     window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
     try:
         window.show_page("History")
         table = window.history_table
+        assert window.months_card.isHidden() and window.history_older.isHidden()  # (all time's only)
 
         def attacks():
             return [r for r in range(table.rowCount()) if table.item(r, 0).data(history_view.DAY) is None]
@@ -4156,7 +4157,8 @@ def test_history_shows_the_time_picked_everywhere_on_the_page(app, tmp_path, mon
         for period, count, bars in (("today", 1, 1), ("week", 3, 7), ("month", 4, 30), ("all", 5, None)):
             window.history_period.set(period)
             window._pick_history_period()
-            assert window.history_value["attacks"].text() == str(count) and len(attacks()) == count
+            assert window.history_value["attacks"].text() == str(count)
+            assert len(attacks()) == min(count, 4)  # (the one from last year is only added up)
             shown = window.history_bars["gold"]
             assert bars is None or len(shown.values) == bars
             assert sum(shown.values) == count * 465_361
@@ -4166,6 +4168,29 @@ def test_history_shows_the_time_picked_everywhere_on_the_page(app, tmp_path, mon
         assert table.item(1, 4).data(history_view.LOOT)[:2] == ("4,862", "of 5,848")
         assert "465,361" in table.item(1, 2).toolTip() and table.isColumnHidden(1)  # (one account)
         assert window.compare_card.isHidden()
+        assert not window.months_card.isHidden() and not window.history_older.isHidden()
+        months = window.months_table
+        assert sum(int(months.item(r, 1).text()) for r in range(months.rowCount())) == 5
+        assert months.item(months.rowCount() - 1, 2).text() == "465k"
+    finally:
+        window.close()
+
+
+def test_history_with_only_old_attacks_shows_what_they_add_up_to(app, tmp_path, monkeypatch):
+    from farmbot.gui import FarmbotWindow
+
+    monkeypatch.chdir(tmp_path)
+    _attacks(tmp_path / "attacks.csv", [900, 899, 500])
+    _attacks(tmp_path / "attacks.csv", [498], account="Max")
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("History")
+        assert window.history_some.isHidden() and "longer" in window.history_none.text()
+        window.history_period.set("all")
+        window._pick_history_period()
+        assert window.history_value["attacks"].text() == "4" and sum(window.history_bars["gold"].values) == 4 * 465_361
+        assert window.history_table.isHidden() and not window.history_older.isHidden()
+        assert window.compare_table.item(0, 1).text() == "3" and window.compare_table.item(1, 0).text() == "Max"
     finally:
         window.close()
 

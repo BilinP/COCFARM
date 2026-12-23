@@ -7217,6 +7217,7 @@ class FarmbotWindow(FluentWindow):
         some.addWidget(self._history_loot())
         some.addWidget(self._history_accounts())
         some.addWidget(self._history_attacks())
+        some.addWidget(self._history_months())
         page.layout_.addWidget(self.history_some)
         self._show_history()
         return page
@@ -7312,6 +7313,48 @@ class FarmbotWindow(FluentWindow):
         layout.addWidget(self.compare_table)
         return self.compare_card
 
+    def _history_months(self) -> SimpleCardWidget:
+        """What each month brought, for all time: the bars turn into quarters
+        and years once there are many, and old attacks aren't listed."""
+        self.months_card = SimpleCardWidget()
+        layout = QVBoxLayout(self.months_card)
+        layout.setContentsMargins(6, 14, 6, 8)
+        layout.setSpacing(6)
+        head = QHBoxLayout()
+        head.setContentsMargins(12, 0, 12, 0)
+        head.addWidget(_heading("Month by month"))
+        layout.addLayout(head)
+        self.months_table = self._history_table(["Month", "Attacks", "Gold", "Elixir", "Dark elixir"])
+        header = self.months_table.horizontalHeader()
+        header.setMinimumSectionSize(50)
+        header.setSectionResizeMode(QHeaderView.Stretch)
+        layout.addWidget(self.months_table)
+        return self.months_card
+
+    def _show_months(self, days: dict | None) -> None:
+        """``days``: every day's totals; None (not all time is shown) or a single month hides the card."""
+        from PySide6.QtWidgets import QTableWidgetItem
+
+        from farmbot import history
+
+        months = history.by_month(days, datetime.now().date()) if days else []
+        self.months_card.setVisible(len(months) > 1)
+        if len(months) < 2:
+            return
+        table = self.months_table
+        table.setRowCount(len(months))
+        for r, month in enumerate(months):
+            for c, text in enumerate([month.name, f"{month.attacks:,}"]
+                                     + [_short(getattr(month.gained, key)) for key, _ in RESOURCES]):
+                item = QTableWidgetItem(text)
+                if c:
+                    item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                if c > 1:
+                    item.setToolTip(f"{getattr(month.gained, RESOURCES[c - 2][0]):,}")
+                table.setItem(r, c, item)
+            table.setRowHeight(r, 34)
+        self._fit_rows(table)
+
     def _history_attacks(self) -> SimpleCardWidget:
         """Every attack, newest first under its day."""
         card = SimpleCardWidget()
@@ -7338,6 +7381,10 @@ class FarmbotWindow(FluentWindow):
         self.history_more = PushButton("Show more")
         self.history_more.clicked.connect(self._more_history)
         layout.addWidget(self.history_more, 0, Qt.AlignHCenter)
+        self.history_older = _muted(_wrapping(CaptionLabel("Older attacks are added up by month below. The "
+                                                           "spreadsheet lists every one.")))
+        self.history_older.setContentsMargins(12, 0, 12, 0)
+        layout.addWidget(self.history_older)
         self._history_listed = self.HISTORY_ROWS
         return card
 
@@ -7361,26 +7408,28 @@ class FarmbotWindow(FluentWindow):
         from farmbot import history
 
         path = instances.resolve(self.config, self.config.bot.history) if self.config.bot.history else None
-        # By when they happened: the file can hold several accounts' or runs' attacks out of order.
-        rows = sorted(history.read_all(path) if path else [], key=lambda row: row.time)
+        book = history.book(path) if path else history.Book()
         now = datetime.now()
         back = self.HISTORY_PERIODS[self.history_period.get()][1]
-        # (all time: a week at least, so a first day isn't one bar on its own)
-        first = now.date() - timedelta(days=back) if back is not None else \
-            min([row.time.date() for row in rows[:1]] + [now.date() - timedelta(days=6)])
-        chosen = [row for row in rows if row.time.date() >= first]
-        self.history_top.setVisible(bool(rows))
-        self.history_none.setVisible(not chosen)
-        self.history_some.setVisible(bool(chosen))
+        if back is None:  # (a week at least, so a first day isn't one bar on its own)
+            counted, chosen, days = book.tally(), book.rows, book.days()
+            first = min([*days, now.date() - timedelta(days=6)])
+        else:
+            first = now.date() - timedelta(days=back)
+            chosen, days = [row for row in book.rows if row.time.date() >= first], None
+            counted = history.tally(chosen)
+        self.history_top.setVisible(bool(book.attacks))
+        self.history_none.setVisible(not counted.attacks)
+        self.history_some.setVisible(bool(counted.attacks))
         self._history_rows = chosen
-        if not chosen:
-            self.history_none.setText("No attacks in this time. Pick a longer one above." if rows else
+        self._history_past = back is None and book.past.attacks > 0  # attacks only added up, not listed
+        if not counted.attacks:
+            self.history_none.setText("No attacks in this time. Pick a longer one above." if book.attacks else
                                       "No attacks yet. Once COCFARM has made some, the loot of each day and every "
                                       "attack show here.")
             return
-        stats, hourly = history.summary(chosen), history.per_hour(chosen)
-        total = history.sum_loot(row.gained for row in chosen)
-        spans = history.spans(chosen, first, now)
+        stats, hourly, total = counted.summary(), counted.per_hour(), counted.total()
+        spans = history.spans(chosen, first, now, days)
         for key, name in RESOURCES:
             self.history_value[key].setText(_short(getattr(total, key)))
             each = _short(getattr(stats.gained, key)) if stats.gained else "—"
@@ -7392,7 +7441,8 @@ class FarmbotWindow(FluentWindow):
                 [f"{span.name}\n{tr(name)}: {amount:,}\n{tr('Attacks')}: {span.attacks:,}"
                  for span, amount in zip(spans, amounts)])
         self._show_battle_stats(stats)
-        self._show_accounts(first)
+        self._show_accounts(None if back is None else first)
+        self._show_months(days)
         self._list_attacks()
 
     def _list_attacks(self) -> None:
@@ -7418,7 +7468,7 @@ class FarmbotWindow(FluentWindow):
         def amount(key: str, value: int) -> str:
             return f"{value:,}" if key == "dark" else _short(value)  # (dark: "2k of 2k" would say nothing)
 
-        widest = {key: max((tr(f"of {amount(key, getattr(row.target, key))}") for row in listed), key=len)
+        widest = {key: max((tr(f"of {amount(key, getattr(row.target, key))}") for row in listed), key=len, default="")
                   for key, _ in RESOURCES}
         r = 0
         for day, attacks in groupby(listed, key=lambda row: row.time.date()):
@@ -7459,10 +7509,12 @@ class FarmbotWindow(FluentWindow):
             history_view.fit_column(table, column, history_view.STARS_WIDTH if column == 5 else 0)
         table.setUpdatesEnabled(True)
         self._fit_rows(table)
+        table.setVisible(bool(listed))
         self.history_more.setVisible(len(listed) < len(rows))
+        self.history_older.setVisible(self._history_past and len(listed) == len(rows))
 
     def _histories(self) -> list[tuple[str, list]]:
-        """Every farm's attacks: ("Farm N", its rows), this farm's from its settings
+        """Every farm's attacks: ("Farm N", its ``history.Book``), this farm's from its settings
         (the others' from theirs)."""
         from farmbot import history
 
@@ -7473,19 +7525,21 @@ class FarmbotWindow(FluentWindow):
                 if n != self.farm:
                     cfg.home = instances.folder(n)
                 if cfg.bot.history:
-                    found.append((f"Farm {n}", history.read_all(instances.resolve(cfg, cfg.bot.history))))
+                    found.append((f"Farm {n}", history.book(instances.resolve(cfg, cfg.bot.history))))
             except Exception as exc:  # (a farm whose settings don't read: left out)
                 log.debug("Farm %d's history not read: %s", n, exc)
         return found
 
     def _show_accounts(self, since) -> None:
-        """The accounts side by side (``since``: the first day counted); with
-        fewer than two, the table is hidden."""
+        """The accounts side by side (``since``: the first day counted; None:
+        all time); with fewer than two, the table is hidden."""
         from PySide6.QtWidgets import QTableWidgetItem
 
         from farmbot import history
 
-        standings = history.by_account([r for _, rows in self._histories() for r in rows if r.time.date() >= since])
+        books = [book for _, book in self._histories()]
+        standings = history.standings([book.accounts() for book in books]) if since is None else \
+            history.by_account([r for book in books for r in book.rows if r.time.date() >= since])
         table = self.compare_table
         shown = len(standings) >= 2
         self.compare_card.setVisible(shown)
@@ -10634,7 +10688,7 @@ class FarmbotWindow(FluentWindow):
             farms.append({"farm": n, "account": window.config.profiles.active,
                           "state": getattr(status, "word", ""), "headline": getattr(status, "headline", ""),
                           "detail": getattr(status, "detail", "")})
-        rows = sorted((r for _, found in self._histories() for r in found), key=lambda r: r.time)
+        rows = sorted((r for _, book in self._histories() for r in book.rows), key=lambda r: r.time)
         today = date.today()
         week = today - timedelta(days=6)
 
@@ -13033,6 +13087,8 @@ def _stamp(path: Path) -> int | None:
 
 def _short(value: int) -> str:
     sign, size = ("-" if value < 0 else ""), abs(value)
+    if size >= 1_000_000_000:
+        return f"{sign}{size / 1_000_000_000:.2f}B"
     if size >= 1_000_000:
         return f"{sign}{size / 1_000_000:.1f}M"
     if size >= 1_000:
