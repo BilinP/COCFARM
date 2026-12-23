@@ -714,6 +714,35 @@ def test_only_a_dark_run_ends_by_the_dark_elixir(raid, monkeypatch, kind, dark):
     assert asked == [dark]
 
 
+# What the bot read in a live battle on 22 December: s from the first look, gold, elixir, dark elixir.
+WATCHED = [(0, 276_534, 258_027, 2_651), (2.1, 276_534, 255_064, 2_651), (8.6, 276_534, 251_828, 2_651),
+           (12.3, 271_287, 251_828, 2_651), (21.3, 263_015, 251_828, 2_651), (27.8, 246_715, 251_828, 2_651),
+           (30.3, 242_039, 251_828, 2_651), (39.1, 241_274, 251_828, 2_651), (46.7, 197_540, 227_581, 651),
+           (49.1, 196_515, 227_581, 651)]
+
+
+def test_dark_elixir_taken_before_the_first_look_does_not_cut_the_battle_short(raid, monkeypatch, caplog):
+    # The army had taken 8,000 before the first look, so no dark elixir was seen coming in, and the other loot kept
+    # the battle going. That's as it should be: 47 s on it took 2,000 more, and passed 90%. Counting the 8,000 as
+    # the army's first (so that only dark elixir counts) was tried, and left 15 s in, at 75%.
+    caplog.set_level(logging.INFO)
+    r = raid([ARCHERS, LIGHTNING], found=[drill(), storage()], stand_ins=False, ends=False)
+    since, finish = [], attack.finish_battle
+
+    def loot(game, cfg):
+        if not since:
+            return Loot(315_941, 281_617, 10_651 if r.of("lightning_spell") else 10_801)
+        return Loot(*[seen for at, *seen in WATCHED if at <= game.clock() - since[0] + 0.01][-1])
+
+    monkeypatch.setattr(attack, "loot_left", loot)
+    monkeypatch.setattr(attack, "finish_battle", lambda game, *args, **kw: (
+        since.append(game.clock()), finish(game, *args, **kw))[1])
+    monkeypatch.setattr(attack, "_wait_for_result", lambda *args: attack.HOME)
+    r.fight(target=Loot(315_941, 281_617, 10_801))
+    assert "Ending battle: 93% of the base's dark elixir taken" in caplog.text
+    assert r.game.clock() - since[0] > 46
+
+
 def test_off_by_default_and_then_the_finder_is_never_called(raid, monkeypatch):
     assert Config().attack.dark_run is False
     monkeypatch.setattr(commander, "finish", lambda *args: None)  # (its record of the battle loads the pictures)
