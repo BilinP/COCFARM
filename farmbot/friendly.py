@@ -82,6 +82,9 @@ def describe_status(text: str, now: datetime | None = None) -> Status:
     if m := re.match(r"You're playing on another device: farming again at (\d\d:\d\d)", text):
         return Status("waiting", f"Farming again at {m.group(1)}", "This account was opened on another device, "
                       "so it's left to you till then (How it plays).")
+    if m := re.match(r"You're playing in the emulator: farming again (\d+) min", text):
+        return Status("paused", "Paused: you're playing", f"It carries on once you've left the emulator alone for "
+                      f"{m.group(1)} min. To carry on sooner, press Pause, then Resume.")
     if text.startswith("Paused by you"):
         return Status("paused", "Paused by you", "Press Resume to carry on, or Stop now to end.")
     if text.startswith("Pausing"):

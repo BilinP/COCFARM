@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone  # noqa: F401
 from pathlib import Path
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 from farmbot import (accounts, army, armydata, diag, display, gamedata, history, human, imagefile, instances, language, screens,
                      starbonus, strategies, townhall, tracker, upgradable, wakeup)  # noqa: F401
@@ -18,7 +18,7 @@ from farmbot.timings import Timings
 from farmbot.notify import Notifier
 from farmbot.config import BotConfig, Config, search_minimums_for, unreachable_minimums, unreachable_note
 from farmbot.device import Device, DeviceError, GameNotInstalled, GaveUp
-from farmbot.game import Game, Stopped, T, off_centre, view_shift
+from farmbot.game import Game, Stopped, T, TakenOver, off_centre, view_shift
 from farmbot.history import AttackRecord
 # (capital, clan, ranked, strategies, timezone and war are used in farmbot/botparts now: kept, as
 # farmbot.bot.<name> is how tests and older code reach them)
@@ -30,6 +30,9 @@ from farmbot.botparts.clan import ClanMixin
 from farmbot.botparts.clan_games import GAMES_QUIET, ClanGamesMixin  # noqa: F401 (GAMES_QUIET: its old path)
 from farmbot.botparts.schedule import ScheduleMixin
 from farmbot.botparts.wars import RANKED_LOOK, WAR_LOOK, WarsMixin, raid_report  # noqa: F401 (their old paths)
+
+if TYPE_CHECKING:
+    from farmbot.manual import Watcher
 
 log = logging.getLogger(__name__)
 
@@ -177,6 +180,9 @@ def upgrade_name(where: str, what: int | str) -> str:
 class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin):
     _was_paused = False  # the schedule paused the last round (set again in __init__)
     _bonus_before: "starbonus.Stars | None" = None  # the Star Bonus strip before the last home battle (None: unread)
+
+    _watching = False  # bot.manual_pause: your clicks in the emulator are looked for...
+    _watcher: Watcher | None = None  # ...by this (None: they can't be here)
 
     def __init__(
         self,
@@ -554,6 +560,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self.status("Paused by you: press Resume to carry on")
         while self.pause_event.is_set():
             self.game.wait(PAUSE_POLL)
+        if self._watcher is not None:
+            self._watcher.clear()  # (you pressed Resume: your clicks before it don't hold it back)
         log.info("Resumed")
         self.status("Resuming")
 
@@ -3021,87 +3029,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._log_device()
         self._break_now()  # (breaks by minutes of play: counted from Start)
         try:
-            while not limit or self.attacks < limit:
-                self.checkpoint()
-                self._leave_to_other_device()
-                reason = self.pause_reason()
-                if reason:
-                    self.status(f"Paused: {reason}")
-                    self.game.habits = self.config.human.active()
-                    self._go_offline(reason.split(" (")[0].split(" at ")[0])
-                    self._fresh_at = None  # fresh when it plays again
-                    self._break_at = None  # (minutes of play counted afresh)
-                    self._was_paused = True
-                    self._wait_offline(IDLE_WAIT)
-                    continue
-                if self._was_paused:  # back from the schedule's pause: as from a break
-                    self._was_paused = False
-                    self._collect_back = self.config.bot.collect_after_break
-                attacked = False
-                builder_extra = self.config.bot.mode == "auto" and self.playing() == "builder"
-                try:
-                    attacked = self.cycle()
-                    self._deploy_alert()
-                    self._progress_update()
-                    self.errors = 0
-                    if self._maintenance_since is not None:
-                        log.info("The maintenance break is over: farming again")
-                        self.notifier.send("Back after the maintenance break", "The game opened again, so the "
-                                           "farm carries on.", "on_stopped", "good")
-                        self._maintenance_since = None
-                    if builder_extra:
-                        self._extra_fails["builder"] = 0
-                    if self.storage_full or self.left_until is not None:
-                        break
-                    if self._hand_off is not None and not (limit and self.attacks >= limit):
-                        self._hand_off(0)  # a farm waiting for an emulator slot gets its turn
-                except Stopped:
-                    raise
-                except search.GameRefreshed as exc:  # the game reloaded itself for new content: search again
-                    log.info("%s; searching again", exc)
-                    continue
-                except search.SearchBlocked as exc:  # a battle left midway: closing the game a while clears it
-                    self._wait_out_blocked(exc)
-                except screens.MaintenanceBreak as exc:  # over in an hour or so: waited out
-                    self._wait_out_maintenance(exc)
-                    continue
-                except village.OtherDevice:  # you're playing it elsewhere: left to you a while
-                    self._wait_for_other_device()
-                    continue
-                except (screens.NotLoggedIn, SameAccount, GameNotInstalled,
-                        builder.DeploymentCountError) as exc:  # restarting won't help
-                    log.error("%s: stopping", exc)
-                    self._save_error_screen()
-                    raise
-                except Exception as exc:  # keep farming through recoverable failures
-                    if self._other_device_shown():  # (failed on its window: a restart would take it back)
-                        log.info("The round stopped on \"Another device is connecting\" (%s)", exc)
-                        self._wait_for_other_device()
-                        continue
-                    if builder_extra and not isinstance(exc, DeviceError):
-                        # Mode "auto": the builder base is an extra, the home village goes on.
-                        self._extra_failed("builder", exc)
-                        self.errors = 0
-                        self.notifier.alert("round_failed", "A builder base round failed: restarting the game",
-                                            f"**{type(exc).__name__}**\n```{str(exc)[:900]}```\nThe home "
-                                            "village carries on.", "on_critical_error", "error",
-                                            attacks=self.attacks)
-                        try:
-                            self.recover()
-                        except village.OtherDevice:
-                            self._wait_for_other_device()
-                        except (Stopped, GaveUp, GameNotInstalled):
-                            raise
-                        except Exception as again:  # noqa: BLE001 - the next round tries again
-                            log.error("Recovery failed: %s", diag.failure(again))
-                        self._rest_after_round(max(self.config.bot.loop_delay, IDLE_WAIT))
-                        continue
-                    self._round_failed(exc)
-                self.take_break()
-                self.status("Waiting")
-                rest = self.config.bot.loop_delay if attacked else max(self.config.bot.loop_delay, IDLE_WAIT)
-                self._rest_after_round(self._idle_wait(rest))
-                self._round_over(attacked)
+            self._play(limit)
         except Stopped:
             log.info("Stopped")
         except Exception as exc:
@@ -3129,6 +3057,139 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             self.notifier.send("Bot stopped", f"Finished after {self.attacks:,} "
                                f"attack{'' if self.attacks == 1 else 's'}.", "on_stopped", "summary",
                                attacks=self.attacks, loot=g, fields=self.session_fields())
+
+    def _play(self, limit: int) -> None:
+        """:meth:`run`'s rounds, begun again each time you've played in the
+        emulator yourself (bot.manual_pause)."""
+        try:
+            while True:
+                try:
+                    self._rounds(limit)
+                    return
+                except TakenOver:
+                    self._wait_for_you()
+        finally:
+            self._watch_for_you(False)
+
+    def _watch_for_you(self, on: bool) -> None:
+        """Your clicks in the emulator looked for (``on``), or no more."""
+        if on == self._watching:
+            return
+        self._watching = on
+        if on:
+            from farmbot import manual
+
+            self._watcher = watcher = manual.watch(self.config.device, self.game.device)
+            if watcher is not None:
+                self.game.hands_off = lambda: (not self.pause_event.is_set()
+                                               and watcher.left(self.config.bot.manual_wait * 60) > 0)
+        elif self._watcher is not None:
+            self.game.hands_off = None
+            self._watcher.stop()
+            self._watcher = None
+
+    def _wait_for_you(self) -> None:
+        """You're playing in the emulator: nothing is tapped until it's been
+        left alone for bot.manual_wait minutes, or you press Pause and
+        Resume. What the dropped round was in the middle of is forgotten."""
+        game, minutes, watcher = self.game, self.config.bot.manual_wait, self._watcher
+        log.info("You're playing in the emulator: farming again once it's left alone for %d min", minutes)
+        game.during_wait, game.later_spells, game.bar_shift, game.screen = None, [], (), None
+        self.status(f"You're playing in the emulator: farming again {minutes} min after your last click")
+        while (self.config.bot.manual_pause and not self.pause_event.is_set()
+               and (left := watcher.left(minutes * 60)) > 0):
+            game.rest(min(1.0, left))
+        if self.pause_event.is_set():
+            self.checkpoint()
+        else:
+            self.status("Resuming")
+        watcher.clear()
+        log.info("Farming again after you played in the emulator")
+
+    def _rounds(self, limit: int) -> None:
+        """Rounds until the storages are full, COCFARM is to leave, or ``limit`` attacks."""
+        while not limit or self.attacks < limit:
+            self._watch_for_you(self.config.bot.manual_pause)
+            self.checkpoint()
+            self._leave_to_other_device()
+            reason = self.pause_reason()
+            if reason:
+                self.status(f"Paused: {reason}")
+                self.game.habits = self.config.human.active()
+                self._go_offline(reason.split(" (")[0].split(" at ")[0])
+                self._fresh_at = None  # fresh when it plays again
+                self._break_at = None  # (minutes of play counted afresh)
+                self._was_paused = True
+                self._wait_offline(IDLE_WAIT)
+                continue
+            if self._was_paused:  # back from the schedule's pause: as from a break
+                self._was_paused = False
+                self._collect_back = self.config.bot.collect_after_break
+            attacked = False
+            builder_extra = self.config.bot.mode == "auto" and self.playing() == "builder"
+            try:
+                attacked = self.cycle()
+                self._deploy_alert()
+                self._progress_update()
+                self.errors = 0
+                if self._maintenance_since is not None:
+                    log.info("The maintenance break is over: farming again")
+                    self.notifier.send("Back after the maintenance break", "The game opened again, so the "
+                                       "farm carries on.", "on_stopped", "good")
+                    self._maintenance_since = None
+                if builder_extra:
+                    self._extra_fails["builder"] = 0
+                if self.storage_full or self.left_until is not None:
+                    break
+                if self._hand_off is not None and not (limit and self.attacks >= limit):
+                    self._hand_off(0)  # a farm waiting for an emulator slot gets its turn
+            except Stopped:
+                raise
+            except search.GameRefreshed as exc:  # the game reloaded itself for new content: search again
+                log.info("%s; searching again", exc)
+                continue
+            except search.SearchBlocked as exc:  # a battle left midway: closing the game a while clears it
+                self._wait_out_blocked(exc)
+            except screens.MaintenanceBreak as exc:  # over in an hour or so: waited out
+                self._wait_out_maintenance(exc)
+                continue
+            except village.OtherDevice:  # you're playing it elsewhere: left to you a while
+                self._wait_for_other_device()
+                continue
+            except (screens.NotLoggedIn, SameAccount, GameNotInstalled,
+                    builder.DeploymentCountError) as exc:  # restarting won't help
+                log.error("%s: stopping", exc)
+                self._save_error_screen()
+                raise
+            except Exception as exc:  # keep farming through recoverable failures
+                if self._other_device_shown():  # (failed on its window: a restart would take it back)
+                    log.info("The round stopped on \"Another device is connecting\" (%s)", exc)
+                    self._wait_for_other_device()
+                    continue
+                if builder_extra and not isinstance(exc, DeviceError):
+                    # Mode "auto": the builder base is an extra, the home village goes on.
+                    self._extra_failed("builder", exc)
+                    self.errors = 0
+                    self.notifier.alert("round_failed", "A builder base round failed: restarting the game",
+                                        f"**{type(exc).__name__}**\n```{str(exc)[:900]}```\nThe home "
+                                        "village carries on.", "on_critical_error", "error",
+                                        attacks=self.attacks)
+                    try:
+                        self.recover()
+                    except village.OtherDevice:
+                        self._wait_for_other_device()
+                    except (Stopped, GaveUp, GameNotInstalled):
+                        raise
+                    except Exception as again:  # noqa: BLE001 - the next round tries again
+                        log.error("Recovery failed: %s", diag.failure(again))
+                    self._rest_after_round(max(self.config.bot.loop_delay, IDLE_WAIT))
+                    continue
+                self._round_failed(exc)
+            self.take_break()
+            self.status("Waiting")
+            rest = self.config.bot.loop_delay if attacked else max(self.config.bot.loop_delay, IDLE_WAIT)
+            self._rest_after_round(self._idle_wait(rest))
+            self._round_over(attacked)
 
     def _round_failed(self, exc: Exception) -> None:
         """A round failed (not one to stop on): counted, its screen kept, and the game restarted.
