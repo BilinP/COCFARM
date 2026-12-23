@@ -1238,7 +1238,6 @@ class SideBarMotion(QObject):
 
     def toggle(self, *_) -> None:
         panel, ani = self.panel, self.ani
-        ani.setDuration(motion.length(motion.SIDE))  # (Windows' animations may have been turned on or off since)
         if ani.state() != QAbstractAnimation.Running:
             panel.toggle()
             return

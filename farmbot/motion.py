@@ -1,10 +1,9 @@
 """How things move in the window: four lengths (and :func:`travel` for what
-opens), two easings, and Windows' "Animation effects" setting respected (off: everything happens at once).
+opens) and two easings.
 Only Qt is imported here (the loading screen uses it too)."""
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Callable
 
 from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QObject, QPointF, QVariantAnimation
@@ -35,21 +34,14 @@ _running: set[QVariantAnimation] = set()  # those without an owner: kept until t
 
 
 def enabled() -> bool:
-    """Windows' "Animation effects" (Settings → Accessibility → Visual effects)."""
-    if sys.platform != "win32":
-        return True
-    import ctypes
-
-    on = ctypes.c_int(1)
-    try:
-        ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(on), 0)  # SPI_GETCLIENTAREAANIMATION
-    except (AttributeError, OSError):
-        return True
-    return bool(on.value)
+    """Always: things move whatever Windows' "Animation effects" is set to
+    (the player's choice for COCFARM). The tests turn it off to see that
+    everything still ends where it should."""
+    return True
 
 
 def length(ms: int) -> int:
-    """``ms``, or none with Windows' animations off (Qt then goes straight to the end)."""
+    """``ms``, or none with animations off (Qt then goes straight to the end)."""
     return ms if enabled() else 0
 
 

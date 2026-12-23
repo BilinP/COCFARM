@@ -39,7 +39,7 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "A More row says what you've changed in it, and clicking anywhere on a switch's row turns it."),
         ("Improved", "What you open stays in view",
          "Open a section or turn on a switch, and the page scrolls until you see all of what it brings in. It opens "
-         "smoothly too, unless animations are off in Windows."),
+         "smoothly too."),
         ("Improved", "The side bar opens and closes smoothly",
          "Its names fade and the page moves over with it. Press the button again part-way and it turns round."),
         ("Fixed", "Scrolling no longer changes a setting",

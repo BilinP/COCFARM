@@ -83,7 +83,7 @@ def speed_up() -> None:
 
 class _Animation(QPropertyAnimation):
     """The library's own animations (a switch's knob, the side bar's mark,
-    menus): over at once with Windows' animations off."""
+    menus): over at once with animations off."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

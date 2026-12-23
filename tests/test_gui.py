@@ -4380,7 +4380,7 @@ def test_moving_with_the_keyboard_shows_where_it_is(app, tmp_path):
         window.close()
 
 
-def test_the_window_has_no_animations_when_windows_has_none(app, monkeypatch):
+def test_the_window_animates_unless_animations_are_off(app, monkeypatch):
     from farmbot import fluent, motion
 
     monkeypatch.setattr(motion, "enabled", lambda: False)
@@ -4397,7 +4397,7 @@ def test_the_window_has_no_animations_when_windows_has_none(app, monkeypatch):
 
 
 @pytest.mark.parametrize("moving", [True, False])
-def test_the_wheel_and_folds_work_with_windows_animations_on_or_off(app, tmp_path, monkeypatch, moving):
+def test_the_wheel_and_folds_work_with_animations_on_or_off(app, tmp_path, monkeypatch, moving):
     from PySide6.QtCore import QPoint, QPointF, Qt
     from PySide6.QtGui import QWheelEvent
 
