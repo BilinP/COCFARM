@@ -570,9 +570,9 @@ def _resting_bot(tmp_path, village, full=("gold", "elixir")):
     bot.notifier.send = lambda title, *a, **k: sent.append(title)
     bot.full_storages = lambda village="home", loot=None: set(full)
 
-    def round_(idle=True, walls=0):
+    def round_(idle=True, walls=0, **kw):
         bot._upgrade_idle, bot._round_walls = idle, walls
-        return bot._rest_for_town_hall(None)
+        return bot._rest_for_town_hall(None, **kw)
 
     return bot, cfg, round_, rests, sent, clock
 
@@ -605,6 +605,13 @@ def test_no_rest_while_loot_still_has_somewhere_to_go(tmp_path):
     assert not rests and not bot.game.closed
     bot, cfg, round_, rests, sent, clock = _resting_bot(tmp_path / "b", _upgrading(), full=("gold",))
     assert [round_() for _ in range(4)] == [False] * 4 and not rests  # elixir still has room
+
+
+def test_no_rest_while_there_are_dark_elixir_runs_to_make(tmp_path):
+    # (Only gold and elixir are full: dark elixir still has somewhere to go.)
+    bot, cfg, round_, rests, sent, clock = _resting_bot(tmp_path, _upgrading())
+    assert [round_(dark_run=True) for _ in range(5)] == [False] * 5 and not rests and not bot.game.closed
+    assert [round_(), round_(), round_()] == [False, False, True]  # none to make any more: counted from then on
 
 
 def test_no_rest_when_the_town_hall_isnt_upgrading_but_the_data_is_read_again(tmp_path):

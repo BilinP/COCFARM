@@ -1289,15 +1289,30 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             maxes.pop("dark", None)
         return maxes
 
-    def _star_bonus_due(self) -> "starbonus.Stars | None":
+    def _stars_to_earn(self) -> "starbonus.Stars | None":
         """The day's Star Bonus stars, when some are still to earn and the
-        bot is set to earn them: the next battle is then fought for stars."""
+        bot is set to earn them."""
         self.game.refresh()
         stars = self._bonus_before = starbonus.read(self.game)  # (also: whether a window can follow the battle)
-        if not self.config.attack.star_bonus or stars is None or stars.done:
-            return None
-        log.info("Star Bonus: %d of %d stars earned today; this battle is fought for stars", stars.earned, stars.total)
+        return None if not self.config.attack.star_bonus or stars is None or stars.done else stars
+
+    def _star_bonus_due(self) -> "starbonus.Stars | None":
+        """:meth:`_stars_to_earn`, said in the log: the next battle is then
+        fought for stars."""
+        stars = self._stars_to_earn()
+        if stars is not None:
+            log.info("Star Bonus: %d of %d stars earned today; this battle is fought for stars", stars.earned,
+                     stars.total)
         return stars
+
+    def _next_is_dark_run(self) -> bool:
+        """Whether the round's battle would be a dark elixir run, asked before
+        full storages are acted on. Nothing is said (they may still end the
+        round), and with no such runs set, nothing is read."""
+        acfg = self.config.attack
+        if self.config.search.maintain_only or not attack.is_dark_run(acfg, for_stars=False):
+            return False
+        return attack.is_dark_run(acfg, for_stars=self._stars_to_earn() is not None or self._games_fighting())
 
     def _room(self, before: Loot | None, wanted: list[str]) -> dict[str, int] | None:
         """What the home storages that count (``wanted``, or all whose size
@@ -2012,19 +2027,20 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         done = datetime.fromtimestamp(until, now.tzinfo)
         return done if done > now else None
 
-    def _rest_for_town_hall(self, loot: Loot | None) -> bool:
+    def _rest_for_town_hall(self, loot: Loot | None, dark_run: bool = False) -> bool:
         """The Town Hall is being upgraded, gold and elixir are full, and
         for TOWN_HALL_ROUNDS rounds the upgrades found nothing to start
         (a builder free, the list looked through) and no wall went up:
         more loot has nowhere to go. The game is closed until the Town
         Hall is done, or TOWN_HALL_LOOK if that's sooner (then the round
         after looks again: a potion or a book ends the upgrade early, a
-        laboratory that finished takes elixir). True if it rested."""
+        laboratory that finished takes elixir). True if it rested.
+        ``dark_run``: there's a dark elixir run to make: that loot has room."""
         cfg = self.config
         idle, walls = self._upgrade_idle, self._round_walls
         self._upgrade_idle, self._round_walls = False, 0
         alone = cfg.bot.mode != "auto" or "builder_base" in self.locked() or self._no_boat
-        if not (cfg.upgrade.enabled and cfg.upgrade.wait_for_town_hall and alone and idle and not walls
+        if not (cfg.upgrade.enabled and cfg.upgrade.wait_for_town_hall and alone and idle and not walls and not dark_run
                 and {"gold", "elixir"} <= self.full_storages(loot=loot)):
             if self._town_hall_rested:
                 log.info("Town Hall: there's something to spend loot on again: farming again")
@@ -2404,7 +2420,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._extra(self.war_attacks)  # before farming: the clan's war comes first
         self._extra(self.ranked_attacks)  # ...then the day's ranked attacks
         before = self.read_resources()
-        if self._rest_for_town_hall(before):
+        dark = self._next_is_dark_run()  # (then dark elixir's room counts, not gold's and elixir's)
+        if self._rest_for_town_hall(before, dark_run=dark and self._dark_has_room(before)):
             return False
         # Attacking off (donating, collecting): full storages or a target reached
         # don't end the run; it goes on until stopped by hand (or the schedule).
@@ -2420,6 +2437,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         wanted = [] if waiting else cfg.bot.stop_when_full
         if "dark" in wanted and self._not_yet("dark", "waiting for a full dark elixir storage"):
             wanted = [k for k in wanted if k != "dark"]  # (there's none to fill yet)
+        if dark and "dark" not in wanted:
+            wanted = []  # (a dark elixir run brings home nothing else: gold and elixir may be full)
         if wanted and set(wanted) <= self.full_storages(loot=before):
             return self._stop_storage_full(wanted)
         if self.resting_full:
@@ -2450,9 +2469,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                 self._no_battle()
                 return False
         self.checkpoint()
-        bonus = self._star_bonus_due()  # (read on the village: the battle menu covers the strip)
-        for_stars = bonus is not None or self._fight_for_games()
-        dark = attack.is_dark_run(cfg.attack, for_stars)
+        bonus, for_stars = None, False  # (as a dark elixir run is)
+        if not dark:
+            bonus = self._star_bonus_due()  # (read on the village: the battle menu covers the strip)
+            for_stars = bonus is not None or self._fight_for_games()
+            dark = attack.is_dark_run(cfg.attack, for_stars)
         # (A dark elixir run brings home nothing else: its room counts, whichever storages are picked to stop at.)
         counted = ["dark"] if dark else wanted
         if dark and not self._dark_run_worth(self._room(before, counted)):
@@ -2514,6 +2535,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._ai_suggest()
         self.status(f"Attack {self.attacks} done")
         return True
+
+    def _dark_has_room(self, before: Loot | None) -> bool:
+        """Whether dark elixir brought home has somewhere to go, as
+        :meth:`_dark_run_worth` goes by (which says so too)."""
+        return "dark" not in self.locked() and (self._room(before, ["dark"]) or {}).get("dark") != 0
 
     def _dark_run_worth(self, room: dict[str, int] | None) -> bool:
         """Whether a dark elixir run (attack.is_dark_run) has anything to bring
