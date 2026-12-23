@@ -353,6 +353,9 @@ def test_results_kept_as_read_go_to_the_name_added_later(tmp_path):
     book = learned(tmp_path, row("breakin glass"), row("some new one"))  # (kept so before "Breaking Glass" was known)
     again = Learned(book.path, known=clan_games.known_name)
     assert [r["key"] for r in again.rows] == ["breaking glass", "some new one"]
+    # (Destroy Bomb Towers was kept as the nearest name known then.)
+    book = learned(tmp_path / "2", {**row("destroy tesla towers"), "name": "DestR0Y Bomb ToweRs"})
+    assert Learned(book.path, known=clan_games.known_name).rows[0]["key"] == "destroy bomb towers"
 
 
 @pytest.mark.parametrize("drawn_late", [True, False])

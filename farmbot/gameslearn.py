@@ -87,7 +87,8 @@ class Learned:
             except ValueError:
                 row = None
             if isinstance(row, dict) and isinstance(row.get("key"), str) and isinstance(row.get("result"), str):
-                row["key"] = self.known(row["key"]) or row["key"]
+                # (By its name as read: its key may be the nearest name known back then.)
+                row["key"] = self.known(str(row.get("name") or "")) or self.known(row["key"]) or row["key"]
                 rows.append(row)
             else:
                 bad += 1
