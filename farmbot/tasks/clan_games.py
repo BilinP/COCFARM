@@ -158,6 +158,8 @@ NAMES = {
     "destroy bomb towers": "destroy",
     "destroy inferno towers": "destroy",
     "mortar mauling": "destroy",
+    "gold storage raid": "destroy",
+    "elixir storage raid": "destroy",
     "destroy air defenses": "destroy",
     "destroy x bows": "destroy",
     "dark spell factory sabotage": "destroy",
@@ -414,6 +416,8 @@ def known_name(name: str) -> str | None:
 
 def _never(name: str, text: str) -> bool:
     """A challenge the farm knows it can't do (donations, war...)."""
+    if "raid" in _plain(name).split() and _has(_plain(f"{name} {text}").split(), "storage", 6):
+        name = ""  # ("Gold Storage Raid": the storages of the bases attacked, not Clan Capital's raids)
     words = _plain(f"{name} {text}").split()
     return any(_has(words, w, 6) for w in NEVER)  # ("gems" reads alike "golems")
 
@@ -475,7 +479,8 @@ PER_BATTLE_OF = {"speedy stars": 1.0, "sudden stars": 1.0, "hero level hunter": 
                  "queen level hunter": 50, "warden level hunter": 40, "champion level hunter": 25,
                  "prince level hunter": 40, "builder battle destructor": 100,
                  "building breakdown": 60, "elixir pump elimination": 4, "destroy tesla towers": 3,
-                 "mortar mauling": 3, "destroy bomb towers": 1}
+                 "mortar mauling": 3, "destroy bomb towers": 1, "gold storage raid": 3,
+                 "elixir storage raid": 3}
 BUILDINGS_PER_BATTLE = {"destroy": 60, "builder": 40}
 GUESS_BATTLES = 5.0  # a challenge whose number didn't read
 SINGLE_BATTLES = 1.5  # one a single good battle does

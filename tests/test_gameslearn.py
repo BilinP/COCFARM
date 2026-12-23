@@ -215,6 +215,7 @@ def test_an_unknown_challenge_is_kept_once(tmp_path):
     ("M0RtaR MauliNg", "Destroy 15x in", "mortar mauling", "destroy", 15, False),
     ("DestR0Y Bomb ToweRs", "2x Bornb Tower in Wlbiplayor", "destroy bomb towers", "destroy", 2, False),
     ("DestR0Y INfeRNO ToweRs", "Destroy 12x hferno Tower in", "destroy inferno towers", "destroy", 12, False),
+    ("Gold Stonage Raid", "Gx Gold Storage Wltiplayor", "gold storage raid", "destroy", 6, False),
     ("BuildiNg Bneakdow", "150K Eilildtngs in Battles.", "building breakdown", "destroy", 150, False),
     ("ElixiR Pump EliMiNati0N", "Destroy 5x Elixir Collector", "elixir pump elimination", "destroy", 5, False),
 ])
@@ -385,6 +386,11 @@ def test_a_going_challenge_read_differently_keeps_its_points(monkeypatch):
     memory.sure = False
     clan_games._while_going(None, type("Cfg", (), {"stuck_after": "3", "trade_in": True})(), memory, (1, 2), None, ())
     assert memory.going == ("Gold Grab", "loot") and memory.going_points is None and memory.attempt is None
+
+
+def test_clan_capitals_raids_are_still_left_alone():
+    assert clan_games.classify("Something New", "Win 2 Clan Capital raid battles") is None
+    assert clan_games.classify("Weekend Raid", "Use 5 raid attacks") is None
 
 
 # -- the search for a single battle's loot -----------------------------------------
