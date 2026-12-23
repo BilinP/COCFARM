@@ -1043,10 +1043,41 @@ def _green(screen: np.ndarray, match) -> bool:
     return part.size > 0 and float(cv2.cvtColor(part, cv2.COLOR_BGR2HSV)[..., 1].mean()) >= GREEN
 
 
+def _same_picture(a: np.ndarray, b: np.ndarray) -> bool:
+    return float(np.abs(_signature(a) - _signature(b)).mean()) < 6
+
+
+def _where_now(game: Game, tile: Tile) -> Tile | None:
+    """``tile`` where it is on the board now: a swipe back can be lost and the
+    board can change, and then another challenge is where it was."""
+    _close_popup(game)
+    for page in (tile.page, 1 - tile.page):
+        _show_page(game, page)
+        for there in read_tiles(game, page=page):
+            if there.points == tile.points and _same_picture(there.art, tile.art):
+                return replace(tile, point=there.point, page=page)
+    return None
+
+
 def start(game: Game, tile: Tile) -> bool:
-    """Start the challenge: its Start, then its Trash shows instead."""
-    button = _open_tile(game, tile)
+    """Start the challenge: its Start, then its Trash shows instead. Its
+    picture is looked for first, and its window's name read: Cold Weather
+    Day was started for Destroy Air Sweepers (23 December)."""
+    found = _where_now(game, tile)
+    if found is None:  # (what's in view may not be what was scrolled to: from the board's top again)
+        close_board(game)
+        found = _where_now(game, tile) if open_board(game) else None
+    if found is None:
+        log.info("Clan Games: %r isn't on the board any more", tile.name or "?")
+        return False
+    button = _open_tile(game, found)
     if button is None:
+        return False
+    name, _ = read_popup(game.screen, button.point, button.name.startswith(T.CG_TRASH))
+    if name and tile.name and key_of(name) != key_of(tile.name) and \
+            difflib.SequenceMatcher(None, _plain(name), _plain(tile.name)).ratio() < NAME_ALIKE:
+        log.info("Clan Games: %r opened instead of %r: not started", name, tile.name)
+        _close_popup(game)
         return False
     if not button.name.startswith(T.CG_START):
         return True  # its Trash: it's the one going already
@@ -1269,7 +1300,7 @@ def _from_board(game: Game, cfg, builder: bool, memory: Memory | None, full, per
             return Visit(started=chosen.name or chosen.unit or "?", wait=LOOK_EVERY, kind=chosen.kind,
                          name=chosen.name)
         log.info("Clan Games: %r didn't start", chosen.name)
-        return visit
+        return replace(visit, wait=UNSURE_WAIT)
     if not cfg.trade_in:
         log.info("Clan Games: none of the challenges is one the farm can do; looking again later")
         return visit

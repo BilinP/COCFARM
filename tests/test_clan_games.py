@@ -707,9 +707,8 @@ def test_one_it_cant_do_is_cleared_out_after_a_challenge_is_done(repo_vision, mo
             state["now"] = "board_busy"
 
     def choose(game, tiles, builder, memory, pictures, full=(), per_battle=None):
-        for i, t in enumerate(tiles):
-            t.name, t.kind = ("Star Collector", "stars") if i == 0 else ("Winning Streak", None)
-        tiles[1].points = 800
+        tiles[0].name, tiles[0].kind = "Star Collector", "stars"
+        tiles[1].name = "Winning Streak"  # (the others: not read)
         return tiles[0]
 
     monkeypatch.setattr(clan_games, "_choose", choose)

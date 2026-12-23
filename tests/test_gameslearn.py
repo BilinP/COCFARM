@@ -419,6 +419,57 @@ def test_one_battles_loot_is_taken_with_full_storages():
     assert clan_games._filled("Gold Grab", "Loot 400000 total Gold", full)
 
 
+@pytest.mark.parametrize("lost, opens, started", [
+    (0, "DestR0Y AiR SweepeRs", True), (1, "DestR0Y AiR SweepeRs", True), (9, "", False),
+    (0, "Cold WeatHeR Day", False), (0, "", True)])
+def test_only_the_challenge_chosen_is_started(monkeypatch, lost, opens, started):
+    """A swipe back to the board's top was lost: the tap opened another challenge, and it was started."""
+    from types import SimpleNamespace
+
+    import numpy as np
+    from farmbot.game import T
+
+    rng = np.random.default_rng(1)
+    sweepers, cold = (rng.integers(0, 255, (60, 60, 3), np.uint8) for _ in range(2))
+    at = clan_games.Tile
+    pages = {0: [at((1000, 280), 150, sweepers)], 1: [at((1000, 280), 150, cold)]}
+    state = {"shown": 1, "lost": lost, "opened": []}
+
+    def show(game, page):
+        if clan_games._scroll["page"] != page:
+            if state["lost"]:
+                state["lost"] -= 1
+            else:
+                state["shown"] = page
+        clan_games._scroll["page"] = page
+
+    def reopen(game):
+        state["shown"] = 1 if lost == 9 else 0  # (9: it's gone)
+        clan_games._scroll["page"] = 0
+        return True
+
+    def open_tile(game, tile):
+        state["opened"].append(pages[state["shown"]][0].art is sweepers)
+        return SimpleNamespace(name=T.CG_START, point=(0, 0))
+
+    monkeypatch.setitem(clan_games._scroll, "page", 1)
+    monkeypatch.setattr(clan_games, "_show_page", show)
+    monkeypatch.setattr(clan_games, "open_board", reopen)
+    monkeypatch.setattr(clan_games, "close_board", lambda game: None)
+    monkeypatch.setattr(clan_games, "_close_popup", lambda game: None)
+    monkeypatch.setattr(clan_games, "read_tiles", lambda game, page=0: pages[state["shown"]])
+    monkeypatch.setattr(clan_games, "_open_tile", open_tile)
+    monkeypatch.setattr(clan_games, "read_popup", lambda *a: (opens, ""))
+    monkeypatch.setattr(clan_games, "_green", lambda *a: True)
+    taps = []
+    game = SimpleNamespace(screen=None, tap_match=taps.append, wait_for=lambda *a, **k: True)
+    chosen = at((1000, 280), 150, sweepers, name="DestR0Y AiR SweepeRs", kind="destroy")
+    if lost == 9:
+        pages[0] = pages[1]
+    assert clan_games.start(game, chosen) is started and bool(taps) is started
+    assert all(state["opened"])  # (never the other one's window)
+
+
 def test_clan_capitals_raids_are_still_left_alone():
     assert clan_games.classify("Something New", "Win 2 Clan Capital raid battles") is None
     assert clan_games.classify("Weekend Raid", "Use 5 raid attacks") is None
