@@ -2467,6 +2467,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if cfg.attack.league_bonus and bonus is None:
             # League bonus farming: the bonus is the loot, whatever the base holds; every base is attacked.
             wants = wants.scaled(0)
+        wants = self._games_wants(wants)
         seen = self.searched
         target = search.search(self.game, wants, cfg.regions, self._base_seen, zoom_out=self._left_zoomed_in,
                                look=self.game.uses("look_at_bases"), near=self.game.uses("near_misses"),

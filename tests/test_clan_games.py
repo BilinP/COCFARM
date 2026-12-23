@@ -631,7 +631,9 @@ def test_what_is_known_is_kept_for_these_games(tmp_path):
     assert again.recall(same) and same.name == "Gold Grab" and same.kind == "loot"
     assert again.going == ("Star Collector", "stars") and again.going_points == 800 and again.score == 2700
     later = clan_games.Memory.load(path, datetime(2026, 12, 28, 8, tzinfo=timezone.utc))
-    assert not later.known and later.going is None  # next month's games: other challenges
+    # Next month's games: the challenges are still told apart, but the score and the one going are over.
+    assert later.recall(clan_games.Tile((5, 5), 300, tile.art.copy()))
+    assert later.going is None and later.score is None and later.attempt is None
     assert not clan_games.Memory.load(tmp_path / "none.json", ends).known
 
 

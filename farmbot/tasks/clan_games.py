@@ -32,6 +32,9 @@ sentence. One it can't tell is left alone. With none it can do, one it
 can't is started and trashed for a new one (``trade_in``): it costs
 nothing but the 10 minutes.
 
+Of those it can do, the one with the most points for the minutes it takes
+is started. How long each really took is learned (:mod:`farmbot.gameslearn`).
+
 The rewards: one from each tier the clan unlocked, from the board's Rewards
 tab, once the games are over. A magic item first (a reward with an "i" on
 it), then gems, then the first one. These screens only show in that week:
@@ -44,14 +47,16 @@ import difflib
 import json
 import logging
 import re
-from dataclasses import dataclass, field
+import time
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Collection
+from typing import TYPE_CHECKING, Callable, Collection
 
 import cv2
 import numpy as np
 
+from farmbot import gameslearn
 from farmbot.game import Game, T
 from farmbot.geometry import Rect
 
@@ -96,6 +101,7 @@ GREEN = 80  # least mean saturation of a Start that can be pressed (a greyed one
 NAME_BOX = (-300, -238, 430, 38)  # x, y, w, h off the button's middle
 TEXT_BOX = (-275, -168, 385, 56)
 OCR_ZOOM = 2.5
+AGAIN_ZOOMS = (3.0, 5.0, 2.5)  # more looks, at the sentence alone, while its number doesn't read
 MEDALS_WAIT = 3.0  # s for a done challenge's medals to fly to the score
 TRASH_LOWER = 21  # px a Trash sits below where the Start is
 GOING_TO_TILE = (45, 47)  # off the stopwatch: the going challenge's picture
@@ -126,6 +132,17 @@ NAMES = {
     "heavy lifting": "loot",
     "dark elixir challenge": "loot",
     "dark elixir heist": "loot",
+    "gold challenge": "loot",  # (from a single battle, as the other two "challenges")
+    "elixir challenge": "loot",
+    "speedy stars": "stars",  # (only those of a battle's first 60 seconds)
+    "sudden stars": "builder",  # (the same, in the Builder Base)
+    "builder battle destructor": "builder",
+    "crushing the crushers": "builder",
+    "bombs away": "builder",
+    "building breakdown": "destroy",
+    "elixir pump elimination": "destroy",
+    "hero level hunter": "destroy",  # (the enemy's heroes: they fall with the base)
+    "bad weather day": "unit",
     "building boom boom": "builder",
     "builder hall blow up": "builder",
     "healing hut havoc": "builder",
@@ -150,7 +167,10 @@ LOOT_OF = {
     "heavy lifting": ("dark",),
     "dark elixir challenge": ("dark",),
     "dark elixir heist": ("dark",),
+    "gold challenge": ("gold",),
+    "elixir challenge": ("elixir",),
 }
+SINGLE = ("gold challenge", "elixir challenge", "dark elixir challenge")  # looted in one battle, not in all
 CLOSE_TO_FULL = 0.9  # of what a storage holds: from here it counts as full for loot challenges
 NAME_ALIKE = 0.75  # how alike a read name and a known one must be (OCR reads "Stan Collect0R")
 WORD_ALIKE = 0.8  # the same for single words of the sentence
@@ -216,10 +236,51 @@ class Memory:
     score: int | None = None  # your score as last read, plus challenges done since (it doesn't always read)
     progress: int | None = None  # how far the challenge going was, as last seen (its note, or the board)
     idle: int = 0  # its battles since it last went on (no note after them)
+    completed: bool = False  # its note said "Completed!"
+    attempt: dict | None = None  # the challenge going, as it'll be learned: its row so far
+    learned: gameslearn.Learned | None = None  # how long challenges took (every account's)
+    town_hall: int | None = None  # this account's, and what it attacks with: kept in the row
+    army_name: str = ""
+    explore: float = 1.0  # how much more one never played here is worth (over 1: new ones are tried first)
+    now: Callable[[], float] = time.time
+
+    def began(self, tile: "Tile") -> None:
+        """``tile``'s challenge was started: its row begins."""
+        self.attempt = {"key": key_of(tile.name), "name": tile.name, "text": tile.text, "kind": tile.kind,
+                        "points": tile.points, "need": need_of(tile.text), "town_hall": self.town_hall,
+                        "army": self.army_name, "battles": 0, "seconds": 0.0, "last": self.now(),
+                        "score": self.score}
+
+    def _tick(self) -> None:
+        now = self.now()
+        self.attempt["seconds"] += min(max(now - self.attempt["last"], 0.0), STRETCH)
+        self.attempt["last"] = now
+
+    def battle(self) -> None:
+        """One of its battles was fought."""
+        if self.attempt is not None:
+            self._tick()
+            self.attempt["battles"] += 1
+
+    def ended(self, result: str, why: str = "", lost: float = 0.0) -> None:
+        """The challenge is over: its row is kept. ``lost``: seconds it
+        costs after (none can start for a while after a trash)."""
+        if self.attempt is None:
+            return
+        self._tick()
+        row, self.attempt = self.attempt, None
+        minutes = (row.pop("seconds") + lost) / 60
+        row.pop("last"), row.pop("score")
+        row.update(minutes=round(minutes, 1), result=result, why=why)
+        log.info("Clan Games: %r %s after %d battle(s), %.1f min%s", row["name"], result, row["battles"], minutes,
+                 f" ({why})" if why else "")
+        if self.learned is not None:
+            self.learned.add(row)
 
     def new_going(self, what: tuple[str, str | None] | None, points: int | None = None) -> None:
         """Another challenge is going (or none): its progress starts over."""
         self.going, self.going_points, self.progress, self.idle = what, points, None, 0
+        self.completed = False
 
     def recall(self, tile: Tile) -> bool:
         """Fills in ``tile``'s challenge from one seen before with the same
@@ -233,9 +294,9 @@ class Memory:
         return False
 
     def keep(self, tile: Tile) -> None:
-        """Remembers ``tile``'s challenge (the last 40 are kept)."""
+        """Remembers ``tile``'s challenge (the last 120 are kept)."""
         self.known.append((_signature(tile.art), tile.points, tile.name, tile.text, tile.kind))
-        del self.known[:-40]
+        del self.known[:-120]
 
     def save(self, path: Path | None, ends: datetime | None) -> None:
         """Kept beside the profile, for these games (``ends``): a restart
@@ -244,7 +305,7 @@ class Memory:
             return
         data = {"ends": ends.isoformat() if ends else None, "going": list(self.going) if self.going else None,
                 "going_points": self.going_points, "score": self.score, "progress": self.progress,
-                "idle": self.idle,
+                "idle": self.idle, "attempt": self.attempt,
                 "known": [{"picture": sig.astype(int).ravel().tolist(), "points": points, "name": name,
                            "text": text, "kind": kind} for sig, points, name, text, kind in self.known]}
         try:
@@ -254,22 +315,28 @@ class Memory:
 
     @classmethod
     def load(cls, path: Path | None, ends: datetime | None) -> "Memory":
-        """What was kept for these games (``ends``), or nothing."""
+        """What was kept: the challenges told apart (whichever month's), and
+        for these games (``ends``) the score and the challenge going."""
         memory = cls()
         try:
             data = json.loads(Path(path).read_text(encoding="utf-8")) if path and Path(path).is_file() else None
         except (OSError, ValueError):
             data = None
-        if not data or data.get("ends") != (ends.isoformat() if ends else None):
-            return memory  # other games' challenges
+        if not isinstance(data, dict):
+            return memory
         try:
             for k in data.get("known") or []:
                 sig = np.array(k["picture"], np.float32).reshape(16, 16)
                 memory.known.append((sig, k.get("points"), k.get("name", ""), k.get("text", ""), k.get("kind")))
+            if data.get("ends") != (ends.isoformat() if ends else None):
+                return memory  # (last month's score, and what was going then: over)
             going = data.get("going")
             memory.going = (going[0], going[1]) if going else None
             memory.going_points, memory.score = data.get("going_points"), data.get("score")
             memory.progress, memory.idle = data.get("progress"), int(data.get("idle") or 0)
+            attempt = data.get("attempt")
+            if isinstance(attempt, dict) and {"key", "name", "battles", "seconds", "last", "score"} <= attempt.keys():
+                memory.attempt = attempt
         except (KeyError, TypeError, ValueError):
             return cls()
         return memory
@@ -330,13 +397,19 @@ def known_name(name: str) -> str | None:
     return best if difflib.SequenceMatcher(None, plain, best).ratio() >= NAME_ALIKE else None
 
 
+def _never(name: str, text: str) -> bool:
+    """A challenge the farm knows it can't do (donations, war...)."""
+    words = _plain(f"{name} {text}").split()
+    return any(_has(words, w, 6) for w in NEVER)  # ("gems" reads alike "golems")
+
+
 def classify(name: str, text: str, unit: str | None = None, builder_card: bool = False) -> str | None:
     """The kind of a challenge from its name and sentence as read (and the
     unit its picture shows, and whether its card is a Builder Base one):
     "stars", "loot", "destroy", "builder", "unit", or ``None`` for one the
     farm can't do or that isn't understood."""
     words = _plain(f"{name} {text}").split()
-    if any(_has(words, w, 6) for w in NEVER):  # ("gems" reads alike "golems")
+    if _never(name, text):
         return None
     if builder_card:  # (whatever it asks, Builder Base battles play it)
         return "builder"
@@ -382,15 +455,25 @@ def goal_of(cfg: ClanGamesConfig) -> int:
 # its points over the battles it takes pick it (the score climbs fastest).
 PER_BATTLE = {"stars": 1.5, "destroy": 2.0, "unit": 1.0, "builder": 2.0,
               "gold": 600_000, "elixir": 600_000, "dark": 4_000}
+# ...where it isn't what its kind brings: by name, else by what's counted ("Destroy 150x Buildings").
+PER_BATTLE_OF = {"speedy stars": 1.0, "sudden stars": 1.0, "hero level hunter": 150, "builder battle destructor": 100,
+                 "building breakdown": 60}
+BUILDINGS_PER_BATTLE = {"destroy": 60, "builder": 40}
 GUESS_BATTLES = 5.0  # a challenge whose number didn't read
+SINGLE_BATTLES = 1.5  # one a single good battle does
+BATTLE_MINUTES = {"home": 3.0, "builder": 3.7}  # a round of each village (see farmbot.timings)
+SAIL_MINUTES = 1.0  # to the Builder Base and back
+STRETCH = 10 * 60  # s between two of its battles, at most: a break or a stopped bot isn't the challenge's time
 
 
 def need_of(text: str) -> int | None:
     """The number a challenge's sentence asks for ("Loot 500,000 Gold": 500000)."""
-    found = [int(re.sub(r"\D", "", n)) for n in re.findall(r"\d[\d,.]*", text or "")]
-    # ("10x" read "IOX", "1x" "lx", "60x" "GOX": a count before its x)
-    for count in re.findall(r"(?<![A-Za-z])([0-9IlOoSG]{1,3})\s?[xX](?![A-Za-z])", text or ""):
-        digits = count.translate(str.maketrans("IlOoSG", "110056"))
+    # ("Only Stars earned in the first 60 seconds count": not an amount. "60" also reads "GO")
+    text = re.sub(r"(?<![A-Za-z\d])[0-9IlOoSG]{1,3}\s*se[a-z]+", " ", text or "")
+    found = [int(re.sub(r"\D", "", n)) for n in re.findall(r"\d[\d,.]*", text)]
+    # ("10x" read "IOX", "1x" "lx", "60x" "GOX", "4x" "Ax": a count before its x)
+    for count in re.findall(r"(?<![A-Za-z])([0-9IlOoSGA]{1,3})\s?[xX](?![A-Za-z])", text):
+        digits = count.translate(str.maketrans("IlOoSGA", "1100564"))
         if digits.isdigit():
             found.append(int(digits))
     found = [n for n in found if n > 0]
@@ -400,14 +483,51 @@ def need_of(text: str) -> int | None:
 def battles_for(tile: "Tile", per_battle: dict | None = None) -> float:
     """About how many battles the challenge takes (1 at least)."""
     rates = {**PER_BATTLE, **(per_battle or {})}
+    if single(tile.name, tile.text):
+        return SINGLE_BATTLES
     need = need_of(tile.text)
     if need is None or not tile.kind:
         return GUESS_BATTLES
+    known = known_name(tile.name)
     if tile.kind == "loot":
         rate = max(rates.get(k, 0) for k in loot_for(tile.name, tile.text))
+    elif known in PER_BATTLE_OF:
+        rate = PER_BATTLE_OF[known]
+    elif tile.kind in BUILDINGS_PER_BATTLE and _has(_plain(tile.text).split(), "buildings"):
+        rate = BUILDINGS_PER_BATTLE[tile.kind]
     else:
         rate = rates.get(tile.kind, 1.0)
     return max(1.0, need / rate) if rate > 0 else GUESS_BATTLES
+
+
+def key_of(name: str) -> str:
+    """What a challenge is learned under: its known name ("Gold Qab" is
+    Gold Grab), else its name as read."""
+    return known_name(name) or _plain(name)
+
+
+def single(name: str, text: str = "") -> bool:
+    """A loot challenge one battle must bring ("Loot at least 200000 Gold
+    from a single Multiplayer Battle"), not all of them together."""
+    return known_name(name) in SINGLE or _has(_plain(text).split(), "single")
+
+
+def per_minute(tile: "Tile", memory: "Memory | None" = None, per_battle: dict | None = None) -> float:
+    """The challenge's points for each minute it takes: guessed from its
+    battles until it was done a few times at this Town Hall, then more and
+    more as it really went; less for one that often fails."""
+    builder = tile.kind == "builder"
+    minutes = battles_for(tile, per_battle) * BATTLE_MINUTES["builder" if builder else "home"] + SAIL_MINUTES * builder
+    trust, odds = WORTH.get(tile.kind or "", 0.8), 1.0
+    if memory is not None and memory.learned is not None:
+        key, th = key_of(tile.name), memory.town_hall
+        minutes, known = memory.learned.minutes(key, th, need_of(tile.text), minutes,
+                                                scales=not single(tile.name, tile.text))
+        trust += (1.0 - trust) * known  # (a guess about its kind: less of one the more is known)
+        odds = memory.learned.odds(key, th)
+        if not memory.learned.tried(key, th):
+            odds *= memory.explore
+    return (tile.points or 0) * trust * odds / max(minutes, 0.5)
 
 
 def loot_for(name: str, text: str = "") -> tuple[str, ...]:
@@ -639,12 +759,15 @@ def read_popup(screen: np.ndarray, button: tuple[int, int], trash: bool = False)
     return lines[0], " ".join(lines[1:])
 
 
+MOST_NEEDED = 50_000_000  # the most a challenge (or the score) counts to: loot goes into the millions
+
+
 def _fraction(lines: list[str]) -> tuple[int, int] | None:
     for line in lines:
         found = re.search(r"(\d[\d,. ]*)\s*/\s*(\d[\d,. ]*)", line)
         if found:
             a, b = (int(re.sub(r"\D", "", g)) for g in found.groups())
-            if 0 < b <= 100000 and a <= b:
+            if 0 < b <= MOST_NEEDED and a <= b:
                 return a, b
     return None
 
@@ -780,6 +903,23 @@ def _open_tile(game: Game, tile: Tile):
     return None
 
 
+def _read_sentence(screen: np.ndarray, button: tuple[int, int], trash: bool, zoom: float) -> str:
+    """A challenge window's sentence alone (see :func:`read_popup`)."""
+    bx, by, bw, bh = TEXT_BOX
+    x, y = button[0] + bx, button[1] + by - (TRASH_LOWER if trash else 0)
+    part = screen[max(0, y):max(0, y + bh), max(0, x):max(0, x + bw)]
+    if not part.size:
+        return ""
+    return " ".join(_ocr(cv2.cvtColor(cv2.cvtColor(part, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR), zoom))
+
+
+def _amount_read(tile: Tile) -> bool:
+    """Its number read, and can be right (a battle's loot is in the
+    thousands: "2(mOO" isn't 2)."""
+    need = need_of(tile.text)
+    return need is not None and (tile.kind != "loot" or need >= 1000)
+
+
 def tell(game: Game, tile: Tile, memory: Memory | None) -> None:
     """Fill in what the challenge is: from memory, or its window."""
     if memory is not None and memory.recall(tile):
@@ -790,9 +930,17 @@ def tell(game: Game, tile: Tile, memory: Memory | None) -> None:
         return
     tile.name, tile.text = read_popup(game.screen, button.point, button.name.startswith(T.CG_TRASH))
     tile.kind = classify(tile.name, tile.text, tile.unit, tile.builder)
+    if tile.kind not in (None, "unit") and not _amount_read(tile):  # (a unit's is "a star": it has none)
+        for zoom in AGAIN_ZOOMS:
+            text = _read_sentence(game.screen, button.point, button.name.startswith(T.CG_TRASH), zoom)
+            if _amount_read(replace(tile, text=text)):
+                tile.text = text
+                break
     log.info("Clan Games: %r (%s points): %s", tile.name or "?", tile.points, tile.kind or "not one to take")
     if memory is not None and tile.name:
         memory.keep(tile)
+        if tile.kind is None and memory.learned is not None and not _never(tile.name, tile.text):
+            memory.learned.keep_unknown(tile.name, tile.text, tile.points, tile.art)
 
 
 def read_going(game: Game) -> tuple[str, str | None] | None:
@@ -911,6 +1059,7 @@ def play(game: Game, cfg: ClanGamesConfig, builder: bool, memory: Memory | None 
             log.info("Clan Games: %r is done: its points go to your score",
                      ((memory.going if memory is not None else None) or ("the challenge",))[0])
             if memory is not None:
+                memory.ended(gameslearn.DONE)
                 if memory.score is not None and memory.going_points:
                     memory.score += memory.going_points  # (counted, in case the score doesn't read)
                 memory.new_going(None)
@@ -923,14 +1072,28 @@ def play(game: Game, cfg: ClanGamesConfig, builder: bool, memory: Memory | None 
         if going(game):
             return _while_going(game, cfg, memory, done, score, full)
         if memory is not None and memory.going is not None:
-            memory.new_going(None)  # it's over: its points may still be flying to the score
-            finished = True
+            finished = True  # it's over: its points may still be flying to the score
             game.wait(MEDALS_WAIT)
             game.screen = None
             game.refresh()
+            _over(memory, read_score(game))
         return _from_board(game, cfg, builder, memory, full, per_battle, finished, visit)
     finally:
         close_board(game)
+
+
+def _over(memory: Memory, score: tuple[int, int] | None) -> None:
+    """The challenge that was going isn't on the board any more: done, or
+    its time ran out (the score then is what it was when it started)."""
+    was = memory.attempt.get("score") if memory.attempt is not None else None
+    if score is not None and was is not None and score[0] <= was and memory.completed is False:
+        memory.ended(gameslearn.TIMED_OUT, "its time ran out" if memory.progress is None else
+                     f"its time ran out at {memory.progress}")
+    else:
+        memory.ended(gameslearn.DONE)
+    if score is not None:
+        memory.score = score[0]
+    memory.new_going(None)
 
 
 def _while_going(game: Game, cfg, memory: Memory | None, done: tuple[int, int] | None,
@@ -940,6 +1103,8 @@ def _while_going(game: Game, cfg, memory: Memory | None, done: tuple[int, int] |
     what = kept or read_going(game)
     if memory is not None:
         if what and what != memory.going:
+            if memory.attempt is not None and memory.attempt["key"] != key_of(what[0]):
+                memory.ended(gameslearn.TRASHED, f"{what[0]!r} is going instead")
             memory.new_going(what)  # (another than was kept: its points aren't known)
         memory.going, memory.sure = what, True
     name, kind = what or ("", None)
@@ -952,6 +1117,7 @@ def _while_going(game: Game, cfg, memory: Memory | None, done: tuple[int, int] |
         if trash_going(game):
             log.info("Clan Games: traded in %r: no progress in %d of its battles", name or "the challenge",
                      memory.idle)
+            memory.ended(gameslearn.STUCK, f"no progress in {memory.idle} battles", TRASH_WAIT)
             memory.new_going(None)
             return Visit(traded=True, wait=TRASH_WAIT)
         log.info("Clan Games: couldn't trade in %r (no progress in %d battles)", name or "?", memory.idle)
@@ -962,6 +1128,7 @@ def _while_going(game: Game, cfg, memory: Memory | None, done: tuple[int, int] |
         if trash_going(game):
             log.info("Clan Games: traded in %r: its storage is (nearly) full", name)
             if memory is not None:
+                memory.ended(gameslearn.TRASHED, "its storage is (nearly) full", TRASH_WAIT)
                 memory.new_going(None)
             return Visit(traded=True, wait=TRASH_WAIT)
         log.info("Clan Games: couldn't trade in %r (its storage is nearly full)", name)
@@ -1002,6 +1169,7 @@ def _from_board(game: Game, cfg, builder: bool, memory: Memory | None, full, per
             log.info("Clan Games: started %r for %s points", chosen.name or chosen.unit, chosen.points)
             if memory is not None:
                 memory.new_going((chosen.name, chosen.kind), chosen.points)
+                memory.began(chosen)
                 memory.sure = True
             return Visit(started=chosen.name or chosen.unit or "?", wait=LOOK_EVERY, kind=chosen.kind,
                          name=chosen.name)
@@ -1037,7 +1205,7 @@ def cant_do(tile: Tile, builder: bool, memory: Memory | None) -> bool:
 def _choose(game: Game, tiles: list[Tile], builder: bool, memory: Memory | None,
             pictures: dict[str, np.ndarray], full=(), per_battle: dict | None = None) -> Tile | None:
     """The challenge to start, of those the farm can do: the most points
-    (by ``WORTH``) for the battles it takes (:func:`battles_for`). Each is
+    for the minutes it takes (:func:`per_minute`). Each is
     opened (or recalled) only as needed, best first."""
     def worth(tile: Tile, kind: str | None) -> float:
         return (tile.points or 0) * WORTH.get(kind or "", 0.8)
@@ -1056,7 +1224,11 @@ def _choose(game: Game, tiles: list[Tile], builder: bool, memory: Memory | None,
         log.info("Clan Games: skipping %s: %s storage is (nearly) full", ", ".join(repr(t.name) for t in filled),
                  "/".join(sorted(full)))
         doable = [t for t in doable if t not in filled]
-    doable.sort(key=lambda t: -worth(t, t.kind) / battles_for(t, per_battle))
+    if memory is not None and memory.learned is not None:
+        memory.learned.refresh()
+    rates = {id(t): per_minute(t, memory, per_battle) for t in doable}
+    doable.sort(key=lambda t: -rates[id(t)])
+    log.debug("Clan Games: points a minute: %s", ", ".join(f"{t.name!r} {rates[id(t)]:.0f}" for t in doable))
     units = [t.unit for t in doable if t.kind == "unit" and t.unit]
     has: dict[str, bool] = {}
     if units:

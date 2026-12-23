@@ -1,0 +1,250 @@
+"""What Clan Games challenges really took (farmbot/gameslearn.py), and how it picks the next one."""
+
+import json
+from datetime import datetime, timezone
+
+import numpy as np
+import pytest
+
+from farmbot import gameslearn
+from farmbot.gameslearn import DONE, STUCK, TIMED_OUT, TRASHED, Learned
+from farmbot.game import T
+from farmbot.tasks import clan_games
+
+from conftest import fixture
+
+ART = np.zeros((4, 4, 3), np.uint8)
+NOW = 1_800_000_000.0
+DAY = 86400
+
+
+def tile(name, kind, points=200, text="Earn 3 stars"):
+    return clan_games.Tile((0, 0), points, ART, name=name, text=text, kind=kind)
+
+
+def row(key, result=DONE, minutes=10.0, town_hall=15, need=None, **more):
+    return {"key": key, "result": result, "minutes": minutes, "town_hall": town_hall, "need": need, **more}
+
+
+def learned(tmp_path, *rows, now=lambda: NOW):
+    book = Learned(tmp_path / gameslearn.FILE, now=now)
+    for r in rows:
+        book.add(r)
+    return book
+
+
+# -- the file ----------------------------------------------------------------------
+def test_results_survive_a_restart_and_a_new_month(tmp_path):
+    learned(tmp_path, *[row("gold grab", minutes=6)] * 3)
+    later = Learned(tmp_path / gameslearn.FILE, now=lambda: NOW + 31 * DAY)  # (a new run, next month's games)
+    assert len(later.of("gold grab", 15)) == 3
+    assert later.minutes("gold grab", 15, None, 30)[0] < 30
+
+
+def test_a_missing_file_only_means_nothing_is_known(tmp_path):
+    book = Learned(tmp_path / "nowhere" / gameslearn.FILE)
+    assert book.rows == [] and book.minutes("gold grab", 15, None, 7) == (7, 0.0) and book.odds("gold grab", 15) == 1
+    book.add(row("gold grab"))  # (its folder is made)
+    assert len(Learned(book.path).rows) == 1
+
+
+@pytest.mark.parametrize("junk", [b"", b"\x00\xff\xfe garbage", b"[1, 2]\n3\nnull\n", b'{"key": 5, "result": "done"}\n'])
+def test_a_broken_file_is_read_around_and_still_added_to(tmp_path, junk):
+    path = tmp_path / gameslearn.FILE
+    good = json.dumps(row("gold grab")).encode()
+    path.write_bytes(good + b"\n" + junk + b"\n" + good[:20])  # (cut off mid-line by a crash)
+    book = Learned(path)
+    assert len(book.rows) == 1
+    book.add(row("star collector"))
+    assert [r["key"] for r in Learned(path).rows] == ["gold grab", "star collector"]
+
+
+def test_a_file_that_cant_be_written_never_stops_the_farm(tmp_path):
+    path = tmp_path / gameslearn.FILE
+    path.mkdir()  # (a folder in its place)
+    book = Learned(path)
+    book.add(row("gold grab"))
+    assert len(book.rows) == 1  # known for this run at least
+
+
+def test_odd_values_in_a_row_are_left_out(tmp_path):
+    book = learned(tmp_path, row("gold grab", minutes="long"), row("gold grab", minutes=None), row("gold grab", minutes=-3))
+    assert book.minutes("gold grab", 15, 5, 7) == (7, 0.0)
+
+
+def test_two_farms_share_the_file(tmp_path):
+    one, two = learned(tmp_path), learned(tmp_path)
+    one.add(row("gold grab"))
+    two.add(row("star collector"))
+    one.refresh()
+    assert [r["key"] for r in one.rows] == ["gold grab", "star collector"]
+
+
+def test_every_farm_uses_the_main_folders_file(tmp_path):
+    assert gameslearn.path_for(tmp_path) == tmp_path / gameslearn.FILE
+    assert gameslearn.path_for(tmp_path / "instances" / "2") == tmp_path / gameslearn.FILE
+    assert gameslearn.path_for(None) is None
+
+
+# -- the ranking -------------------------------------------------------------------
+def test_the_guess_stands_until_three_results_then_blends(tmp_path):
+    book = learned(tmp_path, row("gold grab", minutes=40), row("gold grab", minutes=40))
+    assert book.minutes("gold grab", 15, None, 10) == (10, 0.0)
+    book.add(row("gold grab", minutes=40))
+    three, known = book.minutes("gold grab", 15, None, 10)
+    assert 10 < three < 40 and 0 < known < 1
+    for _ in range(6):
+        book.add(row("gold grab", minutes=40))
+    assert three < book.minutes("gold grab", 15, None, 10)[0] < 40
+
+
+def test_town_halls_are_kept_apart(tmp_path):
+    book = learned(tmp_path, *[row("gold grab", minutes=40, town_hall=9)] * 3)
+    assert book.minutes("gold grab", 15, None, 10) == (10, 0.0)
+    assert book.minutes("gold grab", 9, None, 10)[0] > 10
+
+
+def test_twice_the_amount_takes_twice_as_long(tmp_path):
+    book = learned(tmp_path, *[row("gold grab", minutes=10, need=400_000)] * 3)
+    small, big = (book.minutes("gold grab", 15, need, 10)[0] for need in (400_000, 800_000))
+    assert small == pytest.approx(10) and big > 13
+
+
+def test_what_was_learned_changes_the_pick(tmp_path):
+    quick, slow = tile("Star Collector", "stars"), tile("Gold Grab", "loot", text="Loot 400000 total Gold")
+    memory = clan_games.Memory(learned=learned(tmp_path), town_hall=15)
+    assert clan_games.per_minute(slow, memory) > clan_games.per_minute(quick, memory)  # (as guessed)
+    for _ in range(4):
+        memory.learned.add(row("gold grab", minutes=60))
+        memory.learned.add(row("star collector", minutes=4))
+    assert clan_games.per_minute(slow, memory) < clan_games.per_minute(quick, memory)
+
+
+def test_failures_rank_lower_but_never_ban(tmp_path):
+    clock = [NOW]
+    book = learned(tmp_path, now=lambda: clock[0])
+    book.add(row("speedy stars", STUCK))
+    once = book.odds("speedy stars", 15)
+    assert 0.6 < once < 1  # one bad run
+    for _ in range(30):
+        book.add(row("speedy stars", TIMED_OUT))
+    assert book.odds("speedy stars", 15) == gameslearn.LEAST_ODDS > 0
+    clock[0] += 20 * DAY
+    assert book.odds("speedy stars", 15) > 0.9  # old failures fade: it's tried again
+    assert learned(tmp_path / "b", row("gold grab", TRASHED)).odds("gold grab", 15) == 1  # (not its fault)
+
+
+def test_ones_never_played_can_be_tried_first(tmp_path):
+    memory = clan_games.Memory(learned=learned(tmp_path, row("star collector", minutes=6)), town_hall=15, explore=2.0)
+    known, new = tile("Star Collector", "stars"), tile("Speedy Stars", "stars")
+    memory.explore = 1.0
+    plain = clan_games.per_minute(new, memory)
+    memory.explore = 2.0
+    assert clan_games.per_minute(new, memory) == pytest.approx(2 * plain)
+    before = clan_games.per_minute(known, memory)
+    memory.explore = 1.0
+    assert clan_games.per_minute(known, memory) == before
+
+
+# -- a challenge's row -------------------------------------------------------------
+def test_an_attempt_is_timed_over_a_restart_without_its_breaks(tmp_path):
+    clock = [NOW]
+    ends = datetime(2026, 12, 28, 8, tzinfo=timezone.utc)
+    book = learned(tmp_path, now=lambda: clock[0])
+    memory = clan_games.Memory(learned=book, town_hall=15, army_name="Dragons", score=500, now=lambda: clock[0])
+    memory.new_going(("Gold Grab", "loot"), 150)
+    memory.began(tile("Gold Qab", "loot", 150, "Loot 400000 total Gold"))
+    clock[0] += 240
+    memory.battle()
+    memory.save(tmp_path / "Ava.clan_games.json", ends)
+    again = clan_games.Memory.load(tmp_path / "Ava.clan_games.json", ends)
+    again.learned, again.now = book, memory.now
+    clock[0] += 5 * 3600  # (the farm was stopped: 10 minutes of it count at most)
+    again.battle()
+    clock[0] += 60
+    again.ended(DONE)
+    (kept,) = Learned(book.path).rows
+    assert kept["key"] == "gold grab" and kept["battles"] == 2 and kept["minutes"] == 15.0  # 4 + 10 + 1
+    assert (kept["points"], kept["need"], kept["town_hall"], kept["army"], kept["result"]) == (150, 400000, 15, "Dragons", DONE)
+    assert again.attempt is None
+
+
+def test_a_challenge_gone_with_no_new_points_timed_out(tmp_path):
+    for score, said, result in ((500, False, TIMED_OUT), (650, False, DONE), (500, True, DONE), (None, False, DONE)):
+        book = learned(tmp_path / f"{score}{said}")
+        memory = clan_games.Memory(learned=book, score=500)
+        memory.new_going(("Gold Grab", "loot"), 150)
+        memory.began(tile("Gold Grab", "loot"))
+        memory.completed = said
+        clan_games._over(memory, None if score is None else (score, 10000))
+        assert book.rows[-1]["result"] == result and memory.going is None
+
+
+def test_an_unknown_challenge_is_kept_once(tmp_path):
+    book = learned(tmp_path)
+    art = np.full((40, 40, 3), 90, np.uint8)
+    book.keep_unknown("Mystery: Move?", "Do the thing", 250, art)
+    book.keep_unknown("Mystery: Move?", "Do the thing", 250, art)
+    folder = tmp_path / gameslearn.UNKNOWN
+    assert sorted(p.name for p in folder.iterdir()) == ["mystery_move_250.json", "mystery_move_250.png"]
+    assert json.loads((folder / "mystery_move_250.json").read_text("utf-8"))["text"] == "Do the thing"
+
+
+# -- telling them apart ------------------------------------------------------------
+@pytest.mark.parametrize("name, text, key, kind, need, builder", [  # as read live on 23 December
+    ("Gold Qab", "Loot 400000 botal Gold Prorn Mdbiplayer", "gold grab", "loot", 400000, False),
+    ("Gold CHaIIeNge", "ab loasb 200000 Gdd From a single Battle.", "gold challenge", "loot", 200000, False),
+    ("ElixiR CHaIIeNge", "Loot at lea 200000 EExir From a Wltiplayor Battie.", "elixir challenge", "loot", 200000, False),
+    ("Speedy StaRs", "Cdiect 3 x Sbars Frun Stars in First; GO secorxis", "speedy stars", "stars", 3, False),
+    ("SuddeN Stans", "3 x Sbars from Only Sts in the First GO secmds cmlrt.", "sudden stars", "builder", 3, True),
+    ("Builden Battle DestRuct0R", "G*hor 400% From Bu&r RaU;Ies.", "builder battle destructor", "builder", 400, True),
+    ("CRUSHiNg tye CRUSHeRS", "Ax Cru+ta Builder Battles.", "crushing the crushers", "builder", 4, True),
+    ("Bombs Away!", "thstroy 2x Air in Builder", "bombs away", "builder", 2, True),
+    ("HeR0 Level HuNteR", "Knock out 100 levels worut of Heroes in", "hero level hunter", "destroy", 100, False),
+    ("BuildiNg Bneakdow", "150K Eilildtngs in Battles.", "building breakdown", "destroy", 150, False),
+    ("ElixiR Pump EliMiNati0N", "Destroy 5x Elixir Collector", "elixir pump elimination", "destroy", 5, False),
+])
+def test_decembers_challenges_are_told(name, text, key, kind, need, builder):
+    assert clan_games.key_of(name) == key
+    assert clan_games.classify(name, text, None, builder) == kind
+    assert clan_games.need_of(text) == need
+    assert clan_games.single(name, text) == (key in ("gold challenge", "elixir challenge"))
+    if key != "gold challenge":
+        assert clan_games.battles_for(tile(name, kind, text=text)) <= 5
+
+
+def test_loot_in_the_hundred_thousands_reads_as_progress():
+    assert clan_games._fraction(["250,000/500,000"]) == (250000, 500000)
+
+
+@pytest.mark.parametrize("shot, need", [("gold_challenge", 200000), ("elixir_pump", 5), ("speedy_stars", 3),
+                                        ("building_breakdown", 150)])
+def test_a_number_that_didnt_read_is_looked_at_again(monkeypatch, shot, need):
+    from conftest import REPO_TEMPLATES
+    from farmbot.vision import TemplateLibrary, Vision
+
+    redact = pytest.importorskip("farmbot.redact")
+    screen = fixture(f"clan_games/bob_{shot}.webp")
+    if not redact.read_text(np.full((40, 200, 3), 255, np.uint8), 2.0) and redact.read_text(screen, 1.0) is None:
+        pytest.skip("no OCR here")
+    button = Vision(TemplateLibrary(REPO_TEMPLATES), default_threshold=0.85).find(screen, T.CG_START)
+    monkeypatch.setattr(clan_games, "_open_tile", lambda game, t: button)
+    t = clan_games.Tile((0, 0), 150, ART)
+    clan_games.tell(type("Game", (), {"screen": screen})(), t, None)
+    assert t.kind and clan_games.need_of(t.text) == need
+
+
+# -- the search for a single battle's loot -----------------------------------------
+def test_a_single_battles_loot_sets_the_search_minimum(make_game):
+    from test_clan_games import _games_bot
+    from farmbot.config import SearchConfig
+
+    bot, _, _ = _games_bot(make_game, datetime(2026, 11, 23, 12, 0))
+    wants = SearchConfig(min_gold=100_000, min_elixir=300_000, min_dark=0, match_any=True)
+    assert bot._games_wants(wants) is wants
+    bot._games_going = ("Gold Challenge", "loot")
+    bot._games_memory.began(tile("Gold CHaIIeNge", "loot", text="ab loasb 200000 Gdd From a single Battle."))
+    got = bot._games_wants(wants)
+    assert (got.min_gold, got.min_elixir, got.match_any) == (230_000, 0, False)
+    bot._games_memory.began(tile("Gold Grab", "loot", text="Loot 400000 total Gold"))
+    assert bot._games_wants(wants) is wants  # (any battle's gold counts)
