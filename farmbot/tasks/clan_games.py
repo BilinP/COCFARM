@@ -272,6 +272,8 @@ class Memory:
         minutes = (row.pop("seconds") + lost) / 60
         row.pop("last"), row.pop("score")
         row.update(minutes=round(minutes, 1), result=result, why=why)
+        row["town_hall"] = self.town_hall if row.get("town_hall") is None else row["town_hall"]
+        row["army"] = row.get("army") or self.army_name
         log.info("Clan Games: %r %s after %d battle(s), %.1f min%s", row["name"], result, row["battles"], minutes,
                  f" ({why})" if why else "")
         if self.learned is not None:

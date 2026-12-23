@@ -7,7 +7,7 @@ import logging
 from dataclasses import replace
 from datetime import timedelta, timezone
 
-from farmbot import gameslearn
+from farmbot import gameslearn, townhall
 from farmbot.game import T
 from farmbot.tasks import clan_games
 
@@ -102,8 +102,7 @@ class ClanGamesMixin:
             memory = self._games_memory
             if memory.learned is None:
                 memory.learned = gameslearn.Learned(gameslearn.path_for(getattr(self.config, "home", None)))
-            memory.town_hall = self.village.town_hall if self.village is not None else None
-            memory.army_name = self.config.attack.army_name or self.config.attack.recipe
+            self._games_player(memory)
             self._games_save = lambda: self._games_memory.save(kept, ends)  # (after each battle too)
             try:
                 visit = clan_games.play(self.game, cfg, builder_too, self._games_memory, self._nearly_full(),
@@ -123,6 +122,15 @@ class ClanGamesMixin:
         self._games_after = ends if done is not None else now + timedelta(hours=3)
         if done:
             self.notifier.send("Clan Games", "Picked the Clan Games rewards: check them in the game.", "", "good")
+
+    def _games_player(self, memory) -> None:
+        """Who plays the challenges, for what's learned of them: the Town
+        Hall (as last kept, with no village data read) and the army."""
+        village = self.village or townhall.load(self._village_path(self._account))
+        memory.town_hall = village.town_hall if village is not None else None
+        attack = self.config.attack
+        units = ", ".join("x".join(str(v) for v in entry.values()) for entry in attack.army)  # (the game's ids)
+        memory.army_name = attack.army_name or attack.recipe or units or "as set in the game"
 
     def _games_wants(self, wants):
         """The search minimums (``wants``) for the challenge going: one that a

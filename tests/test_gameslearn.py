@@ -240,6 +240,27 @@ def test_a_number_that_didnt_read_is_looked_at_again(monkeypatch, shot, need):
     assert t.kind and clan_games.need_of(t.text) == need
 
 
+def test_the_town_hall_comes_from_the_kept_village(make_game, monkeypatch):
+    from types import SimpleNamespace
+
+    from farmbot import townhall
+    from test_clan_games import _games_bot
+
+    bot, _, _ = _games_bot(make_game, datetime(2026, 11, 23, 12, 0))
+    monkeypatch.setattr(townhall, "load", lambda path: SimpleNamespace(town_hall=13))
+    memory = clan_games.Memory(learned=Learned())
+    memory.began(tile("Gold Grab", "loot"))
+    bot._games_player(memory)  # (reading the village is off: none this session)
+    memory.ended(DONE)
+    assert memory.learned.rows[0]["town_hall"] == 13 and memory.learned.rows[0]["army"] == "as set in the game"
+    bot.village = SimpleNamespace(town_hall=14)
+    bot._games_player(memory)
+    assert memory.town_hall == 14
+    bot.config.attack.army = [{"id": 4000008, "count": 10}, {"id": 26000002, "count": 3}]
+    bot._games_player(memory)
+    assert memory.army_name == "4000008x10, 26000002x3"
+
+
 # -- the search for a single battle's loot -----------------------------------------
 def test_a_single_battles_loot_sets_the_search_minimum(make_game):
     from test_clan_games import _games_bot
