@@ -1894,6 +1894,8 @@ def dark_only(loot: Loot) -> Loot:
     return replace(loot, gold=0, elixir=0)
 
 
+DARK_NO_LOOT = 30.0  # s without dark elixir before a dark elixir run is left, at least: it comes in lots far apart
+# (live, 22 Dec: 17 s without any, then 9,400 at once)
 GONE_LOOKS = 3  # looks in a row with the dark elixir at 0 that mean all of it is taken
 
 
@@ -2003,6 +2005,8 @@ def end_reason(acfg, *, bonus: bool = False, at_end_damage: bool = False, at_sta
         what = ("no loot or damage gained" if league_damage else "no dark elixir gained" if dark
                 else "no loot gained")
         varied = "" if round(no_loot) == round(acfg.no_loot_seconds) else ", varied a little each battle"
+        if dark and no_loot == DARK_NO_LOOT:
+            varied = ", but at least %ds once dark elixir comes in" % DARK_NO_LOOT
         return ("%s for %ds (%s → Leave when the loot stops, with When exactly to leave → No loot for: %ds%s; "
                 "raise it to stay longer, or turn Leave when the loot stops off)"
                 % (what, no_loot, where, acfg.no_loot_seconds, varied),
@@ -2027,7 +2031,8 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
     (the battle plays at 4x). ``dark``: a dark elixir run: the share taken
     and the room left are the dark elixir's alone, and once the army has
     brought its first, so is the loot that must keep coming in (until then
-    any does: a storage in the middle of the base takes a while to reach)."""
+    any does: a storage in the middle of the base takes a while to reach),
+    with ``DARK_NO_LOOT`` s between two lots of it at least."""
     acfg = cfg.attack
     if for_stars:
         acfg = replace(acfg, end_when_no_loot=False, end_at_loot_share=0.0, end_when_full=False,
@@ -2111,7 +2116,8 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
         used = getattr(game, "reward_used_at", None)
         if used is not None and used > last_change:
             last_change = used  # (a reward's troops or spell just went in: they get their own time to take loot)
-        stalled = acfg.end_when_no_loot and last_loot is not None and now - last_change >= no_loot
+        wait = max(no_loot, DARK_NO_LOOT) if dark and seen.came else no_loot
+        stalled = acfg.end_when_no_loot and last_loot is not None and now - last_change >= wait
         stalled = stalled and not getattr(game, "reward_pending", None)  # (a reward's card still on its way)
         counted = last_loot
         if dark:
@@ -2131,11 +2137,11 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
         if bonus or at_end or stalled or enough or full or now - started >= acfg.battle_timeout:
             why, links = end_reason(
                 acfg, bonus=bonus, at_end_damage=at_end_damage >= LEAGUE_READS, at_stars=at_end, full=full,
-                enough=enough, stalled=stalled, damage=damage, stars=stars, share=share, no_loot=no_loot,
+                enough=enough, stalled=stalled, damage=damage, stars=stars, share=share, no_loot=wait,
                 league_damage=league and font is not None, elapsed=now - started,
                 dark=dark and (seen.came or enough or full))  # (else any loot would have kept it going)
             log.info("Ending battle: %s", why, extra=diag.links(*links))
-            if stalled:
+            if stalled and wait == no_loot:  # (else the habit added nothing: it's the least a dark run waits)
                 game.note("end_spread", human.end_wait_extra(acfg.no_loot_seconds), no_loot - acfg.no_loot_seconds)
             if not can_return:
                 # Without the Return Home / Okay pictures, closing the game is

@@ -242,9 +242,57 @@ def test_gold_still_coming_in_does_not_keep_a_dark_run_going_after_it(dark_battl
         return GOLD - int(t) * 1000, GOLD, DARK if t < 20 else 3000
 
     when, said, _ = dark_battle(loot)
-    assert 35 <= when < 41 and "no dark elixir gained for 15s" in said
+    assert 50 <= when < 56 and "no dark elixir gained for 30s" in said
     when, said, _ = dark_battle(loot, dark=False)  # (any other battle goes on for the gold)
     assert when >= 60 and "time limit" in said
+
+
+# Live, 22 December: what the base showed, by s on the clock of the recording (gold, dark elixir). The Lightning was
+# over at 22 s. 17 s passed without dark elixir (29 to 46 s), then 9,400 came at once.
+SHOWN = [(23.0, 2_811_258, 19_500), (29.27, 2_640_100, 15_618), (34.65, 2_361_156, 15_618), (46.53, 2_348_826, 15_594),
+         (46.88, 2_348_826, 15_484), (47.30, 2_348_826, 15_298), (47.69, 2_348_826, 15_074),
+         (48.14, 2_348_826, 14_740), (48.53, 2_348_826, 9_376), (48.97, 2_348_826, 9_186), (49.31, 2_345_556, 6_230),
+         (57.34, 2_328_296, 6_230), (62.97, 1_796_668, 3_884), (76.69, 1_449_512, 3_884)]
+
+
+@pytest.mark.parametrize("varied", [0.9, 1.0, 1.4])  # (what "End battles at different moments" makes of the wait)
+@pytest.mark.parametrize("since", [23, 27])
+def test_a_dark_run_waits_out_a_long_gap_between_two_lots_of_dark_elixir(dark_battle, monkeypatch, since, varied):
+    monkeypatch.setattr(attack.human, "end_wait", lambda rng, seconds, on=True: seconds * varied)
+    began = []
+
+    def shown(game, cfg):
+        began.append(game.clock())
+        _, gold, dark = [row for row in SHOWN if row[0] <= since + game.clock() - began[0] + 0.01][-1]
+        return Loot(gold, 995_868, dark)
+
+    monkeypatch.setattr(attack, "loot_left", shown)
+    when, said, _ = dark_battle(lambda t: (GOLD, GOLD, DARK), target=(2_811_258, 1_842_664, 24_856), battle_timeout=180)
+    assert "Took 84% of the base's dark elixir" in said  # (3,884 left: all that was taken live)
+    assert "no dark elixir gained for 30s" in said and 92 <= since + when <= 98
+
+
+def one_drop(t):
+    """Dark elixir once, 10 s in, and gold all along."""
+    return GOLD - int(t) * 1000, GOLD, DARK if t < 10 else 3000
+
+
+@pytest.mark.parametrize("set_to, varied, wait", [(15, 0.9, 30), (15, 1.4, 30), (30, 0.9, 30), (25, 1.4, 35), (40, 1, 40)])
+def test_once_only_dark_elixir_counts_the_wait_is_30_s_or_longer(dark_battle, monkeypatch, set_to, varied, wait):
+    monkeypatch.setattr(attack.human, "end_wait", lambda rng, seconds, on=True: seconds * varied)
+    when, said, _ = dark_battle(one_drop, no_loot_seconds=set_to, battle_timeout=120)
+    assert when == pytest.approx(12 + wait, abs=2.1) and f"no dark elixir gained for {wait}s" in said
+    assert ("at least 30s" in said) is (wait == 30)
+    when, said, _ = dark_battle(lambda t: (GOLD, GOLD, DARK), no_loot_seconds=set_to, battle_timeout=120)
+    assert when == pytest.approx(set_to * varied, abs=2.1) and "no loot gained" in said  # (none yet: as set)
+    assert "at least" not in said
+
+
+def test_the_longer_wait_is_a_dark_runs_alone_and_needs_the_rule_on(dark_battle):
+    when, said, _ = dark_battle(lambda t: (GOLD, *one_drop(t)[1:]), dark=False)
+    assert when == pytest.approx(25, abs=2.1) and "no loot gained for 15s" in said
+    when, said, _ = dark_battle(one_drop, end_when_no_loot=False, battle_timeout=90)
+    assert when >= 90 and "time limit" in said
 
 
 def test_dark_elixir_coming_in_keeps_a_dark_run_going(dark_battle):
@@ -313,7 +361,7 @@ def test_a_0_after_the_first_dark_elixir_is_no_dark_elixir_gained(dark_battle):
         return GOLD - int(t) * 1000, GOLD, DARK if t < 10 else 0 if 16 <= t < 20 else 3000
 
     when, said, _ = dark_battle(loot, room={"dark": 3500})
-    assert 25 <= when < 31 and "no dark elixir gained for 15s" in said
+    assert 40 <= when < 46 and "no dark elixir gained for 30s" in said
 
 
 def test_dark_elixir_never_read_leaves_the_other_rules(dark_battle):
@@ -328,7 +376,7 @@ def test_dark_elixir_never_read_leaves_the_other_rules(dark_battle):
 @pytest.mark.parametrize("room", [None, {"dark": 0}])
 def test_a_base_whose_dark_elixir_wasnt_scouted(dark_battle, target, room):
     when, said, _ = dark_battle(lambda t: (GOLD, GOLD, DARK if t < 10 else 300), target=target, room=room)
-    assert 25 <= when < 31 and "no dark elixir gained for 15s" in said
+    assert 40 <= when < 46 and "no dark elixir gained for 30s" in said
 
 
 def test_misread_gold_does_not_hide_the_dark_elixir(dark_battle):
@@ -349,7 +397,7 @@ def by_look(*dark, gold_too=True):
 def test_one_cut_off_dark_elixir_number_is_dropped(dark_battle):
     # 4000 read as 300 once: kept, it would end the battle, and hide every right reading after it.
     when, said, _ = dark_battle(by_look(4000, 300, 3900, 3800, 3700, 3500))
-    assert 25 <= when < 29 and "no dark elixir gained for 15s" in said  # (from the last drop, 10 s in)
+    assert 40 <= when < 44 and "no dark elixir gained for 30s" in said  # (from the last drop, 10 s in)
     assert "Took 12% of the base's dark elixir" in said
 
 
@@ -369,23 +417,23 @@ def test_a_second_low_reading_in_a_row_ends_a_dark_run(dark_battle):
 
 
 SHARE_OFF = {"end_at_loot_share": 0}
-NO_DARK, NO_LOOT, TIME = "no dark elixir gained for 15s", "no loot gained for 15s", "time limit"
+NO_DARK, NO_LOOT, TIME = "no dark elixir gained for 30s", "no loot gained for 15s", "time limit"
 
 
 # (Looks are 2 s apart. A drop is taken at the look after it; 0 three times in a row is all of it taken.)
 @pytest.mark.parametrize("gold_too", [True, False])
 @pytest.mark.parametrize("dark, settings, left, reason, took", [
     ((4000, 0, 0, 0), {}, 6, "100% of the base's dark elixir taken", 100),
-    ((4000, 0, 0, 0), SHARE_OFF, 22, NO_DARK, 100),
+    ((4000, 0, 0, 0), SHARE_OFF, 36, NO_DARK, 100),
     ((4000, 300, 0, 0, 0), {}, 4, "92% of the base's dark elixir taken", 92),
-    ((4000, 300, 0, 0, 0), SHARE_OFF, 24, NO_DARK, 100),
+    ((4000, 300, 0, 0, 0), SHARE_OFF, 38, NO_DARK, 100),
     ((4000, 2500, 300, 0, 0, 0), {}, 6, "92% of the base's dark elixir taken", 92),
     ((4000, 1000, 0, 0, 0), {}, 8, "100% of the base's dark elixir taken", 100),
-    ((4000, 0, 0, 3900), {}, 24, NO_DARK, 2),  # (3900 taken 8 s in)
+    ((4000, 0, 0, 3900), {}, 38, NO_DARK, 2),  # (3900 taken 8 s in)
     ((12000, 2000, *range(12000, 0, -1000)), {}, 28, "91% of the base's dark elixir taken", 91),
-    ((4000, 300, 3900), SHARE_OFF, 20, NO_DARK, 2),
-    ((4000, 300, 3900), {}, 20, NO_DARK, 2),
-    ((4321, 432, 4300), {}, 20, NO_DARK, 0),
+    ((4000, 300, 3900), SHARE_OFF, 34, NO_DARK, 2),
+    ((4000, 300, 3900), {}, 34, NO_DARK, 2),
+    ((4321, 432, 4300), {}, 34, NO_DARK, 0),
 ])
 def test_when_a_dark_run_leaves(dark_battle, dark, settings, left, reason, took, gold_too):
     when, said, _ = dark_battle(by_look(*dark, gold_too=gold_too), target=(GOLD, GOLD, dark[0]), **settings)
