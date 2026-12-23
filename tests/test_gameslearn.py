@@ -86,6 +86,12 @@ def test_every_farm_uses_the_main_folders_file(tmp_path):
     assert gameslearn.path_for(None) is None
 
 
+def test_an_update_keeps_what_was_learned():
+    from farmbot import update
+
+    assert {gameslearn.FILE, gameslearn.UNKNOWN} <= set(update.KEEP)
+
+
 # -- the ranking -------------------------------------------------------------------
 def test_the_guess_stands_until_three_results_then_blends(tmp_path):
     book = learned(tmp_path, row("gold grab", minutes=40), row("gold grab", minutes=40))

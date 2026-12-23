@@ -61,7 +61,7 @@ EXE = "COCFARM.exe"
 CHUNK = 1 << 20
 # Never moved or replaced by an update, whatever a release contains.
 KEEP = {"farmbot.toml", "attacks.csv", "screens", "logs", "farmbot.log", "update.json", "onboarding.json",
-        "_update", "templates", "settings-backup", "settings-broken"}
+        "clan_games_learned.jsonl", "clan_games_unknown", "_update", "templates", "settings-backup", "settings-broken"}
 REPO_RE = re.compile(r"[\w.-]+/[\w.-]+")  # "owner/name": interpolated into api.github.com URLs
 SHA256_RE = re.compile(r"[0-9a-f]{64}")  # a release's checksum, or the download is not trusted
 WATCH = 120  # seconds a new version has to show its window before the installer stops watching it
