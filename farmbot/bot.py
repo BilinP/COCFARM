@@ -1433,6 +1433,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             log.info("The last attack's gain is unknown: the account changed before it was read")
             after = None
         record.after = after
+        if record.gained and not history.believable(record.target, record.gained, self.config.storage.of("home")):
+            g = record.gained
+            log.warning("The last attack's gain is unknown: a storage was misread (gold %s, elixir %s, dark %s can't "
+                        "be right)", f"{g.gold:+,}", f"{g.elixir:+,}", f"{g.dark:+,}")
+            record.after = None
         if record.gained:
             self.gained = history.add(self.gained, record.gained)
             g = record.gained

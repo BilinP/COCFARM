@@ -46,6 +46,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "Its names fade and the page moves over with it. Press the button again part-way and it turns round."),
         ("Fixed", "Scrolling no longer changes a setting",
          "The mouse wheel only scrolls the page, also when the pointer is over a slider such as Builders to use."),
+        ("Fixed", "Loot totals no longer go below zero",
+         "One storage misread by a digit could take millions off your totals. Such a gain now counts as unknown, in "
+         "your past attacks too."),
         ("New", "Undo",
          "Deleted a mode or a setup, or cleared your army or storage sizes? Press Undo to get it back."),
     ],

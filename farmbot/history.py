@@ -21,6 +21,26 @@ COLUMNS = ["time", "target_gold", "target_elixir", "target_dark",
            "searches", "stars", "damage", "account"]  # (the last four added later: older lines leave them empty)
 
 
+# A gain is what the storages' numbers say after a battle less before it: a
+# digit too many or too few in either makes it millions.
+BONUS_ROOM = Loot(3_000_000, 3_000_000, 100_000)  # more than any Star Bonus and league bonus on top of a base's loot
+LARGEST_STORAGE = Loot(40_000_000, 40_000_000, 600_000)  # more than any village's storages hold
+
+
+def believable(target: Loot, gained: Loot, holds: dict[str, int] | None = None) -> bool:
+    """Whether a battle at a base offering ``target`` can have ended with
+    ``gained``: no more than the base's loot and the bonuses, and no less
+    than what one upgrade started meanwhile may cost, which is at most what
+    the storage ``holds`` (by kind; not known: the largest there is)."""
+    for kind in ("gold", "elixir", "dark"):
+        got = getattr(gained, kind)
+        if got > getattr(target, kind) + getattr(BONUS_ROOM, kind):
+            return False
+        if -got > ((holds or {}).get(kind) or getattr(LARGEST_STORAGE, kind)):
+            return False
+    return True
+
+
 @dataclass
 class AttackRecord:
     time: datetime
@@ -99,7 +119,7 @@ def sum_loot(amounts: Iterable[Loot | None]) -> Loot:
 
 
 def totals_for(path: str | Path, day: date) -> tuple[int, Loot]:
-    """Attacks logged on ``day`` and their summed gains (unknown gains count as 0)."""
+    """Attacks logged on ``day`` and their summed gains (unknown and impossible ones count as 0)."""
     path = Path(path)
     count, total = 0, Loot(0, 0, 0)
     if not path.is_file():
@@ -112,16 +132,16 @@ def totals_for(path: str | Path, day: date) -> tuple[int, Loot]:
             except (KeyError, TypeError, ValueError):
                 continue
             count += 1
-            gained = [row.get(f"gained_{k}") or "0" for k in ("gold", "elixir", "dark")]
-            if all(v.lstrip("-").isdigit() for v in gained):
-                total = add(total, Loot(*(int(v) for v in gained)))
+            gained = _gained(row)
+            if gained is not None:
+                total = add(total, gained)
     return count, total
 
 
 @dataclass
 class Row:
     """One attack as read back from the CSV (gained is ``None`` when it
-    couldn't be read)."""
+    couldn't be read, or was misread: see :func:`believable`)."""
 
     time: datetime
     target: Loot
@@ -137,6 +157,14 @@ def _loot(row: dict, prefix: str) -> Loot | None:
     if not all(v.lstrip("-").isdigit() for v in values):
         return None
     return Loot(*(int(v) for v in values))
+
+
+def _gained(row: dict) -> Loot | None:
+    """What a line's attack brought in; None: not known, or it can't be right."""
+    gained = _loot(row, "gained_")
+    if gained is not None and not believable(_loot(row, "target_") or Loot(0, 0, 0), gained):
+        return None
+    return gained
 
 
 def _int(value: str | None) -> int | None:
@@ -176,7 +204,7 @@ def _read(path: Path) -> list[Row]:
                 when = datetime.fromisoformat(row["time"])
             except (KeyError, TypeError, ValueError):
                 continue
-            rows.append(Row(when, _loot(row, "target_") or Loot(0, 0, 0), _loot(row, "gained_"),
+            rows.append(Row(when, _loot(row, "target_") or Loot(0, 0, 0), _gained(row),
                             _int(row.get("searches")), _int(row.get("stars")), _int(row.get("damage")),
                             (row.get("account") or "").strip()))
     return rows
