@@ -347,6 +347,31 @@ def test_results_kept_as_read_go_to_the_name_added_later(tmp_path):
     assert [r["key"] for r in again.rows] == ["breaking glass", "some new one"]
 
 
+@pytest.mark.parametrize("drawn_late", [True, False])
+def test_a_challenge_not_seen_going_isnt_given_up_on(tmp_path, monkeypatch, drawn_late):
+    """Just after a restart the board was looked at before it was drawn: "timed out" after 5 minutes (23 December)."""
+    from types import SimpleNamespace
+
+    from conftest import REPO_TEMPLATES
+    from farmbot.vision import TemplateLibrary, Vision
+    from test_clan_games import real_game
+
+    vision = Vision(TemplateLibrary(REPO_TEMPLATES), default_threshold=0.85)
+    monkeypatch.setattr(clan_games, "_ocr", lambda image, zoom: [])
+    looks = [False, drawn_late]
+    monkeypatch.setattr(clan_games, "going", lambda game: looks.pop(0) if looks else drawn_late)
+    screen = fixture("clan_games/board_active.webp")  # (one going, the others grey)
+    game, _ = real_game(vision, lambda d: screen)
+    book = learned(tmp_path)
+    memory = clan_games.Memory(learned=book, sure=True)
+    memory.new_going(("Star Collector", "stars"), 100)
+    memory.began(tile("Star Collector", "stars"))
+    visit = clan_games.play(game, SimpleNamespace(trade_in=True), builder=False, memory=memory)
+    assert visit.going and visit.name == "Star Collector" and not book.rows
+    assert memory.going == ("Star Collector", "stars") and memory.attempt is not None
+    assert visit.wait == (clan_games.LOOK_EVERY if drawn_late else clan_games.UNSURE_WAIT)
+
+
 # -- the search for a single battle's loot -----------------------------------------
 def test_a_single_battles_loot_sets_the_search_minimum(make_game):
     from test_clan_games import _games_bot

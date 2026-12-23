@@ -481,6 +481,7 @@ GUESS_BATTLES = 5.0  # a challenge whose number didn't read
 SINGLE_BATTLES = 1.5  # one a single good battle does
 BATTLE_MINUTES = {"home": 3.0, "builder": 3.7}  # a round of each village (see farmbot.timings)
 SAIL_MINUTES = 1.0  # to the Builder Base and back
+UNSURE_WAIT = 2 * 60  # s to another look at a board that shows neither one going nor any to start
 STRETCH = 10 * 60  # s between two of its battles, at most: a break or a stopped bot isn't the challenge's time
 
 
@@ -1136,6 +1137,12 @@ def play(game: Game, cfg: ClanGamesConfig, builder: bool, memory: Memory | None 
             game.wait(MEDALS_WAIT)
             game.screen = None
             game.refresh()
+            if going(game):  # (the board was still being drawn: it's going after all)
+                return _while_going(game, cfg, memory, read_progress(game), score, full)
+            if not game.find_all(T.CG_MEDAL):
+                # None can be started, so it may be going and just not seen: nothing is given up on.
+                log.info("Clan Games: can't tell whether %r is still going; looking again soon", memory.going[0])
+                return Visit(going=True, wait=UNSURE_WAIT, kind=memory.going[1], name=memory.going[0])
             _over(memory, read_score(game))
         return _from_board(game, cfg, builder, memory, full, per_battle, finished, visit)
     finally:
