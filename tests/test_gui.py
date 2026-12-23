@@ -395,6 +395,8 @@ def test_every_setting_has_a_home_and_an_explanation(app, tmp_path):
             card = window.cards.get({"schedule.active_hours": "schedule.enabled",
                                      "clan.donate_army": "clan.donate_by",
                                      "clan.donate_presets": "clan.donate_by",
+                                     "war.donate_army": "war.donate_by",
+                                     "war.donate_presets": "war.donate_by",
                                      "upgrade.only": "upgrade.first",
                                      "upgrade.research_only": "upgrade.lab",
                                          "upgrade.equipment_only": "upgrade.equipment"}.get(field.path, field.path))
@@ -628,7 +630,8 @@ MAPPING = {
                           "clan.request_troops", "clan.request_every_minutes", "clan.empty_castle",
                           "clan_games.enabled", "clan_games.goal", "clan_games.trade_in", "clan_games.clear_out", "clan_games.stuck_after", "clan_games.fight_on",
                           "clan_games.rewards"],
-    "Wars & raids/wars": ["war.enabled", "war.target", "war.max_stars", "war.strategy"],
+    "Wars & raids/wars": ["war.enabled", "war.target", "war.max_stars", "war.strategy",
+                          "war.donate", "war.donate_by", "war.donate_army", "war.donate_presets"],
     "Wars & raids/ranked": ["ranked.enabled", "ranked.strategy"],
     "Wars & raids/raids": ["capital.raid", "capital.pick_army", "capital.miner_heal_at", "capital.fortress_heal_at", "capital.district_order", "capital.late_heal", "capital.heal_lead", "capital.spells_near_drop", "capital.lightning_near_drop"],
     "Builder base/attacking": ["builder.corner", "builder.use_hero", "builder.troop_delay", "builder.troop_speed", "builder.first_hero",
@@ -995,6 +998,52 @@ def test_what_to_give_shows_one_way_at_a_time_and_keeps_the_other(app, tmp_path)
         window.close()
 
 
+def test_what_to_give_war_bases_shows_one_way_at_a_time(app, tmp_path):
+    from farmbot.gui import CastleArmies, next_count
+
+    window = _donation_window(app, tmp_path)
+    try:
+        window.build_all_pages()
+        on, by, army, presets = (window.bindings[f"war.{p}"] for p in ("donate", "donate_by", "donate_army",
+                                                                       "donate_presets"))
+        army_card, sizes_card = _fold(army.widgets[0]), _fold(presets.widgets[0])
+        assert army_card.isHidden() and sizes_card.isHidden()  # off: nothing to pick
+        on.set(True)
+        window._changed(save=False)
+        _pump(app)
+        start = ["1 Ice Golem", "1 Furnace", "1 Ice Golem", "Archer"]
+        assert army.get() == start
+        one = next(w for w in window.findChildren(CastleArmies) if w.single)
+        one._add("Furnace")  # (a unit twice; before the Archers, which take all the room left)
+        assert army.get() == [*start[:3], "1 Furnace", "Archer"]
+        assert _fold(one).card.contentLabel.text() == "1 Ice Golem, 1 Furnace, 1 Ice Golem, 1 Furnace, Archer"
+        one._remove(one.list.item(3))
+        assert army.get() == start and window._value("war.donate_army") == start
+        assert not army_card.isHidden() and sizes_card.isHidden()
+        by.set("room")
+        window._changed(save=False)
+        _pump(app)
+        assert army_card.isHidden() and not sizes_card.isHidden()
+        sizes = next(w for w in window.findChildren(CastleArmies) if w.by_room and not w.single)
+        sizes.show_level("45")
+        assert "45 troop space" in sizes.room.text()
+        sizes._add("Wizard")
+        sizes._copy_up()
+        assert presets.get()["45"] == presets.get()["60"] == "1 Ice Golem, 1 Furnace, 1 Ice Golem, 1 Wizard, Archer"
+        assert presets.get()["40"] == ", ".join(start)
+        # A click on a count: 1 to 5 at most, then all that fit (clan chat's: 1, or all).
+        from PySide6.QtWidgets import QPushButton
+        item = sizes.list.item(0)
+        seen = []
+        for _ in range(6):
+            sizes._count_clicked(item, QPushButton())
+            seen.append(presets.get()["45"].split(",")[0])
+        assert seen == ["2 Ice Golem", "3 Ice Golem", "4 Ice Golem", "5 Ice Golem", "Ice Golem", "1 Ice Golem"]
+        assert [next_count(c, 1) for c in (None, 1, 2)] == [1, None, None]
+    finally:
+        window.close()
+
+
 def test_armies_by_level_add_count_remove_and_copy_up(app, tmp_path):
     from PySide6.QtCore import Qt
 
@@ -1002,7 +1051,7 @@ def test_armies_by_level_add_count_remove_and_copy_up(app, tmp_path):
 
     window = _donation_window(app, tmp_path, donate_by="level", donate_presets={str(n): [] for n in range(1, 16)})
     try:
-        levels = window.findChild(CastleArmies)
+        levels = next(w for w in window.findChildren(CastleArmies) if not w.by_room)
         presets = window.bindings["clan.donate_presets"]
         levels.show_level("12")
         assert "Level 12: room for 50 troop space, 3 spell space, 2 siege machines" in levels.room.text()

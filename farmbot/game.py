@@ -320,6 +320,9 @@ class T:
     WAR_BUTTON = "war/button"  # the crossed swords of the war button, left of the home village
     WAR_RETURN_HOME = "war/return_home"  # "Return Home", bottom left of the war map
     WAR_BATTLE_DAY = "war/battle_day"  # "Battle Day" under the war's timer
+    WAR_PREPARATION_DAY = "war/preparation_day"  # "Preparation Day" there, the day before
+    WAR_SPECTATOR = "war/spectator"  # "War Spectator" under it: this account isn't in the war
+    WAR_DONATE = "war/donate"  # "Donate" on the panel of a clan mate's base
     WAR_TO_ENEMY = "war/to_enemy"  # "Enemy" on the map's side button (the home map is showing)
     WAR_TO_HOME = "war/to_home"  # "Home" on it (the enemy map is showing)
     WAR_RECOMMENDED = "war/recommended"  # "Recommended target" under an enemy base

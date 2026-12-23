@@ -88,6 +88,10 @@ FIELDS = [
     Field("war.target", "text"),
     Field("war.max_stars", "int", 0, 3),
     Field("war.strategy", "text"),
+    Field("war.donate", "bool"),
+    Field("war.donate_by", "text"),
+    Field("war.donate_army", "army"),
+    Field("war.donate_presets", "presets"),
     Field("redline.enabled", "bool"),
     Field("zone.enabled", "bool"),
     # Army & village
@@ -377,6 +381,8 @@ def _parse(field: Field, raw: Any) -> Any:
     if field.kind == "text":
         if field.path == "clan.donate_by" and str(raw).strip() not in ("", "same", "level"):
             raise ValueError("pick Same to everyone or By Clan Castle level")
+        if field.path == "war.donate_by" and str(raw).strip() not in ("same", "room"):
+            raise ValueError("pick Same to everyone or By Clan Castle size")
         return str(raw).strip()
     if field.kind == "amount":
         return parse_amount(raw)

@@ -20,7 +20,9 @@ account's strength) and takes the nearest base to it that qualifies.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -30,6 +32,7 @@ from farmbot.config import Config
 from farmbot.game import Game, T
 from farmbot.geometry import Rect
 from farmbot.tasks import attack
+from farmbot.text import TextStyle, segment
 
 if TYPE_CHECKING:
     from farmbot.vision import Match
@@ -39,6 +42,13 @@ log = logging.getLogger(__name__)
 BUTTON_AREA = Rect(0, 440, 220, 260)  # the left edge of the home village, where the war button sits
 BADGE = (-57, -18, -22, 8)  # the red badge (attacks left), from the middle of the war button's swords
 BADGE_RED = 0.25  # of it red at least (0.6 with the badge, next to none without)
+CLOCK = (-45, 18, 84, 36)  # the time left under the swords ("1h 58m"), from their middle: x, y, w, h
+CLOCK_FONT = "fonts/war_clock"  # its digits, "h" and "m" (the other fonts read its "h" as a 5), and those of "Ended"
+# (The "m" stands little over half a digit's height. Tried in turn: characters that touch come apart when only
+# their brightest part counts.)
+CLOCK_STYLES = tuple(TextStyle(min_height_ratio=0.5, min_value=value) for value in (190, 210))
+CLOCK_READ = 0.6  # a character's likeness to be taken as read
+LONGEST_DAY = timedelta(hours=24)  # preparation or battle day: a clock over it was misread
 BUTTON_LOOKS = 8  # looks for the war button before it's taken as not there
 OPEN_WAIT = 12  # s for the war to open
 BATTLE_WAIT = 45  # s from Attack! to the base on screen
@@ -147,6 +157,30 @@ def war_button(game: Game) -> Match | None:
     return None
 
 
+def time_left(game: Game, button: Match) -> timedelta | None:
+    """What the war button's clock says is left of the war's day (preparation
+    or battle day: the button doesn't say which): nothing once it says the
+    war has "Ended", None if it can't be read."""
+    dx, dy, w, h = CLOCK
+    font = game.vision.font(CLOCK_FONT)
+    said = ""
+    for style in CLOCK_STYLES:
+        read = [font.classify(mask) for mask in segment(game.screen, Rect(button.x + dx, button.y + dy, w, h), style)]
+        said = "".join(char if score >= CLOCK_READ else "?" for char, score in read)
+        if re.fullmatch("E.{4}", said):  # (its small "e" isn't taught: E.png and e.png are one file on Windows)
+            return timedelta()
+        # In the last hour only the minutes count, whatever follows them.
+        found = re.fullmatch(r"(\d{1,2})h(?:(\d{1,2})m)?", said) or re.fullmatch(r"()(\d{1,2})m[^hm]{0,3}", said)
+        if found is None:
+            continue
+        hours, minutes = (int(part or 0) for part in found.groups())
+        left = timedelta(hours=hours, minutes=minutes)
+        if minutes < 60 and left <= LONGEST_DAY:
+            return left
+    log.debug("The war button's clock can't be read (%r)", said)
+    return None
+
+
 def attacks_waiting(game: Game, button: Match) -> bool:
     """The red badge at the war button's corner: attacks this account can
     still make (it shows only on battle day, and goes with the last one)."""
@@ -166,17 +200,17 @@ def attacks_to_make(game: Game) -> bool:
     return button is not None and attacks_waiting(game, button)
 
 
-def open_war(game: Game) -> bool | None:
+def open_war(game: Game, any_day: bool = False) -> bool | None:
     """The war, from the home village. False if there's no war button (no
     clan, or no war) or it didn't open; None if the button shows no attacks
-    to make (the war isn't opened)."""
+    to make (the war isn't opened), unless ``any_day``."""
     game.refresh()
     if on_war_screen(game):
         return True
     button = war_button(game)
     if button is None:
         return False
-    if not attacks_waiting(game, button):
+    if not any_day and not attacks_waiting(game, button):
         return None
     game.tap_match(button)
     game.screen = None

@@ -49,6 +49,7 @@ CLAN_GAMES = "Clan Games"
 STAR_PLANS = "War and ranked attacks planned by army and base"
 UNIT_ROLES = "Tanks first, then damage"
 WAR = "Clan war attacks"
+WAR_DONATING = "Filling war bases"
 APPRENTICE = "Putting the Builder's Apprentice to work"
 LAB_ASSISTANT = "Putting the Lab Assistant to work"
 TREASURY = "Collecting the Clan Castle treasury"
@@ -439,6 +440,12 @@ PICTURES: list[Picture] = [
             "(not the red badge or the timer).", WAR),
     Picture(T.WAR_RETURN_HOME, "War: Return Home", "War map, bottom left: the words \"Return Home\".", WAR),
     Picture(T.WAR_BATTLE_DAY, "Battle Day", "War map, under the timer at the top: the words \"Battle Day\".", WAR),
+    Picture(T.WAR_PREPARATION_DAY, "Preparation Day", "War map, under the timer at the top: the words \"Preparation "
+            "Day\".", WAR_DONATING),
+    Picture(T.WAR_SPECTATOR, "War Spectator", "War map of a war this account isn't in, under the clans' names: the "
+            "words \"War Spectator\".", WAR_DONATING),
+    Picture(T.WAR_DONATE, "War Donate", "A tapped clan mate's base on the war map, on preparation day: the word "
+            "\"Donate\" on the green button.", WAR_DONATING),
     Picture(T.WAR_TO_ENEMY, "War map: Enemy", "Your clan's war map, right edge: the word \"Enemy\" on the "
             "arrow button.", WAR),
     Picture(T.WAR_TO_HOME, "War map: Home", "The enemy's war map, right edge: the word \"Home\" on the arrow "

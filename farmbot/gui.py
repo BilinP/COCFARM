@@ -673,6 +673,9 @@ class UnitTile(LevelTile):
         return self.note
 
 
+WAR_MOST = 5  # of a unit for each war base, picked with a click on its count
+
+
 def count_text(count: int | None) -> str:
     """How many of a unit go to a request: as many as fit, or at most ``count``."""
     return "All that fit" if count is None else f"{count} at most"
@@ -704,9 +707,11 @@ def count_row(count: int | None, clicked: Callable[[TransparentPushButton], None
     return row
 
 
-def next_count(count: int | None) -> int | None:
-    """All that fit → one at most → all that fit (any other count → all that fit)."""
-    return 1 if count is None else None
+def next_count(count: int | None, most: int = 1) -> int | None:
+    """All that fit → one at most (→ two... up to ``most``) → all that fit."""
+    if count is None:
+        return 1
+    return count + 1 if count < most else None
 
 
 def _wrapping(label: QLabel) -> QLabel:
@@ -1012,11 +1017,16 @@ class CastleArmies(QWidget):
     per level, the room that level has, and its units first to last (each
     all that fit or at most some; drag to change the order), to add to and
     copy to the levels above. ↔ ``{level: "1 Super Yeti, Dragon"}``, as the
-    form has the presets."""
+    form has the presets. ``by_room``: one for each troop space instead (war
+    bases show that, not their level; they take troops only, and a unit can
+    be there more than once). ``single``: one army for all, ↔ a list."""
 
-    def __init__(self, castles, groups: dict[str, list]):
+    def __init__(self, castles, groups: dict[str, list], by_room: bool = False, single: bool = False):
         super().__init__()
-        self.castles = {str(c.level): c for c in castles}
+        self.by_room, self.single = by_room, single
+        self.castles = {str(c.troops if by_room else c.level): c for c in castles}
+        if single:
+            self.castles = dict(list(self.castles.items())[-1:])
         self.groups = groups  # heading -> its units, for the Add menu
         self.armies: dict[str, list[str]] = {level: [] for level in self.castles}
         self.level = list(self.castles)[-1]
@@ -1034,7 +1044,7 @@ class CastleArmies(QWidget):
         for level in self.castles:
             b = NumberButton(level)
             b.setFixedSize(36, 30)  # (all fifteen on one row in the smallest window)
-            b.setToolTip(f"Clan Castle level {level}")
+            b.setToolTip(f"Clan Castles with {level} troop space" if by_room else f"Clan Castle level {level}")
             b.clicked.connect(lambda _=False, lv=level: self.show_level(lv))
             flow.addWidget(b)
             self.level_buttons[level] = b
@@ -1047,14 +1057,16 @@ class CastleArmies(QWidget):
         self.list.model().rowsMoved.connect(self._moved)
         layout.addWidget(self.list)
         self.none = _muted(_wrapping(CaptionLabel(
+            "No units picked: nothing is given." if by_room else
             "No units for this level: its requests get only what Fill the rest gives, if it's on.")))
         layout.addWidget(self.none)
         row = QHBoxLayout()
         row.setSpacing(8)
         self.add_button = PushButton(FIF.ADD, "Add a unit")
         self.add_button.clicked.connect(self._add_menu)
-        self.copy_button = PushButton(FIF.COPY, "Copy to the levels above")
-        self.copy_button.setToolTip("Gives every higher level this level's army (theirs is replaced)")
+        self.copy_button = PushButton(FIF.COPY, "Copy to the bigger sizes" if by_room else "Copy to the levels above")
+        self.copy_button.setToolTip("Gives every bigger size this size's army (theirs is replaced)" if by_room else
+                                    "Gives every higher level this level's army (theirs is replaced)")
         self.copy_button.clicked.connect(self._copy_up)
         self.copied = _muted(CaptionLabel(""))
         row.addWidget(self.add_button)
@@ -1062,14 +1074,18 @@ class CastleArmies(QWidget):
         row.addWidget(self.copied)
         row.addStretch(1)
         layout.addLayout(row)
+        for w in (levels, self.room, self.copy_button):
+            w.setVisible(not single)
         self.show_level(self.level)
 
     # -- the binding
-    def get(self) -> dict[str, str]:
+    def get(self) -> dict[str, str] | list[str]:
+        if self.single:
+            return list(self.armies[self.level])
         return {level: ", ".join(entries) for level, entries in self.armies.items()}
 
     def set(self, value) -> None:
-        value = value or {}
+        value = {self.level: list(value or [])} if self.single else value or {}
         for level in self.castles:
             text = value.get(level, "")
             entries = text if isinstance(text, list) else str(text).split(",")
@@ -1094,7 +1110,8 @@ class CastleArmies(QWidget):
         c = self.castles[level]
         spells = f"{c.spells} spell space" if c.spells else "no spells"
         siege = f"{c.siege} siege machine{'s' * (c.siege > 1)}" if c.siege else "no siege machines"
-        self.room.setText(f"Level {level}: room for {c.troops} troop space, {spells}, {siege}. "
+        self.room.setText(f"War bases with room for {c.troops} troop space." if self.by_room else
+                          f"Level {level}: room for {c.troops} troop space, {spells}, {siege}. "
                           f"Units donated come at level {c.lab_cap} at most.")
         self.copy_button.setEnabled(level != list(self.castles)[-1] and self.isEnabled())
         self.copied.setText("")
@@ -1134,7 +1151,7 @@ class CastleArmies(QWidget):
         if parsed is None:
             return
         name, count = parsed
-        count = next_count(count)
+        count = next_count(count, WAR_MOST if self.by_room else 1)
         item.setData(Qt.UserRole, name if count is None else f"{count} {name}")
         button.setText(count_text(count))  # (in place: the row stays as it is)
         self.armies[self.level] = self._entries_shown()
@@ -1151,7 +1168,12 @@ class CastleArmies(QWidget):
         self._changed()
 
     def _add(self, name: str) -> None:
-        self.armies[self.level] = [*self.armies[self.level], name]
+        army = list(self.armies[self.level])
+        if self.by_room:  # one of it, before a last unit that takes all the room left
+            army.insert(len(army) - bool(army and not army[-1][:1].isdigit()), f"1 {name}")
+        else:
+            army.append(name)
+        self.armies[self.level] = army
         self.show_level(self.level)
         self._changed()
 
@@ -1161,7 +1183,7 @@ class CastleArmies(QWidget):
         from farmbot.castle import parse_entry
 
         c = self.castles[self.level]
-        had = {p[0] for p in map(parse_entry, self.armies[self.level]) if p}
+        had = set() if self.by_room else {p[0] for p in map(parse_entry, self.armies[self.level]) if p}
         menu = RoundMenu(parent=self)
         for heading, units in self.groups.items():
             room = {"spell": c.spells, "siege": c.siege}.get(units[0].kind, c.troops) if units else 0
@@ -1181,8 +1203,11 @@ class CastleArmies(QWidget):
         for level in above:
             self.armies[level] = list(self.armies[self.level])
         self._changed()
-        self.copied.setText(f"Copied to level {above[0]}" if len(above) == 1
-                            else f"Copied to levels {above[0]}–{above[-1]}")
+        if self.by_room:
+            self.copied.setText(f"Copied to {above[0]}" if len(above) == 1 else f"Copied to {above[0]}–{above[-1]}")
+        else:
+            self.copied.setText(f"Copied to level {above[0]}" if len(above) == 1
+                                else f"Copied to levels {above[0]}–{above[-1]}")
 
 
 def bind_toggles(buttons: dict[Any, TogglePushButton]) -> Binding:
@@ -4782,6 +4807,7 @@ class FarmbotWindow(FluentWindow):
         # What shows only while a setting says so: (its path, or several: any of them), the cards' paths
         # (or the cards and folds themselves), and the value it needs (see shown_when).
         self.shown: list[tuple[str | tuple[str, ...], list[str | QWidget], Any]] = []
+        self.preset_errors: dict[str, CaptionLabel] = {}  # under the armies by castle level: what's wrong in them
         self.fold_cards: dict[str, FoldCard] = {}  # settings that are a fold of their own (the pickers)
         # Share sliders: (path, the storage size it's a share of, its label, the resource's name)
         self.shares: list[tuple[str, str, QLabel, str]] = []
@@ -9283,48 +9309,12 @@ class FarmbotWindow(FluentWindow):
         # By level: a set army for each Clan Castle level.
         from farmbot.castle import CASTLES
 
-        card = FoldCard(FIF.LIBRARY, "Armies by Clan Castle level")
-        _add_expanding(donate, card)
-        yield
-        card.viewLayout.setContentsMargins(48, 8, 24, 16)
-        card.viewLayout.setSpacing(8)
-        card.viewLayout.addWidget(_muted(_wrapping(CaptionLabel(
-            "Each request gets the army of the requester's Clan Castle level, the first given first. A unit "
-            "the request doesn't ask for, isn't boosted (a super troop) or doesn't fit is passed over."))))
-        yield
-        levels = CastleArmies(CASTLES, units)
-        yield
-        card.viewLayout.addWidget(levels)
-
-        def fit() -> None:
-            if card.isExpand:
-                card._adjustViewSize()
-                _refit(card)
-
-        levels.resized = lambda: QTimer.singleShot(0, fit)
-        card_width = {"w": -1}
-
-        def new_width() -> None:
-            # (a new width rewraps the level buttons; not its height, which changes every frame as it opens)
-            if card.width() != card_width["w"]:
-                card_width["w"] = card.width()
-                QTimer.singleShot(0, fit)
-
-        _on_resize(card, new_width)
-        self.preset_error = CaptionLabel("")
-        tint(self.preset_error, WARN)
-        card.viewLayout.addWidget(self.preset_error)
-
-        def level_summary(*_) -> None:
-            n = sum(bool(e.strip()) for e in levels.get().values())
-            card.card.setContent(f"An army set for {n} of {len(CASTLES)} levels" if n else "No armies set")
-
-        presets = levels.binding()
-        presets.connect(level_summary)
-        presets.after_set(level_summary)
-        self._bind("clan.donate_presets", presets)
+        yield from self._castle_armies(donate, "clan.donate_presets", CastleArmies(CASTLES, units),
+                                       "Armies by Clan Castle level",
+                                       "Each request gets the army of the requester's Clan Castle level, the first "
+                                       "given first. A unit the request doesn't ask for, isn't boosted (a super troop) "
+                                       "or doesn't fit is passed over.")
         # Only the chosen way's card: the other keeps its army, for switching back.
-        self.fold_cards["clan.donate_presets"] = card
         self.shown_when("clan.donate_by", "clan.donate_army", when="same")
         self.shown_when("clan.donate_by", "clan.donate_presets", when="level")
         self.switch(more, "clan.donate_fill", FIF.ADD, "Fill the rest",
@@ -9416,7 +9406,89 @@ class FarmbotWindow(FluentWindow):
                       "attack settings, whatever mode this one is. This mode: they're made only if war attacks are "
                       "on in it.")
         self.shown_when("war.enabled", "war.target", "war.max_stars")
-        self._missing_pictures(page, catalog.WAR)
+        yield
+        yield from self._war_donations(page)
+        self._missing_pictures(page, catalog.WAR, catalog.WAR_DONATING)
+
+    def _war_donations(self, page: Page) -> Pieces:
+        """Filling the clan's war bases on preparation day: what to give, as for clan chat's requests."""
+        from farmbot.castle import CASTLES
+        from farmbot.units import TROOPS
+
+        group = page.add(badged(Group("War base donations")))
+        self.switch(group, "war.donate", FIF.SHARE, "Fill your clan's war bases",
+                    "On preparation day, gives troops to every base on your clan's war map. They cost elixir or dark "
+                    "elixir, never gems.")
+        yield
+        self._explain("war.donate", "On preparation day, looks at every base on your clan's war map each hour. Full "
+                      "ones are skipped, and what a base has already, from anyone, counts: only what's missing is given.")
+        self.segments(group, "war.donate_by", FIF.LIBRARY, "What to give",
+                      "One army for every base, or one for each size of Clan Castle.",
+                      {"same": "Same to everyone", "room": "By Clan Castle size"}, width=150)
+        yield
+        names = [u.name for u in TROOPS]
+        dark, supers = names.index("Minion"), names.index("Super Barbarian")
+        units = {"Troops": TROOPS[:dark], "Dark troops": TROOPS[dark:supers], "Super troops": TROOPS[supers:]}
+        yield from self._castle_armies(group, "war.donate_army", CastleArmies(CASTLES, units, by_room=True, single=True),
+                                       "The army",
+                                       "Given from the first to the last: drag to change the order, click a count to "
+                                       "change it. A unit can be there more than once. One that doesn't fit is passed "
+                                       "over.")
+        yield from self._castle_armies(group, "war.donate_presets", CastleArmies(CASTLES, units, by_room=True),
+                                       "Armies by Clan Castle size",
+                                       "Each war base gets the army for the troop space its Clan Castle has, the first "
+                                       "given first. Click a count to change it. A unit that isn't boosted (a super "
+                                       "troop) or doesn't fit is passed over.")
+        self.shown_when("war.donate_by", "war.donate_army", when="same")
+        self.shown_when("war.donate_by", "war.donate_presets", when="room")
+        self.shown_when("war.donate", "war.donate_by", "war.donate_army", "war.donate_presets")
+
+    def _castle_armies(self, group, path: str, levels: CastleArmies, title: str, help_text: str) -> Pieces:
+        """The card that folds ``levels`` away, an army for each Clan Castle
+        level (or size), bound to ``path``."""
+        card = FoldCard(FIF.LIBRARY, title)
+        _add_expanding(group, card)
+        yield
+        card.viewLayout.setContentsMargins(48, 8, 24, 16)
+        card.viewLayout.setSpacing(8)
+        card.viewLayout.addWidget(_muted(_wrapping(CaptionLabel(help_text))))
+        yield
+        card.viewLayout.addWidget(levels)
+
+        def fit() -> None:
+            if card.isExpand:
+                card._adjustViewSize()
+                _refit(card)
+
+        levels.resized = lambda: QTimer.singleShot(0, fit)
+        card_width = {"w": -1}
+
+        def new_width() -> None:
+            # (a new width rewraps the level buttons; not its height, which changes every frame as it opens)
+            if card.width() != card_width["w"]:
+                card_width["w"] = card.width()
+                QTimer.singleShot(0, fit)
+
+        _on_resize(card, new_width)
+        error = self.preset_errors[path] = CaptionLabel("")
+        tint(error, WARN)
+        card.viewLayout.addWidget(error)
+
+        def level_summary(*_) -> None:
+            if levels.single:
+                card.card.setContent(", ".join(levels.get()) or "No units picked")
+                return
+            n = sum(bool(e.strip()) for e in levels.get().values())
+            card.card.setContent(
+                "No armies set" if not n else f"An army set for {n} of {len(levels.castles)} sizes" if levels.by_room
+                else f"An army set for {n} of {len(levels.castles)} levels")
+
+        presets = levels.binding()
+        presets.connect(level_summary)
+        presets.after_set(level_summary)
+        self._bind(path, presets)
+        self.fold_cards[path] = card
+        yield
 
     def _raid_weekend_tab(self, page: Page) -> Pieces:
         raids = page.add(badged(Group("Clan Capital raids")))
@@ -11129,8 +11201,8 @@ class FarmbotWindow(FluentWindow):
         self._show_folds(form)
         self._show_battle_end(form)
         self._show_plan(form, validate(form)[0])
-        if hasattr(self, "preset_error"):  # (on pages built when first opened)
-            self.preset_error.setText(f"⚠  {errors['clan.donate_presets']}" if "clan.donate_presets" in errors else "")
+        for path, label in self.preset_errors.items():  # (on pages built when first opened)
+            label.setText(f"⚠  {errors[path]}" if path in errors else "")
         if hasattr(self, "hours_error"):
             self.hours_error.setText(f"⚠  {errors['schedule.active_hours']}" if "schedule.active_hours" in errors
                                      else "")

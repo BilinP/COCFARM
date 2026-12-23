@@ -239,6 +239,97 @@ def test_the_bot_looks_at_the_war_every_half_hour(make_game, monkeypatch):
     assert len(calls) == 2
 
 
+def test_the_war_bases_are_filled_each_hour_on_preparation_day(make_game, monkeypatch):
+    from farmbot.tasks import war_donate
+
+    game, _ = make_game(lambda d: None)
+    cfg = Config()
+    now = [datetime(2026, 12, 23, 1)]
+    bot = Bot(game, cfg, now=lambda: now[0])
+    calls, day, watching = [], [True], [False]
+    button, left = ["there"], [timedelta(hours=20)]
+    monkeypatch.setattr(game, "refresh", lambda: None)
+    monkeypatch.setattr(war, "war_button", lambda g: button[0])
+    monkeypatch.setattr(war, "time_left", lambda g, b: left[0])
+    ahead = lambda: bot._war_donate_after[None] - now[0]  # noqa: E731
+    spare = timedelta(minutes=5)
+
+    def donate_to_all(g, c):
+        calls.append(c)
+        if not day[0]:
+            raise war_donate.NotPreparationDay
+        if watching[0]:
+            raise war_donate.NotInWar
+        return 3
+
+    monkeypatch.setattr(war_donate, "donate_to_all", donate_to_all)
+    monkeypatch.setattr(game, "zoom_out", lambda **k: None)
+    bot.war_donations()
+    assert not calls  # off unless switched on
+    cfg.war.donate = True
+    bot.war_donations()
+    bot.war_donations()
+    assert len(calls) == 1
+    assert ahead() == timedelta(hours=1)
+    now[0] += timedelta(hours=1)
+    left[0] = timedelta(minutes=40)  # the last look of preparation day: the next war is what's left
+    bot.war_donations()
+    assert len(calls) == 2 and ahead() == timedelta(hours=24, minutes=40) + spare
+    now[0] += ahead()
+    day[0], left[0] = False, timedelta(hours=9)  # battle day: nothing until it's over
+    bot.war_donations()
+    assert len(calls) == 3 and ahead() == timedelta(hours=9) + spare
+    now[0] += ahead()
+    left[0] = None  # its clock unread
+    bot.war_donations()
+    assert len(calls) == 4 and ahead() == timedelta(hours=6) + spare
+    now[0] += ahead()
+    for there, clock in ((None, None), ("there", timedelta())):  # no war, or one that has ended: nothing is opened
+        button[0], left[0] = there, clock
+        bot.war_donations()
+        assert len(calls) == 4 and ahead() == timedelta(hours=1)
+        now[0] += ahead()
+    # The next war, without this account: what's left of preparation day, and all of battle day.
+    button[0], day[0], watching[0], left[0] = "there", True, True, timedelta(hours=1, minutes=58)
+    calls.clear()
+    bot.war_donations()
+    assert len(calls) == 1 and ahead() == timedelta(hours=25, minutes=58) + spare
+    now[0] += timedelta(hours=25)
+    bot.war_donations()
+    assert len(calls) == 1
+    bot._account = "Max"  # another account has its own looks...
+    bot.war_donations()
+    bot._account = None  # ...and switching back brings none forward
+    bot.war_donations()
+    assert len(calls) == 2
+    now[0] += ahead()
+    bot.war_donations()
+    assert len(calls) == 3
+
+
+@pytest.mark.parametrize("name, hours, minutes", [
+    ("home_centred_bob.webp", 20, 10), ("home_nov2026.webp", 19, 3), ("home_scenery_boat.png", 17, 32),
+    ("home_slid_bob.webp", 20, 5), ("home_star_bonus_3.webp", 18, 36), ("home_star_bonus_done.webp", 18, 19),
+    ("home_war_button.png", 5, 9), ("home_war_no_badge.png", 4, 30), ("home_war_ended.png", 0, 0)])
+def test_the_war_buttons_clock_is_read(name, hours, minutes):
+    game, _ = _still(name)
+    assert war.time_left(game, war.war_button(game)) == timedelta(hours=hours, minutes=minutes)
+
+
+@pytest.mark.parametrize("said, left", [
+    ("1h58m", timedelta(hours=1, minutes=58)), ("2h", timedelta(hours=2)), ("45m12s", timedelta(minutes=45)),
+    ("45m", timedelta(minutes=45)), ("24h", timedelta(hours=24)), ("71h5m", None), ("1h75m", None), ("1?58m", None),
+    ("30s", None), ("", None),
+    ("8m22m", None), ("Ended", timedelta()), ("?nded", None)])
+def test_a_clock_that_makes_no_sense_isnt_used(monkeypatch, said, left):
+    game, _ = _still("home_war_button.png")
+    button = war.war_button(game)
+    monkeypatch.setattr(war, "segment", lambda *a: list(said))
+    monkeypatch.setattr(game.vision, "font",
+                        lambda name: type("Said", (), {"classify": staticmethod(lambda c: (c, 0.0 if c == "?" else 1.0))}))
+    assert war.time_left(game, button) == left
+
+
 def test_a_war_battles_result_is_left_by_its_war_map_button():
     game, _ = _still("war_result.png")
     assert screens.identify(game, refresh=False) is screens.Screen.RESULTS

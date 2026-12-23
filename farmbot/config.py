@@ -17,7 +17,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from farmbot.castle import PRESETS
+from farmbot.castle import CASTLE_ROOMS, PRESETS, WAR_ARMY
 from farmbot.geometry import Rect
 
 log = logging.getLogger(__name__)
@@ -603,6 +603,16 @@ class WarConfig:
     # (``farmbot/setups.py``) or built in: its settings, and its army recipe made
     # before the battles. Farming battles never use it.
     strategy: str = "off"
+    # On preparation day, the clan's war bases (their war Clan Castles) are filled, everyone's:
+    # each gets the army picked less what's in it already. "same": donate_army to every base;
+    # "room": the army for its castle's troop space (donate_presets, by "55"; donate_army for
+    # one that isn't there). Entries as in clan.donate_army, troops only, given in that order;
+    # a unit can be there more than once.
+    donate: bool = False
+    donate_by: str = "same"
+    donate_army: list[str] = field(default_factory=lambda: list(WAR_ARMY))
+    donate_presets: dict[str, list[str]] = field(
+        default_factory=lambda: {str(room): list(WAR_ARMY) for room in CASTLE_ROOMS})
 
 
 @dataclass
@@ -1212,6 +1222,8 @@ class Config:
             raise ValueError(f"attack.spell_spot must be one of {SPELL_SPOTS}")
         if self.attack.star_focus not in STAR_FOCUS:
             raise ValueError(f"attack.star_focus must be one of {STAR_FOCUS}")
+        if self.war.donate_by not in ("same", "room"):
+            raise ValueError("war.donate_by must be same or room")
         if self.war.target not in WAR_TARGETS:
             raise ValueError(f"war.target must be one of {WAR_TARGETS}")
         for key, fight in (("war", self.war), ("ranked", self.ranked)):

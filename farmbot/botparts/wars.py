@@ -8,11 +8,15 @@ from datetime import timedelta
 
 from farmbot import diag, instances, playmodes, setups, strategies
 from farmbot.config import Config
-from farmbot.tasks import capital, ranked, recipes, war
+from farmbot.tasks import capital, ranked, recipes, war, war_donate
 
 log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in bot.py)
 
 WAR_LOOK = timedelta(minutes=30)  # between looks at the clan war (battle day may have started)
+WAR_DONATE_LOOK = timedelta(hours=1)  # between looks at the clan's war bases on preparation day, and for a new war
+WAR_DONATE_IDLE = timedelta(hours=6)  # ...and on battle day, when the war's clock can't be read
+WAR_BATTLE_DAY = timedelta(hours=24)  # a battle day lasts
+WAR_OVER = timedelta(minutes=5)  # past the end of a war, to be sure of it
 RANKED_LOOK = timedelta(hours=1)  # between looks for ranked attacks, once there are none to make
 
 
@@ -164,6 +168,47 @@ class WarsMixin:
             log.warning("%s: no saved recipe \"%s\" in the game: fought with the army there is", who, name)
             return
         self._recipe_done = name  # (farming's recipe differs: made again at the next visit home)
+
+    def war_donations(self) -> None:
+        """"Fill your clan's war bases": on preparation day, every base gets
+        the army picked, looked at again each hour. When nothing more can be
+        given in this war (battle day, the end of preparation day, or an
+        account that isn't in it), the next look is once the war is over, by
+        the clock on the war button. Without a war there's no button, or it
+        says "Ended", and nothing is opened. A failure doesn't fail the round: the farming goes
+        on."""
+        now, account = self._now(), getattr(self, "_account", None)
+        after = self._war_donate_after.get(account)
+        if not self.config.war.donate or (after and now < after):
+            return
+        self.checkpoint()
+        self.status("Filling the clan's war bases")
+        self._war_donate_after[account] = now + WAR_DONATE_LOOK
+        self.game.refresh()
+        button = war.war_button(self.game)
+        if button is None:
+            log.info("War donations: no war (no war button on the home village)")
+            return
+        # (The button's red "!" doesn't say whether there's anything to give: it's there for an account that isn't in
+        # the war, and beside "Ended", and gone with the bases still empty.)
+        left = war.time_left(self.game, button)  # of preparation day, or of battle day
+        if left is not None and not left:
+            log.info("War donations: the war has ended")
+            return
+        over = None
+        try:
+            war_donate.donate_to_all(self.game, self.config.war)
+            if left is not None and left <= WAR_DONATE_LOOK:
+                over = left + WAR_BATTLE_DAY  # an hour from now it's battle day
+        except war_donate.NotInWar:
+            over = (left or timedelta()) + WAR_BATTLE_DAY
+        except war_donate.NotPreparationDay:
+            over = left if left is not None else WAR_DONATE_IDLE
+        if over is not None:
+            self._war_donate_after[account] = after = now + over + WAR_OVER
+            log.info("War donations: nothing more to give in this war: looked at again %s", after.strftime("%a %H:%M"))
+        # Back home the village is shown at its default zoom.
+        self.game.zoom_out()
 
     def war_attacks(self) -> None:
         """"Make your war attacks": each one left, as soon as battle day has
