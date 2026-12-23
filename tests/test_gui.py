@@ -4544,6 +4544,111 @@ def test_whats_below_take_breaks_doesnt_bounce_as_it_closes(app, tmp_path):
         window.close()
 
 
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_what_moves_is_drawn_from_a_picture_that_looks_the_same(app, tmp_path, monkeypatch, theme):
+    """Drawing the settings anew took too long for every frame. The page's
+    picture stands in for them while a section or a switch's settings open
+    and close, and is gone after."""
+    from PySide6.QtCore import QEvent, QObject
+    from PySide6.QtGui import QImage
+
+    from farmbot.gui import FarmbotWindow, FoldCard, _outer_fold, _page_of
+
+    from farmbot import onboarding
+
+    (tmp_path / "farmbot.toml").write_text(f'[bot]\ntheme = "{theme}"\n', encoding="utf-8")
+    # No pop-up: it dims the window, a little more in each picture taken.
+    monkeypatch.setattr(onboarding, "start_if_new", lambda *_: False)
+    monkeypatch.setattr(FarmbotWindow, "_whats_new", lambda self, *a, **k: None, raising=False)
+    monkeypatch.setattr(FarmbotWindow, "_after_update", lambda self, *a, **k: None, raising=False)
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+
+    def pixels() -> tuple[QImage, list[bytes]]:
+        image = window.grab().toImage().convertToFormat(QImage.Format_RGB32)
+        size = image.bytesPerLine()
+        raw = bytes(image.constBits())
+        return image, [raw[y * size:(y + 1) * size] for y in range(image.height())]
+
+    class Drawn(QObject):
+        times = 0
+
+        def eventFilter(self, _obj, event) -> bool:  # noqa: N802 (Qt's name)
+            self.times += event.type() == QEvent.Paint
+            return False
+
+    def moves(body, click) -> None:
+        """One movement: its rows of pixels that differ from the settings' own, when all of it shows."""
+        click()
+        slide = body.slide
+        assert slide is not None and slide.isVisible()
+        full = sum(cut.height for cut in slide.cuts)
+        if sum(cut.showing() for cut in slide.cuts) == full:
+            _, pictured = pixels()
+            slide.hide()
+            _, real = pixels()
+            slide.show()
+            assert sum(a != b for a, b in zip(pictured, real)) <= 2
+        app.processEvents()
+        other.times = 0
+        while body.slide is not None:
+            _pump(app, 0.01)
+            assert body.slide is None or other.times == 0  # (nothing under the picture is drawn)
+        assert body.widget().isVisible()
+
+    try:
+        window.resize(1000, 660)
+        window.show()
+        window.build_all_pages()
+        window._set_value("upgrade.enabled", True)
+        window._set_value("schedule.enabled", True)
+        window.show_page("Home village", "upgrades")
+        _pump(app, 0.8)
+        inner = next(f for f in window.findChildren(FoldCard) if _outer_fold(f) is not None and f.isEnabled())
+        outer, body = _outer_fold(inner), _page_of(inner)
+        other = Drawn()
+        for fold in (outer, inner, inner, outer):
+            moves(body, fold.toggleExpand)
+        window.show_page("How it plays")
+        _pump(app, 0.5)
+        card = window.cards["schedule.breaks"]
+        body = _page_of(card)
+        window.cards["schedule.enabled"].installEventFilter(other)
+        for on in (True, False):
+            moves(body, lambda on=on: card.controls[0].setChecked(on))
+    finally:
+        window.close()
+
+
+def test_a_section_turned_back_part_way_keeps_its_picture(app, tmp_path):
+    from farmbot.gui import FarmbotWindow, FoldCard, _page_of
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.resize(1000, 660)
+        window.show()
+        window.show_page("Home village", "army")
+        _pump(app, 0.5)
+        fold = next(f for f in window.findChildren(FoldCard) if f.isVisible() and f.isEnabled() and f.fill is None)
+        body = _page_of(fold)
+        fold.toggleExpand()
+        _pump(app, 0.12)
+        slide, tall = body.slide, fold.height()
+        assert slide is not None
+        fold.toggleExpand()
+        assert body.slide is slide and abs(fold.height() - tall) <= 2
+        _pump(app, 0.8)
+        assert body.slide is None and fold.height() == fold.card.height()
+        # Wheeled past what was pictured, or the window resized: the settings show themselves again.
+        fold.toggleExpand()
+        window.resize(1040, 700)
+        _pump(app, 0.02)
+        assert body.slide is None
+        _pump(app, 0.8)
+        assert fold.isExpand and fold.height() > fold.card.height()
+    finally:
+        window.close()
+
+
 def test_moving_with_the_keyboard_shows_where_it_is(app, tmp_path):
     from farmbot.gui import FarmbotWindow
     from PySide6.QtCore import QPoint, Qt

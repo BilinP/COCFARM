@@ -66,6 +66,7 @@ from farmbot.geometry import Rect
 from farmbot.glyphs import Glyph
 from farmbot.human import HABITS
 from farmbot.look import ACCENT, BAD, GOOD, INK, LINE, MUTED, ON_ACCENT, PET, SUBTLE, TEXT, WARN, Tone
+from farmbot.slide import Cut, Slide, cut_for_section, cuts_for_settings
 from farmbot.timings import Timings, cost, duration
 from farmbot.vision import TemplateLibrary
 
@@ -1680,14 +1681,43 @@ class Page(SmoothScrollArea):
         ends = [w.mapTo(body, QPoint(0, w.height())).y() for w in widgets if body.isAncestorOf(w)]
         if not tops:
             return
-        top, end, view = min(tops), max(ends), self.viewport().height()
-        if end - top + 2 * self.FOLLOW_ROOM <= view:
-            want = (top + end - view) // 2
-        else:
-            want = min(end + self.FOLLOW_ROOM - view, top - self.FOLLOW_ROOM)
-        to = round(start + (want - start) * x)
+        to = round(start + (self._middle_of(min(tops), max(ends)) - start) * x)
         if to > self.verticalScrollBar().value():
             self.verticalScrollBar().setValue(to)
+
+    def _middle_of(self, top: int, end: int) -> int:
+        """How far to scroll for what's between them on the page to be in the middle (too tall: from its top)."""
+        view = self.viewport().height()
+        if end - top + 2 * self.FOLLOW_ROOM <= view:
+            return (top + end - view) // 2
+        return min(end + self.FOLLOW_ROOM - view, top - self.FOLLOW_ROOM)
+
+    # ---- while something on it opens or closes, it's drawn from a picture
+    slide: Slide | None = None
+
+    def picture(self, cuts: list[Cut], live: list[QWidget], top: int | None = None) -> None:
+        """Cover it with a picture of itself, all of ``cuts`` showing, until
+        they've moved (:class:`~farmbot.slide.Slide`). ``top``: where what's
+        scrolled to the middle starts."""
+        if self.slide is not None:
+            self.slide.end()
+        bar = self.verticalScrollBar()
+        ends_at = bar.value()
+        if top is not None and cuts:
+            ends_at = max(ends_at, min(self._middle_of(top, max(c.top + c.height for c in cuts)), bar.maximum()))
+        self.slide = Slide(self, cuts, live, ends_at)
+
+    def slide_on(self) -> None:
+        """What moves has its place for this frame."""
+        if self.slide is not None:
+            self.slide.step()
+            if self.slide is not None and self.slide.isHidden():
+                self.slide.raise_()
+                self.slide.show()
+
+    def slide_end(self) -> None:
+        if self.slide is not None:
+            self.slide.end()
 
     def follow_end(self) -> None:
         """They're open. The page learns its new length a moment later: followed until then."""
@@ -1946,8 +1976,8 @@ class Roll(QObject):
     part-way, they turn round from there."""
 
     def __init__(self, changes: list[tuple[QWidget, bool]], beside: list[QWidget] | None = None):
-        """``changes``: each with whether it comes in; ``beside``: what's
-        kept in view with those that do (their switch)."""
+        """``changes``: each with whether it comes in; ``beside``: their
+        switch, kept in view with those that do."""
         super().__init__(changes[0][0].window())
         self.cards: dict[QWidget, tuple[int, int, bool]] = {}  # -> its height at first, at the end, whether it stays
         at = {}
@@ -1973,6 +2003,8 @@ class Roll(QObject):
         self.page = _page_of(changes[0][0]) if coming else None
         if self.page is not None:
             self.page.follow(*coming, *(w for w in beside or [] if w.isVisible()))
+        self.on = _page_of(changes[0][0])  # (the page they're on; ``page``: only while it scrolls along)
+        self._picture([w for w in beside or [] if w.isVisible()])
         self.step(0.0)
         far = sum(abs(end - start) for start, end, _ in self.cards.values())
         self.moving = motion.run(self.step, motion.travel(far), self.done, self, motion.GLIDE)
@@ -1998,6 +2030,20 @@ class Roll(QObject):
                 holder.layout().activate()
             _refit(card)
 
+    def _picture(self, beside: list[QWidget]) -> None:
+        """Picture the page with all of them showing (:class:`~farmbot.slide.Slide`)."""
+        if self.on is None or not self.on.isVisible() or not motion.enabled():
+            return
+        body = self.on.widget()
+        for card, (start, end, _) in self.cards.items():
+            card.setFixedHeight(max(start, end))
+        for card in self.holders.values():
+            _refit(card)
+        cuts = cuts_for_settings([card for card in self.cards if card.height() > 0], body)
+        if cuts:
+            tops = [w.mapTo(body, QPoint(0, 0)).y() for w in beside] + [cuts[0].top]
+            self.on.picture(cuts, beside, min(tops) if self.page is not None else None)
+
     def step(self, x: float) -> None:
         for card, (start, end, _) in self.cards.items():
             card.setFixedHeight(round(start + (end - start) * x))
@@ -2005,6 +2051,8 @@ class Roll(QObject):
             _refit(card)
         if self.page is not None:
             self.page.follow_to(x)
+        if self.on is not None:
+            self.on.slide_on()
 
     def drop(self, card: QWidget) -> None:
         """Let ``card`` go: it has its own height again."""
@@ -2023,6 +2071,8 @@ class Roll(QObject):
         if not self.cards and getattr(self, "moving", None) is not None:
             self.moving.stop()
             self.moving = None
+            if self.on is not None:
+                self.on.slide_end()
 
     def done(self) -> None:
         self.moving = None  # (it's at its end)
@@ -2036,6 +2086,8 @@ class Roll(QObject):
             _refit(card)
         if self.page is not None:
             self.page.follow_end()
+        if self.on is not None:
+            self.on.slide_end()
         self.deleteLater()
 
 
@@ -2066,8 +2118,19 @@ def _add_expanding(group: "SettingCardGroup | MoreCard", card: ExpandSettingCard
     again as it moves: held at the height it had with the card open, it
     would leave a gap when it closes."""
     group.addSettingCard(card)
-    card.expandAni.valueChanged.connect(lambda *_: _refit(card))  # (what it's in grows and shrinks along with it)
-    card.expandAni.finished.connect(lambda: _refit(card))
+
+    def moved(*_) -> None:  # (what it's in grows and shrinks along with it)
+        _refit(card)
+        if (page := _page_of(card)) is not None:
+            page.slide_on()
+
+    def still() -> None:
+        _refit(card)
+        if (page := _page_of(card)) is not None:
+            page.slide_end()
+
+    card.expandAni.valueChanged.connect(moved)
+    card.expandAni.finished.connect(still)
 
 
 def _mirror_margins(line: QHBoxLayout | QVBoxLayout) -> None:
@@ -2239,7 +2302,25 @@ class FoldCard(ExpandSettingCard):
         ms = motion.length(motion.travel(end - at))  # (turned back early, it has less far to go)
         self.expandAni.setDuration(ms)
         self._turn_arrow(isExpand, ms)
+        self._picture(at)
         self.expandAni.start()
+
+    def _picture(self, covered: int) -> None:
+        """Picture the page with all of it showing, for its way there (or
+        back: turned round, the picture's still good)."""
+        page = _page_of(self)
+        if page is None or not self.isVisible() or not motion.enabled() or self._inside <= 0:
+            return
+        if page.slide is not None and page.slide.cuts[0].widgets == [self]:
+            return
+        self.setFixedHeight(self.card.height() + self._inside)
+        self._place_inside()
+        _refit(self)
+        page.picture([cut_for_section(self, page.widget())], [self.card],
+                     self.mapTo(page.widget(), QPoint(0, 0)).y() if self.isExpand else None)
+        self.setFixedHeight(self.card.height() + self._inside - round(covered))
+        _refit(self)
+        page.slide_on()
 
     def _moving(self) -> bool:
         return self.expandAni.state() == QAbstractAnimation.Running
@@ -5834,10 +5915,10 @@ class FarmbotWindow(FluentWindow):
             if on == (not card.hidden_for):  # (else hidden for another reason since)
                 pages.setdefault(_page_of(card), []).append((card, on))
         for page, there in pages.items():
-            coming = {id(card) for card, on in there if on}
+            moving = {id(card) for card, _on in there}
             switches = []
-            for controller, things, _when in self.shown if coming else ():
-                if any(id(self._thing(t)) in coming for t in things):
+            for controller, things, _when in self.shown:
+                if any(id(self._thing(t)) in moving for t in things):
                     switches += [self._card_of(c) for c in ((controller,) if isinstance(controller, str)
                                                             else controller)]
             Roll(there, [w for w in switches if w is not None and _page_of(w) is page])

@@ -17,7 +17,7 @@ EASE = QEasingCurve.Type.OutCubic  # quick off the mark, then settling
 
 def _glide() -> QEasingCurve:
     curve = QEasingCurve(QEasingCurve.Type.BezierSpline)
-    curve.addCubicBezierSegment(QPointF(0.3, 0.0), QPointF(0.1, 1.0), QPointF(1.0, 1.0))
+    curve.addCubicBezierSegment(QPointF(0.4, 0.0), QPointF(0.2, 1.0), QPointF(1.0, 1.0))
     return curve
 
 
@@ -27,7 +27,7 @@ GLIDE = _glide()  # setting off gently and settling slowly: what opens, and what
 def travel(px: float) -> int:
     """How long something takes to open (or close) by ``px``: a whole
     screenful at a single setting's pace would only be a jolt."""
-    return round(min(MOVE + abs(px) * 0.2, 360))
+    return round(min(MOVE + 40 + abs(px) * 0.3, 420))
 
 
 _running: set[QVariantAnimation] = set()  # those without an owner: kept until they finish
