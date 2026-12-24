@@ -365,6 +365,19 @@ def test_an_air_armys_heroes_wait_for_its_last_wave(make_game, monkeypatch, tmp_
     assert b.all_out() and made[0][-1][0] == "heroes" and len(made[0]) == 3
 
 
+def test_what_is_left_after_the_heroes_led_doesnt_hold_the_army_back():
+    """Live (24 Dec): the heroes led a ground army, then the siege machine went alone and the army 6 s after it."""
+    from types import SimpleNamespace
+
+    c = commander.Commander.__new__(commander.Commander)
+    c.plan, c.sent, c.waves = commander.Plan(), 0, [[("valkyries", 0)]]
+    c.heroes_left, c.read = ["siege"], SimpleNamespace(kind="ground")
+    c.f = SimpleNamespace(spells=[], out=["king", "queen"], counts={})
+    assert [s.kind for s in c.steps()] == ["wave", "heroes"]
+    c.f.out = []  # (nobody out yet: they open the way)
+    assert [s.kind for s in c.steps()] == ["heroes", "wave"]
+
+
 # -- the strong defenses -----------------------------------------------------
 EDGES = {"nw": [(590, 60), (80, 430)], "ne": [(590, 60), (1100, 430)],
          "sw": [(80, 430), (590, 780)], "se": [(1100, 430), (590, 780)]}
@@ -543,6 +556,44 @@ def test_the_first_rage_ahead_is_down_before_the_troops(make_game, monkeypatch, 
     if ahead:
         assert max(b.times(4)) < first[0]  # (the walls are opened before it)
         assert max(b.times(5)) > max(troops)  # the other one follows the troops
+
+
+@pytest.mark.parametrize("how", ["plan", "full"])
+@pytest.mark.parametrize("ahead", [True, False])
+def test_the_commander_keeps_rage_ahead_of_the_troops(make_game, monkeypatch, tmp_path, how, ahead):
+    """It cast every Rage behind the troops, whatever the setting said."""
+    cfg = settings(how=how, by="scorer")
+    cfg.attack.rage_ahead = ahead
+    b = Fought(make_game, monkeypatch, cfg)
+    troops, rages = b.times(0) + b.times(1), sorted(b.times(5))
+    assert b.all_out() and b.once() and len(rages) > 1
+    assert (rages[0] < min(troops)) is ahead and rages[1] > min(troops)
+    assert log_lines(tmp_path, "plan")[0]["used"]["spells"] == ("ahead" if ahead else "with_push")
+    if ahead:
+        assert min(after - before for before, after in zip(rages[1:], rages[2:])) > 5 if len(rages) > 2 else True
+
+
+def test_valkyries_get_the_rage_that_won_and_battles_before_can_say_otherwise():
+    state, m = menus({"valkyrie": 37}, ["barbarian_king"], {"rage_spell": 2, "healing_spell": 1}, town_hall=15)
+    known = commander.knowledge()
+
+    def timing(past):
+        data = commander.score_plan({**state, "past": past}, m, known, Config().attack)
+        return m["spells"][data["spells"] - 1].key
+
+    went = lambda key, damage, n: [{"strategy": "", "waves": "all", "spells": key, "stars": 1,  # noqa: E731
+                                    "damage": damage}] * n
+    assert timing([]) == "ahead"
+    assert timing(went("ahead", 40, 3) + went("with_push", 60, 3)) == "ahead"  # (six battles say little)
+    assert timing(went("ahead", 20, 30) + went("with_push", 100, 30)) == "with_push"
+    _, m = menus({"valkyrie": 37}, ["barbarian_king"], {"healing_spell": 1}, town_hall=15)
+    assert "ahead" not in [c.key for c in m["spells"]]  # (no Rage brought)
+
+
+def test_damage_tells_battles_with_the_same_stars_apart():
+    assert commander.worth({"stars": 1, "damage": 95}) > commander.worth({"stars": 1, "damage": 45})
+    assert commander.worth({"stars": 3, "damage": 100}) == 3 and commander.worth({"stars": 2, "damage": None}) == 2
+    assert commander.worth({"stars": None, "damage": 50}) is None
 
 
 def test_a_hero_walk_goes_first_and_the_army_follows(make_game, monkeypatch, tmp_path):
@@ -764,7 +815,7 @@ def test_similar_battles_are_found_and_count(tmp_path):
         w.writeheader()
         for units, level, stars, waves in (("dragon", 9, 3, "halves"),) * 6 + (("dragon", 9, 1, "all"),) * 6 + (
                 ("giant+archer", 9, 0, "halves"), ("dragon", 14, 0, "halves")):
-            w.writerow({"units": units, "town_hall": level, "stars": stars, "damage": 60, "waves": waves})
+            w.writerow({"units": units, "town_hall": level, "stars": stars, "damage": 25 + 25 * stars, "waves": waves})
     army = commander.Army(units={"dragon": 10})
     past = commander.similar(Config(), army, 9)
     assert len(past) == 12
@@ -781,3 +832,22 @@ def test_an_old_result_isnt_taken_for_this_battles(make_game, monkeypatch, tmp_p
     game.last_result = Result(1, 55)
     commander.finish(game, Config(), "war", None, before, None)
     assert [r["stars"] for r in log_lines(tmp_path, "result")] == [None, 1]
+
+
+def test_a_model_can_only_answer_with_numbers_on_its_lists(monkeypatch):
+    asked = []
+
+    def chat(base, model, messages, timeout, json_answer=False, context=0, temperature=0.1):
+        asked.append(json_answer)
+        return '{"order": 1, "why": ""}'
+
+    monkeypatch.setattr(ai, "chat", chat)
+    monkeypatch.setattr(ai, "pick_model", lambda base, model: "m")
+    monkeypatch.setattr(commander, "start_thread", lambda work: work())
+    cfg = Config()
+    cfg.ai.enabled, cfg.ai.commander, cfg.ai.commander_by, cfg.ai.commander_ranked = True, "full", "ollama", True
+    commander.warm(cfg, "ranked")
+    assert asked[0]["properties"]["order"]["enum"] == [1]
+    by = commander.Ollama([], "", "m")
+    by._ask("", "", {"strategy": 3, "side": 2}, 5)
+    assert asked[1]["properties"]["strategy"]["enum"] == [1, 2, 3] and asked[1]["required"] == ["strategy", "side", "why"]

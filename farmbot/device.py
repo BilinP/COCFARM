@@ -51,9 +51,20 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 CONSOLE_TEXT = {"encoding": "oem" if os.name == "nt" else "utf-8", "errors": "replace"}
 
 
+NO_SERVER = (b"failed to start daemon", b"cannot connect to daemon")
+SERVER_TRIES, SERVER_WAIT = 4, 1.5  # (s between them)
+
+
 def _run(cmd: list[str]) -> bytes:
     try:
-        result = subprocess.run(cmd, capture_output=True, timeout=30, check=False, creationflags=NO_WINDOW)
+        for attempt in range(1, SERVER_TRIES + 1):
+            result = subprocess.run(cmd, capture_output=True, timeout=30, check=False, creationflags=NO_WINDOW)
+            # Two farms starting at once (live, 24 Dec, after the PC restarted) both start the adb server, and one
+            # is told it couldn't: the other's is up a moment later. The command never got to the emulator.
+            if (result.returncode == 0 or attempt == SERVER_TRIES
+                    or not any(said in result.stderr for said in NO_SERVER)):
+                break
+            time.sleep(SERVER_WAIT)
     except FileNotFoundError as exc:
         raise DeviceError(f"adb not found: {cmd[0]!r}. Install Android platform-tools.") from exc
     except subprocess.TimeoutExpired as exc:

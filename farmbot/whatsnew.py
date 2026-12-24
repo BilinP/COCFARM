@@ -19,6 +19,15 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("Improved", "Change settings in words, understood better",
+         "Break times, playing hours and plain orders like \"stop attacking\" are now read by COCFARM itself. A number "
+         "you didn't give is never set, and turning attacks off is no longer shown as turning them on."),
+        ("Improved", "AI suggestions stick to your numbers",
+         "What to do next is picked only from steps your loot, searches and attacks call for, with the numbers behind it."),
+        ("Fixed", "Slow answers from Ollama",
+         "On some PCs every question waited up to 20 seconds before Ollama even got it. It's now asked right away."),
+        ("Improved", "The attack commander uses Rage your way",
+         "With \"Rage ahead of the troops\" on, it now follows that setting, and it learns from damage as well as stars."),
         ("Improved", "Clan Games challenges with full storages",
          "A home village challenge that's going is finished though your storages are full, as in the Builder Base."),
         ("New", "Switch accounts by Builder Base attacks",

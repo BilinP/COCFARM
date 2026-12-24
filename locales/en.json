@@ -1083,7 +1083,6 @@
       "would_change": "Would change:\n",
       "nothing_to_change": "Nothing to change.",
       "not_applied_card_title_message": "✗ Not applied: {card_title}: {message}",
-      "turn_on_explain_errors_with": "Turn on Explain errors with Ollama first.",
       "farm_farm": " · Farm {farm}",
       "ctrl_i": "Ctrl+{i}",
       "slow": "Slow",

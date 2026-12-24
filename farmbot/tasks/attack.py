@@ -1170,6 +1170,7 @@ RAGE_GAP = 9.0  # ...and between one Rage and the next (Valkyries fight their wa
 RAGE_DEPTH = 0.6  # the first this far in along the way (0: the deploy line, 1: the centre)
 RAGE_STEP = 0.12  # each next one this much further in (30 Nov: 0.2 every 6 s ran well ahead of the Valkyries)
 RAGE_DEEPEST = 0.85
+RAGE_BEFORE = 0.35  # the very first goes this far in just before the troops do: they run through it
 
 
 def rage_plan(count: int | None, start: float, edges: dict[str, list[Point]], center: Point | None,
@@ -1181,6 +1182,14 @@ def rage_plan(count: int | None, start: float, edges: dict[str, list[Point]], ce
     return [(start + RAGE_FIRST + i * RAGE_GAP,
              plan.push_spot(edges, center, sides, min(RAGE_DEPTH + i * RAGE_STEP, RAGE_DEEPEST)))
             for i in range(count or 3)]
+
+
+def rage_after(game: Game, card: Card, count: int | None, start: float, edges: dict[str, list[Point]],
+               troop_edges: dict[str, list[Point]], center: Point | None, sides: list[str]) -> None:
+    """rage_ahead: the ``count`` Rages left on ``card`` set to follow, each when due (:func:`cast_due`)."""
+    for due, at in rage_plan(count, start, troop_edges, center, sides):
+        game.later_spells.append(LaterSpell(card, roles.PUSH, due, at, 1, edges, center, one=True))
+    log.info("Rage: %d one at a time ahead of the troops, from %.0f s", count or 3, RAGE_FIRST)
 
 
 HEAL_GAP = 7.0  # a Heal card's spells one at a time: s between one and the next (a Heal lasts about that long)
@@ -3176,11 +3185,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                                                         page=getattr(game, "bar_page", 0)))
                 elif role == roles.PUSH and acfg.rage_ahead and (focus or quakes_first) and not scrolls:
                     # (timed from when the troops went down: the Warden and the abilities take a while)
-                    for due, at in rage_plan(counts.get(card), troops_at or game.clock(), troop_edges, center,
-                                             sides):
-                        game.later_spells.append(LaterSpell(card, role, due, at, 1, edges, center, one=True))
-                    log.info("Rage: %d one at a time ahead of the troops, from %.0f s", counts.get(card) or 3,
-                             RAGE_FIRST)
+                    rage_after(game, card, counts.get(card), troops_at or game.clock(), edges, troop_edges, center,
+                               sides)
                 elif role == roles.PUSH and not focus:
                     cast_round_rim(game, card, edges, center, counts.get(card), cfg)  # where the troops are
                 elif acfg.spell_placement == "together":
@@ -3227,7 +3233,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         if acfg.rage_ahead and focus and troops and not (commanding or scrolls):
             # The first Rage lies on the way in before the troops do; the others follow once they're down.
             for card in [c for c in spells if c not in quakes and roles.spell_role(c, found) == roles.PUSH]:
-                at = plan.push_spot(troop_edges, center, sides, 0.35)
+                at = plan.push_spot(troop_edges, center, sides, RAGE_BEFORE)
                 log.info("Rage before the troops: one on %s", at)
                 cast_one(game, card, at, cfg)
                 if counts.get(card) == 1:

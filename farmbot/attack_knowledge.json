@@ -80,6 +80,17 @@
       "good_on": {"ad_layout": "spread"}, "bad_on": {"ad_layout": "core"}, "sources": ["cocmasters", "trophycoach"]
     },
     {
+      "name": "Valkyries", "strategy": "", "mode": "war",
+      "town_halls": [8, 19], "needs": [["valkyrie"]],
+      "works": "Compartments opened by Earthquakes, buildings close together on both sides of the way in.",
+      "fails": "The heroes fall before the Valkyries are in; Rage lands behind the troops, on empty ground.",
+      "entry": "The side with the strongest defences near it, while the army is whole.",
+      "waves": "All the Valkyries together.",
+      "spells": "Four Earthquakes on the walls, one Rage on the way in just before the troops, the next deeper in 4 s later, Heal once they are in the fight.",
+      "heroes": "Just ahead of the Valkyries, or with them.",
+      "prefer": {"waves": "all", "spells": "ahead", "side": "widest"}, "sources": ["cocfarm"]
+    },
+    {
       "name": "Hog Riders", "strategy": "", "mode": "war",
       "town_halls": [7, 13], "needs": [["hog_rider"]],
       "works": "Defences follow each other in a ring the Hogs can go round.",

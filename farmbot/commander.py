@@ -87,11 +87,13 @@ WAVE_TEXT = {
     "halves": "half of every card, the other half 14 s later",
     "reserve": "three quarters now, a quarter kept 35 s for what is left standing",
 }
-SPELL_SHIFT = {"early": -3.0, "with_push": 0.0, "late": 7.0}  # s on every spell's usual time
+RAGE_AHEAD = "ahead"  # Rage as attack.rage_ahead casts it, the other spells at their usual time
+SPELL_SHIFT = {"early": -3.0, "with_push": 0.0, "late": 7.0, RAGE_AHEAD: 0.0}  # s on every spell's usual time
 SPELL_TEXT = {
     "early": "a little early, as the troops reach the first buildings",
     "with_push": "with the push, as it breaks in",
     "late": "later, once the troops are past the outer ring",
+    RAGE_AHEAD: "Rage ahead of the troops: one on the way in just before them, each next one deeper",
 }
 SIDE_TEXT = {"nw": "north-west", "ne": "north-east", "sw": "south-west", "se": "south-east"}
 
@@ -457,8 +459,9 @@ def plan_menus(state: dict, attack, known: list[dict]) -> dict[str, list[Choice]
         menus["funnel"].append(Choice("troops", "two troops at each end of the way in"))
         if army.heroes:
             menus["funnel"].append(Choice("heroes", "the heroes, either side of the way in"))
-    menus["spells"] = [Choice(k, t) for k, t in SPELL_TEXT.items()] if army.spells and mode != FARMING else \
-        [Choice("with_push", "as set" if army.spells else "no spells")]
+    rages = any(roles.SPELL_ROLES.get(s) == roles.PUSH for s in army.spells)
+    menus["spells"] = [Choice(k, t) for k, t in SPELL_TEXT.items() if k != RAGE_AHEAD or rages] \
+        if army.spells and mode != FARMING else [Choice("with_push", "as set" if army.spells else "no spells")]
     return menus
 
 
@@ -546,14 +549,25 @@ def _prefers(known: list[dict], state: dict) -> dict:
     return found[0] if found else {}
 
 
+def worth(battle: dict) -> float | None:
+    """How well a battle went, in stars: half by its stars, half by its damage
+    (100%: 3). Damage tells good plans from bad ones in fewer battles: over 225
+    of one army, a better way to fight stood out by 0.44 of its spread in
+    damage and 0.33 in stars. None: its stars weren't read."""
+    stars, damage = battle.get("stars"), battle.get("damage")
+    if not isinstance(stars, int):
+        return None
+    return float(stars) if damage is None else 0.5 * stars + 0.5 * 3 * damage / 100
+
+
 def _went(past: list[dict], part: str, key: str) -> float:
     """How much better or worse than usual similar battles with ``key`` went,
     in stars; a few battles count for little."""
-    stars = [p["stars"] for p in past if isinstance(p.get("stars"), int)]
-    mine = [p["stars"] for p in past if isinstance(p.get("stars"), int) and p.get(part) == key]
+    told = [(p.get(part), w) for p in past if (w := worth(p)) is not None]
+    mine = [w for k, w in told if k == key]
     if not mine:
         return 0.0
-    return (sum(mine) / len(mine) - sum(stars) / len(stars)) * len(mine) / (len(mine) + 4)
+    return (sum(mine) / len(mine) - sum(w for _, w in told) / len(told)) * len(mine) / (len(mine) + 4)
 
 
 def score_plan(state: dict, menus: dict[str, list[Choice]], known: list[dict], attack=None) -> dict:
@@ -602,13 +616,19 @@ def score_plan(state: dict, menus: dict[str, list[Choice]], known: list[dict], a
             value += 0.5 * (c.key == "tanks_first") + 0.3 * (c.key == "all")
         return value
 
+    timing = prefer.get("spells", "with_push")
+    if attack is not None and attack.rage_ahead and state["mode"] != FARMING:
+        timing = RAGE_AHEAD  # (the player's own setting, over what the guides say)
+
+    def spells(c: Choice) -> float:
+        return 1.0 * (c.key == timing) + 0.1 * (c.key == "with_push") + _went(past, "spells", c.key)
+
     out = {}
-    for part, score in (("strategy", strategy), ("side", side), ("waves", waves)):
+    for part, score in (("strategy", strategy), ("side", side), ("waves", waves), ("spells", spells)):
         out[part] = max(range(len(menus[part])), key=lambda i, p=part, f=score: f(menus[p][i]))
     chosen = menus["strategy"][out["strategy"]].key
     settings = strategies.BY_NAME[chosen].settings if chosen in strategies.BY_NAME else vars(attack) if attack else {}
-    for part, wanted in (("hero_walk", settings.get("hero_walk", "off")), ("funnel", settings.get("funnel", "off")),
-                         ("spells", prefer.get("spells", "with_push"))):
+    for part, wanted in (("hero_walk", settings.get("hero_walk", "off")), ("funnel", settings.get("funnel", "off"))):
         out[part] = next((i for i, c in enumerate(menus[part]) if c.key == wanted), 0)
     if entry:
         why.append(f"{entry['name']}: {entry['entry'].rstrip('.')}")
@@ -686,21 +706,26 @@ class Ollama:
     def __init__(self, known: list[dict], base: str, model: str):
         self.known, self.base, self.model = known, base, model
 
-    def _ask(self, system: str, text: str, timeout: float) -> dict:
+    def _ask(self, system: str, text: str, lists: dict[str, int], timeout: float) -> dict:
+        """``lists``: each number asked for, and how long its list is (Ollama lets the model write no other)."""
+        limits = {"type": "object", "required": [*lists, "why"], "properties": {
+            **{name: {"type": "integer", "enum": list(range(1, n + 1))} for name, n in lists.items()},
+            "why": {"type": "string"}}}
         self.model = ai.pick_model(self.base, self.model)
         answer = ai.chat(self.base, self.model, [{"role": "system", "content": system},
                                                  {"role": "user", "content": text}],
-                         timeout, json_answer=True, context=self.CONTEXT, temperature=0.0)
+                         timeout, json_answer=limits, context=self.CONTEXT, temperature=0.0)
         found = ai.json_object(answer)
         if found is None:
             raise ai.AIError("the model's answer wasn't JSON")
         return found
 
     def plan(self, state: dict, menus: dict, timeout: float, attack=None) -> dict:
-        return self._ask(PLAN_SYSTEM, plan_text(state, menus, self.known), timeout)
+        return self._ask(PLAN_SYSTEM, plan_text(state, menus, self.known),
+                         {name: len(menu) for name, menu in menus.items()}, timeout)
 
     def order(self, state: dict, options: list[dict], timeout: float) -> dict:
-        return self._ask(ORDER_SYSTEM, order_text(state, options), timeout)
+        return self._ask(ORDER_SYSTEM, order_text(state, options), {"order": len(options)}, timeout)
 
 
 def picker(cfg: Config, known: list[dict]) -> Scorer | Ollama:
@@ -866,6 +891,7 @@ class Commander:
         self.missed: dict[Card, int] = {}
         self.cast_at = -math.inf
         self.last_cast: dict[Card, float] = {}
+        self.raged: set[Card] = set()  # Rage cards one of which went ahead of the troops
         self.sent = 0
         self.tries = 0
         self.troops_at: float | None = None
@@ -983,7 +1009,9 @@ class Commander:
         for i in range(self.sent, len(self.waves)):
             out.append(Step("wave", i * gap))
         if self.heroes_left:
-            leads = getattr(self.read, "kind", None) == "ground"  # (they open the way for a ground army)
+            # (they open the way for a ground army; heroes out already did: the siege machine left would only hold the
+            # army back, live 24 Dec: 6 s more, the heroes at 20 to 40% before it came)
+            leads = getattr(self.read, "kind", None) == "ground" and not f.out
             # (behind the last wave otherwise: live, 21 Dec, they fought alone between the Lava Hounds and the Balloons)
             out.append(Step("heroes", -1.0 if leads else max(0, len(self.waves) - 1) * gap + 0.5))
         shift = SPELL_SHIFT.get(self.plan.spells, 0.0)
@@ -1230,6 +1258,9 @@ class Commander:
 
         game, f = self.game, self.f
         points, fixed = self._points(order["side"])
+        rages = self._rages()
+        if self.troops_at is None:
+            self._rage_first(rages, order["side"])
         self._start_clock()
         went_all = True
         for card, keep in list(self.waves[self.sent]):
@@ -1253,8 +1284,33 @@ class Commander:
         self._landed(points, order["side"])
         if self.troops_at is None:
             self.troops_at = game.clock()
+            edges, troop_edges, center, _, _ = f.view()
+            for card in rages:
+                if f.counts.get(card) != 0:
+                    attack.rage_after(game, card, f.counts.get(card), self.troops_at, edges, troop_edges, center,
+                                      [self.plan.side])
+            f.spells = [c for c in f.spells if c not in rages]  # (they go by themselves when due: attack.cast_due)
             f.first()
         return True
+
+    def _rages(self) -> list[Card]:
+        """The cards cast ahead of the troops, if the plan says so."""
+        if self.plan.spells != RAGE_AHEAD:
+            return []
+        return [c for c in self.f.spells if self._role(c) == roles.PUSH and self.f.counts.get(c) != 0]
+
+    def _rage_first(self, rages: list[Card], side: str) -> None:
+        """One of each on the way in, just before the first troops (once)."""
+        from farmbot.tasks import attack
+
+        _, troop_edges, center, _, _ = self.f.view()
+        for card in [c for c in rages if c not in self.raged]:
+            self.raged.add(card)
+            at = sides_plan.push_spot(troop_edges, center, [side], attack.RAGE_BEFORE)
+            log.info("Commander: %s before the troops, on %s", self._name(card), at)
+            attack.cast_one(self.game, card, at, self.cfg)
+            if self.f.counts.get(card):
+                self.f.counts[card] -= 1
 
     def _landed(self, points, side: str) -> None:
         """The side most troops really went out on, when the game refused the
@@ -1385,7 +1441,7 @@ def warm(cfg: Config, mode: str) -> None:
 
     def work() -> None:
         try:
-            by._ask("Answer with JSON only.", "{\"order\": 1}", 60)
+            by._ask("Answer with JSON only.", "{\"order\": 1}", {"order": 1}, 60)
         except Exception as exc:  # noqa: BLE001 - the battle finds out by itself
             log.info("Commander: the model isn't answering yet: %s", exc)
 
@@ -1519,7 +1575,7 @@ def similar(cfg: Config, army: Army, town_hall: int | None) -> list[dict]:
                 if town_hall and level.isdigit() and abs(int(level) - town_hall) > 1:
                     continue
                 damage = r.get("damage") or ""
-                out.append({"strategy": r.get("strategy") or "", "waves": r.get("waves") or "",
+                out.append({"strategy": r.get("strategy") or "", "waves": r.get("waves") or "", "spells": r.get("spell_timing") or "with_push",
                             "stars": int(r["stars"]), "damage": int(damage) if damage.isdigit() else None})
     except (OSError, ValueError, csv.Error) as exc:
         log.info("Commander: the battles before can't be read (%s)", exc)
