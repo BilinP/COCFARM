@@ -81,6 +81,29 @@ def _own_base_screens(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _own_log_and_screens(tmp_path, monkeypatch):
+    """The activity log, the crash log and the screens kept to look at go in the test's own folder: written beside
+    the code, the tests' made-up failures were taken for real ones, and pushed the real screens out."""
+    import logging
+
+    from farmbot import cli
+    from farmbot.tasks import attack, donate, village
+
+    monkeypatch.setattr(cli, "LOG_FILE", str(tmp_path / "own_logs" / "farmbot.log"))
+    monkeypatch.setattr(attack, "RESULT_SCREENS", tmp_path / "own_screens" / "results")
+    monkeypatch.setattr(attack, "LOOT_SCREENS", tmp_path / "own_screens" / "loot_bases")
+    monkeypatch.setattr(donate, "ROOM_SCREENS", tmp_path / "own_screens" / "donate_room")
+    monkeypatch.setattr(village, "REWARD_SCREENS", tmp_path / "own_screens" / "rewards")
+    monkeypatch.setattr(village, "WALL_SCREENS", tmp_path / "own_screens" / "walls")
+    root = logging.getLogger()
+    before = list(root.handlers)
+    yield
+    for handler in [h for h in root.handlers if h not in before and isinstance(h, logging.FileHandler)]:
+        root.removeHandler(handler)  # (left on, the tests after it would go on writing there)
+        handler.close()
+
+
+@pytest.fixture(autouse=True)
 def _own_star_log(tmp_path, monkeypatch):
     """The star battles' log (farmbot/starlog.py) goes in the test's own folder, never beside attacks.csv."""
     from farmbot import starlog
