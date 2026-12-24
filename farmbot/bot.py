@@ -357,6 +357,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._treasury_after: datetime | None = None  # when to look at the Clan Castle's treasury again
         self._craft_after: datetime | None = None  # when to look at the Craft Event's board again
         self._capital_after: datetime | None = None  # when to look for Clan Capital raids again
+        self._raid_problems: set[tuple] = set()  # what kept raids from being made, told: (account, what, weekend)
         self._games_after: datetime | None = None  # when to look at the Clan Games board again
         self._games_memory = clan_games.Memory()  # challenges told apart, and the army's units
         self._games_choose = False  # a challenge was going at the last look: "Choose" means it's over

@@ -19,6 +19,11 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("Fixed", "You're told when raids can't be made",
+         "On a Raid Weekend, if the capital army isn't full or the raid map won't open, you get a message instead of "
+         "missing the weekend's raids without knowing."),
+        ("Fixed", "Raid armies are judged fairly",
+         "With \"Pick the army\" on, an army that finishes off a nearly destroyed district now counts as a success."),
         ("New", "Fill your clan's war bases",
          "Wars & raids → Clan wars: on preparation day, COCFARM gives troops to every base on your clan's war map. Pick "
          "the army and its order (Ice Golem, Furnace, Ice Golem, then Archers to start with), for everyone or for each "
