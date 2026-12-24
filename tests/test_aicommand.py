@@ -80,8 +80,32 @@ def test_ask_goes_through_the_model(monkeypatch):
     assert got.changes == {"attack.placement": "layout"}
     asked = seen["messages"][-1]["content"]
     assert asked.endswith("The player says: troops by the base") and "Where troops go" in asked
-    offered = seen["json_answer"]["properties"]["changes"]["items"]["properties"]["setting"]["enum"]
-    assert "attack.placement" in offered and "notify.discord_webhook" not in offered
+    kinds = seen["json_answer"]["properties"]["changes"]["items"]["anyOf"]
+    offered = {p: k["properties"]["value"] for k in kinds for p in k["properties"]["setting"]["enum"]}
+    assert offered["attack.placement"]["enum"] == ["spread", "loot", "layout"]
+    assert "notify.discord_webhook" not in offered
+
+
+def test_what_an_answer_missed_is_asked_about_once(monkeypatch):
+    dark = Setting("search.min_dark", "At least this much dark elixir", "amount", "0")
+    answers, asked = [_answer([("search.min_gold", 600000)]),
+                      _answer([("search.min_gold", 600000), ("search.min_dark", 5000)])], []
+
+    def chat(base, model, messages, *a, **k):
+        asked.append(messages[-1]["content"])
+        return answers[len(asked) - 1]
+
+    monkeypatch.setattr(ai, "chat", chat)
+    got = aicommand.ask("", "qwen3", "at least 600k gold and 5k dark", [*SETTINGS, dark])
+    assert got.changes == {"search.min_gold": "600,000", "search.min_dark": "5,000"}
+    assert len(asked) == 2 and "nothing was set to 5k" in asked[1]
+    asked.clear()
+    answers[1] = _answer([])  # (worse than the first: the first is kept)
+    assert aicommand.ask("", "qwen3", "at least 600k gold and 5k dark", [*SETTINGS, dark]).changes == {
+        "search.min_gold": "600,000"}
+    asked.clear()
+    aicommand.ask("", "qwen3", "at least 600k gold", SETTINGS)
+    assert len(asked) == 1  # (nothing left over)
 
 
 def test_a_question_changes_nothing_and_asks_no_model(monkeypatch):
@@ -138,3 +162,59 @@ def test_personal_device_and_network_settings_are_never_offered():
     for path in ("notify.discord_webhook", "device.serial", "ai.model", "web.lan", "web.port", "web.enabled"):
         assert not aicommand.allowed(path), path
     assert aicommand.allowed("search.min_gold")
+
+
+@pytest.mark.parametrize("said, found", [
+    ("take a break every hour for 10 minutes", {"break_by": "minutes", "break_play_min": 60, "break_play_max": 60,
+                                                "break_minutes_min": 10, "break_minutes_max": 10}),
+    ("Pause between 5 and 10 minutes after every 15 to 25 attacks",
+     {"break_by": "attacks", "break_every_min": 15, "break_every_max": 25, "break_minutes_min": 5,
+      "break_minutes_max": 10}),
+    ("rest for half an hour every two hours", {"break_by": "minutes", "break_play_min": 120, "break_play_max": 120,
+                                               "break_minutes_min": 30, "break_minutes_max": 30}),
+])
+def test_breaks_are_read_without_a_model(said, found):
+    assert aicommand.sure(said) == ({"schedule.breaks": True, **{f"schedule.{k}": v for k, v in found.items()}}, True)
+
+
+@pytest.mark.parametrize("said, hours", [
+    ("only play between 6pm and 11pm", [18, 19, 20, 21, 22]),
+    ("play from 9 to 5pm", [9, 10, 11, 12, 13, 14, 15, 16]),
+    ("farm from 22:00 to 6:30", [0, 1, 2, 3, 4, 5, 6, 22, 23]),
+    ("don't play between 1am and 8am", [0, *range(8, 24)]),
+])
+def test_play_hours_are_read_without_a_model(said, hours):
+    assert aicommand.sure(said) == ({"schedule.enabled": True, "schedule.active_hours": hours}, True)
+
+
+@pytest.mark.parametrize("said", [
+    "don't attack at night", "no more than 50 attacks a day", "stop taking breaks", "keep between 5 and 10 builders",
+    "pause while I play", "stop attacking bases under 300k", "look for bases between 500k and 600k",
+])
+def test_what_a_rule_isnt_sure_of_is_left_to_the_model(said):
+    assert aicommand.sure(said) == ({}, False)
+
+
+def test_a_rule_answers_alone_or_puts_right_what_the_model_said(monkeypatch):
+    breaks = [Setting("schedule.breaks", "Take breaks", "bool", False),
+              Setting("schedule.break_by", "Break after", "text", "attacks",
+                      choices={"attacks": "Attacks", "minutes": "Minutes"}, needs="schedule.breaks"),
+              Setting("schedule.break_play_min", "Break every", "int", "30", 1, 1440, needs="schedule.breaks"),
+              Setting("schedule.break_play_max", "Break every", "int", "60", 1, 1440)]
+    monkeypatch.setattr(ai, "chat", lambda *a, **k: pytest.fail("asked"))
+    want = {"schedule.breaks": True, "schedule.break_by": "minutes", "schedule.break_play_min": "120",
+            "schedule.break_play_max": "120"}
+    assert aicommand.ask("", "", "take a break every 2 hours", breaks).changes == want
+    wrong = _answer([("schedule.break_play_min", 2), ("search.min_gold", 600000)])
+    got = aicommand.read_answer(wrong, [*SETTINGS[:1], *breaks], "break every 2 hours and at least 600k gold")
+    assert got.changes == {"search.min_gold": "600,000", **want}
+    # (the model gives the minutes alone, in words no rule reads: breaks are counted by them)
+    alone = aicommand.read_answer(_answer([("schedule.break_play_min", 45)]), breaks, "breathe each 45 min")
+    assert alone.changes["schedule.break_by"] == "minutes" and alone.changes["schedule.breaks"] is True
+
+
+def test_attacks_off_needs_no_model():
+    attacks = Setting("search.maintain_only", "Attack bases", "bool", False, backwards=True)
+    assert aicommand.ask("", "", "Stop attacking", [attacks]).changes == {"search.maintain_only": True}
+    attacks.current = True
+    assert aicommand.ask("", "", "Stop attacking", [attacks]).changes == {}  # (off already)

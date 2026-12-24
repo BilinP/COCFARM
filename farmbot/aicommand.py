@@ -13,7 +13,8 @@ only the settings whose words fit the sentence (:func:`shortlist`), and can
 only answer with those (:func:`schema`). What a rule can do is done by one
 here, not asked of it: a number nobody said is refused (:func:`numbers`),
 both ends of a range are set, and the switch a setting needs is turned on
-(:func:`complete`).
+(:func:`complete`). Clock times, breaks and a few plain orders are read
+without it (:func:`sure`), which also works with no model at all.
 """
 
 from __future__ import annotations
@@ -43,8 +44,9 @@ SHORT_CONTEXT = 4096  # ...the short list does in this (more takes memory a smal
 SYSTEM = (
     "You change the settings of COCFARM, a bot that farms Clash of Clans, as the player asks. You are given "
     "every setting you may change: its id, what it is, its kind, its range or choices, and its value now. "
-    "Answer with JSON only: {\"changes\": [{\"setting\": id, \"value\": new value}], \"note\": one short "
-    "sentence}. Change only what the player asks for, nothing else: most sentences change one setting. Values: "
+    "Answer with JSON only: {\"wants\": [each thing the player asks for, in a few words], \"changes\": "
+    "[{\"setting\": id, \"value\": new value}], \"note\": one short sentence}. Every thing wanted needs its "
+    "change, and nothing else is changed: most sentences want one thing. Values: "
     "amount: a whole number (600k = 600000, 1.2m = 1200000); percent: 0-100; bool: true or false; text: one of "
     "its choices (the part before =); hours: the list of hours 0-23 it plays in (6pm to 9pm = [18, 19, 20]); "
     "sides and resources: a list of its choices. If the player asks a question, or for something no setting "
@@ -57,7 +59,7 @@ SYSTEM = (
 # What a setting is, for the model, where its title in the window doesn't tell it apart from another (or is read
 # with the page round it).
 ABOUT = {
-    "bot.mode": "Which village to farm", "bot.auto_first": "With Auto switch: the village it starts with",
+    "bot.mode": "Which village to farm (auto: switches villages by itself when the storages are full)", "bot.auto_first": "With Auto switch: the village it starts with",
     "bot.language": "Language of COCFARM's window",
     "search.maintain_only": "Attack bases (off: only looks after the village, no attacks)",
     "search.min_gold": "Attack only bases with at least this much gold",
@@ -103,6 +105,9 @@ ABOUT = {
     "upgrade.start_gold": "Start upgrading once there is this much gold",
     "upgrade.start_elixir": "Start upgrading once there is this much elixir",
     "upgrade.start_dark": "Start upgrading once there is this much dark elixir",
+    "upgrade.town_hall": "Upgrade the Town Hall too (off: never the Town Hall)",
+    "bot.collect_loot_cart": "Home village: pick up the loot cart",
+    "builder.second_base": "Builder base: attack the second base too (off: only the first one)",
     "walls.enabled": "Upgrade walls in the home village with spare loot",
     "walls.use": "What home village walls are paid with",
     "walls.keep_gold": "Walls: keep this share of the gold", "walls.keep_elixir": "Walls: keep this share of the elixir",
@@ -205,7 +210,7 @@ class Proposal:
     changes: dict[str, Any] = field(default_factory=dict)  # path -> the value as the window shows it
     note: str = ""
     refused: list[str] = field(default_factory=list)  # what was asked but can't be set, and why
-    said: set[str] = field(default_factory=set)  # the settings the model named, changed or not
+    values: dict[str, Any] = field(default_factory=dict)  # what the model said, unchanged ones too
 
 
 HELP_LENGTH = 110
@@ -282,13 +287,26 @@ def shortlist(sentence: str, settings: list[Setting], most: int = SHORTLIST) -> 
 
 
 def schema(settings: list[Setting]) -> dict:
-    """What the answer may be: only these settings, only those kinds of value."""
-    value = {"anyOf": [{"type": "boolean"}, {"type": "number"}, {"type": "string"},
-                       {"type": "array", "items": {"anyOf": [{"type": "integer"}, {"type": "string"}]}}]}
-    change = {"type": "object", "required": ["setting", "value"], "properties": {
-        "setting": {"type": "string", "enum": [s.path for s in settings]}, "value": value}}
-    return {"type": "object", "required": ["changes", "note"], "properties": {
-        "changes": {"type": "array", "maxItems": MAX_CHANGES, "items": change}, "note": {"type": "string"}}}
+    """What the answer may be: only these settings, each with its own kind of value."""
+    alike: dict[str, tuple[dict, list[str]]] = {}
+    for s in settings:
+        value: dict = {"type": "number"}
+        if s.kind == "bool":
+            value = {"type": "boolean"}
+        elif s.kind in ("sides", "resources"):
+            value = {"type": "array", "items": {"type": "string", "enum": list(s.choices or {})}}
+        elif s.kind == "hours":
+            value = {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 23}}
+        elif s.choices:
+            value = {"type": "string", "enum": [str(k) for k in s.choices]}
+        alike.setdefault(json.dumps(value), (value, []))[1].append(s.path)
+    changes = [{"type": "object", "required": ["setting", "value"], "properties": {
+        "setting": {"type": "string", "enum": paths}, "value": value}} for value, paths in alike.values()]
+    # (what is wanted comes first: asked for the changes at once, a small model gave half of them)
+    return {"type": "object", "required": ["wants", "changes", "note"], "properties": {
+        "wants": {"type": "array", "maxItems": MAX_CHANGES, "items": {"type": "string"}},
+        "changes": {"type": "array", "maxItems": MAX_CHANGES, "items": {"anyOf": changes}},
+        "note": {"type": "string"}}}
 
 
 SPELLED = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
@@ -319,6 +337,125 @@ def numbers(sentence: str) -> set[float] | None:
     return found
 
 
+_COUNT = r"(\d+|" + "|".join(SPELLED) + r"|half an|an?)"
+_RANGE = _COUNT + r"(?:\s*(?:-|to|or|and)\s*" + _COUNT + r")?"
+_TIME = r"(\d{1,2})(?::(\d\d))?\s*(am|pm|a\.m\.|p\.m\.)?|(noon|midday|midnight)"
+_HOURS = re.compile(rf"\b(?:{_TIME})\s*(?:-|to|and|until|till)\s*(?:{_TIME})(?!\s*(?:min|sec|attack|battle|%|\w))")
+_PERIOD = re.compile(rf"\b(?:every|each|after(?: every)?)\s+(?:{_RANGE}\s*)?(attack|battle|minute|min|hour|hr)s?\b")
+_LASTS = re.compile(rf"\b(?:for|breaks? of|rests? of|rest|pause)\s+(?:about |between |around )?{_RANGE}\s*(minute|min|hour|hr)s?\b"
+                    rf"|\b{_RANGE}[\s-]*(minute|min|hour|hr)s?\s+(?:break|rest|pause)")
+_FULL = re.compile(r"(?:stop|quit)(?: the bot| playing| farming)? (?:when|once|if|as soon as) (?:the |my )?"
+                   r"((?:(?:dark elixir|gold|elixir|dark)(?:,? and |, )?)+)(?: storages?)?(?: is| are) full")
+_ORDERS = (  # (a whole part of the sentence, nothing more: "stop attacking at night" is not one of them)
+    (r"(?:stop|no|no more|don't|do not) attack(?:s|ing)?(?: bases)?(?: for now)?", {"search.maintain_only": False}),
+    (r"(?:just|only) (?:look after|take care of|mind) (?:the|my) village", {"search.maintain_only": False}),
+    (r"(?:do|make|play|use) (?:all |both )?(?:of )?(?:my |the )?(?:clan )?wars?(?: attacks?)?", {"war.enabled": True}),
+)
+# The settings a rule answers for together: what the model says of the rest of them is dropped.
+_BREAKS = ("schedule.breaks", "schedule.break_")
+
+
+def _count(said: str | None) -> float:
+    said = said or "a"
+    return float(said) if said.isdigit() else {"a": 1.0, "an": 1.0, "half an": 0.5}.get(said) or float(SPELLED[said])
+
+
+def _clock(hour: str | None, half: str | None, word: str | None, other_half: str | None) -> int | None:
+    """An hour of the day ("6", "pm": 18), None if there is no such one."""
+    if word:
+        return 0 if word == "midnight" else 12
+    n, half = int(hour or 0), (half or other_half or "")[:1]
+    if half and not 1 <= n <= 12:
+        return None
+    return n % 12 + 12 * (half == "p") if half else n if n <= 24 else None
+
+
+def _play_hours(text: str) -> list[int] | None:
+    """The hours of "between 6pm and 11pm" (or all but them, when it says not then)."""
+    m = _HOURS.search(text)
+    if not m:
+        return None
+    h1, m1, half1, word1, h2, m2, half2, word2 = m.groups()
+    if not (half1 or half2 or m1 or m2 or word1 or word2):
+        return None  # ("between 5 and 10": of what?)
+    start, end = _clock(h1, half1, word1, half2), _clock(h2, half2, word2, half1)
+    if half2 and not half1 and h1 and h2 and start is not None and end is not None and int(h1) % 12 > int(h2) % 12:
+        start = (start + 12) % 24  # ("9 to 5pm" begins in the morning)
+    if start is None or end is None or start % 24 == end % 24:
+        return None
+    if int(m2 or 0):
+        end += 1  # (until 11:30: that hour too)
+    hours = {h % 24 for h in range(start, end if end > start else end + 24)}
+    if re.search(r"\b(not|don't|never|except|sleep|offline|stop|pause|rest|off)\b", text[:m.start()]):
+        hours = set(range(24)) - hours
+    return sorted(hours)
+
+
+def _breaks(text: str) -> dict[str, Any] | None:
+    """The settings of "rest 5 to 15 minutes after every 20 attacks"."""
+    if not re.search(r"\b(breaks?|rest|pause)\b", text) or re.search(r"\b(no|not|don't|never|without|stop)\b", text):
+        return None
+    minutes = lambda n, unit: _count(n) * (60 if unit.startswith("h") else 1)  # noqa: E731
+    every = _PERIOD.search(text)
+    lasts = _LASTS.search(text[:every.start()] + " " + text[every.end():] if every else text)
+    if not every:
+        return None
+    found: dict[str, Any] = {"schedule.breaks": True}
+    low, high, unit = every.groups()
+    timed = unit[0] in "mh"
+    found["schedule.break_by"] = "minutes" if timed else "attacks"
+    pairs = [("break_play" if timed else "break_every", low, high or low, unit if timed else "min")]
+    if lasts:
+        low, high, unit = lasts.groups()[:3] if lasts.group(3) else lasts.groups()[3:]
+        pairs.append(("break_minutes", low, high or low, unit))
+    for name, low, high, unit in pairs:
+        ends = sorted((minutes(low, unit), minutes(high, unit)))
+        found |= {f"schedule.{name}_{end}": int(n) for end, n in zip(("min", "max"), ends)}
+    return found
+
+
+def sure(sentence: str) -> tuple[dict[str, Any], bool]:
+    """What ``sentence`` asks for that needs no model (settings as the model
+    would give them), and whether that is all of it."""
+    found: dict[str, Any] = {}
+    parts = [p.strip(" .!") for p in re.split(r"[,;]| but | then | and (?!(?:\d|gold|elixir|dark|noon|midnight)\b|\d)",
+                                              " ".join(sentence.lower().replace("\u2019", "'").split()))]
+    rest = False
+    for part in filter(None, parts):
+        part = re.sub(r"^(?:please|and|i want you to|i want to|can you)\s+", "", part)
+        order = next((does for said, does in _ORDERS if re.fullmatch(said, part)), None)
+        full = _FULL.fullmatch(part)
+        breaks = _breaks(part)
+        hours = _play_hours(part) if re.search(r"\b(play|farm|run|active|online|sleep|offline)\b", part) else None
+        if order:
+            found |= order
+        elif full:
+            said = full.group(1).replace("dark elixir", "dark")
+            found["bot.stop_when_full"] = [r for r in ("gold", "elixir", "dark") if r in said]
+        elif breaks:
+            found |= breaks
+        elif hours is not None:
+            found |= {"schedule.enabled": True, "schedule.active_hours": hours}
+        else:
+            rest = True
+    return found, bool(found) and not rest
+
+
+def left_over(sentence: str, out: Proposal) -> list[str]:
+    """What of ``sentence`` its answer seems to have missed, to ask about once more."""
+    found = [f"{r} was refused" for r in out.refused]
+    used = {float(n) for v in out.values.values() for n in re.findall(r"\d+(?:\.\d+)?", str(v).replace(",", ""))}
+    for said in re.findall(r"\d[\d.,]*\s*(?:k|m|mil|million|thousand|am|pm)?\b", sentence.lower()):
+        if not said.strip().endswith(("am", "pm")) and not ((numbers(said) or set()) - {0.0}) & used:
+            if not any(n * 60 in used for n in numbers(said) or ()):
+                found.append(f"nothing was set to {said.strip()}")
+    parts = [p for p in re.split(r"\b(?:and|but|then|only|never|for|when)\b|[,;]", sentence.lower()) if _words(p)]
+    if not found and len(parts) > 1 and len(out.values) < 2:
+        found.append("only " + (f"{next(iter(out.values))} was changed" if out.values else "nothing was changed")
+                     + ": the player may have asked for more than one thing")
+    return found
+
+
 def complete(out: Proposal, settings: list[Setting]) -> None:
     """What goes with the changes without saying: the other end of a range,
     and the switch they do nothing without."""
@@ -333,8 +470,12 @@ def complete(out: Proposal, settings: list[Setting]) -> None:
                 crossed = float(str(low).replace(",", "")) > float(str(high).replace(",", ""))
             except ValueError:
                 continue
-            if (crossed or twin.path not in out.said) and _same(twin) != value:
+            if (crossed or twin.path not in out.values) and _same(twin) != value:
                 out.changes[twin.path] = value  # (one number said: the range is that number)
+    for path, by in (("schedule.break_play_min", "minutes"), ("schedule.break_every_min", "attacks")):
+        kind = by_path.get("schedule.break_by")
+        if path in out.changes and kind is not None and "schedule.break_by" not in out.values and kind.current != by:
+            out.changes[kind.path] = by  # (minutes of play mean nothing while breaks come after attacks)
     for path, value in list(out.changes.items()):
         needs, seen = by_path[path].needs if path in by_path else "", set()
         while needs and needs in by_path and needs not in seen and value is not False:
@@ -392,6 +533,27 @@ def _value(s: Setting, value: Any) -> Any:
     return f"{parsed:,}" if s.kind == "amount" else str(value)
 
 
+def _known(out: Proposal, found: dict[str, Any], settings: list[Setting]) -> Proposal:
+    """``out`` with what :func:`sure` ``found`` in place of what the model said of it."""
+    if "schedule.breaks" in found:
+        for path in [p for p in out.values if p.startswith(_BREAKS)]:
+            out.values.pop(path)
+            out.changes.pop(path, None)
+    for s in settings:
+        if s.path in found and allowed(s.path):
+            try:
+                shown = s.told(_value(s, found[s.path]))
+            except (ValueError, TypeError) as exc:
+                out.refused.append(f"{s.title}: {found[s.path]!r} {exc}")
+                continue
+            out.values[s.path] = shown
+            out.changes.pop(s.path, None)
+            if shown != _same(s):
+                out.changes[s.path] = shown
+    complete(out, settings)
+    return out
+
+
 def read_answer(text: str, settings: list[Setting], sentence: str = "") -> Proposal:
     """The model's answer, checked against the settings offered and the
     numbers of the ``sentence`` it answers ("": not checked)."""
@@ -420,11 +582,10 @@ def read_answer(text: str, settings: list[Setting], sentence: str = "") -> Propo
         except (ValueError, TypeError) as exc:
             out.refused.append(f"{s.title}: {value!r} {exc}")
             continue
-        out.said.add(path)
+        out.values[path] = shown
         if shown != _same(s):
             out.changes[path] = shown
-    complete(out, settings)
-    return out
+    return _known(out, sure(sentence)[0], settings)
 
 
 def _same(s: Setting) -> Any:
@@ -440,12 +601,28 @@ def ask(base: str, model: str, sentence: str, settings: list[Setting]) -> Propos
     if QUESTION.match(sentence):
         return Proposal(note="That's a question: this only changes settings. \"What went wrong?\" explains "
                              "the log.")
+    found, all_of_it = sure(sentence)
+    if all_of_it:
+        return _known(Proposal(), found, settings)
     model = ai.pick_model(base, model)
     log.info("Asking %s (Ollama) to change the settings: %s", model, sentence)
     shown = shortlist(sentence, settings)
     question = f"{prompt(shown)}\n\nThe player says: {sentence}"
-    fits = question.isascii() and len(SYSTEM) + len(question) < 3 * (SHORT_CONTEXT - 700)  # (3 letters a token, at worst)
-    answer = ai.chat(base, model, [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}],
-                     ANSWER_TIMEOUT, json_answer=schema(shown), context=SHORT_CONTEXT if fits else COMMAND_CONTEXT,
-                     temperature=0.0)
-    return read_answer(answer, settings, sentence)
+    fits = sentence.isascii() and len(SYSTEM) + len(question) < 3 * (SHORT_CONTEXT - 700)  # (3 letters a token, at worst)
+    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}]
+    limits, context = schema(shown), SHORT_CONTEXT if fits else COMMAND_CONTEXT
+    answer = ai.chat(base, model, messages, ANSWER_TIMEOUT, json_answer=limits, context=context, temperature=0.0)
+    first = read_answer(answer, settings, sentence)
+    missed = left_over(sentence, first)
+    if not missed:
+        return first
+    log.info("Asking once more: %s", "; ".join(missed))
+    messages[-1] = {"role": "user", "content": f"{question}\n(An answer before this one missed something: "
+                                               f"{'; '.join(missed)}.)"}
+    try:
+        again = read_answer(ai.chat(base, model, messages, ANSWER_TIMEOUT, json_answer=limits, context=context,
+                                    temperature=0.0), settings, sentence)
+    except ai.AIError as exc:
+        log.info("No second answer (%s): the first is kept", exc)
+        return first
+    return again if len(left_over(sentence, again)) < len(missed) else first
