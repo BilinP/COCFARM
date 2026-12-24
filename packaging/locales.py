@@ -10,8 +10,9 @@ The window's text stays written in the code; en.json gathers it under keys
 language's file gives the same keys in its language (farmbot/i18n.py).
 Text made at run time (an f-string) is kept with placeholders named after
 what goes in them: ``f"Town Hall {village.town_hall}"`` -> ``"Town Hall {town_hall}"``.
-A text that keeps its key keeps it when en.json is rebuilt, so translations
-of unchanged text stay.
+A text that keeps its key keeps it when en.json is rebuilt, and its place
+there, so translations of unchanged text stay and code that only moves
+changes nothing.
 """
 
 from __future__ import annotations
@@ -188,7 +189,13 @@ def build(old: dict | None = None) -> dict:
             for branch in branches:
                 node = node.setdefault(branch, {})
             node[leaf] = text
-    return tree
+    return _in_order(tree, old or {})
+
+
+def _in_order(tree: dict, old: dict) -> dict:
+    """``tree`` with what ``old`` has too in ``old``'s order, then the rest."""
+    return {key: _in_order(tree[key], old.get(key) or {}) if isinstance(tree[key], dict) else tree[key]
+            for key in [*(k for k in old if k in tree), *(k for k in tree if k not in old)]}
 
 
 def english_endings(english: str) -> list[str]:
