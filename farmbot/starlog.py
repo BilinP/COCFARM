@@ -113,7 +113,7 @@ def _fought_with(plan: dict, attack: AttackConfig | None) -> dict:
         "waves": ordered.get("waves") or (attack.waves if attack is not None else ""),
         "hero_walk": ordered.get("hero_walk") or (attack.hero_walk if attack is not None else ""),
         "funnel": ordered.get("funnel") or (attack.funnel if attack is not None else ""),
-        "spell_timing": ordered.get("spells") or "", "commander": ordered.get("by") or "",
+        "spell_timing": ordered.get("spells") or ("ahead" if attack is not None and attack.rage_ahead else ""), "commander": ordered.get("by") or "",
     }
 
 
