@@ -27,6 +27,8 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Fixed", "War battles aren't given up after a hiccup",
          "If something goes wrong in a war or ranked battle, COCFARM sends what's left of your army and lets the battle play "
          "out, instead of surrendering it."),
+        ("Fixed", "New buildings in the upgrade list",
+         "A building marked New, with its name in green, no longer keeps COCFARM from knowing what's left to upgrade."),
         ("Improved", "War attacks made from the Builder Base too",
          "A farm playing the Builder Base sails home every half hour while war attacks are on, and makes the ones left."),
         ("Improved", "Fewer war attacks left unused",
