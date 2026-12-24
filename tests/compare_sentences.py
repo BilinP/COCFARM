@@ -2,7 +2,7 @@
 sentences of sentence_cases.py past models already downloaded, with the
 settings the real window offers (built hidden, on the default settings).
 
-    python tests/compare_sentences.py gemma3:4b ...
+    python -u tests/compare_sentences.py gemma3:4b ...          (or "learn" or "held" first: only those)
 
 Not a test: it needs Ollama, and says how fast *this* PC answers."""
 
@@ -60,8 +60,10 @@ def right(changes, must, may):
 def main():
     window, settings = offered()
     print(f"{len(settings)} settings")
-    for model in sys.argv[1:]:
-        for name, cases in (("learn", sentence_cases.LEARN), ("held", sentence_cases.HELD)):
+    sets = {"learn": sentence_cases.LEARN, "held": sentence_cases.HELD}
+    only = [a for a in sys.argv[1:] if a in sets] or list(sets)
+    for model in [a for a in sys.argv[1:] if a not in sets]:
+        for name, cases in ((n, sets[n]) for n in only):
             good, harm, times, misses = 0, 0, [], []
             for sentence, must, may in cases:
                 began = time.perf_counter()

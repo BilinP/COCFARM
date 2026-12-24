@@ -62,24 +62,71 @@ def test_an_answer_not_json_is_told():
 def test_the_prompt_leaves_out_personal_settings_and_explains_shared_titles():
     text = aicommand.prompt(SETTINGS)
     assert "discord" not in text.lower() and "example.invalid" not in text
-    assert "Every (lowest) - Minutes of play" in text and "only with schedule.breaks on" in text
-    assert "Troops go (text, choices: spread=Spread; loot=Toward the loot" in text
-    assert "At least this much gold (amount)" in text  # (a title of its own: no explanation)
+    assert "Break after this many minutes of play (lowest)" in text and "Break after this many attacks" in text 
+    assert "Where troops go (text, choices: spread=Spread; loot=Toward the loot" in text
+    assert "Attack only bases with at least this much gold (amount)" in text  # (said more plainly than its title)
     assert aicommand.label(SETTINGS[4], SETTINGS) == "Every (lowest) - Minutes of play"
 
 
 def test_ask_goes_through_the_model(monkeypatch):
     seen = {}
 
-    def chat(base, model, messages, timeout, json_answer=False, context=0):
+    def chat(base, model, messages, timeout, json_answer=False, context=0, temperature=0.1):
         seen.update(model=model, messages=messages, json_answer=json_answer)
         return _answer([("attack.placement", "layout")])
 
     monkeypatch.setattr(ai, "chat", chat)
     got = aicommand.ask("http://localhost:11434", "qwen3", "troops by the base", SETTINGS)
     assert got.changes == {"attack.placement": "layout"}
-    assert seen["json_answer"] and seen["messages"][-1] == {"role": "user", "content": "troops by the base"}
-    assert "Troops go" in seen["messages"][0]["content"]
+    asked = seen["messages"][-1]["content"]
+    assert asked.endswith("The player says: troops by the base") and "Where troops go" in asked
+    offered = seen["json_answer"]["properties"]["changes"]["items"]["properties"]["setting"]["enum"]
+    assert "attack.placement" in offered and "notify.discord_webhook" not in offered
+
+
+def test_a_question_changes_nothing_and_asks_no_model(monkeypatch):
+    monkeypatch.setattr(ai, "chat", lambda *a, **k: pytest.fail("asked"))
+    got = aicommand.ask("", "qwen3", "Why did my last attack fail?", SETTINGS)
+    assert not got.changes and "question" in got.note
+
+
+def test_a_number_nobody_said_is_refused():
+    read = lambda said, path, value: aicommand.read_answer(_answer([(path, value)]), SETTINGS, said).changes  # noqa: E731
+    assert read("at least 600k gold", "search.min_gold", 600000) == {"search.min_gold": "600,000"}
+    assert read("at least 600k gold", "search.min_gold", 60000) == {}
+    assert read("mindestens 600k für Gold", "search.min_gold", 50000)  # (not English: numbers may be spelled out)
+    for said, value in (("1.2m gold", 1200000), ("1,200,000 gold", 1200000), ("1.200.000 gold", 1200000),
+                        ("2 million gold", 2000000), ("no gold minimum", 0)):
+        assert float(value) in aicommand.numbers(said), said
+    assert {30.0, 120.0} <= aicommand.numbers("half an hour after 2 hours") and 15.0 in aicommand.numbers("fifteen")
+
+
+def test_a_range_gets_both_ends_and_a_setting_its_switch():
+    breaks = [Setting("schedule.breaks", "Take breaks", "bool", False),
+              Setting("schedule.break_play_min", "Every", "int", "30", 1, 1440, needs="schedule.breaks"),
+              Setting("schedule.break_play_max", "Every", "int", "60", 1, 1440)]
+    got = aicommand.read_answer(_answer([("schedule.break_play_min", 45)]), breaks, "break every 45 minutes")
+    assert got.changes == {"schedule.break_play_min": "45", "schedule.break_play_max": "45", "schedule.breaks": True}
+    both = aicommand.read_answer(_answer([("schedule.break_play_min", 45), ("schedule.break_play_max", 60)]), breaks,
+                                 "break every 45 to 60 minutes")
+    assert both.changes == {"schedule.break_play_min": "45", "schedule.breaks": True}  # (60 it is already)
+
+
+def test_attack_bases_is_told_and_set_the_way_the_window_shows_it():
+    """The window's "Attack bases" is search.maintain_only the other way round: the model was told it was off."""
+    s = Setting("search.maintain_only", "Attack bases", "bool", False, backwards=True)
+    assert "now true" in aicommand.line(s)
+    got = aicommand.read_answer(_answer([("search.maintain_only", False)]), [s])
+    assert got.changes == {"search.maintain_only": True} and s.told(True) is False
+    assert aicommand.read_answer(_answer([("search.maintain_only", True)]), [s]).changes == {}
+
+
+def test_the_short_list_holds_what_the_sentence_is_about():
+    few = aicommand.shortlist("take a break every hour", SETTINGS)
+    assert {"schedule.breaks", "schedule.break_play_min"} <= {s.path for s in few}
+    assert "attack.placement" not in {s.path for s in few}
+    everything = [s for s in SETTINGS if aicommand.allowed(s.path)]
+    assert aicommand.shortlist("金币至少六十万", SETTINGS) == everything  # (words it can't match: all of them)
 
 
 def test_first_sentence():

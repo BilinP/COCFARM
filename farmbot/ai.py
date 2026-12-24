@@ -54,6 +54,10 @@ def _url(base: str, path: str) -> str:
     parsed = urlparse(base)
     if parsed.scheme not in ("http", "https") or not parsed.netloc:
         raise AIError("The Ollama address must be an http:// or https:// address")
+    if (parsed.hostname or "").lower() == "localhost":
+        # Windows tries ::1 first, where Ollama doesn't listen: every question waited 2 to 21 s for nothing
+        # (live, 24 Dec), longer than a battle gives a plan or an order.
+        base = base.replace(parsed.netloc, "127.0.0.1" + (f":{parsed.port}" if parsed.port else ""), 1)
     return base + path
 
 
@@ -117,16 +121,17 @@ def thinks(base: str, model: str) -> bool:
     return _THINKERS[key]
 
 
-def chat(base: str, model: str, messages: list[dict], timeout: float, json_answer: bool = False,
+def chat(base: str, model: str, messages: list[dict], timeout: float, json_answer: bool | dict = False,
          context: int = CONTEXT, temperature: float = 0.1) -> str:
     """The model's answer to ``messages`` (Ollama's /api/chat), its
-    thoughts, if any, left out."""
+    thoughts, if any, left out. ``json_answer``: True for any JSON, or the
+    JSON schema the answer must keep to (it can't say anything else then)."""
     if thinks(base, model):
         messages = [*messages, {"role": "assistant", "content": NO_THOUGHTS}]
     body = {"model": model, "stream": False, "think": False, "keep_alive": KEEP_LOADED,
             "options": {"num_ctx": context, "temperature": temperature}, "messages": messages}
     if json_answer:
-        body["format"] = "json"
+        body["format"] = "json" if json_answer is True else json_answer
     answer = _call(base, "/api/chat", body, timeout)
     text = ((answer.get("message") or {}).get("content") or "").strip()
     if "</think>" in text:

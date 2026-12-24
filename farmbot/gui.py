@@ -13174,7 +13174,7 @@ class FarmbotWindow(FluentWindow):
             title = card_title(card) or path
             out.append(aicommand.Setting(path, title, field.kind, values[path], field.low, field.high, choices,
                                          help=aicommand.first_sentence(getattr(card, "help_text", "") or ""),
-                                         needs=needs.get(id(binding), "")))
+                                         needs=needs.get(id(binding), ""), backwards=path in aicommand.BACKWARDS))
         return out
 
     def _switches_needed(self) -> dict[int, str]:
@@ -13251,7 +13251,7 @@ class FarmbotWindow(FluentWindow):
             name = aicommand.label(s, settings) if s else path
             def shown(v, s=s):
                 if isinstance(v, bool):
-                    return "On" if v else "Off"
+                    return "On" if (s.told(v) if s else v) else "Off"
                 return (s.choices or {}).get(str(v), v) if s else v
 
             off = self._off_by(path, proposal.changes)

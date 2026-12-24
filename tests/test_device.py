@@ -359,3 +359,26 @@ def test_a_touchscreen_that_isnt_an_input_event_node_is_never_written_to():
     # (the path comes from the device and lands in shell commands)
     odd = GETEVENT.replace("/dev/input/event4", "/dev/input/event4;reboot")
     assert parse_touchscreen(odd) is None
+
+
+def test_an_adb_server_two_farms_start_at_once_is_waited_for(monkeypatch):
+    from types import SimpleNamespace
+
+    import pytest
+
+    from farmbot import device
+
+    raced = SimpleNamespace(returncode=1, stdout=b"", stderr=b"could not read ok from ADB Server\n"
+                            b"* failed to start daemon\nerror: cannot connect to daemon")
+    fine = SimpleNamespace(returncode=0, stdout=b"connected to 127.0.0.1:16416", stderr=b"")
+    gone = SimpleNamespace(returncode=1, stdout=b"", stderr=b"error: device offline")
+    waits, answers = [], []
+    monkeypatch.setattr(device.subprocess, "run", lambda *a, **k: answers.pop(0))
+    monkeypatch.setattr(device.time, "sleep", waits.append)
+    answers[:] = [raced, raced, fine]
+    assert b"connected" in device._run(["adb", "connect"]) and len(waits) == 2
+    for given, tries in (([raced] * device.SERVER_TRIES, device.SERVER_TRIES), ([gone], 1)):
+        answers[:], waits[:] = given, []
+        with pytest.raises(device.DeviceError):
+            device._run(["adb", "connect"])
+        assert not answers and len(waits) == tries - 1
