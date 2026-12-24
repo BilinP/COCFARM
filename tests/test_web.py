@@ -13,7 +13,7 @@ from urllib.parse import quote
 import pytest
 
 from farmbot import web, webauth
-from farmbot.config import Config
+from farmbot.config import Config, ProfilesConfig
 
 
 def snapshot():
@@ -570,7 +570,8 @@ def test_the_buttons_do_what_they_say_and_need_the_form_key(dashboards):
     assert not did
     assert me.post(token=t, farm=2, do="stop") == 303
     assert me.post(token=t, farm=1, do="mode", mode="War & Farm") == 303
-    assert did == [(2, "stop", ""), (1, "mode", "War & Farm")]
+    assert me.post(token=t, farm=1, do="start", account="M&x") == 303  # (an account sharing the farm)
+    assert did == [(2, "stop", "", ""), (1, "mode", "War & Farm", ""), (1, "start", "", "M&x")]
 
 
 def test_todays_loot_and_the_weeks():
@@ -622,7 +623,7 @@ class FakeFarm:
     def __init__(self, running=False, paused=False, starts=True):
         import threading
 
-        self.running, self.starts, self.did = running, starts, []
+        self.running, self.starts, self.did, self.play_next = running, starts, [], []
         self.pause_event = threading.Event()
         if paused:
             self.pause_event.set()
@@ -672,7 +673,8 @@ def test_what_each_button_does(monkeypatch, farm, do, did):
     cfg.web.control = True
     monkeypatch.setattr(gui.instances, "numbers", lambda: [1])
     monkeypatch.setattr("farmbot.playmodes.load", lambda path: SimpleNamespace(names=lambda: ["Farm", "War"]))
-    hub = SimpleNamespace(config=cfg, _web_said={1: "old"}, farm_window=lambda n, create=True: window)
+    hub = SimpleNamespace(config=cfg, _web_said={1: "old"}, farm_window=lambda n, create=True: window,
+                          farm_accounts=lambda n: ProfilesConfig(active="Ava"))
     gui.FarmbotWindow._web_do(hub, 1, do, "War")
     assert window.did == did and not hub._web_said
     window.did.clear()
@@ -680,6 +682,37 @@ def test_what_each_button_does(monkeypatch, farm, do, did):
     cfg.web.control = False  # turned off since
     gui.FarmbotWindow._web_do(hub, 1, do, "War")
     assert not window.did
+
+
+def test_start_on_an_account_sharing_a_farm_switches_to_it(monkeypatch):
+    gui = pytest.importorskip("farmbot.gui")
+    from types import SimpleNamespace
+
+    cfg = Config()
+    cfg.web.control = True
+    monkeypatch.setattr(gui.instances, "numbers", lambda: [1])
+    monkeypatch.setattr(gui.instances, "detect_accounts", lambda: True)
+    farm = FakeFarm()
+    hub = SimpleNamespace(config=cfg, _web_said={}, farm_window=lambda n, create=True: farm,
+                          farm_accounts=lambda n: ProfilesConfig(active="Ava", switch_list=["Ava", "Kit", "Max"]))
+
+    def start(account):
+        farm.did.clear()
+        gui.FarmbotWindow._web_do(hub, 1, "start", "", account)
+        return farm.did, farm.play_next
+
+    assert start("Kit") == (["start"], ["Kit"])         # stopped: started, for Kit
+    assert start("Max") == ([], ["Max"])                # playing Ava: goes on, then switches (the last asked for)
+    farm.pause_event.set()
+    assert start("Kit") == (["start"], ["Kit"])         # paused: resumed to do it
+    assert start("<b>made up</b>") == ([], ["Kit"])     # not one of its accounts
+    gui.FarmbotWindow._web_do(hub, 1, "stop", "")
+    assert not farm.play_next                           # stopped: forgotten
+    monkeypatch.setattr(gui.instances, "detect_accounts", lambda: False)
+    assert start("Kit") == ([], [])                     # it couldn't tell which account it's on
+    monkeypatch.setattr(gui.instances, "detect_accounts", lambda: True)
+    farm.running = farm.starts = False
+    assert start("Kit") == (["start"], []) and "couldn't start" in hub._web_said[1]
 
 
 def test_what_didnt_work_is_said_on_the_page(monkeypatch):
@@ -690,7 +723,8 @@ def test_what_didnt_work_is_said_on_the_page(monkeypatch):
     cfg.web.control = True
     monkeypatch.setattr(gui.instances, "numbers", lambda: [1])
     monkeypatch.setattr("farmbot.playmodes.load", lambda path: SimpleNamespace(names=lambda: ["Farm", "War"]))
-    hub = SimpleNamespace(config=cfg, _web_said={}, farm_window=lambda n, create=True: FakeFarm(starts=False))
+    hub = SimpleNamespace(config=cfg, _web_said={}, farm_window=lambda n, create=True: FakeFarm(starts=False),
+                          farm_accounts=lambda n: ProfilesConfig(active="Ava"))
     gui.FarmbotWindow._web_do(hub, 1, "start", "")
     assert "couldn't start" in hub._web_said[1]
     farm = FakeFarm()
@@ -733,16 +767,42 @@ def test_each_account_has_its_own_dashboard():
     snap["people"] = [person(), person("Max", playing=[2]), kit]
     everyone, ava, kits = web.render(snap), web.render(snap, account="Ava"), web.render(snap, account="<Kit>")
     assert "href='/?account=%3CKit%3E'" in everyone and "<Kit>" not in everyone + kits
-    assert "data-farm='1'" in everyone and "data-farm='2'" in everyone and "class='panel card'" in everyone
-    assert "data-farm='1'" in ava and "data-farm='2'" not in ava and "class='panel card'" not in ava
-    assert "shares farm 1" in kits and "is on Ava now" in kits and "No attacks yet" in kits
-    assert "data-farm='1'" in kits and "data-farm='2'" not in kits  # (the farm it shares, with its buttons)
+    assert "data-farm='1'" in everyone and "data-farm='2'" in everyone and everyone.count("<li class='line") == 2 * 3
+    assert "data-farm='1'" in ava and "data-farm='2'" not in ava and "<li class='line" not in ava
+    assert "Farm 1 plays one account at a time and is on Ava." in kits and "No attacks yet" in kits
+    assert "data-farm='1'" in kits and "data-farm='2'" not in kits  # (the farm it shares)
     assert "<dd>77</dd>" in kits
     assert web.render(snap, account="nobody") == everyone  # (deleted since: all of them)
     assert "style=" not in everyone.split("<body>")[1].split("<script")[0]  # (the browser's told to ignore those)
     assert "role='navigation' aria-label='Accounts'" not in web.render({**snap, "people": [person()]})  # (one: no need)
     page = everyone.split("<main")[0]
     assert "9.9" not in page and "COCFARM</strong>" in page  # (no version on it)
+
+
+def test_every_account_has_its_own_buttons():
+    snap = snapshot()
+    snap["farms"][0].update(actions=["pause", "stop"], switches=True, next="", modes=["Farm"], mode="Farm")
+    snap["farms"] += [{"farm": n, "account": a, "state": "Stopped", "switches": True, "actions": ["start"]}
+                      for n, a in ((2, "Max"), (3, ""))]
+    snap["people"] = [person(), person("<Kit>", also=[(1, "Ava")]), person("Max", playing=[2]), person("Zoe")]
+
+    def line(name, **kw):
+        page = web.render(snap, "t", **kw).split("id='history'")[0]
+        return page.split(f"data-key='{name}'")[1].split("</li>")[0]
+
+    assert "value='pause'" in line("Ava") and "value='stop'" in line("Ava") and "name='account'" not in line("Ava")
+    kit = line("&lt;Kit&gt;")
+    assert "value='start'" in kit and "name='account' value='&lt;Kit&gt;'" in kit and "Not playing" in kit
+    assert "value='start'" in line("Max") and "name='account'" not in line("Max")
+    assert "<button" not in line("Zoe") and "No farm" in line("Zoe")  # (nothing plays it)
+    assert "value='start'" in line("Farm 3")                          # (a farm that hasn't seen an account)
+    assert "<button" not in line("Ava", control=False) + line("&lt;Kit&gt;", control=False)
+    own = web.render(snap, "t", account="<Kit>")
+    assert "Start switches it to &lt;Kit&gt;." in own and "name='account' value='&lt;Kit&gt;'" in own
+    snap["farms"][0]["next"] = "<Kit>"  # asked for: said, and not asked again
+    assert "Starting" in line("&lt;Kit&gt;") and "<button" not in line("&lt;Kit&gt;")
+    snap["farms"][0].update(next="", switches=False, said="Couldn't <switch>")
+    assert "<button" not in line("&lt;Kit&gt;") and "Couldn&#x27;t &lt;switch&gt;" in line("Ava")
 
 
 def test_all_of_it_is_on_one_screen_but_on_a_phone():
@@ -753,9 +813,8 @@ def test_all_of_it_is_on_one_screen_but_on_a_phone():
     assert "<details" in ava  # (and unfolds on a phone)
     assert "<th>Account</th>" in everyone and "<th>Account</th>" not in ava.split("Latest attacks")[1]
     ten = web.render({**snap, "people": [person(f"P{n}", village=None if n else person()["village"]) for n in range(10)]})
-    assert ten.count("<a class='row'") == 10 and "account wide" not in ten and "2d 4h" in ten
-    assert "class='panel roster wide'" not in everyone
-    crowd = {**snap, "farms": [{**snap["farms"][0], "farm": n} for n in (1, 2, 3)]}
+    assert ten.count("<a class='whom'") == 2 * 10 and "account wide" not in ten and "2d 4h" in ten
+    crowd = {**snapshot(), "farms": [{**snap["farms"][0], "farm": n} for n in (1, 2, 3)]}
     assert "class='farms many'" in web.render(crowd) and "class='farms many'" not in everyone
 
 

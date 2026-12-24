@@ -4860,6 +4860,7 @@ class FarmbotWindow(FluentWindow):
         self._web_said: dict[int, str] = {}  # farm -> why what the page asked didn't work
         self.stop_event: threading.Event | None = None
         self.pause_event = threading.Event()  # Pause: the bot waits at its next safe point
+        self.play_next: list[str] = []  # the account the browser page's Start asked for (none, or one)
         self.reread_switch_list = threading.Event()  # Read again (Farms page): its bot reads the Switch ID list
         # Read my army from the game (Army tab), the farm playing: the profiles that asked ("": the main
         # settings), shared with its bot, which reads My Army at that profile's next visit home.
@@ -10840,22 +10841,33 @@ class FarmbotWindow(FluentWindow):
         store = playmodes.load(window._modes_file())
         return {"actions": actions, "modes": store.names(), "mode": store.active}
 
-    def _web_control(self, n: int, do: str, mode: str) -> None:
+    def _web_control(self, n: int, do: str, mode: str, account: str = "") -> None:
         """A button on the page (on the server's thread): done on the window's."""
-        self.events.put(("call", lambda: self._web_do(n, do, mode)))
+        self.events.put(("call", lambda: self._web_do(n, do, mode, account)))
 
-    def _web_do(self, n: int, do: str, mode: str) -> None:
-        """What the page asked of farm ``n``. The page may be old by now:
+    def _web_do(self, n: int, do: str, mode: str, account: str = "") -> None:
+        """What the page asked of farm ``n`` (Start: with ``account``, one of
+        those it shares its emulator between). The page may be old by now:
         nothing is done that the farm isn't in the middle of any more."""
         if not self.config.web.control or n not in instances.numbers():
             return
         self._web_said.pop(n, None)
         if do == "start":
             window = self.farm_window(n)
-            if window._running():
+            plays = self.farm_accounts(n)
+            if account and account != plays.active:
+                if account not in plays.switch_list or not instances.detect_accounts() or window.switching_off():
+                    return  # (else the text is a visitor's, or the farm can't tell its accounts apart)
+                window.play_next[:] = [account]
+                if window._running():
+                    if window.pause_event.is_set():
+                        window.start(show=False)
+                    return
+            elif window._running():
                 return
             window.start(show=False)
             if not window._running():
+                window.play_next.clear()
                 self._web_said[n] = "It couldn't start: its window on the PC says why."
             return
         window = self.farm_window(n, create=False)
@@ -10875,6 +10887,7 @@ class FarmbotWindow(FluentWindow):
         elif do == "resume" and window.pause_event.is_set():
             window.start(show=False)
         elif do == "stop":
+            window.play_next.clear()
             window.stop_soon()
 
     def _web_snapshot(self) -> dict:
@@ -10883,17 +10896,18 @@ class FarmbotWindow(FluentWindow):
 
         from farmbot import webdata
 
-        farms = []
+        farms, switches = [], instances.detect_accounts()  # (told apart by name: it can be asked for one)
         for n, window in sorted(self.farm_windows().items()):
             status = getattr(window, "status_now", None)
             farms.append({"farm": n, "account": window.config.profiles.active,
                           "state": getattr(status, "word", ""), "headline": getattr(status, "headline", ""),
-                          "detail": self._web_said.get(n) or getattr(status, "detail", ""),
+                          "detail": getattr(status, "detail", ""), "said": self._web_said.get(n, ""),
+                          "next": next(iter(list(window.play_next)), ""), "switches": switches,
                           **(self._web_choices(window) if self.config.web.control else {})})
         if self.config.web.control:  # (not opened yet: they can be started)
             shown = {f["farm"] for f in farms}
             farms += [{"farm": n, "account": self.farm_profile(n), "state": "Stopped", "headline": "", "detail": "",
-                       "actions": ["start"]} for n in instances.numbers() if n not in shown]
+                       "switches": switches, "actions": ["start"]} for n in instances.numbers() if n not in shown]
             farms.sort(key=lambda f: f["farm"])
         rows = sorted((r for _, book in self._histories() for r in book.rows), key=lambda r: r.time)
         now = datetime.now()
@@ -12184,6 +12198,8 @@ class FarmbotWindow(FluentWindow):
                       on_account=self._account_from_bot if instances.detect_accounts() else None,
                       on_switch_list=lambda names, whole, full: self.events.put(("switch_list", (names, whole, full))),
                       reread_switch_list=self.reread_switch_list,
+                      play_next=self.play_next,
+                      on_play_next=lambda name, ok: self.events.put(("play_next", (name, ok))),
                       read_army=self.read_army,
                       on_village=lambda name, v: self.events.put(("village", (name, v))),
                       village_path=self.village_file,
@@ -12702,10 +12718,18 @@ class FarmbotWindow(FluentWindow):
                     data()
                 elif kind == "error":
                     self._show_problem(explain(data, self._emulator_name()))
+                elif kind == "play_next":
+                    name, ok = data
+                    if not ok:
+                        (self.hub or self)._web_said[self.farm] = (
+                            f"Couldn't switch to {name}: it wasn't found in the game's list of accounts, or another "
+                            "farm plays it.")
                 elif kind == "left":
                     self._left_until = data
                 elif kind == "finished":
                     self._stop_when_paused = False
+                    if not self._running():  # (else started again already, maybe for another account)
+                        self.play_next.clear()
                     QTimer.singleShot(0, self.refresh_farm_pages)  # its row says it's off
                     if self.status_now.state != "problem":
                         self._show_status(self._stopped_status())

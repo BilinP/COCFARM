@@ -1225,6 +1225,7 @@
       "searching": "Searching",
       "builder_base": "builder base",
       "you_have_gold_gold_elixir": "You have  gold {gold}  ·  elixir {elixir}  ·  dark {dark}",
+      "couldn_t_switch_to_name": "Couldn't switch to {name}: it wasn't found in the game's list of accounts, or another farm plays it.",
       "closed_until_until_windows_opens": "Closed until {until}: Windows opens COCFARM for the next upgrade"
     },
     "farms_page": {
