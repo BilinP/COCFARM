@@ -1,0 +1,431 @@
+"""Which account is playing, and switching to the next one."""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime
+from typing import Callable
+
+from farmbot import accounts, instances, screens, wakeup
+from farmbot.tasks import builder, clan_games, switch_account
+
+log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in bot.py)
+
+# Waits in seconds, for the steps below.
+NAME_REREAD_WAIT = 1  # before reading the account's name again
+SWITCH_LOAD_WAIT = 6  # after picking another account: the game loading it
+SWITCH_TRIES = 4  # accounts tried in a row when switching (one may lead back to a full one)
+# Every account full (resting, with bot.keep_on_when_full): the list is looked at again after this
+# long (seconds), the full marks forgotten (upgrades may have spent the loot since).
+SWITCH_AGAIN = 3600
+# Why an account hands over to the next (``_switch_when_full``): the status shown, then how the log
+# and the notification put it, after the account's name.
+SWITCH_WHY = {
+    "full": ("Account full", " is full", "'s storages are full"),
+    "busy": ("Every builder busy", " has every builder busy", "'s builders are all busy"),
+    "no dark run": ("No dark elixir run to make", " has no dark elixir run to make", " has no dark elixir run to make"),
+}
+
+
+class AccountsMixin:
+    """The accounts (a part of :class:`farmbot.bot.Bot`)."""
+
+    def check_account(self) -> bool:
+        """With profiles on, after ``screens.settle``: if another account
+        is in the game, switch to its profile. True if the settings changed."""
+        if self._on_account is None:
+            return False
+        mask = accounts.name_mask(self.game.screen)
+        if mask is None:
+            return False
+        if self._account_mask is not None and accounts.likeness(mask, self._account_mask) >= accounts.SAME:
+            return False  # the same account as before
+        self.game.wait(NAME_REREAD_WAIT)  # a name half drawn, or a window opening over it, reads differently a second later
+        again = accounts.name_mask(self.game.refresh())
+        if again is None or accounts.likeness(mask, again) < accounts.SAME:
+            return False
+        picture = accounts.name_picture(self.game.screen)
+        if self._account_by_card:  # (only another profile's name plainly: no new profile)
+            name = self._on_account(mask, picture, create=False)
+            if name is None:  # (no other profile's: still the one the card picked; not read again until it changes)
+                self._account_mask = mask
+                return False
+        else:
+            name = self._on_account(mask, picture)
+        if name is None:
+            return False
+        self._account_mask = mask
+        self._account_by_card = False
+        return self._became(name)
+
+    def _identify(self, card: switch_account.Card) -> str | None:
+        """Just switched with ``card``: which profile is playing now. The
+        profile its Supercell ID loaded before, unless the village's name
+        plainly is another profile's; for a card not known yet, the name's
+        profile, or one made and named after the card (its name in the
+        village unreadable: emoji). The card is linked to it. None if it
+        can't be told (nothing changed)."""
+        if self._on_account is None:
+            return None
+        linked = self._linked(card.key) if card.key else None
+        mask = accounts.name_mask(self.game.screen)
+        if mask is None and not linked:
+            self.game.wait(NAME_REREAD_WAIT)  # (a name still being drawn)
+            mask = accounts.name_mask(self.game.refresh())
+        if (mask is not None and self._account_mask is not None and
+                accounts.likeness(mask, self._account_mask) >= accounts.SAME):
+            return None  # the same account as before (the card led back to it)
+        picture = accounts.name_picture(self.game.screen) if mask is not None else None
+        name = self._on_account(mask, picture, card=(linked, card.name, card.key))
+        if name is None:
+            return None
+        self._account_mask = mask
+        self._account_by_card = True
+        if card.key and self._supercell_ids is not None:
+            try:  # (known next run too)
+                self._supercell_ids.link(card.key, name)
+            except OSError:
+                log.debug("Switch account: couldn't keep %s's Supercell ID", name)
+        self._became(name)
+        return name
+
+    def _became(self, name: str) -> bool:
+        """Profile ``name`` is the account playing: unless it already was,
+        what the bot learnt about the last account is dropped. True if the
+        settings changed."""
+        self._claim(name)
+        if name == self._account:
+            return False
+        first, self._account = self._account is None, name
+        log.info("Account: profile %s", name)
+        self.notifier.who = name
+        self.status(f"Playing with profile {name}")
+        if not first:  # what the bot learnt about the last account
+            self.resources = None
+            self.storage_full = self.resting_full = False
+            self.auto_village = None
+            self.full_villages = set()
+            self._no_boat = False
+            self._idle_rounds, self._town_hall_rested, self._town_hall_asked = 0, False, None
+            self._storage_max_reads = {}
+            self._storages_checked = {}
+            self._bb_collected_at = self._since_home_collect = None
+            self._collect_at = self._donate_at = None
+            self._in_clan = self._next_request = self._treasury_after = self._capital_after = self._ranked_after = self._war_after = None
+            self._games_after, self._games_memory, self._games_choose = None, clan_games.Memory(), False
+            self._games_going, self._games_quiet, self._games_kept = None, 0, False
+            self._games_save = None  # (the other account's file)
+            self._walls_known, self._builder_walls_known = {}, {}
+            self.village, self._said_locked, self._said_dark_full = None, set(), False
+            self._bb_report, self._bb_started, self._bb_sent_home, self._wake_visit = None, False, False, None
+            self._recipe_done, self._recipe_tries = None, 0  # (that account's recipes)
+            self._army_done, self._army_tries = None, 0  # (and army)
+        return True
+
+    def _check_account_first(self) -> bool:
+        """Before the round: whose account the game opened, so another farm's
+        is found straight away. True if the settings changed."""
+        if self._on_account is None or self._account is not None:
+            return False
+        where = screens.settle(self.game)
+        return where in (screens.Screen.HOME, screens.Screen.BUILDER) and self.check_account()
+
+    def _switching(self) -> bool:
+        """Switch accounts when full is on (the Farms page: every farm's), and
+        the window tells accounts apart (profiles)."""
+        return self._on_account is not None and instances.switching()
+
+    def _wants_list(self) -> bool:
+        """The emulator's accounts are of use: to switch between, or for the browser page's Start on each."""
+        return self._switching() or (self._on_account is not None and self._list_accounts())
+
+    def _forget_switch_list(self) -> None:
+        """Read again (Farms page): what this run knew of the emulator's
+        accounts is dropped (an account may have been added to its game),
+        so the list is read at the next Home and switching tries anew."""
+        self.reread_switch_list.clear()
+        log.info("Switch accounts: reading this emulator's accounts again")
+        self._switch_list_read = False
+        self._switch_list_tries = 0
+        self._switch_accounts = None
+        self._switch_none_at = None
+        self._switch_dead.clear()
+
+    def _read_switch_list(self) -> None:
+        """Once a run, switching on: which accounts this emulator's game holds
+        (its Switch ID list), for the Farms page and to know if it can switch."""
+        self._switch_list_read = True
+        cards = switch_account.read_list(self.game)
+        # Not read (tried again next round, once; nothing kept): the list didn't
+        # open, or a card's names were missed. The account playing is always
+        # in it, and an account's card has three lines (names, Town Hall).
+        if not cards or any(not c.whole for c in cards):
+            log.info("Switch accounts: the list of accounts wasn't read%s",
+                     f" ({len(cards)} card(s), not all read)" if cards else "")
+            self._switch_list_read = self._switch_list_tries >= 1
+            self._switch_list_tries += 1
+            return
+        names = [self._card_name(c) for c in cards]
+        log.info("Switch accounts: this emulator holds %d account(s)%s", len(cards),
+                 f" ({', '.join(names)})" if names else "")
+        if self._on_switch_list is not None:
+            self._on_switch_list(names, True, set(self._full_accounts))
+        self._switch_accounts = len(cards)  # (the window keeps the names: in the farm's settings)
+
+    def _card_name(self, card: switch_account.Card) -> str:
+        """What to call a card's account: the profile its Supercell ID loaded
+        before (its name in the village may be emoji, read as noise), else its name."""
+        return (self._linked(card.key) if card.key else None) or card.name
+
+    def _linked(self, key: str) -> str | None:
+        """The profile the Supercell ID ``key`` loaded on an earlier switch."""
+        try:
+            return self._supercell_ids.get(key) if self._supercell_ids is not None else None
+        except OSError:
+            return None
+
+    def _busy_now(self) -> set[str]:
+        """The accounts left with every builder busy that still are."""
+        now = self._now().timestamp()
+        return {name for name, at in self._busy_until.items() if at > now}
+
+    def _switch_while_busy(self, at: float) -> bool:
+        """Close/pause between upgrades with switching on: every builder of
+        this account is busy until ``at``, so another account on this
+        emulator (not full, not busy, nor another farm's) is farmed
+        meanwhile. True if it now plays another account."""
+        if not self._switching():
+            return False
+        if self._account:
+            self._busy_until[self._account] = at
+        return self._switch_when_full("busy")
+
+    def _first_free(self, at: float) -> float:
+        """When the first account on this emulator is free again: this one's
+        ``at``, or sooner another busy one's (switching on)."""
+        if not self._switching():
+            return at
+        now = self._now().timestamp()
+        others = [t for name, t in self._busy_until.items() if name != self._account and t > now]
+        return min([at, *others])
+
+    def _switch_when_full(self, reason: str = "full") -> bool:
+        """Switch accounts when full: this account is full (or ``reason``, of
+        SWITCH_WHY: "busy", its builders all are; "no dark run", it has no
+        dark elixir run to make, and plays on if there's no other account to
+        farm), so the game is signed in to the next account of its Switch ID
+        list that is neither (nor played by another farm), and its profile
+        put in place. True if it now plays another account (this round ends;
+        the next farms it)."""
+        busy = reason == "busy"
+        shown, logged, told = SWITCH_WHY[reason]
+        if not self._switching():
+            return False
+        if self._switch_accounts is not None and self._switch_accounts < 2:
+            return False  # (one account on this emulator: nothing to switch to)
+        if self._switch_none_at is not None:
+            if self.game.clock() - self._switch_none_at >= SWITCH_AGAIN:
+                self._switch_none_at = None
+                self._full_accounts.clear()
+                self._switch_dead.clear()
+            elif not busy:  # (busy: a wait follows anyway, and a busy account may be free again)
+                return False  # (every account was full a moment ago: not every round)
+        if self._account and not busy:
+            self._full_accounts.add(self._account)
+        out = self._full_accounts | self._busy_now() | ({self._account} if self._account else set())
+
+        def avoid(card: switch_account.Card) -> bool:
+            if card.key in self._switch_dead:
+                return True
+            led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
+            if led is not None and (led in out or instances.account_taken(led)):
+                return True
+            if any(card.names(name) for name in out):
+                return True
+            return any(instances.account_taken(line) for line in card.lines)
+
+        first = was = self._account
+        for _ in range(SWITCH_TRIES):
+            self.status(f"{shown}: switching accounts")
+            cards: list[switch_account.Card] = []
+            card = switch_account.switch(self.game, avoid, cards)
+            if cards and self._on_switch_list is not None:  # (a card with a line missed: its name unsure)
+                read = [c for c in cards if c.whole]
+                whole = card is None and len(read) == len(cards)  # (the list read to its end, every card)
+                self._on_switch_list([self._card_name(c) for c in read], whole, set(self._full_accounts))
+            if card is None:
+                break
+            self.game.wait(SWITCH_LOAD_WAIT)
+            self._home_fresh = True  # (the game loaded again)
+            screens.settle(self.game)
+            self.game.refresh()  # (the village as it is now: its name)
+            who = self._identify(card)
+            if who is not None and card.key:
+                self._switch_led[card.key] = who
+            if self._account != was and self._account not in out:
+                log.info("Account %s%s: now farming %s", first, logged, self._account)
+                self.notifier.send("Switching accounts", f"{first}{told}. Now farming {self._account}.",
+                                   "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
+                return True
+            # The same account again, or a full one: that card isn't tapped again. A busy one's
+            # card is passed over by where it led (``_switch_led``), only till it's free.
+            if (self._account == was or self._account in self._full_accounts) and card.key:
+                self._switch_dead.add(card.key)
+            was = self._account
+        log.info("Switch accounts: no other account to farm (every one is full, busy or another farm's)")
+        free = self._first_free(float("inf"))
+        if reason == "full" and free != float("inf"):
+            # Full, with another account's builders busy only a while: waited out, then switched to.
+            log.info("Switch accounts: %s is full; the next account is free at %s", first,
+                     f"{datetime.fromtimestamp(free) + wakeup.AFTER:%a %H:%M}")
+            return self._leave_until(free)
+        self._switch_none_at = self.game.clock()
+        return False
+
+    def attacks_this_turn(self) -> int:
+        """Attacks on the account playing since it was switched to (or the run began)."""
+        if self._account != self._turn_account:
+            self._start_turn()
+        return self.attacks - self._turn_from
+
+    def _start_turn(self) -> None:
+        """The account playing has its attacks counted from here."""
+        self._turn_account, self._turn_from, self._turn_bb_from = self._account, self.attacks, self._bb_attacks
+
+    def _turn_over(self) -> bool:
+        """Switch every N attacks (Farms page): the account playing has had its
+        N, or its own number of Builder Base attacks if that's set."""
+        every, builder_every = instances.switch_every(), instances.switch_every_builder()
+        if not (every or builder_every) or not self._switching() or not self._account:
+            return False
+        if self._switch_accounts is not None and self._switch_accounts < 2:
+            return False
+        done, built = self.attacks_this_turn(), self._bb_attacks - self._turn_bb_from
+        if builder_every:
+            return built >= builder_every or bool(every) and done - built >= every
+        return done >= every
+
+    def _switch_after_attacks(self) -> bool:
+        """Switch every N attacks (Farms page): the account has had its N, so
+        the game is signed in to the next one in turn (each gets its turn
+        before any gets a second; not a full one, a busy one or another
+        farm's). True if it now plays another account."""
+        if not self._turn_over():
+            return False
+        done, was = self.attacks_this_turn(), self._account
+        self._turns_had.add(was)
+        if self._switch_accounts is not None and len(self._turns_had) >= self._switch_accounts:
+            self._turns_had = {was}  # every account had its turn: a new round of turns (the list not opened twice)
+        skip = self._full_accounts | self._busy_now()
+
+        def avoid_for(had: set[str]) -> Callable[[switch_account.Card], bool]:
+            out = skip | had | {was}
+
+            def avoid(card: switch_account.Card) -> bool:
+                if card.key and card.key in self._switch_dead:
+                    return True
+                led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
+                if led is not None and (led in out or instances.account_taken(led)):
+                    return True
+                return any(card.names(name) for name in out) or any(instances.account_taken(line)
+                                                                    for line in card.lines)
+            return avoid
+
+        log.info("Switch accounts: %d attacks on %s: on to the next account", done, was)
+        self.status(f"{done} attacks on {was}: switching accounts")
+        card = switch_account.switch(self.game, avoid_for(self._turns_had))
+        if card is None and len(self._turns_had) > 1:  # every account had its turn: a new round of turns
+            self._turns_had = {was}
+            card = switch_account.switch(self.game, avoid_for(self._turns_had))
+        if card is None:
+            log.info("Switch accounts: no other account to farm now: farming on with %s", was)
+            self._start_turn()  # (asked again after another N)
+            return False
+        self.game.wait(SWITCH_LOAD_WAIT)
+        self._home_fresh = True
+        screens.settle(self.game)
+        self.game.refresh()
+        who = self._identify(card)  # (by the card tapped: a name with emoji can't be read)
+        if who is not None and card.key:
+            self._switch_led[card.key] = who
+        if self._account == was:
+            if card.key:
+                self._switch_dead.add(card.key)
+            self._start_turn()
+            return False
+        self._start_turn()
+        self.notifier.send("Switching accounts", f"{done} attacks on {was}. Now farming {self._account}.",
+                           "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
+        return True
+
+    def _switch_to(self, want: str, status: str) -> bool:
+        """Sign the game in to account ``want`` (the village showing). True if it now plays another account."""
+
+        def avoid(card: switch_account.Card) -> bool:
+            led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
+            return not (led == want or card.names(want))
+
+        self.status(status)
+        card = switch_account.switch(self.game, avoid)
+        if card is None:
+            log.info("Switch accounts: %s's card wasn't found in the list: farming on with %s", want, self._account)
+            return False
+        was = self._account
+        self.game.wait(SWITCH_LOAD_WAIT)
+        self._home_fresh = True
+        screens.settle(self.game)
+        self.game.refresh()
+        who = self._identify(card)
+        if who is not None and card.key:
+            self._switch_led[card.key] = who
+        return self._account != was
+
+    def _play_asked(self) -> bool:
+        """An account was asked for by hand (``play_next``): the game is signed
+        in to it, whatever the switching settings say. True if it now plays another account."""
+        if not self.play_next:
+            return False
+        want, was, switched = self.play_next[0], self._account, False
+        if want != was and self._on_account is not None and not instances.account_taken(want):
+            where = screens.settle(self.game)
+            if where is screens.Screen.BUILDER:
+                self.status("Sailing to the home village")
+                if builder.go_to_home_village(self.game):
+                    where = screens.Screen.HOME
+            if where is not screens.Screen.HOME:
+                return False  # (tried again next round)
+            if self.play_next[:1] == [want]:  # (once: a switch that fails isn't tried for ever)
+                self.play_next.clear()
+            log.info("Switch accounts: %s was asked for", want)
+            switched = self._switch_to(want, f"Switching to {want}, as you asked")
+            if switched:  # (only its own card is tapped: it's that account, whatever its profile is called)
+                self._full_accounts.discard(want)
+                self._busy_until.pop(want, None)
+        elif self.play_next[:1] == [want]:
+            self.play_next.clear()
+        if self._on_play_next is not None:
+            self._on_play_next(want, switched or self._account == want)
+        return self._account != was
+
+    def _switch_back_when_free(self) -> bool:
+        """Switching on: an account left with every builder busy is free again
+        (its upgrade done), so the game is signed in to it (the account
+        playing farms again when that one's are busy or it's full). True if
+        it now plays another account."""
+        if not self._busy_until or not self._switching():
+            return False
+        now = self._now().timestamp()
+        due = sorted((t, name) for name, t in self._busy_until.items() if t <= now)
+        for _, name in due:
+            del self._busy_until[name]
+        due = [name for _, name in due if name != self._account and name not in self._full_accounts
+               and not instances.account_taken(name)]
+        if not due:
+            return False
+        want = due[0]
+        log.info("Switch accounts: %s's upgrade is done: going back to it", want)
+        if not self._switch_to(want, f"{want}'s builder is free: switching accounts"):
+            return False
+        self.notifier.send("Switching accounts", f"{want}'s upgrade is done. Now farming {self._account}.",
+                           "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
+        return True

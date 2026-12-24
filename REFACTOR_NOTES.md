@@ -590,3 +590,22 @@ Nothing. `bot.py` keeps importing the names that moved.
 - **They read a replaced name, most of them throughout:** the Farms page (`AccountsPanel`, `FarmRow`, `SpareRow`, `FarmsPage`), farms and accounts, modes, attack setups and the army, `start`, `_run_bot`, `_poll`. Moving them needs the tests to patch the new home first.
 - **The theme** (`_setting_theme`, `_sync_accent`, `_apply_theme`): one global written and read together.
 - **The AI cards:** being changed on another branch.
+
+## Second round, item 2: more of `bot.py` (2026-12-24, from `678e1a3`)
+
+### What changed
+- **`bot.py`: 3,350 → 1,473 lines.** 105 more members of `Bot` and 38 module names moved, as written, into `farmbot/botparts/`: `village` (chores, storages, village data), `upgrades` (and the rest until the next one), `accounts` (telling, switching), `recovery` (the view, the display, another device, the maintenance break), `rests`, `reports`. `farmbot.bot` keeps every name.
+
+### How it was checked
+- As for `gui.py`: members and names AST-identical and there once, every line kept, every global read the same object `farmbot.bot` has, no method defined in two parts.
+- What tests replace on `farmbot.bot` itself is `ERROR_SCREENS_KEPT`, `STARTUP_TIMEOUT`, `view_shift` and `off_centre`: what reads them stayed. `tests/test_bot_parts.py` fails if a part ever reads one. `BLOCKED_WAIT`, `IDLE_LOOK` and the other constants that waited here are only read by tests, never replaced.
+- Full suite at `9696cdc`: 3,699 passed, 333 skipped (nearly all the opt-in detection baseline), 6 failed, all known: the 5 listed under item 1 and `test_splash_ask` under load, which passes alone.
+
+### What's risky
+- **An error's trail in the log** ("at bot.py:1460 run") names the file the code is in now ("accounts.py:…"). `village.py`, `clan.py` and `clan_games.py` are also names in `tasks/`: the method's name tells them apart.
+- Setting a moved constant on `farmbot.bot` no longer reaches the moved code: patch it in its part.
+
+### Left in `bot.py`, and why
+- **They read a replaced name:** `ensure_game_running`, `_wait_for_android`, `_remove_home_obstacles`, `_save_error_screen`.
+- **They need the exceptions defined here** (a traceback names an exception by its module, so these stay): `_claim`, `_extra`, `_army` and the rounds.
+- **The round itself:** `__init__`, `cycle`, `run`, `_rounds`, the dark elixir run's judgement and the AI suggestions (`test_ai` reads this file's source for them).
