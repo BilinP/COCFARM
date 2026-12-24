@@ -260,3 +260,26 @@ def test_a_range_that_was_said_gives_both_ends():
     for said in (8, 12):  # (whichever end the model gives, under whichever name)
         got = aicommand.read_answer(_answer([("builder.cart_every_min", said)]), cart, "the cart every 8 to 12 battles")
         assert got.changes == {"builder.cart_every_min": "8", "builder.cart_every_max": "12"}
+
+
+def test_a_setting_the_sentence_never_speaks_of_is_refused(monkeypatch):
+    """Asked for the Warden's walk, a small model turned Raid Weekend on too."""
+    offered = [*SETTINGS, Setting("capital.raid", "Play Raid Weekend", "bool", False)]
+    monkeypatch.setattr(ai, "chat", lambda *a, **k: _answer([("search.min_gold", 700000), ("capital.raid", True)]))
+    got = aicommand.ask("", "m", "only attack bases with 700k gold", offered)
+    assert got.changes == {"search.min_gold": "700,000"}
+    assert got.refused == ["Play Raid Weekend: doesn't seem to be what you asked for"]
+    # (in another language its words tell nothing: the model is believed)
+    assert aicommand.unasked(["solo bases con 700k de oro"], ["capital.raid"], offered) == set()
+
+
+def test_attacks_a_day_are_read_without_a_model():
+    for said, low, high in (("I want between 50 and 80 attacks a day", 50, 80), ("do 40 attacks per day", 40, 40)):
+        assert aicommand.sure(said) == ({"schedule.daily_attacks_min": low, "schedule.daily_attacks_max": high}, True)
+
+
+def test_a_wait_for_the_other_device_turns_waiting_on():
+    device = [Setting("bot.other_device", "Another device", "choice", "reload", choices={"reload": "Reload", "wait": "Wait"}),
+              Setting("bot.other_device_wait", "Wait", "int", "30", 1, 600)]
+    got = aicommand.read_answer(_answer([("bot.other_device_wait", 120)]), device, "wait 120 minutes before you take it back")
+    assert got.changes == {"bot.other_device_wait": "120", "bot.other_device": "wait"}

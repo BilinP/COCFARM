@@ -266,23 +266,51 @@ def _words(text: str) -> set[str]:
     return found
 
 
-def shortlist(sentence: str, settings: list[Setting], most: int = SHORTLIST) -> list[Setting]:
-    """The settings whose words fit ``sentence`` best, in their own order;
-    all of them when its words say nothing (another language, say). A rare
-    word counts for more than one half the settings share."""
-    offered = [s for s in settings if allowed(s.path)]
-    asked = _words(sentence)
+def _fit(sentence: str, offered: list[Setting]) -> tuple[list[float], list[bool]]:
+    """How well each setting's words fit ``sentence`` (a rare word counts for
+    more than one half the settings share), and whether it has one of the
+    sentence's own words, not only one that means the same."""
+    asked = _words(_plain(sentence))
     also = set().union(*(_words(ALSO[w]) for w in re.findall(r"[a-z']+", sentence.lower()) if w in ALSO), set()) - asked
     texts = [_words(" ".join([ABOUT.get(s.path, ""), s.title, s.help, re.sub(r"[._]", " ", s.path),
                               " ".join((s.choices or {}).values()) if len(s.choices or {}) <= MOST_CHOICES else ""]))
              for s in offered]
     rarity = {w: math.log(len(offered) / n) for w in asked | also if (n := sum(w in t for t in texts))}
     builder = "builder base" in sentence.lower() or "builders base" in sentence.lower()
-    scores = [sum(rarity.get(w, 0) for w in t & asked) + 0.6 * sum(rarity.get(w, 0) for w in t & also)
-              + (2.0 if builder else -1.0) * s.path.startswith(("builder.", "storage.builder"))
-              for s, t in zip(offered, texts)]
+    return ([sum(rarity.get(w, 0) for w in t & asked) + 0.6 * sum(rarity.get(w, 0) for w in t & also)
+             + (2.0 if builder else -1.0) * s.path.startswith(("builder.", "storage.builder"))
+             for s, t in zip(offered, texts)], [bool(t & asked) for t in texts])
+
+
+LEAST_FIT = 0.3  # of the best fitting setting (of 70 sentences: the right ones 0.4 and up, half the wrong ones below)
+_ENGLISH = re.compile(r"\b(the|my|when|and|with|if|only|after|every|until|for|turn|set|at|to|of|in)\b")
+
+
+def unasked(texts: list[str], paths: list[str], settings: list[Setting]) -> set[str]:
+    """Which of ``paths`` no text of ``texts`` (the sentence and its parts)
+    speaks of: a small model likes to change something more."""
+    if not _ENGLISH.search(texts[0].lower()):
+        return set()  # (another language: its words say nothing about the fit)
+    offered = [s for s in settings if allowed(s.path)]
+    best: dict[str, float] = {}
+    for text in texts:
+        scores, own = _fit(text, offered)
+        top = max(scores, default=0)
+        if top <= 0 or not any(own):
+            return set()
+        for s, score in zip(offered, scores):
+            best[s.path] = max(best.get(s.path, 0), score / top)
+    needed = {s.needs for s in offered if s.path in paths and best[s.path] >= LEAST_FIT}
+    return {p for p in paths if p in best and best[p] < LEAST_FIT and p not in needed}
+
+
+def shortlist(sentence: str, settings: list[Setting], most: int = SHORTLIST) -> list[Setting]:
+    """The settings whose words fit ``sentence`` best, in their own order;
+    all of them when its words say nothing (another language, say)."""
+    offered = [s for s in settings if allowed(s.path)]
+    scores, own = _fit(sentence, offered)
     ranked = sorted((i for i, score in enumerate(scores) if score > 0), key=lambda i: -scores[i])[:most]
-    if not ranked or not any(texts[i] & asked for i in ranked):
+    if not ranked or not any(own[i] for i in ranked):
         return offered
     keep = {offered[i].path for i in ranked}
     pairs = {p[:-3] + end for p in keep if p[-4:] in ("_min", "_max") for end in ("min", "max")}
@@ -360,6 +388,8 @@ _LASTS = re.compile(rf"\b(?:for|breaks? of|rests? of|rest|pause)\s+(?:about |bet
                     rf"|\b{_RANGE}[\s-]*(minute|min|hour|hr)s?\s+(?:break|rest|pause)")
 _FULL = re.compile(r"(?:stop|quit)(?: the bot| playing| farming)? (?:when|once|if|as soon as) (?:the |my )?"
                    r"((?:(?:dark elixir|gold|elixir|dark)(?:,? and |, )?)+)(?: storages?)?(?: is| are) full")
+_A_DAY = re.compile(r"(?:do |make |i want |play )?(between |around |about )?"
+                    r"(\d+)(?:\s*(?:-|to|and)\s*(\d+))? attacks (?:a|per|each|every) day")
 _ORDERS = (  # (a whole part of the sentence, nothing more: "stop attacking at night" is not one of them)
     (r"(?:stop|no|no more|don't|do not) attack(?:s|ing)?(?: bases)?(?: for now)?", {"search.maintain_only": False}),
     (r"(?:just|only) (?:look after|take care of|mind) (?:the|my) village", {"search.maintain_only": False}),
@@ -460,6 +490,9 @@ def _sure_part(part: str) -> dict[str, Any] | None:
         return {"bot.stop_when_full": [r for r in ("gold", "elixir", "dark") if r in said]}
     if breaks := _breaks(part):
         return breaks
+    if a_day := _A_DAY.fullmatch(part):
+        low, high = int(a_day[2]), int(a_day[3] or a_day[2])
+        return {"schedule.daily_attacks_min": min(low, high), "schedule.daily_attacks_max": max(low, high)}
     if re.search(r"\b(play|farm|run|active|online|sleep|offline)\b", part) and (hours := _play_hours(part)) is not None:
         return {"schedule.enabled": True, "schedule.active_hours": hours}
     return None
@@ -487,11 +520,9 @@ def left_over(sentence: str, out: Proposal, settings: list[Setting] = ()) -> lis
         now = {s.path: s for s in settings}
         found += [f"{p} is {json.dumps(s.told(v))} already, so that changes nothing" for p, v in out.values.items()
                   if (s := now.get(p)) is not None and s.kind == "bool"]
-    parts = [p for p in re.split(r"\b(?:and|but|then|only|never|for|when)\b|[,;]", sentence.lower()) if _words(p)]
-    if not found and len(parts) > 1 and len(out.values) < 2:
-        found.append("only " + (f"{next(iter(out.values))} was changed" if out.values else "nothing was changed")
-                     + ": the player may have asked for more than one thing")
-    return found
+    if not found and not out.values:
+        found.append("nothing was changed")
+    return found  # (never "is that all?": a small model then makes something up)
 
 
 def _ranges(sentence: str) -> dict[float, float]:
@@ -531,10 +562,13 @@ def complete(out: Proposal, settings: list[Setting], sentence: str = "") -> None
                 continue
             if (crossed or twin.path not in out.values) and _same(twin) != value:
                 out.changes[twin.path] = value  # (one number said: the range is that number)
-    for path, by in (("schedule.break_play_min", "minutes"), ("schedule.break_every_min", "attacks")):
-        kind = by_path.get("schedule.break_by")
-        if path in out.changes and kind is not None and "schedule.break_by" not in out.values and kind.current != by:
-            out.changes[kind.path] = by  # (minutes of play mean nothing while breaks come after attacks)
+    # (minutes of play mean nothing while breaks come after attacks, nor a wait while another device's game is taken)
+    for path, chooser, wanted in (("schedule.break_play_min", "schedule.break_by", "minutes"),
+                                  ("schedule.break_every_min", "schedule.break_by", "attacks"),
+                                  ("bot.other_device_wait", "bot.other_device", "wait")):
+        kind = by_path.get(chooser)
+        if path in out.values and kind is not None and chooser not in out.values and kind.current != wanted:
+            out.changes[chooser] = wanted
     for path, value in list(out.changes.items()):
         needs, seen = by_path[path].needs if path in by_path else "", set()
         while needs and needs in by_path and needs not in seen and value is not False:
@@ -621,7 +655,7 @@ def read_answer(text: str, settings: list[Setting], sentence: str = "") -> Propo
         raise ai.AIError("The model's answer wasn't understood: try saying it another way")
     by_path = {s.path: s for s in settings if allowed(s.path)}
     out = Proposal(note=str(data.get("note") or "").strip())
-    known = numbers(sentence) if sentence else None
+    known = _offered(sentence) if sentence else None
     changes = data.get("changes") or []
     if isinstance(changes, dict):  # ({"search.min_gold": 600000}: taken too)
         changes = [{"setting": k, "value": v} for k, v in changes.items()]
@@ -679,8 +713,13 @@ def ask(base: str, model: str, sentence: str, settings: list[Setting]) -> Propos
         notes.append(str(data.get("note") or "").strip())
     if failed is not None and not changes:
         raise failed
-    answer = {"changes": [{"setting": k, "value": v} for k, v in changes.items()], "note": " ".join(filter(None, notes))}
-    return read_answer(json.dumps(answer), settings, sentence)
+    extra = unasked([sentence, *parts], list(changes), settings)
+    answer = {"changes": [{"setting": k, "value": v} for k, v in changes.items() if k not in extra],
+              "note": " ".join(filter(None, notes))}
+    out = read_answer(json.dumps(answer), settings, sentence)
+    out.refused += [f"{s.title}: doesn't seem to be what you asked for" for s in settings
+                    if s.path in extra and s.path not in out.changes]
+    return out
 
 
 MOST_PARTS = 5  # asked about one after another
