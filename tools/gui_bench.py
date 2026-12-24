@@ -118,7 +118,7 @@ def measure(folder: Path, code: Path, profile: str = "") -> dict[str, dict[str, 
             print(f"\n=== {name}")
             stats = pstats.Stats(profiler)
             stats.sort_stats("tottime").print_stats(12)
-            stats.sort_stats("cumulative").print_stats(r"gui\.py", 40)
+            stats.sort_stats("cumulative").print_stats(r"gui(\.py|parts)", 40)
             stats.print_callers(r"setStyleSheet|setParent|nt\.stat|compile")
         ready = answered
         while busy() and ready - start < 10:
