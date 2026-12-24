@@ -4993,3 +4993,36 @@ def test_another_time_in_the_history_fades_in_and_leaves_nothing_behind(app, tmp
         assert bars.grown == 1 and not any(v.isVisible() for v in view.findChildren(history_view.Veil))
     finally:
         window.close()
+
+
+def test_the_browser_page_gets_every_account(app, tmp_path, monkeypatch):
+    import json
+    import time
+    from datetime import datetime
+
+    from farmbot import accounts, history, instances, townhall, web
+    from farmbot.config import Config
+    from farmbot.gui import FarmbotWindow
+    from farmbot.tasks.search import Loot
+
+    monkeypatch.setattr(instances, "ROOT", tmp_path)
+    (tmp_path / "farmbot.toml").write_text('[profiles]\nactive = "Ava"\nswitch_list = ["Ava", "Max"]\n', encoding="utf-8")
+    for name in ("Ava", "Max"):  # (an account whose settings are gone isn't the one in use)
+        accounts.Profiles(tmp_path / "profiles").save(name, Config())
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    window.config.bot.history = str(tmp_path / "attacks.csv")
+    now = int(time.time())
+    townhall.save(window.profiles.village_path("Max"), json.dumps({"timestamp": now, "buildings": [
+        {"data": 1000001, "lvl": 9, "cnt": 1}, {"data": 1000015, "lvl": 1, "cnt": 5},
+        {"data": 1000009, "lvl": 8, "cnt": 1, "timer": 7300}]}), "2026-12-23")
+    for name, gold in (("Ava", 500_000), ("Max", 200_000)):
+        history.append(instances.resolve(window.config, window.config.bot.history), history.AttackRecord(
+            time=datetime.now(), target=Loot(gold, 1, 1), before=Loot(0, 0, 0), after=Loot(gold, 1, 1), account=name))
+    snap = window._web_snapshot()
+    ava, max_ = snap["people"]
+    assert (ava["name"], ava["loot"]["gold"], ava["playing"], ava["village"]) == ("Ava", 500_000, [1], None)
+    assert (max_["name"], max_["loot"]["gold"], max_["also"]) == ("Max", 200_000, [(1, "Ava")])
+    assert snap["loot"]["gold"] == 700_000 and "version" not in snap
+    assert max_["village"]["groups"][0]["jobs"][0]["name"] == "Archer Tower"
+    page = web.render(json.loads(json.dumps(snap)), account="Max")  # (/api gives the same as JSON)
+    assert "Archer Tower" in page and "1 of 5 busy" in page

@@ -10862,10 +10862,9 @@ class FarmbotWindow(FluentWindow):
 
     def _web_snapshot(self) -> dict:
         """What the dashboard shows (on its server's thread: no Qt here, only reads)."""
-        from datetime import date, datetime, timedelta
+        from datetime import datetime
 
-        from farmbot import history
-        from farmbot.tasks.search import Loot
+        from farmbot import webdata
 
         farms = []
         for n, window in sorted(self.farm_windows().items()):
@@ -10880,42 +10879,13 @@ class FarmbotWindow(FluentWindow):
                        "actions": ["start"]} for n in instances.numbers() if n not in shown]
             farms.sort(key=lambda f: f["farm"])
         rows = sorted((r for _, book in self._histories() for r in book.rows), key=lambda r: r.time)
-        today = date.today()
-        week = today - timedelta(days=6)
-
-        recent = [r for r in rows if r.time.date() >= week]
-        days, totals = [], history.daily_totals(recent)
-        for day in (week + timedelta(days=i) for i in range(7)):
-            attacks, sum_ = totals.get(day, (0, Loot(0, 0, 0)))
-            days.append({"day": f"{day:%a}", "attacks": attacks, "gold": max(sum_.gold, 0), "elixir": max(sum_.elixir, 0),
-                         "dark": max(sum_.dark, 0), "short": _short(sum_.gold + sum_.elixir) if attacks else ""})
-        todays = {**days[-1], "best": {k: max(d[k] for d in days) for k in ("gold", "elixir", "dark")}}
-        s, hour = history.summary(recent), history.per_hour(recent)
-        tiles = [("Attacks", f"{len(recent):,}", "in the last 7 days"),
-                 ("Gold and elixir an hour", _short(hour.gold + hour.elixir) if hour else "—",
-                  f"and {_short(hour.dark)} dark" if hour else "after a few attacks in a row"),
-                 ("Won", "—" if s.win_rate is None else f"{s.win_rate:.0%}",
-                  f"{s.stars:.1f} stars on average" if s.stars is not None else "")]
-        compared = []
-        for st in history.by_account(recent):
-            a, h = st.summary, st.per_hour
-            compared.append({"account": st.account, "attacks": a.attacks,
-                             "won": "" if a.win_rate is None else f"{a.win_rate:.0%}",
-                             "stars": "" if a.stars is None else f"{a.stars:.1f}",
-                             "damage": "" if a.damage is None else f"{a.damage:.0f}%",
-                             "searches": "" if a.searches is None else f"{a.searches:.1f}",
-                             "per_hour": _short(h.gold + h.elixir) if h else "",
-                             "dark_per_hour": _short(h.dark) if h else ""})
-        latest = [{"time": f"{r.time:%b %d %H:%M}", "account": r.account,
-                   "gold": f"{r.gained.gold:+,}" if r.gained else "",
-                   "elixir": f"{r.gained.elixir:+,}" if r.gained else "",
-                   "dark": f"{r.gained.dark:+,}" if r.gained else "",
-                   "stars": "" if r.stars is None else f"{r.stars}★"} for r in reversed(rows[-15:])]
-        from farmbot import tracker
-
-        return {"version": __version__, "updated": f"{datetime.now():%H:%M:%S}", "farms": farms, "tiles": tiles,
-                "loot": todays, "days": days, "accounts": compared, "recent": latest,
-                "builders": tracker.panel(self.current_village(), datetime.now().timestamp())}
+        now = datetime.now()
+        plays = [(n, self.farm_accounts(n)) for n in instances.numbers()]
+        return {"updated": f"{now:%H:%M:%S}", "farms": farms, **webdata.earned(rows, now.date()),
+                "accounts": webdata.compared(rows, now.date()),
+                "people": webdata.people(self.profiles.names(), rows,
+                                         [(n, p.active, list(p.switch_list)) for n, p in plays],
+                                         self.profiles.village_path, now)}
 
     def _check_for_update(self, force: bool = False) -> None:
         """Ask GitHub for a newer COCFARM in the background (see farmbot/update.py

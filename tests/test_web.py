@@ -438,6 +438,9 @@ def test_it_wears_the_apps_colours_and_icons():
 
 def test_the_states_look_as_in_the_app():
     gui = pytest.importorskip("farmbot.gui")
+    from farmbot import webdata
+
+    assert web.AVATARS == gui.AVATARS and webdata.OLD == gui.FarmbotWindow.VILLAGE_DATA_OLD
     assert web.STATES == {k: v for k, v in gui.STATES.items() if v[1] != "transparent"}
     for kind, tone in gui.RESOURCE_COLOURS.items():
         assert (web.COLOURS[kind].dark, web.COLOURS[kind].light) == (tone.dark, tone.light)
@@ -538,9 +541,101 @@ def test_what_didnt_work_is_said_on_the_page(monkeypatch):
     assert farm.did == ["Farm"]  # (never tried)
 
 
-def test_the_builders_section():
-    page = web.render({**snapshot(), "builders": [("Home village 1/6 busy", [("Archer Tower → 19", "2d 4h")]),
-                                                 ("B.O.B: 1 of 4 done", [])]})
-    assert "Home village 1/6 busy" in page and "Archer Tower → 19" in page
-    assert "2d 4h" in page and "B.O.B: 1 of 4 done" in page
-    assert "Nothing to show yet" in web.render(snapshot())  # (no village data)
+def person(name="Ava", **over):
+    earned = {k: snapshot()[k] for k in ("loot", "days", "tiles", "recent")}
+    village = {"town_hall": 14, "read": "Sat 10 Dec, 14:02", "old": False, "heroes": [("Archer Queen", 80)],
+               "groups": [{"title": "Home village builders", "busy": 1, "of": 6, "jobs": [
+                              {"name": "Archer Tower", "to": 19, "left": "2d 4h", "ends": 5, "done": "Mon 12 Dec, 18:00"}]},
+                          {"title": "Laboratory", "busy": 0, "of": 0, "jobs": []}],
+               "bob": {"done": 1, "tasks": [("Gear Ups", 3, 3), ("Best troop level", 9, 18)]},
+               "holds": [("Buildings", [("Cannon \u00d72", "2 at level 9")])]}
+    return {"name": name, **earned, "village": village, "playing": [1] if name == "Ava" else [], "also": [], **over}
+
+
+def test_the_builders_page():
+    page = web.render({**snapshot(), "people": [person()]})
+    for said in ("Home village builders", "1 of 6 busy", "Archer Tower", "To level 19", "2d 4h", "Mon 12 Dec, 18:00",
+                 "5 builders free", "Nothing under way", "Archer Queen<b>80</b>", "Unlock B.O.B", "9 of 18",
+                 "Cannon \u00d72"):
+        assert said in page
+    old = person()
+    old["village"]["old"] = True
+    page = web.render({**snapshot(), "people": [old]})
+    assert "may be out of date" in page and "builders free" not in page and "of 6 busy" not in page  # (they may be busy by now)
+    assert "hasn't been read yet" in web.render({**snapshot(), "people": [person(village=None)]})
+
+
+def test_each_account_has_its_own_dashboard():
+    snap = snapshot()
+    snap["farms"].append({"farm": 2, "account": "Max", "state": "Stopped"})
+    kit = person("<Kit>", also=[(1, "Ava")], recent=[], loot={**snap["loot"], "gold": 77})
+    snap["people"] = [person(), person("Max", playing=[2]), kit]
+    everyone, ava, kits = web.render(snap), web.render(snap, account="Ava"), web.render(snap, account="<Kit>")
+    assert "href='/?account=%3CKit%3E'" in everyone and "<Kit>" not in everyone + kits
+    assert "data-farm='1'" in everyone and "data-farm='2'" in everyone and "class='panel card'" in everyone
+    assert "data-farm='1'" in ava and "data-farm='2'" not in ava and "class='panel card'" not in ava
+    assert "data-farm" not in kits.split("<script")[0] and "it's on Ava" in kits and "No attacks yet" in kits
+    assert "<dd>77</dd>" in kits
+    assert web.render(snap, account="nobody") == everyone  # (deleted since: all of them)
+    assert "style=" not in everyone.split("<body>")[1].split("<script")[0]  # (the browser's told to ignore those)
+    assert "role='navigation' aria-label='Accounts'" not in web.render({**snap, "people": [person()]})  # (one: no need)
+    page = everyone.split("<main")[0]
+    assert "9.9" not in page and "COCFARM</strong>" in page  # (no version on it)
+
+
+def test_the_account_is_picked_by_the_address(dashboards):
+    snap = {**snapshot(), "people": [person(), person("M&x \u00e9", playing=[])]}
+    me = Browser(dashboards(lambda: snap, 0)).sign_in()
+    assert "No farm is set to play this account" in me.get("/?account=M%26x%20%C3%A9")[1]
+    assert "No farm is set" not in me.get("/")[1]
+
+
+def test_what_an_account_earned():
+    from datetime import date, datetime
+
+    from farmbot import webdata
+    from farmbot.history import Row
+    from farmbot.tasks.search import Loot
+
+    today = date(2026, 12, 23)
+    rows = [Row(datetime(2026, 12, d, 10, 5), Loot(9, 9, 9), Loot(g, 5, 1) if g else None, stars=2, account=a)
+            for d, g, a in ((1, 900, "Ava"), (20, 300, "Ava"), (22, None, "Max"), (23, 100, "Ava"), (23, 40, "Max"))]
+    told = webdata.earned(rows, today)
+    assert (told["loot"]["gold"], told["loot"]["attacks"], told["loot"]["best"]["gold"]) == (140, 2, 300)
+    assert len(told["days"]) == 7 and told["days"][-1]["day"] == "Wed" and told["tiles"][0][1] == "4"
+    assert told["recent"][0]["gold"] == "+40" and told["recent"][1]["account"] == "Ava" and len(told["recent"]) == 5
+    people = webdata.people(["Kit"], rows, [(1, "Ava", ["Ava", "Max"]), (2, "", [])], lambda n: web.Path("none"),
+                            datetime(2026, 12, 23, 12))
+    assert [p["name"] for p in people] == ["Ava", "Kit", "Max"]
+    ava, kit, max_ = people
+    assert ava["loot"]["gold"] == 100 and max_["loot"]["gold"] == 40 and kit["loot"]["gold"] == 0
+    assert ava["playing"] == [1] and max_["also"] == [(1, "Ava")] and not kit["playing"] + kit["also"]
+    assert webdata.earned([], today)["loot"]["best"]["gold"] == 0
+    assert [webdata.short(n) for n in (950, 12_345, 1_250_000, -3_000_000_000)] == ["950", "12k", "1.2M", "-3.00B"]
+
+
+def test_the_village_comes_from_its_kept_export(tmp_path):
+    import os
+
+    from farmbot import townhall, webdata
+
+    now = 1_790_000_000
+    export = {"timestamp": now, "buildings": [{"data": 1000001, "lvl": 14, "cnt": 1}, {"data": 1000007, "lvl": 9, "cnt": 1},
+                                              {"data": 1000015, "lvl": 1, "cnt": 4},
+                                              {"data": 1000009, "lvl": 18, "cnt": 1, "timer": 7260}],
+              "heroes": [{"data": 28000001, "lvl": 80}]}
+    path = tmp_path / "Ava.village.json"
+    townhall.save(path, json.dumps(export), "2026-12-23")
+    v = webdata.village(path, now)
+    home, lab = v["groups"][0], next(g for g in v["groups"] if g["title"] == "Laboratory")
+    assert v["town_hall"] == 14 and not v["old"] and ("Archer Queen", 80) in v["heroes"]
+    assert (home["busy"], home["of"]) == (1, 4) and home["jobs"][0]["name"] == "Archer Tower"
+    assert home["jobs"][0]["to"] == 19 and home["jobs"][0]["left"] == "2h 1m" and lab["jobs"] == []
+    assert webdata.village(path, now + webdata.OLD + 1)["old"]
+    assert webdata.village(path, now + 8000)["groups"][0]["busy"] == 0  # (done since)
+    export["buildings"][0]["lvl"] = 15
+    townhall.save(path, json.dumps(export), "2026-12-24")
+    os.utime(path, (now, now))
+    assert webdata.village(path, now)["town_hall"] == 15  # (read again once it changes)
+    path.write_text("{")
+    assert webdata.village(path, now) is None and webdata.village(tmp_path / "no.json", now) is None

@@ -23,6 +23,7 @@ On top of that:
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import html
 import ipaddress
@@ -37,9 +38,9 @@ from functools import lru_cache
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
-from farmbot import look, webauth
+from farmbot import look, webauth, webdata
 
 log = logging.getLogger(__name__)
 
@@ -87,13 +88,14 @@ KINDS = (("gold", "Gold"), ("elixir", "Elixir"), ("dark", "Dark elixir"))
 PAGES = (("dashboard", "Dashboard", "PIE_SINGLE"), ("history", "History", "HISTORY"),
          ("builders", "Builders", "DEVELOPER_TOOLS"))
 BUTTON_ICONS = {"start": "PLAY", "pause": "PAUSE", "resume": "PLAY", "stop": "CLOSE"}
+AVATARS = ("#2f6fdf", "#0f8a5f", "#b5530f", "#8b3fbf", "#c42b6a", "#00838f", "#5b5fc7")  # (as the app's)
 LOGO = Path(__file__).with_name("assets") / "cocfarm.png"
 
 # The app's own colours (farmbot/look.py; the resources' and the states' are farmbot/gui.py's, which can't be
 # imported here), so the page looks like the window.
 COLOURS = {"window": look.WINDOW, "page": look.PAGE, "panel": look.PANEL, "edge": look.EDGE, "line": look.DIVIDER,
            "accent": look.ACCENT, "on-accent": look.ON_ACCENT, "ink": look.INK, "text": look.TEXT, "muted": look.MUTED,
-           "subtle": look.SUBTLE, "bad": look.BAD,
+           "subtle": look.SUBTLE, "bad": look.BAD, "warn": look.WARN, "good": look.GOOD,
            "gold": look.Tone("#f5c542", "#8a6100"), "elixir": look.Tone("#d58cff", "#8b3fbf"),
            "dark": look.Tone("#b4b4e6", "#4a4a8c")}
 STATES = {"running": ("#ffffff", "#1f6feb"), "attacking": ("#ffffff", "#c2410c"), "paused": ("#1b1b1b", "#e3b341"),
@@ -104,6 +106,9 @@ def _colours(dark: bool) -> str:
     return "".join(f"--{name}:{tone.dark if dark else tone.light};" for name, tone in COLOURS.items())
 
 
+# (the avatars' colours and the chart's heights as classes: the page may not style itself inline)
+CLASSES = ("".join(f".f{n}{{background:{colour}}}" for n, colour in enumerate(AVATARS))
+           + "".join(f".h{n}{{height:{n}%}}" for n in range(101)))
 STYLE = (f":root{{color-scheme:light dark;{_colours(False)}}}"
          f"@media(prefers-color-scheme:dark){{:root{{{_colours(True)}}}}}"
          + "".join(f".{state}{{--state:{back};--on-state:{text}}}" for state, (text, back) in STATES.items())
@@ -132,8 +137,8 @@ main{min-height:calc(100vh - var(--top));background:var(--page);border:1px solid
 padding:22px 36px 36px}
 main>section{max-width:1160px;margin:0 auto;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 main>section{scroll-margin-top:300px}main>section+section{margin-top:36px}.live main>section+section{margin-top:0}
-.live[data-page=dashboard] main>:not(#dashboard),.live[data-page=history] main>:not(#history),
-.live[data-page=builders] main>:not(#builders){display:none}
+.live[data-page=dashboard] main>section:not(#dashboard),.live[data-page=history] main>section:not(#history),
+.live[data-page=builders] main>section:not(#builders){display:none}
 .panel,.farm{background:var(--panel);border:1px solid var(--edge);border-radius:var(--round);min-width:0}
 .panel{padding:16px 18px}.panel h2{margin-bottom:14px}
 .farms{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
@@ -163,8 +168,24 @@ select{min-height:36px;width:200px;max-width:52vw;padding:0 10px;border-radius:5
 .bars{display:flex;gap:5px;height:120px;margin-top:16px}.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;gap:6px;min-width:0}
 .bars i{display:block;border-radius:3px 3px 0 0;background:var(--kind);min-height:2px;opacity:.6}.bars div:last-child i{opacity:1}
 .bars span{height:18px}.room{flex:1;display:flex;flex-direction:column;justify-content:flex-end}
-.work{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
-.work p{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-top:1px solid var(--line);color:var(--ink)}.work .panel{padding-bottom:6px}
+.people{max-width:1160px;margin:0 auto 20px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--edge)}
+.people a{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;color:var(--ink);text-decoration:none;white-space:nowrap;border-bottom:3px solid transparent;border-radius:5px 5px 0 0}
+.people a:hover{background:var(--subtle)}.people [aria-current]{border-color:var(--accent);font-weight:600}
+.face{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font-size:12px;font-weight:600;flex:none}
+.cards{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.work{columns:2 330px;column-gap:16px}.work .panel{break-inside:avoid}.work .panel:not(:last-child){margin-bottom:16px}
+.card{display:block;color:inherit;text-decoration:none}.card:hover{border-color:var(--muted)}
+.card .face{width:36px;height:36px;font-size:16px}.top{display:flex;align-items:center;gap:12px;margin-bottom:14px}.top>:last-child{min-width:0}
+.pairs{display:grid;gap:7px}.pairs>div{display:flex;justify-content:space-between;gap:16px}.pairs dt{color:var(--muted)}.pairs dd{text-align:right}
+.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.panel .head h2{margin:0}.head .soft{margin-left:auto}
+.pips{display:flex;gap:4px;margin:12px 0 4px}.pips i{flex:1;height:5px;border-radius:3px;background:var(--line)}.pips .on{background:var(--accent)}
+.jobs{list-style:none;margin:0;padding:0}.jobs li{display:grid;grid-template-columns:1fr auto;gap:0 16px;padding:11px 0;border-top:1px solid var(--line)}
+.jobs li:first-child{border-top:0}.jobs b{font-weight:400;color:var(--ink)}.jobs li>:nth-child(even){text-align:right}.panel:has(.jobs){padding-bottom:6px}
+.note{padding:10px 14px;border-radius:var(--inner);border:1px solid var(--edge);border-left:3px solid var(--warn);background:var(--panel)}
+.owner{font-size:20px;display:flex;align-items:center;gap:10px;margin-top:8px}
+.levels{display:flex;flex-wrap:wrap;gap:8px}.levels span{padding:5px 11px;border-radius:5px;background:var(--subtle);color:var(--ink)}.levels b{margin-left:6px;font-weight:600}
+details{border-top:1px solid var(--line)}summary{padding:12px 0;cursor:pointer;color:var(--ink)}.holds{columns:3 260px;column-gap:28px;padding-bottom:10px}
+.holds div{display:flex;justify-content:space-between;gap:12px;padding:4px 0;break-inside:avoid}.holds dd{text-align:right}
 table{width:100%;border-collapse:collapse}th{color:var(--muted);font-size:12px;font-weight:400}td{color:var(--ink)}
 th,td{padding:10px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
 tr:last-child td{border-bottom:0}th:not(.n),td:not(.n){text-align:left}th:first-child,td:first-child{padding-left:0}th:last-child,td:last-child{padding-right:0}
@@ -178,7 +199,7 @@ nav [aria-current]::before{top:14px;bottom:14px}main{padding:20px 22px 32px}.do 
 nav{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:4;height:var(--tabs);padding:4px 6px env(safe-area-inset-bottom);flex-direction:row;background:var(--window);
 border-top:1px solid var(--edge)}nav form{margin:0;flex:1}nav a{flex:1}nav a,nav button{flex-direction:column;justify-content:center;gap:4px;min-height:52px;padding:0;font-size:12px}
 nav span{position:static;clip-path:none}nav [aria-current]::before{top:0;bottom:auto;left:calc(50% - 10px);width:20px;height:3px}nav svg{width:18px;height:18px}
-h1{font-size:24px}.do button{max-width:none;min-height:46px}select{min-height:46px;width:170px}
+h1{font-size:24px}.people{margin:-6px -14px 16px;padding:0 8px}.people a{min-height:46px}.do button{max-width:none;min-height:46px}select{min-height:46px;width:170px}
 .live[data-page=dashboard] .one .do{position:fixed;left:0;right:0;bottom:var(--tabs);z-index:3;background:var(--window);border-top:1px solid var(--edge);padding:9px 14px}
 .live[data-page=dashboard] main:has(.one .do){padding-bottom:calc(var(--tabs) + 86px)}
 .loot,.facts{gap:14px}.loot>div{padding-left:9px;border-left-width:3px}.loot dd{font-size:clamp(17px,5.3vw,24px)}.facts strong{font-size:18px}
@@ -199,24 +220,30 @@ const shell=document.querySelector('.shell');shell.classList.add('live');
 const turn=()=>{const name=['history','builders'].find(p=>location.hash==='#'+p)||'dashboard';shell.dataset.page=name;
 for(const a of document.querySelectorAll('nav a'))a.hash==='#'+name?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');scrollTo(0,0)};
 addEventListener('hashchange',turn);turn();
+const kept=()=>[...document.querySelectorAll('details[open]')].map(d=>d.dataset.of);
 let opened=0;document.addEventListener('focusin',()=>{opened=Date.now()});
 const busy=()=>document.activeElement&&document.activeElement.tagName==='SELECT'&&Date.now()-opened<PICKING*1000;
 const show=async(answer)=>{if(answer.status===401){location.replace('/');return}if(!answer.ok)throw 0;
 const fresh=new DOMParser().parseFromString(await answer.text(),'text/html');
 const old=document.querySelector('main'),next=fresh.querySelector('main');
-if(old.outerHTML!==next.outerHTML){const on=document.activeElement,at=on&&on.closest('.farm');
+if(old.dataset.is!==next.dataset.is){const on=document.activeElement,at=on&&on.closest('.farm');
 const again=at&&on.value&&`[data-farm="${at.dataset.farm}"] button[value="${on.value}"]`;
-old.replaceWith(next);if(again){const b=document.querySelector(again);if(b)b.focus({preventScroll:true})}}
+const open=kept(),along=(document.querySelector('.people')||{}).scrollLeft;old.replaceWith(next);
+for(const d of document.querySelectorAll('details'))d.open=open.includes(d.dataset.of);
+if(along)document.querySelector('.people').scrollLeft=along;if(again){const b=document.querySelector(again);if(b)b.focus({preventScroll:true})}}
 document.querySelector('#when').replaceWith(fresh.querySelector('#when'))};
 let sending=false;
 const look=async()=>{if(sending||busy()||document.hidden)return;
-try{const answer=await fetch('/',{cache:'no-store'});if(!sending&&!busy())await show(answer)}
+try{const from=location.search,answer=await fetch('/'+from,{cache:'no-store'});if(!sending&&!busy()&&from===location.search)await show(answer)}
 catch{const w=document.querySelector('#when');w.textContent="Can't reach COCFARM. Trying again.";w.className='small lost'}};
 const send=async(form,button)=>{const data=new URLSearchParams(new FormData(form));
 if(button&&button.name)data.set(button.name,button.value);
 sending=true;for(const b of form.closest('.farm').querySelectorAll('button,select'))b.disabled=true;
 try{await fetch(form.action,{method:'POST',body:data})}catch{}
 await new Promise(r=>setTimeout(r,500));sending=false;document.activeElement.blur();look()};
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-who]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey)return;
+e.preventDefault();if(a.hash)location.hash=a.hash;history.pushState(null,'','/'+a.search+location.hash);look()});
+addEventListener('popstate',()=>look());
 document.addEventListener('submit',e=>{if(!e.target.closest('.farm'))return;e.preventDefault();send(e.target,e.submitter)});
 document.addEventListener('change',e=>{if(e.target.name==='mode')send(e.target.form)});
 setInterval(look,LOOK*1000);document.addEventListener('visibilitychange',look);
@@ -260,7 +287,7 @@ def _logo() -> bytes:
 def _head(title: str, nonce: str) -> str:
     return ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover'>"
-            f"<link rel='icon' href='/logo.png'><title>{title}</title><style nonce='{nonce}'>{STYLE}</style>")
+            f"<link rel='icon' href='/logo.png'><title>{title}</title><style nonce='{nonce}'>{STYLE}{CLASSES}</style>")
 
 
 def _controls(farm: dict, token: str) -> str:
@@ -315,7 +342,7 @@ def _week(days: list[dict], tiles: list) -> str:
     for kind, name in KINDS:
         top = max((d[kind] for d in days), default=0) or 1
         bars = "".join(f"<div title='{html.escape(d['day'])}: {d[kind]:,}'><div class='room'>"
-                       f"<i style='height:{100 * d[kind] / top:.0f}%'></i></div>"
+                       f"<i class='h{100 * d[kind] / top:.0f}'></i></div>"
                        f"<span class='small soft'>{html.escape(d['day'])}</span></div>" for d in days)
         columns += (f"<div class='{kind}'><dt>{name}</dt><dd>{sum(d[kind] for d in days):,}</dd>"
                     f"<dd class='bars'>{bars}</dd></div>")
@@ -336,22 +363,136 @@ def _table(headers: list[str], rows: list[list], words: int = 1) -> str:
     return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
 
 
-def render(snap: dict, token: str | None = None, control: bool = True, nonce: str = "") -> str:
-    """The page for ``snap`` (see :meth:`Dashboard.snapshot`'s keys), with
-    a Sign out button when given the form key (``token``) and, with
-    ``control``, the farms' buttons. It looks like the app's window: its side
-    bar is icons only on a tablet, and tabs along the bottom on a phone.
-    ``nonce`` marks its own style and script as the only ones to run."""
-    farms = "".join(_farm(f, token if control else None) for f in snap.get("farms", []))
-    accounts, recent, builders = snap.get("accounts", []), snap.get("recent", []), snap.get("builders", [])
+def _face(name: str) -> str:
+    return f"<span class='face f{sum(map(ord, name)) % len(AVATARS)}' aria-hidden='true'>{html.escape(name[:1].upper())}</span>"
+
+
+def _to(name: str) -> str:
+    """The attributes of a link to the account ``name`` ("": all of them)."""
+    return f"href='/{'?account=' + quote(name, safe='') if name else ''}' data-who"
+
+
+def _next(village: dict) -> str:
+    """What's done next in ``village``."""
+    if village["old"]:
+        return ""
+    jobs = [(g["jobs"][0]["name"], g["jobs"][0]["left"], g["jobs"][0]["ends"]) for g in village["groups"] if g["jobs"]]
+    return "{0} in {1}".format(*min(jobs, key=lambda j: j[2])) if jobs else ""
+
+
+def _builders(village: dict) -> str:
+    """"4 of 6", of the home village's builders."""
+    home = next((g for g in village["groups"] if g["of"]), None)
+    return f"{home['busy']} of {home['of']}" if home and not village["old"] else ""
+
+
+def _pairs(pairs: list[tuple[str, object]]) -> str:
+    return "<dl class='pairs'>" + "".join(f"<div><dt>{name}</dt><dd>{_cell(value)}</dd></div>"
+                                          for name, value in pairs) + "</dl>"
+
+
+def _person_card(person: dict) -> str:
+    v, loot = person["village"], person["loot"]
+    where = f"Town Hall {v['town_hall']}" if v else "Village not read yet"
+    if person["playing"]:
+        where += f", on farm {person['playing'][0]}"
+    pairs = [("Attacks today", f"{loot['attacks']:,}"),
+             ("Gold today", webdata.short(loot["gold"])), ("Elixir today", webdata.short(loot["elixir"]))]
+    if v:
+        pairs += [("Builders busy", _builders(v) or f"Not read since {v['read'].split(',')[0]}"),
+                  *([("Done next", _next(v))] if _next(v) else [])]
+    return (f"<a class='panel card' {_to(person['name'])}><div class='top'>{_face(person['name'])}<div>"
+            f"<div class='name'>{html.escape(person['name'])}</div><div class='small soft'>{where}</div></div></div>"
+            f"{_pairs(pairs)}</a>")
+
+
+def _group(group: dict, old: bool) -> str:
+    """A village's builders, or a laboratory: how many are busy, then what each is on."""
+    busy, of = group["busy"], 0 if old else group["of"]  # (an old reading doesn't tell who's busy by now)
+    count = f"<span class='soft'>{busy} of {of} busy</span>" if of else ""
+    pips = "<div class='pips' aria-hidden='true'>" + "".join(
+        f"<i{' class=on' if i < busy else ''}></i>" for i in range(of)) + "</div>" if of else ""
+    rows = "".join(
+        f"<li><b>{html.escape(j['name'])}</b><b>{html.escape(j['left'])}</b>"
+        f"<span class='small soft'>{'To level ' + str(j['to']) if j['to'] else ''}</span>"
+        f"<span class='small soft'>{html.escape(j['done'])}</span></li>" for j in group["jobs"])
+    free = of - busy
+    if of and free:
+        rows += f"<li><span class='soft'>{free} builder{'' if free == 1 else 's'} free</span></li>"
+    elif not rows:
+        rows = f"<li><span class='soft'>{'Nothing known to be under way' if old else 'Nothing under way'}</span></li>"
+    return (f"<section class='panel'><div class='head'><h2>{html.escape(group['title'])}</h2>{count}</div>{pips}"
+            f"<ul class='jobs'>{rows}</ul></section>")
+
+
+def _village(person: dict, whole: bool) -> str:
+    """An account's builders and laboratories; ``whole``: its heroes and all it has too."""
+    v = person["village"]
+    if v is None:
+        return ("<p class='soft'>This village hasn't been read yet. COCFARM reads it in the game once a day while a farm "
+                "plays the account.</p>")
+    note = (f"<p class='note'>Read {html.escape(v['read']) or 'a while ago'}, so this may be out of date. It's read "
+            "again when a farm plays this account.</p>" if v["old"] else "")
+    out = note + "<div class='work'>" + "".join(_group(g, v["old"]) for g in v["groups"]) + "</div>"
+    if not whole:
+        return out
+    if v["heroes"]:
+        out += ("<section class='panel'><h2>Heroes</h2><div class='levels'>" + "".join(
+            f"<span>{html.escape(name)}<b>{level}</b></span>" for name, level in v["heroes"]) + "</div></section>")
+    if v["bob"]:
+        done = v["bob"]["done"]
+        out += (f"<section class='panel'><div class='head'><h2>Unlock B.O.B, the 6th builder</h2><span class='soft'>{done} of 4 "
+                "done</span></div><div class='pips' aria-hidden='true'>"
+                + "".join(f"<i{' class=on' if i < done else ''}></i>" for i in range(4)) + "</div>"
+                + _pairs([(name, f"{min(have, need)} of {need}") for name, have, need in v["bob"]["tasks"]]) + "</section>")
+    if v["holds"]:
+        out += "<section class='panel'><h2>In the village</h2>" + "".join(
+            f"<details data-of='{title}'><summary>{title} ({len(rows)})</summary><dl class='holds'>" + "".join(
+                f"<div><dt>{html.escape(name)}</dt><dd class='soft'>{html.escape(detail)}</dd></div>" for name, detail in rows)
+            + "</dl></details>" for title, rows in v["holds"]) + "</section>"
+    return out
+
+
+def render(snap: dict, token: str | None = None, control: bool = True, nonce: str = "", account: str = "") -> str:
+    """The page for ``snap`` (see :meth:`Dashboard.snapshot`'s keys), of
+    every account or only ``account``, with a Sign out button when given the
+    form key (``token``) and, with ``control``, the farms' buttons. It looks
+    like the app's window: its side bar is icons only on a tablet, and tabs
+    along the bottom on a phone. ``nonce`` marks its own style and script as
+    the only ones to run."""
+    people = snap.get("people", [])
+    person = next((p for p in people if p["name"] == account), None)
+    shown = person or snap  # what's earned: the account's, or everyone's
+    farms = [f for f in snap.get("farms", []) if person is None or f["farm"] in person["playing"]]
     links = "".join(f"<a href='#{page}' title='{name}'>{_icon(icon)}<span>{name}</span></a>" for page, name, icon in PAGES)
+    who = "<div class='people' role='navigation' aria-label='Accounts'>" + "".join(
+        f"<a {_to(name)}{' aria-current=true' if name == (person['name'] if person else '') else ''}>"
+        f"{_face(name) if name else ''}{html.escape(name) or 'All accounts'}</a>"
+        for name in ["", *(p["name"] for p in people)]) + "</div>" if len(people) > 1 else ""
 
     def page(name: str, about: str, inside: str) -> str:
-        return (f"<section id='{name.lower()}'><div><h1>{name}</h1><p class='soft'>{about}</p></div>{inside}</section>")
+        return f"<section id='{name.lower()}'><div><h1>{name}</h1><p class='soft'>{about}</p></div>{inside}</section>"
 
-    dashboard = (f"<div class='farms{' one' if len(snap.get('farms', [])) == 1 else ''}'>"
-                 f"{farms or '<p>No farm is open.</p>'}</div>" + (_today(snap["loot"]) if snap.get("loot") else ""))
-    history = _week(snap.get("days", []), snap.get("tiles", [])) if recent else \
+    if farms:
+        dashboard = (f"<div class='farms{' one' if len(farms) == 1 else ''}'>"
+                     + "".join(_farm(f, token if control else None) for f in farms) + "</div>")
+    elif person and person["also"]:
+        n, now_on = person["also"][0]
+        dashboard = (f"<p class='note'>Not playing now. Farm {n} has this account too"
+                     + (f"; it's on {html.escape(now_on)} at the moment" if now_on else "") + ".</p>")
+    elif person and person["playing"]:
+        dashboard = f"<p class='note'>Farm {person['playing'][0]} plays this account. It isn't open.</p>"
+    else:
+        dashboard = "<p class='note'>No farm is set to play this account.</p>" if person else "<p>No farm is open.</p>"
+    if shown.get("loot"):
+        dashboard += _today(shown["loot"])
+    if person:
+        dashboard += _village(person, False)
+    elif len(people) > 1:
+        dashboard += f"<h2>Accounts</h2><div class='cards'>{''.join(map(_person_card, people))}</div>"
+
+    recent, accounts = shown.get("recent", []), [] if person else snap.get("accounts", [])
+    history = _week(shown.get("days", []), shown.get("tiles", [])) if recent else \
         "<p class='soft'>No attacks yet. Once COCFARM has made some, the loot of each day and every attack show here.</p>"
     if len(accounts) >= 2:
         history += "<section class='panel'><h2>Accounts side by side, last 7 days</h2>" + _table(
@@ -362,22 +503,31 @@ def render(snap: dict, token: str | None = None, control: bool = True, nonce: st
         history += "<section class='panel'><h2>Latest attacks</h2>" + _table(
             ["Time", "Account", "Stars", "Gold", "Elixir", "Dark elixir"],
             [[r["time"], r["account"], r["stars"], r["gold"], r["elixir"], r["dark"]] for r in recent], 2) + "</section>"
-    work = "<div class='work'>" + "".join(  # (tracker.panel: what's under way, and when it's done)
-        f"<section class='panel'><h2>{html.escape(title)}</h2>"
-        + "".join(f"<p><span>{html.escape(name)}</span><span class='soft'>{html.escape(left)}</span></p>"
-                  for name, left in rows) + "</section>" for title, rows in builders) + "</div>" if builders else \
-        "<p class='soft'>Nothing to show yet. It needs the village data, which COCFARM reads in the game.</p>"
+
+    if person or len(people) == 1:
+        work = _village(person or people[0], True)
+    else:
+        work = "".join(f"<h2 class='owner'>{_face(p['name'])}{html.escape(p['name'])}"
+                       + (f"<span class='small soft'>Town Hall {p['village']['town_hall']}</span>" if p["village"] else "")
+                       + f"</h2>{_village(p, False)}" for p in people) or \
+            "<p class='soft'>Nothing to show yet. Accounts show here once a farm has played them.</p>"
     leave = (f"<form method='post' action='/out'><input type='hidden' name='token' value='{html.escape(token)}'>"
              f"<button title='Sign out'>{_icon('CANCEL')}<span>Sign out</span></button></form>" if token else "")
+    of = f" of {html.escape(person['name'])}" if person else ""
+    main = "".join((
+        who, page("Dashboard", f"What {html.escape(person['name']) if person else 'COCFARM'} is doing right now, and what it "
+                               "has earned.", dashboard),
+        page("History", f"The loot and every attack{of}." if person else "What COCFARM has earned, and every attack it made.",
+             history),
+        page("Builders", f"What's being built and researched in {html.escape(person['name'])}'s village, and when it's done." if person else
+             "What's being built and researched, and when it's done.", work)))
     return "".join((
         _head("COCFARM", nonce), f"<noscript><meta http-equiv='refresh' content='{REFRESH}'></noscript></head><body>",
-        "<header class='bar'><img src='/logo.png' alt=''><strong>COCFARM ", html.escape(snap.get("version", "")), "</strong>",
+        "<header class='bar'><img src='/logo.png' alt=''><strong>COCFARM</strong>",
         f"<span id='when' class='small soft'>Updated {html.escape(snap.get('updated', ''))}</span></header>",
-        f"<div class='shell' data-page='dashboard'><nav aria-label='Pages'>{links}{leave}</nav><main>",
-        page("Dashboard", "What COCFARM is doing right now, and what it has earned.", dashboard),
-        page("History", "What COCFARM has earned, and every attack it made.", history),
-        page("Builders", "What's being built and researched, and when it's done.", work),
-        f"</main></div><script nonce='{nonce}'>",
+        f"<div class='shell' data-page='dashboard'><nav aria-label='Pages'>{links}{leave}</nav>",
+        # (what the page's own looks compare: the browser rewrites the rest)
+        f"<main data-is='{hashlib.sha256(main.encode()).hexdigest()[:16]}'>{main}</main></div><script nonce='{nonce}'>",
         SCRIPT.replace("LOOK", str(LOOK)).replace("PICKING", str(PICKING)), "</script></body></html>"))
 
 
@@ -614,7 +764,8 @@ class Dashboard:
                     self._send(200, json.dumps(snap), "application/json")
                 else:
                     nonce = secrets.token_urlsafe(16)
-                    self._send(200, render(snap, webauth.form_key(key), self._may_control(), nonce), "text/html", nonce)
+                    self._send(200, render(snap, webauth.form_key(key), self._may_control(), nonce,
+                                           (parse_qs(url.query).get("account") or [""])[0]), "text/html", nonce)
 
         self.server = _Server((host or ("0.0.0.0" if lan else "127.0.0.1"), port), Handler)
         self.port = self.server.server_address[1]
