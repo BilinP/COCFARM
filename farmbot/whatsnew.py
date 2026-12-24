@@ -19,6 +19,11 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("Fixed", "War and ranked battles aren't given up after a hiccup",
+         "If something goes wrong in the middle of one, COCFARM sends what's left of your army and lets the battle play "
+         "out, instead of surrendering it."),
+        ("Improved", "Fewer war attacks left unused",
+         "In a war's last 3 hours, if no base fits your settings, COCFARM attacks one where stars can still be won."),
         ("Improved", "Full storages don't hold up the search",
          "Once a storage is full, bases aren't turned down for holding too little of it. With gold and elixir full, "
          "COCFARM looks for dark elixir alone. Your minimums stay as you set them."),

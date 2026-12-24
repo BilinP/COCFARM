@@ -434,7 +434,7 @@
       "recommended_the_one_the_game": "Recommended: the one the game marks for you. Bottom: from the bottom up. Most stars: where an attack adds the most.",
       "attack_bases_with_at_most": "Attack bases with at most",
       "the_stars_already_taken_from": "The stars already taken from a base. 0: only untouched bases. 3: any base.",
-      "0_only_bases_nobody_took": "0: only bases nobody took a star from yet. 1 or 2: bases with that many stars or fewer may be attacked again. 3: any base.",
+      "0_only_bases_nobody_took_2": "0: only bases nobody took a star from yet. 1 or 2: bases with that many stars or fewer may be attacked again. 3: any base. In the war's last 3 hours, a base with more is attacked if there's no other and stars can still be won there.",
       "another_mode_on_battle_day": "Another mode: on battle day the war attacks are fought with its army and attack settings, whatever mode this one is. This mode: they're made only if war attacks are on in it.",
       "fill_your_clan_s_war": "Fill your clan's war bases",
       "on_preparation_day_gives_troops": "On preparation day, gives troops to every base on your clan's war map. They cost elixir or dark elixir, never gems.",
