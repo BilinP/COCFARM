@@ -10845,7 +10845,10 @@ class FarmbotWindow(FluentWindow):
         if window is None:
             return
         if do == "mode":
-            error = window._use_mode(mode)
+            from farmbot import playmodes
+
+            known = mode in playmodes.load(window._modes_file()).names()  # (else the text is a visitor's)
+            error = window._use_mode(mode) if known else "there's no such mode any more."
             if error:
                 self._web_said[n] = f"Mode not changed: {error}"
         elif not window._running() or window.switching_off():

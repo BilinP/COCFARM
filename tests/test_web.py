@@ -1,5 +1,6 @@
 """The dashboard in a browser."""
 
+import contextlib
 import http.client
 import json
 import re
@@ -224,27 +225,28 @@ def test_other_devices_only_look_unless_allowed(dashboards):
     lan = web.lan_address()
     if lan == "127.0.0.1" or not web.near(lan):
         pytest.skip("no network here")
-    did = []
+    did, snap = [], snapshot()
+    snap["farms"][0]["actions"] = ["stop"]
     for allowed in (False, True):
-        board = dashboards(snapshot, 0, lan=True, control=lambda *a: did.append(a), control_lan=allowed)
+        board = dashboards(lambda: snap, 0, lan=True, control=lambda *a: did.append(a), control_lan=allowed)
         phone = Browser(board, lan).sign_in()  # (this PC's network address: not loopback)
         page = phone.get()[1]
-        assert "Ava" in page and ("action='/do'" in page) is False  # (the farm has no buttons in this snapshot)
+        assert "Ava" in page and ("value='stop'" in page) is allowed
         assert phone.post(token=phone.token, farm=1, do="stop") == (303 if allowed else 403)
-        assert Browser(board).sign_in().get()[0] == 200
+        assert "value='stop'" in Browser(board).sign_in().get()[1]  # (this PC always has them)
         assert Browser(board, lan).get(f"/open?ticket={board.devices.new_ticket()}")[0] == 401  # (this PC's only)
     assert len(did) == 1
 
 
 def test_a_visitor_that_says_nothing_doesnt_stop_the_others(dashboards, monkeypatch):
-    monkeypatch.setattr(web, "SLOWEST", 1)
+    monkeypatch.setattr(web, "SLOWEST", 8)
     board = dashboards(snapshot, 0)
     quiet = [socket.create_connection(("127.0.0.1", board.port)) for _ in range(10)]
     try:
         began = time.monotonic()
-        assert Browser(board).get()[0] == 401 and time.monotonic() - began < 1
+        assert Browser(board).get()[0] == 401 and time.monotonic() - began < 6
         for s in quiet:
-            s.settimeout(5)
+            s.settimeout(20)
             assert s.recv(10) == b""  # (hung up on)
     finally:
         for s in quiet:
@@ -258,8 +260,11 @@ def test_a_crowd_from_one_device_leaves_room_for_the_rest(dashboards, monkeypatc
     board = dashboards(snapshot, 0, lan=True)
     crowd = [socket.create_connection((lan, board.port)) for _ in range(web.MOST_EACH + 5)]
     try:
-        time.sleep(0.3)
-        assert max(board.server._busy.values()) == web.MOST_EACH
+        for s in crowd[web.MOST_EACH:]:
+            s.settimeout(10)
+            with contextlib.suppress(ConnectionError):
+                assert s.recv(10) == b""  # (turned away)
+        assert board.server._busy == {lan: web.MOST_EACH}
         assert Browser(board).get()[0] == 401  # (this PC still gets in)
     finally:
         for s in crowd:
@@ -277,11 +282,13 @@ def test_its_port_cant_be_taken_over(dashboards):
 def test_it_can_be_restarted_on_its_port(dashboards):
     board = dashboards(snapshot, 0)
     me = Browser(board).sign_in()
+    waiting = socket.create_connection(("127.0.0.1", board.port))  # (a browser still connected)
     board.close()
     again = web.Dashboard(snapshot, board.port, lan=True, devices=board.devices)
     try:
         assert me.get()[0] == 200  # (still signed in)
     finally:
+        waiting.close()
         again.close()
 
 
@@ -442,9 +449,12 @@ class FakeFarm:
     def stop_soon(self):
         self.did.append("stop_soon")
 
+    def _modes_file(self):
+        return "modes.json"
+
     def _use_mode(self, name):
         self.did.append(name)
-        return "" if name == "War" else "no such mode"
+        return "a setting has a mistake." if name == "Farm" else ""
 
 
 @pytest.mark.parametrize("farm, do, did", [
@@ -467,6 +477,7 @@ def test_what_each_button_does(monkeypatch, farm, do, did):
     window, cfg = FakeFarm(**farm), Config()
     cfg.web.control = True
     monkeypatch.setattr(gui.instances, "numbers", lambda: [1])
+    monkeypatch.setattr("farmbot.playmodes.load", lambda path: SimpleNamespace(names=lambda: ["Farm", "War"]))
     hub = SimpleNamespace(config=cfg, _web_said={1: "old"}, farm_window=lambda n, create=True: window)
     gui.FarmbotWindow._web_do(hub, 1, do, "War")
     assert window.did == did and not hub._web_said
@@ -484,11 +495,17 @@ def test_what_didnt_work_is_said_on_the_page(monkeypatch):
     cfg = Config()
     cfg.web.control = True
     monkeypatch.setattr(gui.instances, "numbers", lambda: [1])
+    monkeypatch.setattr("farmbot.playmodes.load", lambda path: SimpleNamespace(names=lambda: ["Farm", "War"]))
     hub = SimpleNamespace(config=cfg, _web_said={}, farm_window=lambda n, create=True: FakeFarm(starts=False))
     gui.FarmbotWindow._web_do(hub, 1, "start", "")
     assert "couldn't start" in hub._web_said[1]
-    gui.FarmbotWindow._web_do(hub, 1, "mode", "Gone")
-    assert "no such mode" in hub._web_said[1]
+    farm = FakeFarm()
+    hub.farm_window = lambda n, create=True: farm
+    gui.FarmbotWindow._web_do(hub, 1, "mode", "Farm")
+    assert "a setting has a mistake" in hub._web_said[1] and farm.did == ["Farm"]
+    gui.FarmbotWindow._web_do(hub, 1, "mode", "<b>made up</b>")
+    assert "no such mode" in hub._web_said[1] and "made up" not in hub._web_said[1]
+    assert farm.did == ["Farm"]  # (never tried)
 
 
 def test_the_builders_section():
