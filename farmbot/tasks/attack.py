@@ -271,7 +271,9 @@ FUNNEL_WAIT = 6.0  # s for the funnel to clear the outside before the main army 
 HERO_LEAD_REACH = 0.7  # push_lead "heroes": the heroes this many FRONT_REACHes either way of the troops' drop,
 # close enough to clear what stands right in front of it (FUNNEL_REACH's ends left that to the troops, who
 # then went round the base after it)
-HERO_LEAD_WAIT = 10.0  # s for the leading heroes to clear the front before the Earthquakes and the troops
+# s for the leading heroes to clear the front before the Earthquakes and the troops. (24 Dec, 45 battles each: 70%
+# damage at 3 s, 61% at 10 s: the heroes, alone that long, were half dead before the army came.)
+HERO_LEAD_WAIT = 3.0
 
 
 WARDEN_BUTTON = (0.72, 0.87)  # the green walk/fly button on his card (before he's out): across, down, in card shares
