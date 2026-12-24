@@ -62,7 +62,7 @@ Automating Clash of Clans breaks Supercell's Terms of Service.
 UNUSED_FILES = [
     "cv2/opencv_videoio_ffmpeg*.dll",  # video codecs
     "PySide6/opengl32sw.dll",  # software OpenGL fallback
-    "PySide6/QtOpenGL.pyd",
+    "PySide6/QtOpenGL.pyd", "PySide6/Qt6OpenGL.dll",  # (no other file in the build loads it)
     "PySide6/Qt6Pdf.dll", "PySide6/Qt6Qml*.dll", "PySide6/Qt6Quick*.dll", "PySide6/Qt6VirtualKeyboard.dll",
     "PySide6/translations",
     "PySide6/plugins/tls", "PySide6/plugins/networkinformation", "PySide6/plugins/platforminputcontexts",

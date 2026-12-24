@@ -389,6 +389,9 @@ def quit_instance(cfg: DeviceConfig, run: Runner = _run, sleep: Callable[[float]
         _wait_stopped(install, inst, run, sleep)
 
 
+KILL_TIMEOUT = 30  # seconds for Windows' taskkill (usually under one)
+
+
 def _wait_stopped(install: Install, inst: Instance, run: Runner = _run,
                   sleep: Callable[[float], None] = time.sleep) -> Instance:
     """Until the instance has closed. One still up after STOP_WAIT seconds
@@ -401,7 +404,11 @@ def _wait_stopped(install: Install, inst: Instance, run: Runner = _run,
         inst = next((i for i in instances(install, run) if i.index == inst.index), replace(inst, started=False))
     if inst.started and inst.pid:
         log.warning("%s (instance %d) didn't close; ending its process", install.name, inst.index + 1)
-        subprocess.run(["taskkill", "/PID", str(inst.pid), "/T", "/F"], capture_output=True, check=False,
-                       creationflags=NO_WINDOW)
+        try:
+            subprocess.run(["taskkill", "/PID", str(inst.pid), "/T", "/F"], capture_output=True, check=False,
+                           timeout=KILL_TIMEOUT, creationflags=NO_WINDOW)
+        except subprocess.TimeoutExpired as exc:
+            raise DeviceError(f"{install.name} didn't close, and Windows couldn't end it within {KILL_TIMEOUT}s"
+                              ) from exc
         sleep(3)
     return replace(inst, started=False, running=False)

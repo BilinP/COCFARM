@@ -45,6 +45,20 @@ def scoped_player(monkeypatch, tmp_path):
     return install, inst
 
 
+def test_a_windows_tool_that_hangs_is_given_up_on(monkeypatch):
+    # tasklist and taskkill had no time limit: one that never answered stopped the farm for good.
+    def hangs(cmd, **kwargs):
+        raise bluestacks.subprocess.TimeoutExpired(cmd, kwargs["timeout"])  # (no timeout given: a KeyError)
+
+    monkeypatch.setattr(bluestacks.sys, "platform", "win32")
+    monkeypatch.setattr(bluestacks, "_owned_players", {})
+    monkeypatch.setattr(bluestacks.subprocess, "run", hangs)
+    with pytest.raises(bluestacks.DeviceError, match="tasklist didn't answer"):
+        bluestacks.is_running()
+    with pytest.raises(bluestacks.DeviceError, match="taskkill didn't answer"):
+        bluestacks.stop_player(sleep=lambda s: None)
+
+
 def test_scoped_close_uses_the_launched_player_when_command_lines_are_hidden(monkeypatch, scoped_player):
     install, inst = scoped_player
     other = install.instances[0]

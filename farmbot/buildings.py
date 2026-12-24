@@ -3,8 +3,8 @@
 Buildings change with every level and skin: each is a folder of pictures
 (``buildings/air_defense/<level>.png``), cut in the Pictures tool from a
 base kept in ``screens/bases`` (every war and ranked battle keeps its base
-there). The Air Defense's ship with the bot (10, each finding some the
-others miss on 267 kept bases); a user adds more, or others, the same way.
+there). The Air Defense's ship with the bot (each finding some the
+others miss on the kept bases); a user adds more, or others, the same way.
 With no picture of a building, it's simply never found, and the attack
 plays as it would without it.
 """
@@ -28,6 +28,8 @@ LIKENESS = 0.8  # a building's picture against the base: lower, and other buildi
 # at different turns, at 0.65, find more of them than 40 did at 0.7, with no
 # other building passing (250 kept bases); at 0.6 wall corners pass. 3 more
 # (d1-d3, 23 Dec, from a base where 1 of 4 was found): 662 on 260 bases, not 526.
+# 8 more (e1-e8, 24 Dec): the newest level, dark with red tips, had none. On 94
+# bases none of them came from: 194, not 117, and each of the 77 more is one.
 AIR_DEFENSE_LIKENESS = 0.65
 APART = 0.6  # matches nearer than this share of the picture's size are the same building
 

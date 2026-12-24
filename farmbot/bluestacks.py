@@ -228,9 +228,22 @@ def is_running(instance: str = "", main: str = "") -> bool:
         found = players()
         if found:
             return any(_shows(shown, instance, main) for _, shown in found)
-    out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {PLAYER_EXE}", "/NH"],
-                         capture_output=True, text=True, **CONSOLE_TEXT, check=False, creationflags=NO_WINDOW).stdout
-    return PLAYER_EXE.lower() in out.lower() and not instance  # the listing failed: an instance's can't be told
+        return False  # (the listing failed, or shows no player: an instance's can't be told)
+    return PLAYER_EXE.lower() in _windows_tool(["tasklist", "/FI", f"IMAGENAME eq {PLAYER_EXE}", "/NH"]).lower()
+
+
+TOOL_TIMEOUT = 30  # seconds for tasklist or taskkill (usually under one)
+
+
+def _windows_tool(cmd: list[str]) -> str:
+    """What ``tasklist`` or ``taskkill`` prints. Windows can leave one waiting
+    for good (its management service stuck): then the farm says so and tries
+    again, rather than standing still until COCFARM is closed."""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, **CONSOLE_TEXT, timeout=TOOL_TIMEOUT, check=False,
+                              creationflags=NO_WINDOW).stdout or ""
+    except subprocess.TimeoutExpired as exc:
+        raise DeviceError(f"Windows' {cmd[0]} didn't answer within {TOOL_TIMEOUT}s") from exc
 
 
 def stop_player(sleep: Callable[[float], None] = time.sleep, running: Callable[[], bool] | None = None,
@@ -250,12 +263,10 @@ def stop_player(sleep: Callable[[float], None] = time.sleep, running: Callable[[
     elif instance:
         for pid, shown in players():
             if _shows(shown, instance, main):
-                subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, check=False,
-                               creationflags=NO_WINDOW)
+                _windows_tool(["taskkill", "/PID", str(pid), "/F"])
         running = running or (lambda: is_running(instance, main))
     else:
-        subprocess.run(["taskkill", "/IM", PLAYER_EXE, "/F"], capture_output=True, check=False,
-                       creationflags=NO_WINDOW)
+        _windows_tool(["taskkill", "/IM", PLAYER_EXE, "/F"])
         running = running or is_running
     for _ in range(30):
         if not running():
