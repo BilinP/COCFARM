@@ -1009,7 +1009,9 @@ class Commander:
         for i in range(self.sent, len(self.waves)):
             out.append(Step("wave", i * gap))
         if self.heroes_left:
-            leads = getattr(self.read, "kind", None) == "ground"  # (they open the way for a ground army)
+            # (they open the way for a ground army; heroes out already did: the siege machine left would only hold the
+            # army back, live 24 Dec: 6 s more, the heroes at 20 to 40% before it came)
+            leads = getattr(self.read, "kind", None) == "ground" and not f.out
             # (behind the last wave otherwise: live, 21 Dec, they fought alone between the Lava Hounds and the Balloons)
             out.append(Step("heroes", -1.0 if leads else max(0, len(self.waves) - 1) * gap + 0.5))
         shift = SPELL_SHIFT.get(self.plan.spells, 0.0)

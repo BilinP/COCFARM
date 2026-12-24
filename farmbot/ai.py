@@ -142,12 +142,27 @@ def chat(base: str, model: str, messages: list[dict], timeout: float, json_answe
 
 
 def explain(base: str, model: str, report: str) -> str:
-    """What the model makes of the report (see SYSTEM)."""
-    model = pick_model(base, model)
-    log.info("Asking %s (Ollama) about the log", model)
-    return chat(base, model, [{"role": "system", "content": SYSTEM},
-                              {"role": "user", "content": "What went wrong, and what should I try?\n\n" + report}],
-                ANSWER_TIMEOUT, temperature=0.2)
+    """What went wrong: what COCFARM knows for certain from the report
+    (``farmbot/knownfixes.py``), then what the model makes of it (see
+    SYSTEM). Known problems are told without the model too."""
+    from farmbot import knownfixes
+
+    found = knownfixes.find(report)
+    question = "What went wrong, and what should I try?\n\n" + report
+    if found:
+        question += ("\n\nThe player has already been told this, which is certain:\n" + knownfixes.told(found)
+                     + "\n\nDon't repeat it. Say only what else the log shows went wrong, or that it shows nothing else.")
+    try:
+        model = pick_model(base, model)
+        log.info("Asking %s (Ollama) about the log", model)
+        answer = chat(base, model, [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}],
+                      ANSWER_TIMEOUT, temperature=0.2)
+    except AIError as exc:
+        if not found:
+            raise
+        log.info("The AI didn't answer (%s): the known problems are told", exc)
+        return knownfixes.told(found)
+    return f"{knownfixes.told(found)}\n\n{answer}" if found else answer
 
 
 def json_object(text: str) -> dict | None:

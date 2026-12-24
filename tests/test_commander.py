@@ -365,6 +365,19 @@ def test_an_air_armys_heroes_wait_for_its_last_wave(make_game, monkeypatch, tmp_
     assert b.all_out() and made[0][-1][0] == "heroes" and len(made[0]) == 3
 
 
+def test_what_is_left_after_the_heroes_led_doesnt_hold_the_army_back():
+    """Live (24 Dec): the heroes led a ground army, then the siege machine went alone and the army 6 s after it."""
+    from types import SimpleNamespace
+
+    c = commander.Commander.__new__(commander.Commander)
+    c.plan, c.sent, c.waves = commander.Plan(), 0, [[("valkyries", 0)]]
+    c.heroes_left, c.read = ["siege"], SimpleNamespace(kind="ground")
+    c.f = SimpleNamespace(spells=[], out=["king", "queen"], counts={})
+    assert [s.kind for s in c.steps()] == ["wave", "heroes"]
+    c.f.out = []  # (nobody out yet: they open the way)
+    assert [s.kind for s in c.steps()] == ["heroes", "wave"]
+
+
 # -- the strong defenses -----------------------------------------------------
 EDGES = {"nw": [(590, 60), (80, 430)], "ne": [(590, 60), (1100, 430)],
          "sw": [(80, 430), (590, 780)], "se": [(1100, 430), (590, 780)]}
