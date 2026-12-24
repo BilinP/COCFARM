@@ -583,6 +583,17 @@ def test_each_account_has_its_own_dashboard():
     assert "9.9" not in page and "COCFARM</strong>" in page  # (no version on it)
 
 
+def test_all_of_it_is_on_one_screen_but_on_a_phone():
+    snap = {**snapshot(), "people": [person(), person("Max", village=None)]}
+    everyone, ava = web.render(snap), web.render(snap, account="Ava")
+    assert everyone.count("class='panel account wide") == 2 and "class='panel account wide quiet'" in everyone
+    assert "popovertarget='all-Buildings'" in ava and "id='all-Buildings'" in ava  # (a long list opens over the page)
+    assert "<details" in ava  # (and unfolds on a phone)
+    assert "<th>Account</th>" in everyone and "<th>Account</th>" not in ava.split("Latest attacks")[1]
+    crowd = {**snap, "farms": [{**snap["farms"][0], "farm": n} for n in (1, 2, 3)]}
+    assert "class='farms many'" in web.render(crowd) and "class='farms many'" not in everyone
+
+
 def test_the_account_is_picked_by_the_address(dashboards):
     snap = {**snapshot(), "people": [person(), person("M&x \u00e9", playing=[])]}
     me = Browser(dashboards(lambda: snap, 0)).sign_in()
@@ -603,6 +614,7 @@ def test_what_an_account_earned():
     told = webdata.earned(rows, today)
     assert (told["loot"]["gold"], told["loot"]["attacks"], told["loot"]["best"]["gold"]) == (140, 2, 300)
     assert len(told["days"]) == 7 and told["days"][-1]["day"] == "Wed" and told["tiles"][0][1] == "4"
+    assert [r["time"] for r in told["recent"]] == ["10:05", "10:05", "Tue 10:05", "Sun 10:05", "Dec 01"]
     assert told["recent"][0]["gold"] == "+40" and told["recent"][1]["account"] == "Ava" and len(told["recent"]) == 5
     people = webdata.people(["Kit"], rows, [(1, "Ava", ["Ava", "Max"]), (2, "", [])], lambda n: web.Path("none"),
                             datetime(2026, 12, 23, 12))

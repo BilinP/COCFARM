@@ -24,7 +24,7 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "and change its mode. The page now looks like this window, fits phones, tablets and computers, and updates by itself."),
         ("New", "Every account on the browser page",
          "Pick an account at the top to see its own loot, attacks and village: who's building what and when it's done, "
-         "the laboratory, the pets and its heroes."),
+         "the laboratory, the pets and its heroes. On a tablet or computer it's all on one screen."),
         ("Improved", "A safer browser page",
          "Each phone, tablet or browser now signs in with a one-time code from Settings → App → Devices, and you can "
          "sign any of them out there. The old address with its token no longer works."),
