@@ -28,15 +28,18 @@ import html
 import ipaddress
 import json
 import logging
+import re
 import secrets
 import socket
 import threading
 from collections.abc import Callable
+from functools import lru_cache
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from farmbot import webauth
+from farmbot import look, webauth
 
 log = logging.getLogger(__name__)
 
@@ -81,84 +84,134 @@ def _cell(value) -> str:
 
 ACTIONS = {"start": "Start", "pause": "Pause", "resume": "Resume", "stop": "Stop"}  # and "mode", with its name
 KINDS = (("gold", "Gold"), ("elixir", "Elixir"), ("dark", "Dark elixir"))
+PAGES = (("dashboard", "Dashboard", "PIE_SINGLE"), ("history", "History", "HISTORY"),
+         ("builders", "Builders", "DEVELOPER_TOOLS"))
+BUTTON_ICONS = {"start": "PLAY", "pause": "PAUSE", "resume": "PLAY", "stop": "CLOSE"}
+LOGO = Path(__file__).with_name("assets") / "cocfarm.png"
 
-STYLE = """
-:root{color-scheme:light dark;--ground:#e6ecea;--panel:#fbfdfc;--sunk:#dbe4e1;--ink:#1d2b2f;--soft:#52666b;--line:#c9d5d2;
---gold:#e9ab13;--elixir:#d23bc4;--dark:#5a4694;--go:#3f8f2f;--go-edge:#2b6a1f;--halt:#c23b30;--halt-edge:#8f2720;
---plain:#5b7076;--plain-edge:#42545a}
-@media(prefers-color-scheme:dark){:root{--ground:#1c2a30;--panel:#26373e;--sunk:#18242a;--ink:#eef4f2;--soft:#a5b8bb;
---line:#38505a;--gold:#f4c13a;--elixir:#e667da;--dark:#9d88e0;--plain:#57707a;--plain-edge:#3c5059}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,
+# The app's own colours (farmbot/look.py; the resources' and the states' are farmbot/gui.py's, which can't be
+# imported here), so the page looks like the window.
+COLOURS = {"window": look.WINDOW, "page": look.PAGE, "panel": look.PANEL, "edge": look.EDGE, "line": look.DIVIDER,
+           "accent": look.ACCENT, "on-accent": look.ON_ACCENT, "ink": look.INK, "text": look.TEXT, "muted": look.MUTED,
+           "subtle": look.SUBTLE, "bad": look.BAD,
+           "gold": look.Tone("#f5c542", "#8a6100"), "elixir": look.Tone("#d58cff", "#8b3fbf"),
+           "dark": look.Tone("#b4b4e6", "#4a4a8c")}
+STATES = {"running": ("#ffffff", "#1f6feb"), "attacking": ("#ffffff", "#c2410c"), "paused": ("#1b1b1b", "#e3b341"),
+          "waiting": ("#10233b", "#8cc8ff"), "problem": ("#ffffff", "#c42b1c")}  # the others are quiet
+
+
+def _colours(dark: bool) -> str:
+    return "".join(f"--{name}:{tone.dark if dark else tone.light};" for name, tone in COLOURS.items())
+
+
+STYLE = (f":root{{color-scheme:light dark;{_colours(False)}}}"
+         f"@media(prefers-color-scheme:dark){{:root{{{_colours(True)}}}}}"
+         + "".join(f".{state}{{--state:{back};--on-state:{text}}}" for state, (text, back) in STATES.items())
+         + f"""
+:root{{--round:{look.RADIUS}px;--inner:{look.INNER_RADIUS}px;--top:48px;--tabs:calc(60px + env(safe-area-inset-bottom))}}
+""" + """
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--window);color:var(--text);font:14px/1.4 'Segoe UI Variable Text','Segoe UI',system-ui,
 -apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
-.page{max-width:1320px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right))
-max(28px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
-header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 16px;margin:4px 0 14px}
-h1{font-size:22px;font-weight:800;margin:0}h2{font-size:17px;font-weight:700;margin:0 0 12px}h3{font-size:15px;margin:0 0 4px}
-.soft{color:var(--soft);font-size:14px}.lost{color:var(--halt);font-weight:600}
-main{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
-.farms{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
-.panel,.farm{background:var(--panel);border-radius:14px;padding:16px;min-width:0}
-.farm{--state:var(--plain);border-left:8px solid var(--state);display:flex;flex-direction:column;gap:14px}
-.running{--state:var(--go)}.attacking{--state:var(--gold)}.paused,.waiting{--state:var(--dark)}.problem{--state:var(--halt)}
-.who{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
-.name{font-size:17px;font-weight:700;overflow-wrap:anywhere}
-.state{font-size:30px;font-weight:800;line-height:1.15;margin:2px 0 4px}
-.farm .controls{display:flex;flex-wrap:wrap;gap:12px;margin-top:auto}
-form{display:flex;gap:10px;margin:0;flex:1 1 200px}
-button,select{font:inherit;font-weight:700;min-height:48px;border-radius:10px;touch-action:manipulation}
-button{flex:1;padding:8px 18px;border:0;color:#fff;background:var(--plain);box-shadow:inset 0 -4px 0 var(--plain-edge);cursor:pointer}
-button.start,button.resume{background:var(--go);box-shadow:inset 0 -4px 0 var(--go-edge)}
-button.stop{background:var(--halt);box-shadow:inset 0 -4px 0 var(--halt-edge)}
-button:active{box-shadow:none;transform:translateY(2px)}button:disabled{opacity:.55;cursor:default}
-select{flex:1;min-width:0;padding:8px 12px;border:1px solid var(--line);background:var(--sunk);color:var(--ink)}
-.out{flex:none}.out button{flex:none;min-height:44px}
-:focus-visible{outline:3px solid var(--elixir);outline-offset:2px}
+h1,h2,h3,p,dl,dd{margin:0}h1,h2,strong,dd,.name{color:var(--ink)}
+h1{font-size:28px;font-weight:600;line-height:1.25}h2{font-size:16px;font-weight:600}h3{font-size:14px;font-weight:600}
+.soft{color:var(--muted)}.small{font-size:12px}.lost{color:var(--bad)}
+svg{width:16px;height:16px;fill:currentColor;flex:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bar{position:sticky;top:0;z-index:3;height:calc(var(--top) + env(safe-area-inset-top));padding:env(safe-area-inset-top) 16px 0 14px;
+display:flex;align-items:center;gap:8px;background:var(--window)}
+.bar img{width:28px;height:28px}.bar strong{font-weight:400}.bar #when{margin-left:auto;text-align:right}
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr)}
+nav{position:sticky;top:var(--top);height:calc(100vh - var(--top));height:calc(100dvh - var(--top));padding:6px 5px;display:flex;flex-direction:column;gap:4px}
+nav a,nav button{position:relative;display:flex;align-items:center;gap:16px;width:100%;min-height:36px;padding:0 11px;border:0;
+border-radius:5px;background:none;color:var(--ink);font:inherit;text-decoration:none;cursor:pointer}
+nav a:hover,nav button:hover,nav [aria-current]{background:var(--subtle)}
+nav [aria-current]::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--accent)}
+nav form{margin-top:auto}
+main{min-height:calc(100vh - var(--top));background:var(--page);border:1px solid var(--edge);border-width:1px 0 0 1px;border-top-left-radius:10px;
+padding:22px 36px 36px}
+main>section{max-width:1160px;margin:0 auto;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+main>section{scroll-margin-top:300px}main>section+section{margin-top:36px}.live main>section+section{margin-top:0}
+.live[data-page=dashboard] main>:not(#dashboard),.live[data-page=history] main>:not(#history),
+.live[data-page=builders] main>:not(#builders){display:none}
+.panel,.farm{background:var(--panel);border:1px solid var(--edge);border-radius:var(--round);min-width:0}
+.panel{padding:16px 18px}.panel h2{margin-bottom:14px}
+.farms{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+.farm{display:flex;flex-direction:column}
+.now{display:flex;gap:18px;padding:17px 18px 16px 19px;flex:1}.now::before{content:'';width:4px;border-radius:2px;background:var(--state,var(--muted));flex:none}
+.now>div{flex:1;min-width:0}.who{display:flex;gap:10px;align-items:center;margin-bottom:6px}.who .soft{margin-left:auto;white-space:nowrap}
+.name{font-weight:600;overflow-wrap:anywhere}
+.chip{border-radius:10px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--state,transparent);color:var(--on-state,var(--muted));white-space:nowrap}
+.headline{font-size:20px;font-weight:600;color:var(--ink);line-height:1.3;margin-bottom:2px}
+form{margin:0}.mode{display:flex;align-items:center;gap:16px;margin:0 16px;padding:12px 0;border-top:1px solid var(--line)}
+.mode label{flex:1;min-width:0;color:var(--ink)}.mode label span{display:block}
+.do{display:flex;gap:10px;padding:12px 16px 16px;border-top:1px solid var(--line);margin-top:0}
+button,select{font:inherit;touch-action:manipulation}
+.do button,.sign button,.apply{display:flex;align-items:center;justify-content:center;gap:10px;min-height:36px;padding:0 16px;border-radius:5px;
+border:1px solid var(--edge);background:var(--subtle);color:var(--ink);cursor:pointer}
+.do button{flex:1;max-width:180px}.do button:hover,select:hover{border-color:var(--muted)}
+button.start,button.resume{background:var(--accent)!important;color:var(--on-accent)!important;border-color:transparent!important}
+button.start:hover,button.resume:hover{filter:brightness(1.08)}button:active{opacity:.8}button:disabled,select:disabled{opacity:.5;cursor:default}
+select{min-height:36px;width:200px;max-width:52vw;padding:0 10px;border-radius:5px;border:1px solid var(--line);background:var(--line);color:var(--ink)}
 .live .apply{display:none}
-.loot{display:grid;gap:12px;margin:0}
-.loot div{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline}
-.loot dt{color:var(--soft);font-size:14px}.loot dd{margin:0;font-size:24px;font-weight:800;line-height:1.1}
-.tank{grid-column:1/-1;height:14px;border-radius:7px;background:var(--sunk);overflow:hidden}
-.tank i{display:block;height:100%;border-radius:7px}
-.gold{background:var(--gold)}.elixir{background:var(--elixir)}.dark{background:var(--dark)}
-.chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(6px,2vw,18px);height:210px}
-.day{display:grid;grid-template-rows:auto 1fr auto;text-align:center;font-size:13px;min-width:0}
-.bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;border-bottom:2px solid var(--line);margin:4px 0}
-.bars i{flex:0 1 22px;border-radius:5px 5px 0 0}
-.key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:10px 0 0}.key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
-.facts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
-.facts strong{display:block;font-size:20px;line-height:1.2}
-.work{display:grid;gap:14px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
-.work p{display:flex;justify-content:space-between;gap:12px;margin:4px 0}
-table{width:100%;border-collapse:collapse}th{color:var(--soft);font-size:14px;font-weight:600}
+.loot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+.loot>div{border-left:4px solid var(--kind);padding-left:12px}.loot dt{color:var(--kind);font-size:12px;font-weight:600}
+.loot dd{font-size:28px;font-weight:600;line-height:1.3}.loot dd.small{font-size:12px;font-weight:400}
+.gold{--kind:var(--gold)}.elixir{--kind:var(--elixir)}.dark{--kind:var(--dark)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 28px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.facts strong{display:block;font-size:20px;font-weight:600;line-height:1.4}
+.bars{display:flex;gap:5px;height:120px;margin-top:16px}.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;gap:6px;min-width:0}
+.bars i{display:block;border-radius:3px 3px 0 0;background:var(--kind);min-height:2px;opacity:.6}.bars div:last-child i{opacity:1}
+.bars span{height:18px}.room{flex:1;display:flex;flex-direction:column;justify-content:flex-end}
+.work{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.work p{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-top:1px solid var(--line);color:var(--ink)}.work .panel{padding-bottom:6px}
+table{width:100%;border-collapse:collapse}th{color:var(--muted);font-size:12px;font-weight:400}td{color:var(--ink)}
 th,td{padding:10px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
-tr:last-child td{border-bottom:0}th:first-child,td:first-child,td:nth-child(2):not(.n),th:nth-child(2):not(.n){text-align:left}
-@media(max-width:699px){
-thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-table,tbody{display:block}tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}th:not(.n),td:not(.n){text-align:left}th:first-child,td:first-child{padding-left:0}th:last-child,td:last-child{padding-right:0}
+.sign{max-width:400px;margin:10vh auto;padding:24px}.sign img{width:56px;height:56px;margin-bottom:12px}.sign h1{font-size:20px;margin-bottom:8px}
+.sign form{display:grid;gap:12px;margin-top:18px}.sign button{min-height:44px}
+.sign input{font:inherit;font-size:26px;font-weight:600;letter-spacing:.1em;text-align:center;width:100%;min-height:56px;border-radius:5px;
+border:1px solid var(--edge);border-bottom-color:var(--muted);background:var(--page);color:var(--ink)}.sign .lost{margin-top:12px}
+@media(max-width:999px){.shell{grid-template-columns:58px minmax(0,1fr)}nav a,nav button{min-height:46px;padding:0 15px}nav span{position:absolute;clip-path:inset(50%)}
+nav [aria-current]::before{top:14px;bottom:14px}main{padding:20px 22px 32px}.do button,select{min-height:44px}}
+@media(max-width:699px){.shell{display:block}main{border-width:1px 0 0;border-radius:0;padding:18px 14px calc(var(--tabs) + 20px)}
+nav{position:fixed;top:auto;bottom:0;left:0;right:0;z-index:4;height:var(--tabs);padding:4px 6px env(safe-area-inset-bottom);flex-direction:row;background:var(--window);
+border-top:1px solid var(--edge)}nav form{margin:0;flex:1}nav a{flex:1}nav a,nav button{flex-direction:column;justify-content:center;gap:4px;min-height:52px;padding:0;font-size:12px}
+nav span{position:static;clip-path:none}nav [aria-current]::before{top:0;bottom:auto;left:calc(50% - 10px);width:20px;height:3px}nav svg{width:18px;height:18px}
+h1{font-size:24px}.do button{max-width:none;min-height:46px}select{min-height:46px;width:170px}
+.live[data-page=dashboard] .one .do{position:fixed;left:0;right:0;bottom:var(--tabs);z-index:3;background:var(--window);border-top:1px solid var(--edge);padding:9px 14px}
+.live[data-page=dashboard] main:has(.one .do){padding-bottom:calc(var(--tabs) + 86px)}
+.loot,.facts{gap:14px}.loot>div{padding-left:9px;border-left-width:3px}.loot dd{font-size:clamp(17px,5.3vw,24px)}.facts strong{font-size:18px}
+.loot{grid-template-columns:minmax(0,1fr);gap:18px}
+#dashboard .loot>div{display:grid;grid-template-columns:auto 1fr;align-items:baseline}#dashboard .loot dd{font-size:20px;text-align:right}
+#dashboard .loot dd.small{font-size:12px;grid-column:1/-1;text-align:left}.history .bars{height:96px}
+thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}table,tbody{display:block}
+tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
 tr:first-child{padding-top:0}tr:last-child{border-bottom:0;padding-bottom:0}
-td,td:first-child,td:nth-child(2):not(.n){display:block;padding:0;border:0;text-align:left;white-space:normal;overflow-wrap:anywhere;font-weight:600}
-td::before{content:attr(data-of);display:block;color:var(--soft);font-size:13px;font-weight:400}}
-@media(min-width:700px){.page{padding-left:22px;padding-right:22px}.loot{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}}
-@media(min-width:1080px){main{grid-template-columns:repeat(12,minmax(0,1fr))}.today{grid-column:span 4}.week{grid-column:span 8}
-.wide{grid-column:1/-1}
-.today{display:flex;flex-direction:column}.loot{grid-template-columns:1fr;gap:16px;flex:1;align-content:space-evenly}
-.loot dd{font-size:28px}.tank{height:26px;border-radius:9px}.tank i{border-radius:9px}}
-"""
+td,td:first-child{display:block;padding:0;border:0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+td::before{content:attr(data-of);display:block;color:var(--muted);font-size:12px}}
+@media(prefers-reduced-motion:no-preference){button,nav a{transition:background-color .12s,filter .12s}}
+""")
 
-# Without it the page still works: it reloads itself, and "Change mode" sends the mode.
+# Without it the page still works: all of it shows, it reloads itself, and "Change mode" sends the mode.
 SCRIPT = """
-const page=document.querySelector('.page');page.classList.add('live');
+const shell=document.querySelector('.shell');shell.classList.add('live');
+const turn=()=>{const name=['history','builders'].find(p=>location.hash==='#'+p)||'dashboard';shell.dataset.page=name;
+for(const a of document.querySelectorAll('nav a'))a.hash==='#'+name?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');scrollTo(0,0)};
+addEventListener('hashchange',turn);turn();
 let opened=0;document.addEventListener('focusin',()=>{opened=Date.now()});
 const busy=()=>document.activeElement&&document.activeElement.tagName==='SELECT'&&Date.now()-opened<PICKING*1000;
 const show=async(answer)=>{if(answer.status===401){location.replace('/');return}if(!answer.ok)throw 0;
 const fresh=new DOMParser().parseFromString(await answer.text(),'text/html');
-document.querySelector('main').replaceWith(fresh.querySelector('main'));
+const old=document.querySelector('main'),next=fresh.querySelector('main');
+if(old.outerHTML!==next.outerHTML){const on=document.activeElement,at=on&&on.closest('.farm');
+const again=at&&on.value&&`[data-farm="${at.dataset.farm}"] button[value="${on.value}"]`;
+old.replaceWith(next);if(again){const b=document.querySelector(again);if(b)b.focus({preventScroll:true})}}
 document.querySelector('#when').replaceWith(fresh.querySelector('#when'))};
 let sending=false;
 const look=async()=>{if(sending||busy()||document.hidden)return;
-try{const answer=await fetch(location.href,{cache:'no-store'});if(!sending&&!busy())await show(answer)}
-catch{const w=document.querySelector('#when');w.textContent="Can't reach COCFARM. Trying again.";w.className='lost'}};
+try{const answer=await fetch('/',{cache:'no-store'});if(!sending&&!busy())await show(answer)}
+catch{const w=document.querySelector('#when');w.textContent="Can't reach COCFARM. Trying again.";w.className='small lost'}};
 const send=async(form,button)=>{const data=new URLSearchParams(new FormData(form));
 if(button&&button.name)data.set(button.name,button.value);
 sending=true;for(const b of form.closest('.farm').querySelectorAll('button,select'))b.disabled=true;
@@ -170,32 +223,80 @@ setInterval(look,LOOK*1000);document.addEventListener('visibilitychange',look);
 """
 
 
-def _controls(farm: dict, token: str) -> str:
-    """Farm ``farm``'s buttons (its ``actions``) and mode picker (its ``modes``)."""
-    def form(inside: str) -> str:
-        return (f"<form method='post' action='/do'><input type='hidden' name='token' value='{html.escape(token)}'>"
-                f"<input type='hidden' name='farm' value='{int(farm['farm'])}'>{inside}</form>")
+@lru_cache(None)
+def _icon(name: str) -> str:
+    """The app's icon ``name``, drawn in the colour of the text beside it."""
+    try:
+        from PySide6.QtCore import QFile
+        from qfluentwidgets import FluentIcon, Theme
 
-    buttons = "".join(f"<button class='{do}' name='do' value='{do}'>{ACTIONS[do]}</button>"
-                      for do in farm.get("actions", []))
-    parts = [form(buttons)] if buttons else []
+        file = QFile(FluentIcon[name].path(Theme.DARK))
+        if not file.open(QFile.OpenModeFlag.ReadOnly):
+            return ""
+        svg = bytes(file.readAll().data()).decode()
+    except (ImportError, KeyError, UnicodeDecodeError):
+        return ""
+    box, inside = re.search(r'viewBox="([\d. ]+)"', svg), re.search(r"<svg[^>]*>(.*)</svg>", svg, re.S)
+    if not box or not inside:
+        return ""
+    drawing = re.sub(r'\s(fill|id|style)="[^"]*"', "", inside[1]).strip()
+    return f"<svg viewBox='{box[1]}' aria-hidden='true'>{drawing}</svg>"
+
+
+@lru_cache(None)
+def _logo() -> bytes:
+    """The app's logo, small."""
+    from PySide6.QtCore import QBuffer, QIODevice, Qt
+    from PySide6.QtGui import QImage
+
+    small = QImage(str(LOGO)).scaled(112, 112, Qt.AspectRatioMode.KeepAspectRatio,
+                                     Qt.TransformationMode.SmoothTransformation)
+    out = QBuffer()
+    out.open(QIODevice.OpenModeFlag.WriteOnly)
+    small.save(out, "PNG")
+    return bytes(out.data().data())
+
+
+def _head(title: str, nonce: str) -> str:
+    return ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover'>"
+            f"<link rel='icon' href='/logo.png'><title>{title}</title><style nonce='{nonce}'>{STYLE}</style>")
+
+
+def _controls(farm: dict, token: str) -> str:
+    """Farm ``farm``'s mode picker (its ``modes``) and buttons (its ``actions``)."""
+    n = int(farm["farm"])
+
+    def form(kind: str, inside: str) -> str:
+        return (f"<form class='{kind}' method='post' action='/do'><input type='hidden' name='token' "
+                f"value='{html.escape(token)}'><input type='hidden' name='farm' value='{n}'>{inside}</form>")
+
+    parts = []
     if farm.get("modes"):
         options = "".join(f"<option{' selected' if m == farm.get('mode') else ''}>{html.escape(m)}</option>"
                           for m in farm["modes"])
-        parts.append(form("<input type='hidden' name='do' value='mode'>"
-                          f"<select name='mode' aria-label='Mode'>{options}</select>"
-                          "<button class='apply'>Change mode</button>"))
-    return f"<div class='controls'>{''.join(parts)}</div>" if parts else ""
+        parts.append(form("mode", f"{_icon('PLAY')}<label for='mode{n}'>Mode<span class='small soft'>A saved way to "
+                                  f"play.</span></label><input type='hidden' name='do' value='mode'>"
+                                  f"<select id='mode{n}' name='mode'>{options}</select>"
+                                  "<button class='apply'>Change mode</button>"))
+    buttons = "".join(f"<button class='{do}' name='do' value='{do}'>{_icon(BUTTON_ICONS[do])}{ACTIONS[do]}</button>"
+                      for do in farm.get("actions", []))
+    if buttons:
+        parts.append(form("do", buttons))
+    return "".join(parts)
 
 
 def _farm(farm: dict, token: str | None) -> str:
     state = str(farm.get("state") or "")
-    name = farm.get("account") or f"Farm {farm['farm']}"
-    lines = "".join(f"<div{kind}>{html.escape(text)}</div>" for kind, text in
-                    (("", farm.get("headline")), (" class='soft'", farm.get("detail"))) if text)
-    return (f"<article class='farm {html.escape(state.lower())}'><div><div class='who'><span class='name'>{html.escape(name)}"
-            f"</span><span class='soft'>Farm {int(farm['farm'])}</span></div><div class='state'>{_cell(state)}</div>"
-            f"{lines}</div>{_controls(farm, token) if token else ''}</article>")
+    n = int(farm["farm"])
+    detail = farm.get("detail")
+    return (f"<article class='farm {html.escape(state.lower())}' data-farm='{n}'><div class='now'><div><div class='who'>"
+            f"<span class='name'>{html.escape(farm.get('account') or f'Farm {n}')}</span>"
+            + (f"<span class='chip'>{_cell(state)}</span>" if farm.get("headline") else "")
+            + f"<span class='small soft'>Farm {n}</span></div>"
+            f"<div class='headline'>{_cell(farm.get('headline') or state)}</div>"
+            + (f"<div class='soft'>{html.escape(detail)}</div>" if detail else "")
+            + f"</div></div>{_controls(farm, token) if token else ''}</article>")
 
 
 def _attacks(n: int) -> str:
@@ -203,27 +304,24 @@ def _attacks(n: int) -> str:
 
 
 def _today(loot: dict) -> str:
-    """Today's loot, each kind's bar against the best day of the week."""
-    rows = "".join(
-        f"<div><dt>{name}</dt><dd>{loot[kind]:,}</dd><span class='tank'><i class='{kind}' "
-        f"style='width:{100 * loot[kind] / loot['best'][kind] if loot['best'][kind] else 0:.0f}%'></i></span></div>"
-        for kind, name in KINDS)
-    return (f"<section class='panel today'><h2>Today, {_attacks(loot['attacks'])}</h2><dl class='loot'>{rows}</dl>"
-            "<p class='soft'>A full bar is your best day this week.</p></section>")
+    rows = "".join(f"<div class='{kind}'><dt>{name}</dt><dd>{loot[kind]:,}</dd>"
+                   f"<dd class='small soft'>Best day this week {loot['best'][kind]:,}</dd></div>" for kind, name in KINDS)
+    return f"<section class='panel'><h2>Today, {_attacks(loot['attacks'])}</h2><dl class='loot'>{rows}</dl></section>"
 
 
 def _week(days: list[dict], tiles: list) -> str:
-    """Gold and elixir of the last days, side by side (dark elixir is too little to show at their scale)."""
-    top = max((d[k] for d in days for k in ("gold", "elixir")), default=0) or 1
-    bars = "".join(
-        f"<div class='day' title='{html.escape(d['day'])}: gold {d['gold']:,}, elixir {d['elixir']:,}'>"
-        f"<span class='soft'>{html.escape(d['short'])}</span><div class='bars'>"
-        + "".join(f"<i class='{k}' style='height:{100 * d[k] / top:.0f}%'></i>" for k in ("gold", "elixir"))
-        + f"</div><span>{html.escape(d['day'])}</span></div>" for d in days)
-    facts = "".join(f"<div><span class='soft'>{html.escape(label)}</span><strong>{_cell(value)}</strong>"
-                    f"<span class='soft'>{html.escape(note or '')}</span></div>" for label, value, note in tiles)
-    return (f"<section class='panel week'><h2>Gold and elixir, last 7 days</h2><div class='chart'>{bars}</div>"
-            "<p class='key soft'><span><i class='gold'></i>Gold</span><span><i class='elixir'></i>Elixir</span></p>"
+    """Each resource's week over its own bars, as on the app's History page, and how it went under them."""
+    columns = ""
+    for kind, name in KINDS:
+        top = max((d[kind] for d in days), default=0) or 1
+        bars = "".join(f"<div title='{html.escape(d['day'])}: {d[kind]:,}'><div class='room'>"
+                       f"<i style='height:{100 * d[kind] / top:.0f}%'></i></div>"
+                       f"<span class='small soft'>{html.escape(d['day'])}</span></div>" for d in days)
+        columns += (f"<div class='{kind}'><dt>{name}</dt><dd>{sum(d[kind] for d in days):,}</dd>"
+                    f"<dd class='bars'>{bars}</dd></div>")
+    facts = "".join(f"<div><span class='small soft'>{html.escape(label)}</span><strong>{_cell(value)}</strong>"
+                    f"<span class='small soft'>{html.escape(note or '')}</span></div>" for label, value, note in tiles)
+    return (f"<section class='panel history'><h2>Last 7 days</h2><dl class='loot'>{columns}</dl>"
             + (f"<div class='facts'>{facts}</div>" if facts else "") + "</section>")
 
 
@@ -241,59 +339,57 @@ def _table(headers: list[str], rows: list[list], words: int = 1) -> str:
 def render(snap: dict, token: str | None = None, control: bool = True, nonce: str = "") -> str:
     """The page for ``snap`` (see :meth:`Dashboard.snapshot`'s keys), with
     a Sign out button when given the form key (``token``) and, with
-    ``control``, the farms' buttons. One column on a phone, two on a tablet,
-    wider on a computer. ``nonce`` marks its own style and script as the only ones to run."""
+    ``control``, the farms' buttons. It looks like the app's window: its side
+    bar is icons only on a tablet, and tabs along the bottom on a phone.
+    ``nonce`` marks its own style and script as the only ones to run."""
     farms = "".join(_farm(f, token if control else None) for f in snap.get("farms", []))
     accounts, recent, builders = snap.get("accounts", []), snap.get("recent", []), snap.get("builders", [])
-    tiles = snap.get("tiles", [])
-    parts = [
-        "<!doctype html><html lang='en'><head><meta charset='utf-8'>",
-        "<meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover'>",
-        f"<noscript><meta http-equiv='refresh' content='{REFRESH}'></noscript><title>COCFARM</title>",
-        f"<style nonce='{nonce}'>{STYLE}</style></head><body><div class='page'><header><h1>COCFARM</h1>",
-        f"<span id='when' class='soft'>Version {html.escape(snap.get('version', ''))}, updated "
-        f"{html.escape(snap.get('updated', ''))}</span>",
-        (f"<form class='out' method='post' action='/out'><input type='hidden' name='token' value='{html.escape(token)}'>"
-         "<button>Sign out</button></form>" if token else "") + "</header><main>",
-        f"<section class='farms wide' aria-label='Farms'>{farms or '<p>No farm is open.</p>'}</section>",
-    ]
-    if snap.get("loot"):
-        parts += [_today(snap["loot"]), _week(snap.get("days", []), tiles)]
-    if builders:  # (tracker.panel: what's under way, and when it's done)
-        parts.append("<section class='panel wide'><h2>Builders</h2><div class='work'>" + "".join(
-            f"<div><h3>{html.escape(title)}</h3>"
-            + "".join(f"<p><span>{html.escape(name)}</span><span class='soft'>{html.escape(left)}</span></p>"
-                      for name, left in rows) + "</div>"
-            for title, rows in builders) + "</div></section>")
+    links = "".join(f"<a href='#{page}' title='{name}'>{_icon(icon)}<span>{name}</span></a>" for page, name, icon in PAGES)
+
+    def page(name: str, about: str, inside: str) -> str:
+        return (f"<section id='{name.lower()}'><div><h1>{name}</h1><p class='soft'>{about}</p></div>{inside}</section>")
+
+    dashboard = (f"<div class='farms{' one' if len(snap.get('farms', [])) == 1 else ''}'>"
+                 f"{farms or '<p>No farm is open.</p>'}</div>" + (_today(snap["loot"]) if snap.get("loot") else ""))
+    history = _week(snap.get("days", []), snap.get("tiles", [])) if recent else \
+        "<p class='soft'>No attacks yet. Once COCFARM has made some, the loot of each day and every attack show here.</p>"
     if len(accounts) >= 2:
-        parts.append("<section class='panel wide'><h2>Accounts side by side, last 7 days</h2>" + _table(
+        history += "<section class='panel'><h2>Accounts side by side, last 7 days</h2>" + _table(
             ["Account", "Attacks", "Won", "Stars", "Damage", "Searched", "Gold + elixir/h", "Dark/h"],
             [[a["account"], a["attacks"], a["won"], a["stars"], a["damage"], a["searches"], a["per_hour"],
-              a["dark_per_hour"]] for a in accounts]) + "</section>")
+              a["dark_per_hour"]] for a in accounts]) + "</section>"
     if recent:
-        parts.append("<section class='panel wide'><h2>Latest attacks</h2>" + _table(
+        history += "<section class='panel'><h2>Latest attacks</h2>" + _table(
             ["Time", "Account", "Stars", "Gold", "Elixir", "Dark elixir"],
-            [[r["time"], r["account"], r["stars"], r["gold"], r["elixir"], r["dark"]] for r in recent], 2)
-            + "</section>")
-    parts.append(f"</main></div><script nonce='{nonce}'>{SCRIPT.replace('LOOK', str(LOOK)).replace('PICKING', str(PICKING))}</script></body></html>")
-    return "".join(parts)
+            [[r["time"], r["account"], r["stars"], r["gold"], r["elixir"], r["dark"]] for r in recent], 2) + "</section>"
+    work = "<div class='work'>" + "".join(  # (tracker.panel: what's under way, and when it's done)
+        f"<section class='panel'><h2>{html.escape(title)}</h2>"
+        + "".join(f"<p><span>{html.escape(name)}</span><span class='soft'>{html.escape(left)}</span></p>"
+                  for name, left in rows) + "</section>" for title, rows in builders) + "</div>" if builders else \
+        "<p class='soft'>Nothing to show yet. It needs the village data, which COCFARM reads in the game.</p>"
+    leave = (f"<form method='post' action='/out'><input type='hidden' name='token' value='{html.escape(token)}'>"
+             f"<button title='Sign out'>{_icon('CANCEL')}<span>Sign out</span></button></form>" if token else "")
+    return "".join((
+        _head("COCFARM", nonce), f"<noscript><meta http-equiv='refresh' content='{REFRESH}'></noscript></head><body>",
+        "<header class='bar'><img src='/logo.png' alt=''><strong>COCFARM ", html.escape(snap.get("version", "")), "</strong>",
+        f"<span id='when' class='small soft'>Updated {html.escape(snap.get('updated', ''))}</span></header>",
+        f"<div class='shell' data-page='dashboard'><nav aria-label='Pages'>{links}{leave}</nav><main>",
+        page("Dashboard", "What COCFARM is doing right now, and what it has earned.", dashboard),
+        page("History", "What COCFARM has earned, and every attack it made.", history),
+        page("Builders", "What's being built and researched, and when it's done.", work),
+        f"</main></div><script nonce='{nonce}'>",
+        SCRIPT.replace("LOOK", str(LOOK)).replace("PICKING", str(PICKING)), "</script></body></html>"))
 
 
 def sign_in_page(nonce: str, wrong: bool = False) -> str:
     """Asks for the code. It says nothing about the farms, nor the version."""
     problem = ("<p class='lost' role='alert'>That code didn't work. It may have run out: get a new one on the PC.</p>"
                if wrong else "")
-    return ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
-            "<meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover'>"
-            f"<title>Sign in</title><style nonce='{nonce}'>{STYLE}"
-            "main.sign{display:block;max-width:400px;margin:12vh auto 0}.sign form{flex-direction:column}"
-            ".sign input{font:inherit;font-size:28px;font-weight:700;letter-spacing:.12em;text-align:center;width:100%;"
-            "min-height:60px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);color:var(--ink)}"
-            "</style></head><body><div class='page'><main class='panel sign'><h1>Sign in to COCFARM</h1>"
-            "<p>On the PC, open Settings, App, Devices and press Connect a device. Type the code it shows.</p>"
-            f"{problem}<form method='post' action='/in'><input name='code' aria-label='Code' inputmode='numeric' "
-            "autocomplete='one-time-code' maxlength='12' required autofocus><button class='start'>Sign in</button>"
-            "</form></main></div></body></html>")
+    return (f"{_head('Sign in', nonce)}</head><body><main class='panel sign'><img src='/logo.png' alt=''>"
+            "<h1>Sign in to COCFARM</h1><p class='soft'>On the PC, open Settings, App, Devices and press Connect a "
+            f"device. Type the code it shows.</p>{problem}<form method='post' action='/in'><input name='code' "
+            "aria-label='Code' inputmode='numeric' autocomplete='one-time-code' maxlength='12' required autofocus>"
+            "<button class='start'>Sign in</button></form></main></body></html>")
 
 
 class _Server(ThreadingHTTPServer):
@@ -371,20 +467,20 @@ class Dashboard:
             def version_string(self):
                 return "COCFARM"  # (not Python's version)
 
-            def _send(self, code: int, body: str, kind: str = "text/plain", nonce: str = "",
+            def _send(self, code: int, body: str | bytes, kind: str = "text/plain", nonce: str = "",
                       headers: tuple[tuple[str, str], ...] = ()) -> None:
-                data = body.encode()
+                data = body.encode() if isinstance(body, str) else body
                 own = f"'nonce-{nonce}'" if nonce else "'none'"
                 self.send_response(code)
                 for name, value in (
-                        ("Content-Type", f"{kind}; charset=utf-8"), ("Content-Length", str(len(data))),
+                        ("Content-Type", f"{kind}; charset=utf-8" if isinstance(body, str) else kind), ("Content-Length", str(len(data))),
                         ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                         ("X-Frame-Options", "DENY"), ("Cross-Origin-Resource-Policy", "same-origin"),
                         ("Cross-Origin-Opener-Policy", "same-origin"),
                         ("Referrer-Policy", "same-origin"),  # (no-referrer would hide the buttons' Origin too)
                         ("Content-Security-Policy",
                          f"default-src 'none'; script-src {own}; style-src {own}; style-src-attr 'unsafe-inline'; "
-                         "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"),
+                         "img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"),
                         *headers):
                     self.send_header(name, value)
                 self.end_headers()
@@ -497,6 +593,9 @@ class Dashboard:
                         self._go((self._cookie(key, webauth.LONGEST),))
                     else:
                         self._ask()
+                    return
+                if url.path == "/logo.png":  # (the sign-in page's too)
+                    self._send(200, _logo(), "image/png")
                     return
                 key = self._key()
                 if dashboard.devices.who(key) is None:

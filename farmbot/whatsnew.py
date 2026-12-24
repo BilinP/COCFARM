@@ -21,7 +21,7 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
         ("New", "Control your farms from the browser page",
          "Settings → App → Dashboard in a browser → Allow control: start, pause and stop each farm from a browser, "
-         "and change its mode. The page has a new look that fits phones, tablets and computers, and updates by itself."),
+         "and change its mode. The page now looks like this window, fits phones, tablets and computers, and updates by itself."),
         ("Improved", "A safer browser page",
          "Each phone, tablet or browser now signs in with a one-time code from Settings → App → Devices, and you can "
          "sign any of them out there. The old address with its token no longer works."),

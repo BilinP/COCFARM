@@ -103,6 +103,17 @@ def test_a_stranger_sees_only_the_sign_in_page(dashboards):
     assert "Python" not in who.headers["Server"]
 
 
+def test_the_logo_shows_before_signing_in(dashboards):
+    import http.client as client
+
+    board = dashboards(snapshot, 0)
+    link = client.HTTPConnection("127.0.0.1", board.port, timeout=5)
+    link.request("GET", "/logo.png")
+    answer = link.getresponse()
+    assert answer.status == 200 and answer.headers["Content-Type"] == "image/png" and answer.read()[1:4] == b"PNG"
+    link.close()
+
+
 def test_a_code_signs_in_one_device_once(dashboards):
     board = dashboards(snapshot, 0)
     code = board.devices.new_code()
@@ -348,7 +359,7 @@ def test_the_window_starts_and_stops_it(tmp_path):
         assert window._autosave()
         me.board = window.web_server
         page = me.get()[1]
-        assert "value='start'>Start<" in page and "<option selected>" in page
+        assert "value='start'" in page and "Start</button>" in page and "<option selected>" in page
         assert me.post(token=me.token, farm=1, do="mode", mode="War") == 303
         window._poll()
         assert "<option selected>War</option>" in me.get()[1]
@@ -401,23 +412,42 @@ def test_the_buttons_do_what_they_say_and_need_the_form_key(dashboards):
     assert did == [(2, "stop", ""), (1, "mode", "War & Farm")]
 
 
-def test_todays_loot_against_the_weeks_best_day():
+def test_todays_loot_and_the_weeks():
     page = web.render(snapshot())
-    assert "Today, 1 attack<" in page and "1,200,000" in page
-    assert "class='gold' style='width:50%'" in page and "class='elixir' style='width:0%'" in page  # (none: no division)
-    assert "class='dark' style='width:100%'" in page and "67%" in page
+    assert "Today, 1 attack<" in page and "1,200,000" in page and "Best day this week 2,400,000" in page
+    assert "height:100%" in page and "height:0%" in page and "67%" in page  # (no elixir at all: no division)
 
 
 def test_a_page_with_nothing_yet():
     page = web.render({"farms": []}, "t")
-    assert "No farm is open" in page and "Latest attacks" not in page and "Today" not in page
+    assert "No farm is open" in page and "No attacks yet" in page and "Nothing to show yet" in page
+    assert "Latest attacks" not in page and "Today," not in page
+
+
+def test_it_wears_the_apps_colours_and_icons():
+    from farmbot import look
+
+    page = web.render(snapshot(), "t")
+    for tone in (look.WINDOW, look.PAGE, look.PANEL, look.ACCENT):
+        assert tone.dark in page and tone.light in page
+    icons = {icon for *_, icon in web.PAGES} | set(web.BUTTON_ICONS.values()) | {"CANCEL"}
+    assert all(web._icon(i).startswith("<svg viewBox=") for i in icons) and web._icon("NO_SUCH") == ""
+    assert not any("<script" in web._icon(i) or "style=" in web._icon(i) for i in icons)
+    assert web._logo().startswith(b"\x89PNG") and len(web._logo()) < 40_000
+
+
+def test_the_states_look_as_in_the_app():
+    gui = pytest.importorskip("farmbot.gui")
+    assert web.STATES == {k: v for k, v in gui.STATES.items() if v[1] != "transparent"}
+    for kind, tone in gui.RESOURCE_COLOURS.items():
+        assert (web.COLOURS[kind].dark, web.COLOURS[kind].light) == (tone.dark, tone.light)
 
 
 def test_each_farms_buttons_and_modes():
     snap = snapshot()
     snap["farms"][0].update(actions=["pause", "stop"], modes=["Farm", "<War>"], mode="<War>")
     page = web.render(snap, "t")
-    assert "value='pause'>Pause<" in page and "value='stop'>Stop<" in page and "value='start'" not in page
+    assert "value='pause'" in page and "Pause</button>" in page and "value='stop'" in page and "Stop</button>" in page and "value='start'" not in page
     assert "<option selected>&lt;War&gt;</option>" in page and "<option>Farm</option>" in page
     assert "action='/do'" not in web.render(snap, "t", control=False) and "<form" not in web.render(snap)
 
@@ -511,6 +541,6 @@ def test_what_didnt_work_is_said_on_the_page(monkeypatch):
 def test_the_builders_section():
     page = web.render({**snapshot(), "builders": [("Home village 1/6 busy", [("Archer Tower → 19", "2d 4h")]),
                                                  ("B.O.B: 1 of 4 done", [])]})
-    assert "<h2>Builders</h2>" in page and "Home village 1/6 busy" in page and "Archer Tower → 19" in page
+    assert "Home village 1/6 busy" in page and "Archer Tower → 19" in page
     assert "2d 4h" in page and "B.O.B: 1 of 4 done" in page
-    assert "Builders" not in web.render(snapshot())  # (no village data: no section)
+    assert "Nothing to show yet" in web.render(snapshot())  # (no village data)
