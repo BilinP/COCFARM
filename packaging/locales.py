@@ -28,8 +28,10 @@ sys.path.insert(0, str(ROOT))
 
 from farmbot import i18n  # noqa: E402
 
-SOURCES = {"gui": ROOT / "farmbot" / "gui.py", "tour": ROOT / "farmbot" / "tour.py",
-           "form": ROOT / "farmbot" / "form.py", "friendly": ROOT / "farmbot" / "friendly.py"}
+# (the window's parts are gui.py's too: a text moved between them keeps its key)
+SOURCES = {"gui": [ROOT / "farmbot" / "gui.py", *sorted((ROOT / "farmbot" / "guiparts").glob("*.py"))],
+           "tour": [ROOT / "farmbot" / "tour.py"], "form": [ROOT / "farmbot" / "form.py"],
+           "friendly": [ROOT / "farmbot" / "friendly.py"]}
 # Words qfluentwidgets shows itself (its switches, its dialogs' buttons).
 WIDGETS = {"On": "on", "Off": "off", "OK": "ok", "Cancel": "cancel", "Yes": "yes", "No": "no", "Close": "close"}
 LOGGING = {"debug", "info", "warning", "error", "exception", "critical"}
@@ -172,8 +174,8 @@ def build(old: dict | None = None) -> dict:
                   "widgets": {key: text for text, key in WIDGETS.items()}}
     taken = set(i18n.flatten(tree))
     have = {text for text in WIDGETS}
-    for area, path in SOURCES.items():
-        for scope, text in texts(path):
+    for area, paths in SOURCES.items():
+        for scope, text in (found for path in paths for found in texts(path)):
             if text in have:
                 continue
             have.add(text)

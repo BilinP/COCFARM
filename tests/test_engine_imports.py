@@ -19,7 +19,7 @@ BLOCKED_THIRD_PARTY = ("PySide6", "shiboken6", "qfluentwidgets", "qframelesswind
                        "win32api", "win32con", "win32gui", "pywintypes")
 # COCFARM's window and its Windows-only parts (the Android app leaves them out: bot-excludes.txt).
 BLOCKED_OWN = ("gui", "gui_wake", "splash", "tour", "icons", "glyphs", "window", "bluestacks", "ldplayer", "mumu",
-               "ports", "open_now", "installed", "whatsnew", "cli")
+               "ports", "open_now", "installed", "whatsnew", "cli", "guiparts")
 
 ENGINE = ["bot", "game", "screens", "vision", "text", "geometry", "redline", "deployzone", "lootspots", "armybar",
           "roles", "darkelixir", "result", "starbonus", "bubbles", "basescore", "buildings", "plan", "config",
