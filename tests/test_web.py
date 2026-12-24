@@ -14,7 +14,10 @@ from farmbot.config import Config
 def snapshot():
     return {"version": "9.9", "updated": "12:00:00",
             "farms": [{"farm": 1, "account": "Ava", "state": "Running", "headline": "Attacking <b>", "detail": ""}],
-            "tiles": [("Today", "3 attacks", "gold 1.2M")],
+            "tiles": [("Won", "67%", "2.1 stars on average")],
+            "loot": {"attacks": 1, "gold": 1_200_000, "elixir": 0, "dark": 9_000,
+                     "best": {"gold": 2_400_000, "elixir": 0, "dark": 9_000}},
+            "days": [{"day": "Wed", "short": "1.2M", "gold": 1_200_000, "elixir": 0, "dark": 9_000}],
             "accounts": [{"account": a, "attacks": 1, "won": "100%", "stars": "2.0", "damage": "70%",
                           "searches": "4.0", "per_hour": "1M", "dark_per_hour": "5k"} for a in ("Ava", "Max")],
             "recent": [{"time": "Nov 20 10:00", "account": "Ava", "gold": "+1", "elixir": "+2", "dark": "+3",
@@ -45,7 +48,7 @@ def test_off_by_default_and_this_pc_only():
 def test_the_page_shows_the_farms_escaped(dashboards):
     board = dashboards(snapshot, 0, token="t")
     code, page = get(f"http://127.0.0.1:{board.port}/?token=t")
-    assert code == 200 and "Farm 1 · Ava" in page and "Attacking &lt;b&gt;" in page and "<b>" not in page
+    assert code == 200 and "Ava</span>" in page and "Farm 1</span>" in page and "Attacking &lt;b&gt;" in page and "<b>" not in page
     assert "Accounts side by side" in page and "Max" in page
     code, data = get(f"http://127.0.0.1:{board.port}/api?token=t")
     assert code == 200 and json.loads(data)["farms"][0]["account"] == "Ava"
@@ -166,6 +169,18 @@ def test_the_buttons_do_what_they_say_and_need_the_token(dashboards):
     assert post(board, token="t", farm=2, do="stop") == 303
     assert post(board, token="t", farm=1, do="mode", mode="War & Farm") == 303
     assert did == [(2, "stop", ""), (1, "mode", "War & Farm")]
+
+
+def test_todays_loot_against_the_weeks_best_day():
+    page = web.render(snapshot())
+    assert "Today, 1 attack<" in page and "1,200,000" in page
+    assert "class='gold' style='width:50%'" in page and "class='elixir' style='width:0%'" in page  # (none: no division)
+    assert "class='dark' style='width:100%'" in page and "67%" in page
+
+
+def test_a_page_with_nothing_yet():
+    page = web.render({"farms": []}, "t")
+    assert "No farm is open" in page and "Latest attacks" not in page and "Today" not in page
 
 
 def test_each_farms_buttons_and_modes():

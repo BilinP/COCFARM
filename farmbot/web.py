@@ -28,7 +28,9 @@ from urllib.parse import parse_qs, quote, urlparse
 
 log = logging.getLogger(__name__)
 
-REFRESH = 30  # seconds between the page's own reloads
+LOOK = 5  # seconds between the page's own looks for what's new
+PICKING = 20  # ...that a mode picker being used holds them back, at most
+REFRESH = 30  # ...between its reloads in a browser without scripts
 MOST_SENT = 4096  # bytes in what a button sends
 
 
@@ -58,13 +60,94 @@ def _cell(value) -> str:
     return "—" if value is None or value == "" else html.escape(str(value))
 
 
-def _table(headers: list[str], rows: list[list]) -> str:
-    head = "".join(f"<th>{html.escape(h)}</th>" for h in headers)
-    body = "".join("<tr>" + "".join(f"<td>{_cell(v)}</td>" for v in row) + "</tr>" for row in rows)
-    return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
-
-
 ACTIONS = {"start": "Start", "pause": "Pause", "resume": "Resume", "stop": "Stop"}  # and "mode", with its name
+KINDS = (("gold", "Gold"), ("elixir", "Elixir"), ("dark", "Dark elixir"))
+
+STYLE = """
+:root{color-scheme:light dark;--ground:#e6ecea;--panel:#fbfdfc;--sunk:#dbe4e1;--ink:#1d2b2f;--soft:#52666b;--line:#c9d5d2;
+--gold:#e9ab13;--elixir:#d23bc4;--dark:#5a4694;--go:#3f8f2f;--go-edge:#2b6a1f;--halt:#c23b30;--halt-edge:#8f2720;
+--plain:#5b7076;--plain-edge:#42545a}
+@media(prefers-color-scheme:dark){:root{--ground:#1c2a30;--panel:#26373e;--sunk:#18242a;--ink:#eef4f2;--soft:#a5b8bb;
+--line:#38505a;--gold:#f4c13a;--elixir:#e667da;--dark:#9d88e0;--plain:#57707a;--plain-edge:#3c5059}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.45 'Segoe UI Variable Text','Segoe UI',system-ui,
+-apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+.page{max-width:1320px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right))
+max(28px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 16px;margin:4px 0 14px}
+h1{font-size:22px;font-weight:800;margin:0}h2{font-size:17px;font-weight:700;margin:0 0 12px}h3{font-size:15px;margin:0 0 4px}
+.soft{color:var(--soft);font-size:14px}.lost{color:var(--halt);font-weight:600}
+main{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.farms{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.panel,.farm{background:var(--panel);border-radius:14px;padding:16px;min-width:0}
+.farm{--state:var(--plain);border-left:8px solid var(--state);display:flex;flex-direction:column;gap:14px}
+.running{--state:var(--go)}.attacking{--state:var(--gold)}.paused,.waiting{--state:var(--dark)}.problem{--state:var(--halt)}
+.who{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.name{font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.state{font-size:30px;font-weight:800;line-height:1.15;margin:2px 0 4px}
+.farm .controls{display:flex;flex-wrap:wrap;gap:12px;margin-top:auto}
+form{display:flex;gap:10px;margin:0;flex:1 1 200px}
+button,select{font:inherit;font-weight:700;min-height:48px;border-radius:10px;touch-action:manipulation}
+button{flex:1;padding:8px 18px;border:0;color:#fff;background:var(--plain);box-shadow:inset 0 -4px 0 var(--plain-edge);cursor:pointer}
+button.start,button.resume{background:var(--go);box-shadow:inset 0 -4px 0 var(--go-edge)}
+button.stop{background:var(--halt);box-shadow:inset 0 -4px 0 var(--halt-edge)}
+button:active{box-shadow:none;transform:translateY(2px)}button:disabled{opacity:.55;cursor:default}
+select{flex:1;min-width:0;padding:8px 12px;border:1px solid var(--line);background:var(--sunk);color:var(--ink)}
+:focus-visible{outline:3px solid var(--elixir);outline-offset:2px}
+.live .apply{display:none}
+.loot{display:grid;gap:12px;margin:0}
+.loot div{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline}
+.loot dt{color:var(--soft);font-size:14px}.loot dd{margin:0;font-size:24px;font-weight:800;line-height:1.1}
+.tank{grid-column:1/-1;height:14px;border-radius:7px;background:var(--sunk);overflow:hidden}
+.tank i{display:block;height:100%;border-radius:7px;min-width:3px}
+.gold{background:var(--gold)}.elixir{background:var(--elixir)}.dark{background:var(--dark)}
+.chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(6px,2vw,18px);height:210px}
+.day{display:grid;grid-template-rows:auto 1fr auto;text-align:center;font-size:13px;min-width:0}
+.bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;border-bottom:2px solid var(--line);margin:4px 0}
+.bars i{flex:0 1 22px;border-radius:5px 5px 0 0}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:10px 0 0}.key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+.facts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+.facts strong{display:block;font-size:20px;line-height:1.2}
+.work{display:grid;gap:14px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.work p{display:flex;justify-content:space-between;gap:12px;margin:4px 0}
+table{width:100%;border-collapse:collapse}th{color:var(--soft);font-size:14px;font-weight:600}
+th,td{padding:10px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}th:first-child,td:first-child,td:nth-child(2):not(.n),th:nth-child(2):not(.n){text-align:left}
+@media(max-width:699px){
+thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+table,tbody{display:block}tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+tr:first-child{padding-top:0}tr:last-child{border-bottom:0;padding-bottom:0}
+td,td:first-child,td:nth-child(2):not(.n){display:block;padding:0;border:0;text-align:left;white-space:normal;overflow-wrap:anywhere;font-weight:600}
+td::before{content:attr(data-of);display:block;color:var(--soft);font-size:13px;font-weight:400}}
+@media(min-width:700px){.page{padding-left:22px;padding-right:22px}.loot{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}}
+@media(min-width:1080px){main{grid-template-columns:repeat(12,minmax(0,1fr))}.today{grid-column:span 4}.week{grid-column:span 8}
+.wide{grid-column:1/-1}
+.today{display:flex;flex-direction:column}.loot{grid-template-columns:1fr;gap:16px;flex:1;align-content:space-evenly}
+.loot dd{font-size:28px}.tank{height:26px;border-radius:9px}.tank i{border-radius:9px}}
+"""
+
+# Without it the page still works: it reloads itself, and "Change mode" sends the mode.
+SCRIPT = """
+const page=document.querySelector('.page');page.classList.add('live');
+let opened=0;document.addEventListener('focusin',()=>{opened=Date.now()});
+const busy=()=>document.activeElement&&document.activeElement.tagName==='SELECT'&&Date.now()-opened<PICKING*1000;
+const show=async(answer)=>{if(!answer.ok)throw 0;
+const fresh=new DOMParser().parseFromString(await answer.text(),'text/html');
+document.querySelector('main').replaceWith(fresh.querySelector('main'));
+document.querySelector('#when').replaceWith(fresh.querySelector('#when'))};
+let sending=false;
+const look=async()=>{if(sending||busy()||document.hidden)return;
+try{const answer=await fetch(location.href,{cache:'no-store'});if(!sending&&!busy())await show(answer)}
+catch{const w=document.querySelector('#when');w.textContent="Can't reach COCFARM. Trying again.";w.className='lost'}};
+const send=async(form,button)=>{const data=new URLSearchParams(new FormData(form));
+if(button&&button.name)data.set(button.name,button.value);
+sending=true;for(const b of form.closest('.farm').querySelectorAll('button,select'))b.disabled=true;
+try{await fetch(form.action,{method:'POST',body:data})}catch{}
+await new Promise(r=>setTimeout(r,500));sending=false;document.activeElement.blur();look()};
+document.addEventListener('submit',e=>{e.preventDefault();send(e.target,e.submitter)});
+document.addEventListener('change',e=>{if(e.target.name==='mode')send(e.target.form)});
+setInterval(look,LOOK*1000);document.addEventListener('visibilitychange',look);
+"""
 
 
 def _controls(farm: dict, token: str) -> str:
@@ -73,71 +156,103 @@ def _controls(farm: dict, token: str) -> str:
         return (f"<form method='post' action='/do'><input type='hidden' name='token' value='{html.escape(token)}'>"
                 f"<input type='hidden' name='farm' value='{int(farm['farm'])}'>{inside}</form>")
 
-    buttons = "".join(f"<button name='do' value='{do}'>{ACTIONS[do]}</button>" for do in farm.get("actions", []))
+    buttons = "".join(f"<button class='{do}' name='do' value='{do}'>{ACTIONS[do]}</button>"
+                      for do in farm.get("actions", []))
     parts = [form(buttons)] if buttons else []
     if farm.get("modes"):
         options = "".join(f"<option{' selected' if m == farm.get('mode') else ''}>{html.escape(m)}</option>"
                           for m in farm["modes"])
         parts.append(form("<input type='hidden' name='do' value='mode'>"
-                          f"<select name='mode' aria-label='Mode'>{options}</select><button>Change mode</button>"))
-    return "".join(parts)
+                          f"<select name='mode' aria-label='Mode'>{options}</select>"
+                          "<button class='apply'>Change mode</button>"))
+    return f"<div class='controls'>{''.join(parts)}</div>" if parts else ""
+
+
+def _farm(farm: dict, token: str | None) -> str:
+    state = str(farm.get("state") or "")
+    name = farm.get("account") or f"Farm {farm['farm']}"
+    lines = "".join(f"<div{kind}>{html.escape(text)}</div>" for kind, text in
+                    (("", farm.get("headline")), (" class='soft'", farm.get("detail"))) if text)
+    return (f"<article class='farm {html.escape(state.lower())}'><div><div class='who'><span class='name'>{html.escape(name)}"
+            f"</span><span class='soft'>Farm {int(farm['farm'])}</span></div><div class='state'>{_cell(state)}</div>"
+            f"{lines}</div>{_controls(farm, token) if token else ''}</article>")
+
+
+def _attacks(n: int) -> str:
+    return f"{n:,} attack" + ("" if n == 1 else "s")
+
+
+def _today(loot: dict) -> str:
+    """Today's loot, each kind's bar against the best day of the week."""
+    rows = "".join(
+        f"<div><dt>{name}</dt><dd>{loot[kind]:,}</dd><span class='tank'><i class='{kind}' "
+        f"style='width:{100 * loot[kind] / loot['best'][kind] if loot['best'][kind] else 0:.0f}%'></i></span></div>"
+        for kind, name in KINDS)
+    return (f"<section class='panel today'><h2>Today, {_attacks(loot['attacks'])}</h2><dl class='loot'>{rows}</dl>"
+            "<p class='soft'>A full bar is your best day this week.</p></section>")
+
+
+def _week(days: list[dict], tiles: list) -> str:
+    """Gold and elixir of the last days, side by side (dark elixir is too little to show at their scale)."""
+    top = max((d[k] for d in days for k in ("gold", "elixir")), default=0) or 1
+    bars = "".join(
+        f"<div class='day' title='{html.escape(d['day'])}: gold {d['gold']:,}, elixir {d['elixir']:,}'>"
+        f"<span class='soft'>{html.escape(d['short'])}</span><div class='bars'>"
+        + "".join(f"<i class='{k}' style='height:{100 * d[k] / top:.0f}%'></i>" for k in ("gold", "elixir"))
+        + f"</div><span>{html.escape(d['day'])}</span></div>" for d in days)
+    facts = "".join(f"<div><span class='soft'>{html.escape(label)}</span><strong>{_cell(value)}</strong>"
+                    f"<span class='soft'>{html.escape(note or '')}</span></div>" for label, value, note in tiles)
+    return (f"<section class='panel week'><h2>Gold and elixir, last 7 days</h2><div class='chart'>{bars}</div>"
+            "<p class='key soft'><span><i class='gold'></i>Gold</span><span><i class='elixir'></i>Elixir</span></p>"
+            + (f"<div class='facts'>{facts}</div>" if facts else "") + "</section>")
+
+
+def _table(headers: list[str], rows: list[list], words: int = 1) -> str:
+    """A table (on a phone, a block a row with each value's name over it). The first ``words`` columns are text."""
+    def of(i: int) -> str:
+        return "" if i < words else " class='n'"
+
+    head = "".join(f"<th{of(i)}>{html.escape(h)}</th>" for i, h in enumerate(headers))
+    body = "".join("<tr>" + "".join(f"<td{of(i)} data-of='{html.escape(headers[i])}'>{_cell(v)}</td>"
+                                    for i, v in enumerate(row)) + "</tr>" for row in rows)
+    return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
 
 
 def render(snap: dict, token: str | None = None) -> str:
     """The page for ``snap`` (see :meth:`Dashboard.snapshot`'s keys), with
-    the farms' controls when given the ``token`` they send."""
-    farms = "".join(
-        f"<div class='card'><div class='label'>Farm {f['farm']}{' · ' + html.escape(f['account']) if f.get('account') else ''}"
-        f"</div><div class='big'>{_cell(f.get('state'))}</div><div>{_cell(f.get('headline'))}</div>"
-        f"<div class='muted'>{html.escape(f.get('detail') or '')}</div>"
-        f"{_controls(f, token) if token else ''}</div>"
-        for f in snap.get("farms", []))
-    tiles = "".join(
-        f"<div class='card'><div class='label'>{html.escape(label)}</div><div class='big'>{_cell(value)}</div>"
-        f"<div class='muted'>{html.escape(note or '')}</div></div>"
-        for label, value, note in snap.get("tiles", []))
-    accounts = snap.get("accounts", [])
-    recent = snap.get("recent", [])
+    the farms' controls when given the ``token`` they send. One column on a
+    phone, two on a tablet, wider on a computer."""
+    farms = "".join(_farm(f, token) for f in snap.get("farms", []))
+    accounts, recent, builders = snap.get("accounts", []), snap.get("recent", []), snap.get("builders", [])
+    tiles = snap.get("tiles", [])
     parts = [
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>",
-        "<meta name='viewport' content='width=device-width, initial-scale=1'>",
-        f"<meta http-equiv='refresh' content='{REFRESH}'><title>COCFARM</title><style>",
-        ":root{color-scheme:light dark;--bg:#f4f4f5;--card:#fff;--line:#e4e4e7;--muted:#71717a}",
-        "@media(prefers-color-scheme:dark){:root{--bg:#18181b;--card:#232327;--line:#34343a;--muted:#a1a1aa}}",
-        "body{margin:0;padding:16px;font:15px/1.4 system-ui,'Segoe UI',sans-serif;background:var(--bg)}",
-        "h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px}",
-        ".grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}",
-        ".card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}",
-        ".label,.muted{color:var(--muted);font-size:13px}.big{font-size:22px;font-weight:600;margin:2px 0}",
-        "table{width:100%;border-collapse:collapse;background:var(--card);border-radius:10px;overflow:hidden}",
-        "th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}",
-        "th:first-child,td:first-child{text-align:left}.scroll{overflow-x:auto}",
-        "form{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}",
-        "button,select{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:8px}",
-        "</style></head><body>",
-        f"<h1>COCFARM {html.escape(snap.get('version', ''))}</h1>",
-        f"<div class='muted'>Updated {html.escape(snap.get('updated', ''))} · reloads every {REFRESH} s · "
-        f"{'control on' if token else 'read only'}</div>",
-        f"<h2>Farms</h2><div class='grid'>{farms or '<div class=muted>No farm open</div>'}</div>",
-        f"<h2>Attacks</h2><div class='grid'>{tiles}</div>" if tiles else "",
+        "<meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover'>",
+        f"<noscript><meta http-equiv='refresh' content='{REFRESH}'></noscript><title>COCFARM</title>",
+        f"<style>{STYLE}</style></head><body><div class='page'><header><h1>COCFARM</h1>",
+        f"<span id='when' class='soft'>Version {html.escape(snap.get('version', ''))}, updated "
+        f"{html.escape(snap.get('updated', ''))}</span></header><main>",
+        f"<section class='farms wide' aria-label='Farms'>{farms or '<p>No farm is open.</p>'}</section>",
     ]
-    builders = snap.get("builders", [])
+    if snap.get("loot"):
+        parts += [_today(snap["loot"]), _week(snap.get("days", []), tiles)]
     if builders:  # (tracker.panel: what's under way, and when it's done)
-        parts.append("<h2>Builders</h2><div class='grid'>" + "".join(
-            f"<div class='card'><div class='label'>{html.escape(title)}</div>"
-            + "".join(f"<div>{html.escape(name)} <span class='muted'>· {html.escape(left)}</span></div>"
+        parts.append("<section class='panel wide'><h2>Builders</h2><div class='work'>" + "".join(
+            f"<div><h3>{html.escape(title)}</h3>"
+            + "".join(f"<p><span>{html.escape(name)}</span><span class='soft'>{html.escape(left)}</span></p>"
                       for name, left in rows) + "</div>"
-            for title, rows in builders) + "</div>")
+            for title, rows in builders) + "</div></section>")
     if len(accounts) >= 2:
-        parts.append("<h2>Accounts side by side (last 7 days)</h2><div class='scroll'>" + _table(
+        parts.append("<section class='panel wide'><h2>Accounts side by side, last 7 days</h2>" + _table(
             ["Account", "Attacks", "Won", "Stars", "Damage", "Searched", "Gold + elixir/h", "Dark/h"],
             [[a["account"], a["attacks"], a["won"], a["stars"], a["damage"], a["searches"], a["per_hour"],
-              a["dark_per_hour"]] for a in accounts]) + "</div>")
+              a["dark_per_hour"]] for a in accounts]) + "</section>")
     if recent:
-        parts.append("<h2>Latest attacks</h2><div class='scroll'>" + _table(
-            ["Time", "Account", "Gold", "Elixir", "Dark", "Stars"],
-            [[r["time"], r["account"], r["gold"], r["elixir"], r["dark"], r["stars"]] for r in recent]) + "</div>")
-    parts.append("</body></html>")
+        parts.append("<section class='panel wide'><h2>Latest attacks</h2>" + _table(
+            ["Time", "Account", "Stars", "Gold", "Elixir", "Dark elixir"],
+            [[r["time"], r["account"], r["stars"], r["gold"], r["elixir"], r["dark"]] for r in recent], 2)
+            + "</section>")
+    parts.append(f"</main></div><script>{SCRIPT.replace('LOOK', str(LOOK)).replace('PICKING', str(PICKING))}</script></body></html>")
     return "".join(parts)
 
 

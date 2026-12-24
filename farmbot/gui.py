@@ -10793,20 +10793,18 @@ class FarmbotWindow(FluentWindow):
         today = date.today()
         week = today - timedelta(days=6)
 
-        def gained(rows) -> Loot:
-            return history.sum_loot(r.gained for r in rows)
-
-        def loot(amounts) -> str:
-            return f"gold {_short(amounts.gold)} · elixir {_short(amounts.elixir)} · dark {_short(amounts.dark)}"
-
-        todays = [r for r in rows if r.time.date() == today]
         recent = [r for r in rows if r.time.date() >= week]
+        days, totals = [], history.daily_totals(recent)
+        for day in (week + timedelta(days=i) for i in range(7)):
+            attacks, sum_ = totals.get(day, (0, Loot(0, 0, 0)))
+            days.append({"day": f"{day:%a}", "attacks": attacks, "gold": max(sum_.gold, 0), "elixir": max(sum_.elixir, 0),
+                         "dark": max(sum_.dark, 0), "short": _short(sum_.gold + sum_.elixir) if attacks else ""})
+        todays = {**days[-1], "best": {k: max(d[k] for d in days) for k in ("gold", "elixir", "dark")}}
         s, hour = history.summary(recent), history.per_hour(recent)
-        tiles = [("Today", f"{len(todays):,} attacks", loot(gained(todays))),
-                 ("Last 7 days", f"{len(recent):,} attacks", loot(gained(recent))),
-                 ("Per hour of play", _short(hour.gold + hour.elixir) if hour else "—",
-                  loot(hour) if hour else "Needs a few attacks in a row"),
-                 ("Wins (7 days)", "—" if s.win_rate is None else f"{s.win_rate:.0%}",
+        tiles = [("Attacks", f"{len(recent):,}", "in the last 7 days"),
+                 ("Gold and elixir an hour", _short(hour.gold + hour.elixir) if hour else "—",
+                  f"and {_short(hour.dark)} dark" if hour else "after a few attacks in a row"),
+                 ("Won", "—" if s.win_rate is None else f"{s.win_rate:.0%}",
                   f"{s.stars:.1f} stars on average" if s.stars is not None else "")]
         compared = []
         for st in history.by_account(recent):
@@ -10826,7 +10824,7 @@ class FarmbotWindow(FluentWindow):
         from farmbot import tracker
 
         return {"version": __version__, "updated": f"{datetime.now():%H:%M:%S}", "farms": farms, "tiles": tiles,
-                "accounts": compared, "recent": latest,
+                "loot": todays, "days": days, "accounts": compared, "recent": latest,
                 "builders": tracker.panel(self.current_village(), datetime.now().timestamp())}
 
     def _check_for_update(self, force: bool = False) -> None:
