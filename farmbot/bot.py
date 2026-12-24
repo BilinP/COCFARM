@@ -46,6 +46,7 @@ MAINTENANCE_MOST = timedelta(hours=6)  # waited out at most: longer, and somethi
 OTHER_DEVICE_POLL = 5.0  # s between looks at Pause/Stop while the account is left to another device
 PLAYING_ELSEWHERE = "Paused: you're playing on another device"  # (the window shows Resume on it)
 EXTRA_PAUSE = timedelta(hours=2)
+NEVER_LEFT = ("war_attacks",)  # extras never left alone: looked at each half hour only, and the war doesn't wait
 TOWN_HALL_ROUNDS = 3  # rounds in a row with full storages and nothing to upgrade, before resting for the Town Hall
 SNACKS_LOOK = timedelta(hours=3)  # the snack box with nothing to use, its number unchanged: opened again after this
 TOWN_HALL_LOOK = timedelta(hours=2)  # the rest is cut into these: a potion or a book ends the upgrade sooner
@@ -1721,7 +1722,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                     self._diagnostics())
         diag.traceback_to_file(log, exc, what)
         self._save_error_screen()
-        if self._extra_fails[name] >= EXTRA_TRIES:
+        if self._extra_fails[name] >= EXTRA_TRIES and name not in NEVER_LEFT:
             self._extra_fails[name] = 0
             self._extra_paused[name] = self._now() + EXTRA_PAUSE
             hours = EXTRA_PAUSE.total_seconds() / 3600
@@ -2488,6 +2489,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if self._play_asked():
             return False  # (the next round plays that account)
         if self.playing() == "builder":
+            self._war_from_builder()
             return self.builder_cycle()
         where = screens.settle(self.game)  # deal with chests, rewards, results, popups...
         if where in (screens.Screen.HOME, screens.Screen.BUILDER) and self.check_account():

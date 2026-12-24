@@ -189,3 +189,81 @@ def test_in_the_wars_last_hours_any_base_with_stars_left_will_do(monkeypatch, ho
     monkeypatch.setattr(war, "go_to", lambda g, at, number: went.append(number))
     assert war.attacks(game, Config(), dry_run=True) == 0  # (mirror, and only bases without a star: none left)
     assert went == ([taken] if taken else [])
+
+
+def _builder_farm(monkeypatch, tmp_path, on=True, donate=False, sails=True, after=None):
+    """A farm playing the Builder Base; what its round does, in order."""
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from farmbot import screens
+    from farmbot.bot import Bot
+    from farmbot.config import Config
+    from farmbot.tasks import builder
+
+    bot = Bot.__new__(Bot)
+    bot.config = Config()
+    bot.config.war.enabled, bot.config.war.donate, bot.config.war.strategy = on, donate, "off"
+    now = [datetime(2026, 12, 24, 20)]
+    bot._now = lambda: now[0]
+    bot._account, bot._war_after, bot._war_donate_after = "Ava", after and now[0] + after, {}
+    bot._extra_paused, bot._extra_fails = {}, {"war_attacks": 0, "war_donations": 0}
+    bot.game, did, at = SimpleNamespace(), [], [screens.Screen.BUILDER]
+    bot.status = lambda *a: None
+    bot.check_account = lambda: False
+    monkeypatch.setattr(screens, "settle", lambda g: at[0])
+
+    def sail(g):
+        did.append("sail home")
+        at[0] = screens.Screen.HOME if sails else at[0]
+        return sails
+
+    monkeypatch.setattr(builder, "go_to_home_village", sail)
+    for name in ("war_attacks", "war_donations"):
+        job = lambda name=name: did.append(name)  # noqa: E731
+        job.__name__ = name
+        monkeypatch.setattr(bot, name, job, raising=False)
+    return bot, did, now
+
+
+def test_a_builder_base_farm_sails_home_for_the_war(monkeypatch, tmp_path):
+    from datetime import timedelta
+
+    bot, did, _ = _builder_farm(monkeypatch, tmp_path)
+    bot._war_from_builder()
+    assert did == ["sail home", "war_donations", "war_attacks"]
+    for off in ({"on": False}, {"after": timedelta(minutes=20)}):  # not wanted, or looked at just now
+        bot, did, _ = _builder_farm(monkeypatch, tmp_path, **off)
+        bot._war_from_builder()
+        assert did == []
+    bot, did, _ = _builder_farm(monkeypatch, tmp_path, on=False, donate=True)
+    bot._war_from_builder()
+    assert did[0] == "sail home"
+
+
+def test_no_way_home_for_the_war_isnt_tried_every_round(monkeypatch, tmp_path):
+    from datetime import timedelta
+
+    bot, did, now = _builder_farm(monkeypatch, tmp_path, donate=True, sails=False)
+    bot._war_from_builder()
+    bot._war_from_builder()
+    assert did == ["sail home"]
+    now[0] += timedelta(minutes=31)
+    bot._war_from_builder()
+    assert did == ["sail home"] * 2
+
+
+def test_failed_war_attacks_are_tried_again_at_the_next_look(monkeypatch, tmp_path):
+    from collections import Counter
+
+    from farmbot import diag
+    from farmbot.bot import EXTRA_TRIES
+
+    bot, _, _ = _builder_farm(monkeypatch, tmp_path)
+    bot._extra_fails = Counter()
+    bot._diagnostics, bot._save_error_screen = lambda: "", lambda: None
+    monkeypatch.setattr(diag, "traceback_to_file", lambda *a: None)
+    for _ in range(EXTRA_TRIES + 1):
+        bot._extra_failed("war_attacks", RuntimeError("lost"))
+        bot._extra_failed("war_donations", RuntimeError("lost"))
+    assert not bot._extra_off("war_attacks") and bot._extra_off("war_donations")  # (attacks are lost for good)
