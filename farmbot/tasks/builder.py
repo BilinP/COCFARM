@@ -1416,10 +1416,11 @@ def _opponent_found(game: Game, seconds: float | None = None) -> bool:
         game.refresh()
         if game.find(T.BB_BATTLE_STARTS) or game.find(T.BB_BATTLE_ENDS):
             return True
-        if attack_despite_obstructed_layout(game):
-            continue
+        pressed = attack_despite_obstructed_layout(game)
         if game.clock() >= deadline:
             return False
+        if pressed:
+            continue
         game.wait(SEARCH_POLL)
 
 
@@ -1582,6 +1583,33 @@ def end_battle(game: Game) -> bool:
     return game.wait_for(T.BB_RETURN_HOME, timeout=RESULT_TIMEOUT) is not None
 
 
+CUT_OFF_LOOK = 10.0  # s between looks for a battle that was cut off
+
+
+def _cut_off(game: Game) -> bool:
+    """A battle that won't show its result. "Connection lost" gets its Try
+    Again (the game then loads the village again). True once the builder
+    base shows instead of the battle: it's over."""
+    game.check_in_front()  # (a closed game is that, not a battle still going)
+    for button in (T.TRY_AGAIN, T.RELOAD):
+        if game.has(button) and game.click(button):
+            log.info("Connection lost in the builder battle: tapping %s", button.rsplit("/", 1)[-1])
+            game.wait(2.0, exact=True)
+            return False
+    for look in range(2):  # (twice: a battle isn't given up on one look)
+        if look:
+            game.wait(1.0, exact=True)
+            game.refresh()
+        if not game.find(T.BB_BATTLE) or game.find(T.BB_RETURN_HOME):
+            break
+    else:
+        log.warning("Back in the builder base without a result screen (the game reloaded, a reconnect?); "
+                    "the battle counts as over")
+        memory(game).on_second = False
+        return True
+    return False
+
+
 def _finish(game: Game, stages: int) -> BattleResult:
     """Keep the result screen, then Return Home."""
     from farmbot.tasks.attack import look_at_result
@@ -1676,6 +1704,7 @@ def attack(game: Game, cfg: BuilderConfig, on_stage: Callable[[int], None] | Non
         charges_seen = False  # the charge bars showed: fire by them, not the timer
         hero_next, hero_uses = landed, 0
         new_stage = False
+        next_look = game.clock() + CUT_OFF_LOOK
         while game.clock() - started < cfg.battle_timeout:
             now = game.clock()
             if cfg.troop_abilities and batches and now >= next_batch:
@@ -1699,6 +1728,10 @@ def attack(game: Game, cfg: BuilderConfig, on_stage: Callable[[int], None] | Non
             if game.find(T.BB_RETURN_HOME):
                 log.info("Builder battle over after %d stage(s)", stages)
                 return _finish(game, stages)
+            if now >= next_look:
+                next_look = now + CUT_OFF_LOOK
+                if _cut_off(game):
+                    return BattleResult(stages)
             if cfg.end_at_damage or cfg.end_at_stars:
                 why = end_reached(screen, cfg, font)
                 at_end = at_end + 1 if why else 0
@@ -1722,4 +1755,14 @@ def attack(game: Game, cfg: BuilderConfig, on_stage: Callable[[int], None] | Non
     # Time's up (or something unexpected): wait for the result, then go home.
     if game.wait_for(T.BB_RETURN_HOME, timeout=RESULT_GRACE, interval=RESULT_POLL):
         return _finish(game, stages)
-    raise BuilderError("builder battle result never showed")
+    # Something covers it, or the battle hangs: a window closed, then the battle ended by hand.
+    from farmbot.tasks.village import clear_popups
+
+    clear_popups(game, rounds=2)
+    game.refresh()
+    if game.find(T.BB_RETURN_HOME) or end_battle(game):
+        return _finish(game, stages)
+    if _cut_off(game):
+        return BattleResult(stages)
+    raise BuilderError(f"builder battle result never showed "
+                       f"({game.scores(T.BB_RETURN_HOME, T.END_BATTLE, T.BB_BATTLE)})")

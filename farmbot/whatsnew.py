@@ -19,11 +19,13 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("Fixed", "Builder Base battles that lose connection",
+         "COCFARM now notices within seconds and plays on, instead of waiting for a result that never comes."),
         ("Improved", "Farms come back after a long outage",
          "A farm that keeps failing, say with the internet down all night, now tries again every hour instead of "
          "stopping for good. After a single failed round it plays on right away."),
-        ("Fixed", "War and ranked battles aren't given up after a hiccup",
-         "If something goes wrong in the middle of one, COCFARM sends what's left of your army and lets the battle play "
+        ("Fixed", "War battles aren't given up after a hiccup",
+         "If something goes wrong in a war or ranked battle, COCFARM sends what's left of your army and lets the battle play "
          "out, instead of surrendering it."),
         ("Improved", "Fewer war attacks left unused",
          "In a war's last 3 hours, if no base fits your settings, COCFARM attacks one where stars can still be won."),

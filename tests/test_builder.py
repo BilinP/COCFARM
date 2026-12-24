@@ -368,3 +368,89 @@ def test_builder_wall_upgrade_button_in_the_home_look(real_vision):
     buttons = _wall_buttons_on("bb_wall_selected_home_look.webp", real_vision)
     assert "gold" in buttons
     assert buttons["gold"].x < 400  # under the wall, not in the list
+
+
+def _lost_battle(make_game, monkeypatch, shows, front=None):
+    """A builder battle whose result never shows by itself; ``shows(t, clicked)``: the pictures on screen t seconds
+    in. Returns the result (or the error), when it was over, and what was pressed."""
+    from conftest import blank_screen
+    from farmbot.config import BuilderConfig
+    from farmbot.game import T
+    from farmbot.tasks import village
+
+    game, _ = make_game(lambda d: blank_screen())
+    game.clock.now = 0.0
+    clicked = []
+    on = lambda name: name in shows(game.clock(), clicked)  # noqa: E731
+    monkeypatch.setattr(builder, "start_battle", lambda g: None)
+    monkeypatch.setattr(builder, "deploy_stage", lambda g, c, first=False: (0.0, []))
+    monkeypatch.setattr(builder, "stage_reset", lambda g: False)
+    monkeypatch.setattr(builder, "_finish", lambda g, stages: builder.BattleResult(stages, "result"))
+    monkeypatch.setattr(village, "clear_popups", lambda g, rounds=4: 0)
+    monkeypatch.setattr(game, "has", lambda name: name in (T.TRY_AGAIN, T.RELOAD, T.END_BATTLE, T.BB_RETURN_HOME))
+    monkeypatch.setattr(game, "find", lambda name, *a, **k: on(name) or None)
+    monkeypatch.setattr(game, "click", lambda name, *a, **k: on(name) and (clicked.append(name) or True))
+    monkeypatch.setattr(game, "scores", lambda *names: "")
+    if front:
+        monkeypatch.setattr(game, "check_in_front", lambda: front(game.clock()))
+    try:
+        got = builder.attack(game, BuilderConfig(troop_abilities=False, speed_up=False, use_hero=False))
+    except RuntimeError as e:
+        got = e
+    return got, game.clock(), clicked
+
+
+def test_a_builder_battle_cut_off_by_the_connection_is_over_in_seconds(make_game, monkeypatch):
+    from farmbot.game import T
+
+    def shows(t, clicked):
+        if T.TRY_AGAIN in clicked:
+            return {T.BB_BATTLE}  # the game loaded the builder base again
+        return {T.TRY_AGAIN} if t > 30 else set()
+
+    got, when, clicked = _lost_battle(make_game, monkeypatch, shows)
+    assert got.stages == 1 and got.screen is None and when < 70 and clicked == [T.TRY_AGAIN]
+
+
+def test_a_game_closed_in_a_builder_battle_is_noticed(make_game, monkeypatch):
+    from farmbot.game import GameNotInFront
+
+    def front(t):
+        if t > 20:
+            raise GameNotInFront("the launcher is in front")
+
+    got, when, _ = _lost_battle(make_game, monkeypatch, lambda t, clicked: set(), front)
+    assert isinstance(got, GameNotInFront) and when < 40
+
+
+def test_a_builder_battle_that_hangs_is_ended_by_hand(make_game, monkeypatch):
+    from farmbot.game import T
+
+    got, _, clicked = _lost_battle(make_game, monkeypatch, lambda t, clicked: (
+        {T.BB_RETURN_HOME} if T.END_BATTLE in clicked else {T.END_BATTLE}))
+    assert got.screen == "result" and clicked == [T.END_BATTLE]
+    got, _, _ = _lost_battle(make_game, monkeypatch, lambda t, clicked: set())
+    assert isinstance(got, builder.BuilderError)
+
+
+def test_an_obstructed_layout_window_that_stays_doesnt_hold_the_search_for_ever(make_game, monkeypatch):
+    from conftest import blank_screen
+    from farmbot.tasks import village
+
+    game, _ = make_game(lambda d: blank_screen())
+    monkeypatch.setattr(village, "attack_despite_obstructed_layout", lambda g: g.wait(1.0) or True)
+    monkeypatch.setattr(game, "find", lambda name, *a, **k: None)
+    start = game.clock()
+    assert not builder._opponent_found(game, seconds=30)
+    assert game.clock() - start < 40
+
+
+@pytest.mark.parametrize("name, home", [
+    ("bb_ready.webp", False), ("bb_mixed.webp", False), ("bb_rocky.webp", False), ("bb_copter.webp", False),
+    ("bb_stage2.webp", False), ("bb_village.webp", True)])
+def test_a_builder_battle_never_looks_like_the_builder_base(real_vision, name, home):
+    from farmbot.game import T
+
+    game, _ = _game(real_vision, lambda d: fixture(name))
+    game.refresh()
+    assert (game.find(T.BB_BATTLE) is not None) is home

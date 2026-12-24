@@ -71,6 +71,7 @@ OBSTACLES_EVERY = timedelta(days=1)
 TREASURY_EVERY = timedelta(hours=6)  # between looks at the Clan Castle's treasury (it fills from wars and Star Bonuses)
 TREASURY_FULL_RETRY = timedelta(hours=1)  # with the storages full, or nothing collected: looked at again after this
 STORAGE_RECHECK = 3600.0  # seconds: a storage that looks full is measured again before spending, at most this often
+MOST_REPEATS = 5  # times in a row a lockout, a refresh or the game's update is waited out as no failure
 IDLE_WAIT = 60.0  # seconds between village rounds when not attacking
 IDLE_MOST = 600.0  # attacking off: a wait for the next chat check or collecting is at most this long (s)
 LAB_LOOKS = 2  # rounds in a row a free laboratory has nothing to start before it's taken as having nothing left
@@ -382,6 +383,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._zoom_due = False  # back from a battle the village isn't zoomed out: done by the first job needing it
         self._centred_in_a_row = 0  # rounds the village came back centred by itself (RECENTRE_RETIRE: no more looks)
         self._warned_minimums: dict[str, int] = {}  # loot minimums no base meets, once logged
+        self._repeats: dict[str, int] = {}  # recoveries since a round went well, by what they were for
         self._full_left_out: list[str] = []  # full storages whose minimum doesn't count now, once logged
         self._said_dark_full = False  # "dark elixir storage full: no dark elixir run" said, till there's room
         self._break_due: int | None = None  # attacks between breaks, picked at random
@@ -727,7 +729,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         except Exception as exc:  # (no OCR on this Windows)
             log.debug("Couldn't read the screen's words: %s", exc)
             return False
-        if button is None:
+        if button is None or self._too_often("update", "The game's update didn't go through"):
             return False
         self.status("Updating Clash of Clans")
         gameupdate.update(self.game, button, package)
@@ -3166,6 +3168,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                 self._deploy_alert()
                 self._progress_update()
                 self.errors = 0
+                self._repeats.clear()
                 if self._maintenance_since is not None:
                     log.info("The maintenance break is over: farming again")
                     self.notifier.send("Back after the maintenance break", "The game opened again, so the "
@@ -3180,10 +3183,15 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             except Stopped:
                 raise
             except search.GameRefreshed as exc:  # the game reloaded itself for new content: search again
-                log.info("%s; searching again", exc)
-                continue
+                if not self._too_often("refreshed", exc):
+                    log.info("%s; searching again", exc)
+                    continue
+                self._round_failed(exc)
             except search.SearchBlocked as exc:  # a battle left midway: closing the game a while clears it
-                self._wait_out_blocked(exc)
+                if self._too_often("blocked", exc):
+                    self._round_failed(exc)
+                else:
+                    self._wait_out_blocked(exc)
             except screens.MaintenanceBreak as exc:  # over in an hour or so: waited out
                 self._wait_out_maintenance(exc)
                 continue
@@ -3226,6 +3234,16 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                     else max(self.config.bot.loop_delay, IDLE_WAIT))
             self._rest_after_round(self._idle_wait(rest))
             self._round_over(attacked)
+
+    def _too_often(self, what: str, exc: Exception | str) -> bool:
+        """Counts a recovery that isn't a failed round. True once it has come
+        round MOST_REPEATS times with no good round between: it's not
+        helping, so from then on it counts as a failure (and is told)."""
+        self._repeats[what] = self._repeats.get(what, 0) + 1
+        if self._repeats[what] <= MOST_REPEATS:
+            return False
+        log.warning("%s: %d times in a row now, so it counts as a failed round", exc, self._repeats[what])
+        return True
 
     def _round_failed(self, exc: Exception) -> None:
         """A round failed (not one to stop on): counted, its screen kept, and the game restarted.
