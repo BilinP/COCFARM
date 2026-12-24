@@ -274,7 +274,7 @@ let opened=0;document.addEventListener('focusin',()=>{opened=Date.now()});
 const sheet=()=>{try{return document.querySelector('.sheet:popover-open')}catch{return null}};
 const busy=()=>sheet()||document.activeElement&&document.activeElement.tagName==='SELECT'&&Date.now()-opened<PICKING*1000;
 const show=async(answer)=>{if(answer.status===401){location.replace('/');return}if(!answer.ok)throw 0;
-const fresh=new DOMParser().parseFromString(await answer.text(),'text/html');
+const fresh=new DOMParser().parseFromString((await answer.text()).replace(/<style[^]*?<[/]style>/,''),'text/html');
 const old=document.querySelector('main'),next=fresh.querySelector('main');
 if(old.dataset.is!==next.dataset.is){const on=document.activeElement,at=on&&on.closest('[data-key]');
 const again=at&&on.value&&`[data-key="${CSS.escape(at.dataset.key)}"] button[value="${CSS.escape(on.value)}"]`;
