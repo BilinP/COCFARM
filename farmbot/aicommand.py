@@ -14,7 +14,9 @@ only answer with those (:func:`schema`). What a rule can do is done by one
 here, not asked of it: a number nobody said is refused (:func:`numbers`),
 both ends of a range are set, and the switch a setting needs is turned on
 (:func:`complete`). Clock times, breaks and a few plain orders are read
-without it (:func:`sure`), which also works with no model at all.
+without it (:func:`sure`), which also works with no model at all. A sentence
+that asks for several things is asked about a part at a time: a small model
+answered the first and left the rest.
 """
 
 from __future__ import annotations
@@ -288,8 +290,9 @@ def shortlist(sentence: str, settings: list[Setting], most: int = SHORTLIST) -> 
     return [s for s in offered if s.path in keep | pairs | needed]
 
 
-def schema(settings: list[Setting]) -> dict:
-    """What the answer may be: only these settings, each with its own kind of value."""
+def schema(settings: list[Setting], said: set[float] | None = None) -> dict:
+    """What the answer may be: only these settings, each with its own kind
+    of value, and of the numbers only those ``said`` (None: any)."""
     alike: dict[str, tuple[dict, list[str]]] = {}
     for s in settings:
         value: dict = {"type": "number"}
@@ -301,6 +304,11 @@ def schema(settings: list[Setting]) -> dict:
             value = {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 23}}
         elif s.choices:
             value = {"type": "string", "enum": [str(k) for k in s.choices]}
+        elif said is not None:
+            fits = sorted(n for n in said if (s.low is None or n >= s.low) and (s.high is None or n <= s.high))
+            if not fits:
+                continue  # (no number that was said can be its)
+            value = {"type": "number", "enum": [int(n) if n == int(n) else n for n in fits]}
         alike.setdefault(json.dumps(value), (value, []))[1].append(s.path)
     changes = [{"type": "object", "required": ["setting", "value"], "properties": {
         "setting": {"type": "string", "enum": paths}, "value": value}} for value, paths in alike.values()]
@@ -332,6 +340,10 @@ def numbers(sentence: str) -> set[float] | None:
     found |= {float(SPELLED[w]) for w in words if w in SPELLED}
     if not text.isascii():
         return None
+    if "quarter of an hour" in text:
+        found.add(15.0)
+    if re.search(r"\bevery single\b|\beach\b", text):
+        found.add(1.0)
     if re.search(r"\b(hour|hourly)", text):
         found |= {60.0} | {n * 60 for n in found} | ({30.0, 90.0} if "half" in words else set())
     if re.search(r"\bminute", text):
@@ -419,37 +431,51 @@ def _breaks(text: str) -> dict[str, Any] | None:
 def _plain(sentence: str) -> str:
     """``sentence`` in small letters, with the apostrophes players leave out ("dont play at 1am" is not "play")."""
     text = " ".join(sentence.lower().replace("\u2019", "'").split())
-    return re.sub(r"\b(do|does|did|is|are|was|should|would|could|ca|wo)nt\b", r"\1n't", text)
+    text = re.sub(r"\b(do|does|did|is|are|was|should|would|could|ca|wo)nt\b", r"\1n't", text)
+    text = re.sub(r"\b(?:an |one )?hour and a half\b", "90 minutes", text)
+    return re.sub(r"\b(\d+|two|three|four) and a half hours\b",
+                  lambda m: f"{int(float(SPELLED.get(m[1], 0) or m[1]) * 60 + 30)} minutes", text)
+
+
+def _parts(sentence: str) -> list[str]:
+    """The things ``sentence`` asks for, each on its own ("5 and 10" and "gold and elixir" stay together)."""
+    cut = re.split(r"[,;]| but | then | and (?!(?:\d|gold|elixir|dark|noon|midnight)\b|\d)", _plain(sentence))
+    parts: list[str] = []
+    for part in (re.sub(r"^(?:please|and|but|then|i want you to|i want to|can you)\s+|\s+please$", "", p.strip(" .!"))
+                 for p in cut):
+        if parts and part and not _words(part):
+            parts[-1] += f", {part}"  # ("..., not all of them": says something of what is before it)
+        elif part:
+            parts.append(part)
+    return parts
+
+
+def _sure_part(part: str) -> dict[str, Any] | None:
+    """What one of :func:`_parts` asks for, None when it takes the model."""
+    for said, does in _ORDERS:
+        if re.fullmatch(said, part):
+            return does
+    if full := _FULL.fullmatch(part):
+        said = full.group(1).replace("dark elixir", "dark")
+        return {"bot.stop_when_full": [r for r in ("gold", "elixir", "dark") if r in said]}
+    if breaks := _breaks(part):
+        return breaks
+    if re.search(r"\b(play|farm|run|active|online|sleep|offline)\b", part) and (hours := _play_hours(part)) is not None:
+        return {"schedule.enabled": True, "schedule.active_hours": hours}
+    return None
 
 
 def sure(sentence: str) -> tuple[dict[str, Any], bool]:
     """What ``sentence`` asks for that needs no model (settings as the model
     would give them), and whether that is all of it."""
+    each = [_sure_part(part) for part in _parts(sentence)]
     found: dict[str, Any] = {}
-    parts = [p.strip(" .!") for p in re.split(r"[,;]| but | then | and (?!(?:\d|gold|elixir|dark|noon|midnight)\b|\d)",
-                                              _plain(sentence))]
-    rest = False
-    for part in filter(None, parts):
-        part = re.sub(r"^(?:please|and|i want you to|i want to|can you)\s+|\s+please$", "", part)
-        order = next((does for said, does in _ORDERS if re.fullmatch(said, part)), None)
-        full = _FULL.fullmatch(part)
-        breaks = _breaks(part)
-        hours = _play_hours(part) if re.search(r"\b(play|farm|run|active|online|sleep|offline)\b", part) else None
-        if order:
-            found |= order
-        elif full:
-            said = full.group(1).replace("dark elixir", "dark")
-            found["bot.stop_when_full"] = [r for r in ("gold", "elixir", "dark") if r in said]
-        elif breaks:
-            found |= breaks
-        elif hours is not None:
-            found |= {"schedule.enabled": True, "schedule.active_hours": hours}
-        else:
-            rest = True
-    return found, bool(found) and not rest
+    for does in filter(None, each):
+        found |= does
+    return found, bool(found) and None not in each
 
 
-def left_over(sentence: str, out: Proposal) -> list[str]:
+def left_over(sentence: str, out: Proposal, settings: list[Setting] = ()) -> list[str]:
     """What of ``sentence`` its answer seems to have missed, to ask about once more."""
     found = [f"{r} was refused" for r in out.refused]
     used = {float(n) for v in out.values.values() for n in re.findall(r"\d+(?:\.\d+)?", str(v).replace(",", ""))}
@@ -457,6 +483,10 @@ def left_over(sentence: str, out: Proposal) -> list[str]:
         if not said.strip().endswith(("am", "pm")) and not ((numbers(said) or set()) - {0.0}) & used:
             if not any(n * 60 in used for n in numbers(said) or ()):
                 found.append(f"nothing was set to {said.strip()}")
+    if not found and out.values and not out.changes:
+        now = {s.path: s for s in settings}
+        found += [f"{p} is {json.dumps(s.told(v))} already, so that changes nothing" for p, v in out.values.items()
+                  if (s := now.get(p)) is not None and s.kind == "bool"]
     parts = [p for p in re.split(r"\b(?:and|but|then|only|never|for|when)\b|[,;]", sentence.lower()) if _words(p)]
     if not found and len(parts) > 1 and len(out.values) < 2:
         found.append("only " + (f"{next(iter(out.values))} was changed" if out.values else "nothing was changed")
@@ -464,10 +494,31 @@ def left_over(sentence: str, out: Proposal) -> list[str]:
     return found
 
 
-def complete(out: Proposal, settings: list[Setting]) -> None:
-    """What goes with the changes without saying: the other end of a range,
-    and the switch they do nothing without."""
+def _ranges(sentence: str) -> dict[float, float]:
+    """The ranges said, "8 to 12" and "between 50 and 80": the low end, and its high one."""
+    found = {}
+    for low, high in re.findall(r"(\d[\d.,]*\s*(?:k|m|mil)?)\s*(?:-|to|and)\s*(\d[\d.,]*\s*(?:k|m|mil)?)\b", sentence.lower()):
+        a, b = max(numbers(low) or {0.0}), max(numbers(high) or {0.0})
+        if 0 < a < b:
+            found[a] = b
+    return found
+
+
+def complete(out: Proposal, settings: list[Setting], sentence: str = "") -> None:
+    """What goes with the changes without saying: the other end of a range
+    (the one ``sentence`` gives), and the switch they do nothing without."""
     by_path = {s.path: s for s in settings if allowed(s.path)}
+    ranges = _ranges(sentence)
+    for path, value in list(out.values.items()):
+        if path[-4:] not in ("_min", "_max") or path[:-4] + "_min" not in by_path or path[:-4] + "_max" not in by_path:
+            continue
+        ends = next(((a, b) for a, b in ranges.items() if float(str(value).replace(",", "")) in (a, b)), None)
+        for end, n in zip(("_min", "_max"), ends or ()):
+            twin = by_path[path[:-4] + end]
+            out.values[twin.path] = shown = _value(twin, int(n))
+            out.changes.pop(twin.path, None)
+            if shown != _same(twin):
+                out.changes[twin.path] = shown
     for path, value in list(out.changes.items()):
         for end, other in (("_min", "_max"), ("_max", "_min")):
             twin = by_path.get(path[:-4] + other) if path.endswith(end) else None
@@ -541,7 +592,7 @@ def _value(s: Setting, value: Any) -> Any:
     return f"{parsed:,}" if s.kind == "amount" else str(value)
 
 
-def _known(out: Proposal, found: dict[str, Any], settings: list[Setting]) -> Proposal:
+def _known(out: Proposal, found: dict[str, Any], settings: list[Setting], sentence: str = "") -> Proposal:
     """``out`` with what :func:`sure` ``found`` in place of what the model said of it."""
     if "schedule.breaks" in found:
         for path in [p for p in out.values if p.startswith(_BREAKS)]:
@@ -558,7 +609,7 @@ def _known(out: Proposal, found: dict[str, Any], settings: list[Setting]) -> Pro
             out.changes.pop(s.path, None)
             if shown != _same(s):
                 out.changes[s.path] = shown
-    complete(out, settings)
+    complete(out, settings, sentence)
     return out
 
 
@@ -593,7 +644,7 @@ def read_answer(text: str, settings: list[Setting], sentence: str = "") -> Propo
         out.values[path] = shown
         if shown != _same(s):
             out.changes[path] = shown
-    return _known(out, sure(sentence)[0], settings)
+    return _known(out, sure(sentence)[0], settings, sentence)
 
 
 def _same(s: Setting) -> Any:
@@ -614,23 +665,67 @@ def ask(base: str, model: str, sentence: str, settings: list[Setting]) -> Propos
         return _known(Proposal(), found, settings)
     model = ai.pick_model(base, model)
     log.info("Asking %s (Ollama) to change the settings: %s", model, sentence)
-    shown = shortlist(sentence, settings)
+    parts = _parts(sentence) or [sentence]
+    changes: dict[str, Any] = {}
+    notes, failed = [], None
+    for part in [p for p in parts if _sure_part(p) is None][:MOST_PARTS]:
+        try:
+            data = _ask_part(base, model, sentence, part if len(parts) > 1 else "", settings)
+        except ai.AIError as exc:
+            failed = exc
+            continue
+        for change in data["changes"]:
+            changes.setdefault(str(change.get("setting", "")), change.get("value"))
+        notes.append(str(data.get("note") or "").strip())
+    if failed is not None and not changes:
+        raise failed
+    answer = {"changes": [{"setting": k, "value": v} for k, v in changes.items()], "note": " ".join(filter(None, notes))}
+    return read_answer(json.dumps(answer), settings, sentence)
+
+
+MOST_PARTS = 5  # asked about one after another
+
+
+def _ask_part(base: str, model: str, sentence: str, part: str, settings: list[Setting]) -> dict:
+    """The model's answer for ``part`` of ``sentence`` ("": all of it), asked
+    once more when it seems to have missed something."""
+    about = part or sentence
+    if "builder" in sentence.lower() and "home" not in about and "builder" not in about:
+        about = f"builder base {about}"  # (said once for the whole sentence)
+    shown = shortlist(about, settings)
+    if part and len(shown) > 2 * SHORTLIST:
+        shown = shortlist(sentence, settings)  # (its own words tell nothing)
     question = f"{prompt(shown)}\n\nThe player says: {sentence}"
+    if part:
+        question += f"\nAnswer now only for this part of it, the rest is done already: {part}"
     fits = sentence.isascii() and len(SYSTEM) + len(question) < 3 * (SHORT_CONTEXT - 700)  # (3 letters a token, at worst)
-    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}]
-    limits, context = schema(shown), SHORT_CONTEXT if fits else COMMAND_CONTEXT
-    answer = ai.chat(base, model, messages, ANSWER_TIMEOUT, json_answer=limits, context=context, temperature=0.0)
-    first = read_answer(answer, settings, sentence)
-    missed = left_over(sentence, first)
+    limits, context = schema(shown, _offered(sentence)), SHORT_CONTEXT if fits else COMMAND_CONTEXT
+
+    def answer(text: str) -> dict:
+        said = ai.json_object(ai.chat(base, model, [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
+                                      ANSWER_TIMEOUT, json_answer=limits, context=context, temperature=0.0))
+        if said is None:
+            raise ai.AIError("The model's answer wasn't understood: try saying it another way")
+        changes = said.get("changes") or []
+        if isinstance(changes, dict):  # ({"search.min_gold": 600000}: taken too)
+            changes = [{"setting": k, "value": v} for k, v in changes.items()]
+        return {**said, "changes": [c for c in changes if isinstance(c, dict)] if isinstance(changes, list) else []}
+
+    first = answer(question)
+    missed = left_over(about, read_answer(json.dumps(first), shown, about), shown)
     if not missed:
         return first
     log.info("Asking once more: %s", "; ".join(missed))
-    messages[-1] = {"role": "user", "content": f"{question}\n(An answer before this one missed something: "
-                                               f"{'; '.join(missed)}.)"}
     try:
-        again = read_answer(ai.chat(base, model, messages, ANSWER_TIMEOUT, json_answer=limits, context=context,
-                                    temperature=0.0), settings, sentence)
+        again = answer(f"{question}\n(An answer before this one missed something: {'; '.join(missed)}.)")
     except ai.AIError as exc:
         log.info("No second answer (%s): the first is kept", exc)
         return first
-    return again if len(left_over(sentence, again)) < len(missed) else first
+    return again if len(left_over(about, read_answer(json.dumps(again), shown, about), shown)) < len(missed) else first
+
+
+def _offered(sentence: str) -> set[float] | None:
+    """The numbers a setting may be given for ``sentence`` (None: any, when it asks for "as fast as possible")."""
+    if re.search(r"\bas possible\b|\bmax(imum)?\b|\bfull(est)?\b|\bfast|\bslow", sentence.lower()):
+        return None
+    return numbers(sentence)

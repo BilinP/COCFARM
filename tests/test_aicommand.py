@@ -227,3 +227,36 @@ def test_attacks_off_needs_no_model():
     assert aicommand.ask("", "", "Stop attacking", [attacks]).changes == {"search.maintain_only": True}
     attacks.current = True
     assert aicommand.ask("", "", "Stop attacking", [attacks]).changes == {}  # (off already)
+
+
+def test_each_thing_asked_for_is_asked_about_on_its_own(monkeypatch):
+    """A small model answered the first half of "a and b" and left the other."""
+    asked = []
+
+    def chat(base, model, messages, *a, json_answer=None, **k):
+        asked.append(messages[-1]["content"])
+        return _answer([("search.min_gold", 700000)] if "this part of it" in asked[-1] and "700k" in asked[-1].rsplit(":")[-1]
+                       else [("attack.placement", "loot")])
+
+    monkeypatch.setattr(ai, "chat", chat)
+    got = aicommand.ask("", "m", "Only bases with 700k gold and send the troops toward the loot, take a break every hour",
+                        SETTINGS)
+    assert got.changes["search.min_gold"] == "700,000" and got.changes["attack.placement"] == "loot"
+    assert [q.rsplit(": ", 1)[-1] for q in asked] == ["only bases with 700k gold", "send the troops toward the loot"]
+    assert got.changes["schedule.breaks"] is True  # (read by a rule: never asked about)
+
+
+def test_only_numbers_that_were_said_can_be_picked():
+    kinds = aicommand.schema(SETTINGS[:2], {0.0, 600000.0})["properties"]["changes"]["items"]["anyOf"]
+    by_path = {p: k["properties"]["value"] for k in kinds for p in k["properties"]["setting"]["enum"]}
+    assert by_path["search.min_gold"]["enum"] == [0, 600000]
+    assert by_path.get("search.max_searches", {}).get("enum", [0]) == [0]  # (600,000 isn't in its range)
+    assert aicommand._offered("put them down as fast as possible") is None
+
+
+def test_a_range_that_was_said_gives_both_ends():
+    cart = [Setting("builder.cart_every_min", "Every", "int", "5", 1, 100),
+            Setting("builder.cart_every_max", "Every", "int", "10", 1, 100)]
+    for said in (8, 12):  # (whichever end the model gives, under whichever name)
+        got = aicommand.read_answer(_answer([("builder.cart_every_min", said)]), cart, "the cart every 8 to 12 battles")
+        assert got.changes == {"builder.cart_every_min": "8", "builder.cart_every_max": "12"}
