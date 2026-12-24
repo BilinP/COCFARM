@@ -310,3 +310,6 @@ def test_zero_only_counts_when_something_means_it():
     assert aicommand.numbers("use an ability when the health is at 40%") == {40.0}
     assert 0.0 in aicommand.numbers("i dont care about elixir")
     assert 0.0 in aicommand.numbers("solo 700k oro")  # (another language: not known)
+    # (only number settings fit and no number was said: there is nothing to change)
+    none = aicommand.schema([Setting("search.min_gold", "Gold", "amount", "5", 1)], set())["properties"]["changes"]
+    assert none["maxItems"] == 0 and none["items"]["anyOf"]

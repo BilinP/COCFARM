@@ -370,7 +370,8 @@ def schema(settings: list[Setting], said: set[float] | None = None) -> dict:
     # (what is wanted comes first: asked for the changes at once, a small model gave half of them)
     return {"type": "object", "required": ["wants", "changes", "note"], "properties": {
         "wants": {"type": "array", "maxItems": MAX_CHANGES, "items": {"type": "string"}},
-        "changes": {"type": "array", "maxItems": MAX_CHANGES, "items": {"anyOf": changes}},
+        "changes": {"type": "array", "maxItems": MAX_CHANGES if changes else 0,
+                    "items": {"anyOf": changes or [{"type": "object"}]}},
         "note": {"type": "string"}}}
 
 
