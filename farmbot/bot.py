@@ -3027,14 +3027,15 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if not (cfg.enabled and self._adviser.due(cfg.suggest_every, self.attacks)):
             return
         try:
-            state = self._ai_state()
+            state, sensible = self._ai_state()
         except Exception as exc:  # noqa: BLE001 - a suggestion is never worth a round
             log.info("No AI suggestion: %s", exc)
             return
-        self._adviser.ask_now(cfg.ollama_url, cfg.model, state, self.attacks)
+        self._adviser.ask_now(cfg.ollama_url, cfg.model, state, self.attacks, sensible)
 
-    def _ai_state(self) -> str:
-        """How things stand, for the AI (numbers and settings only)."""
+    def _ai_state(self) -> tuple[str, dict[str, str]]:
+        """How things stand, for the AI (numbers and settings only), and the
+        next steps that make sense."""
         from farmbot import advice, aiadvice
 
         cfg = self.config
@@ -3060,8 +3061,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                        f"{'attacks' if cfg.schedule.break_by == 'attacks' else 'min of play'}"
                        if cfg.schedule.breaks else "off"),
         }
-        return aiadvice.describe(now, self.resources, cfg.storage.of("home"), busy, free_in, recent,
-                                 self.attacks, self.attacks_today, self._daily_limit, self._since_break, settings)
+        storage = cfg.storage.of("home")
+        sensible = aiadvice.steps(self.resources, storage, busy, recent, self.attacks_today, self._daily_limit,
+                                  self._since_break, cfg.schedule.breaks, bool(s.min_gold or s.min_elixir or s.min_dark))
+        return aiadvice.describe(now, self.resources, storage, busy, free_in, recent, self.attacks,
+                                 self.attacks_today, self._daily_limit, self._since_break, settings), sensible
 
     def _star_bonus_window(self) -> bool:
         """Whether the Star Bonus window opened over the village after a
