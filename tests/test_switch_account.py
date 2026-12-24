@@ -487,6 +487,25 @@ def test_an_account_asked_for_by_hand_is_switched_to(make_game, monkeypatch):
     assert not bot._play_asked() and tried == ["Kit"] and said[-1] == ("Max", False)
 
 
+def test_an_account_asked_for_with_a_profile_of_another_name_worked(make_game, monkeypatch):
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Kit"])
+    names = bot._on_account
+    bot._on_account = lambda *a, **k: {"Kit": "Kit 2"}.get(names(*a, **k), names(*a, **k))
+    said = []
+    bot._on_play_next = lambda name, ok: said.append((name, ok))
+    bot.play_next.append("Kit")
+    assert bot._play_asked() and bot._account == "Kit 2" and said == [("Kit", True)]
+
+
+def test_the_accounts_are_listed_for_the_browser_page_too(make_game, monkeypatch):
+    bot, _ = _bot(make_game, monkeypatch, ["Ava"], ["Ava"], switch_on=False)
+    assert not bot._wants_list()
+    bot._list_accounts = lambda: True
+    assert bot._wants_list() and not bot._switching()  # (listed, but it still doesn't switch by itself)
+    bot._on_account = None  # Tell accounts apart by name off: it couldn't tell where a switch led
+    assert not bot._wants_list()
+
+
 def test_an_account_asked_for_from_the_builder_base_sails_home_first(make_game, monkeypatch):
     from farmbot.tasks import builder
 

@@ -21,7 +21,8 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
         ("New", "Control your farms from the browser page",
          "Settings → App → Dashboard in a browser → Allow control: start, pause and stop each farm from a browser, "
-         "and change its mode. The page now looks like this window, fits phones, tablets and computers, and updates by itself."),
+         "and change its mode. Each account has its own Start: where accounts share an emulator, the farm switches to the "
+         "one you start once its battle is done. The page now looks like this window, fits phones, tablets and computers, and updates by itself."),
         ("New", "Every account on the browser page",
          "Pick an account at the top to see its own loot, attacks and village: who's building what and when it's done, "
          "the laboratory, the pets and its heroes. On a tablet or computer it's all on one screen."),

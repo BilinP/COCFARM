@@ -186,6 +186,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         reread_switch_list: threading.Event | None = None,
         play_next: list[str] | None = None,
         on_play_next: Callable[[str, bool], None] | None = None,
+        list_accounts: Callable[[], bool] | None = None,
         read_army: set[str] | None = None,
         on_village: Callable[[str | None, townhall.Village], None] | None = None,
         village_path: Callable[[str | None], object] | None = None,
@@ -242,6 +243,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         # switched to at the next round, and ``on_play_next`` told whether that worked.
         self.play_next: list[str] = play_next if play_next is not None else []
         self._on_play_next = on_play_next
+        # Whether the accounts are to be listed though it doesn't switch by itself (the browser page starts them).
+        self._list_accounts = list_accounts or (lambda: False)
         # Read my army from the game (Army tab): the profiles that asked ("": no profile, the main settings),
         # shared with the window. A profile's next visit home reads My Army into its army file, building
         # nothing that visit, and takes its name out (read, or given up on); other accounts leave it.
@@ -2386,7 +2389,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             return self.cycle()  # with that account's settings (which may farm the other village)
         if self.reread_switch_list.is_set():
             self._forget_switch_list()
-        if where is screens.Screen.HOME and not self._switch_list_read and self._switching():
+        if where is screens.Screen.HOME and not self._switch_list_read and self._wants_list():
             self._read_switch_list()
         if where is screens.Screen.HOME and self._switch_back_when_free():
             return False  # (the next round farms that account)
@@ -2539,6 +2542,10 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         """Switch accounts when full is on (the Farms page: every farm's), and
         the window tells accounts apart (profiles)."""
         return self._on_account is not None and instances.switching()
+
+    def _wants_list(self) -> bool:
+        """The emulator's accounts are of use: to switch between, or for the browser page's Start on each."""
+        return self._switching() or (self._on_account is not None and self._list_accounts())
 
     def _forget_switch_list(self) -> None:
         """Read again (Farms page): what this run knew of the emulator's
@@ -2773,7 +2780,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         in to it, whatever the switching settings say. True if it now plays another account."""
         if not self.play_next:
             return False
-        want, was = self.play_next[0], self._account
+        want, was, switched = self.play_next[0], self._account, False
         if want != was and self._on_account is not None and not instances.account_taken(want):
             where = screens.settle(self.game)
             if where is screens.Screen.BUILDER:
@@ -2785,13 +2792,14 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             if self.play_next[:1] == [want]:  # (once: a switch that fails isn't tried for ever)
                 self.play_next.clear()
             log.info("Switch accounts: %s was asked for", want)
-            if self._switch_to(want, f"Switching to {want}, as you asked"):
+            switched = self._switch_to(want, f"Switching to {want}, as you asked")
+            if switched:  # (only its own card is tapped: it's that account, whatever its profile is called)
                 self._full_accounts.discard(want)
                 self._busy_until.pop(want, None)
         elif self.play_next[:1] == [want]:
             self.play_next.clear()
         if self._on_play_next is not None:
-            self._on_play_next(want, self._account == want)
+            self._on_play_next(want, switched or self._account == want)
         return self._account != was
 
     def _switch_back_when_free(self) -> bool:

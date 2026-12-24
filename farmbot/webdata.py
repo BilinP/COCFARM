@@ -104,6 +104,11 @@ def village(path: Path, now: float) -> dict | None:
             "holds": [(title, holds[title]) for title in ("Buildings", "Troops") if holds.get(title)]}
 
 
+def in_list(name: str, others: list[str]) -> bool:
+    """Account ``name`` is one of ``others``, read off the game's list ("Max." is Max)."""
+    return name in others or bool(simple(name)) and simple(name) in map(simple, others)
+
+
 def people(names: list[str], rows: list[history.Row], farms: list[tuple[int, str, list[str]]],
            village_path: Callable[[str], Path], now: datetime) -> list[dict]:
     """Every account, by name: what it earned, its village, and the farms that play it (``farms``: each
@@ -117,5 +122,5 @@ def people(names: list[str], rows: list[history.Row], farms: list[tuple[int, str
     names = sorted({*known, *listed.values()}, key=str.lower)  # (never played yet: they can be started too)
     return [{"name": name, **earned(by.get(name, []), now.date()), "village": village(village_path(name), now.timestamp()),
              "playing": [n for n, now_on, _ in farms if now_on == name],
-             "also": [(n, now_on) for n, now_on, others in farms if now_on != name and name in others]}
+             "also": [(n, now_on) for n, now_on, others in farms if now_on != name and in_list(name, others)]}
             for name in names]

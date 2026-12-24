@@ -10861,12 +10861,14 @@ class FarmbotWindow(FluentWindow):
         nothing is done that the farm isn't in the middle of any more."""
         if not self.config.web.control or n not in instances.numbers():
             return
+        from farmbot import webdata
+
         self._web_said.pop(n, None)
         if do == "start":
             window = self.farm_window(n)
             plays = self.farm_accounts(n)
             if account and account != plays.active:
-                if account not in plays.switch_list or not instances.detect_accounts() or window.switching_off():
+                if not webdata.in_list(account, plays.switch_list) or not instances.detect_accounts() or window.switching_off():
                     return  # (else the text is a visitor's, or the farm can't tell its accounts apart)
                 window.play_next[:] = [account]
                 if window._running():
@@ -12210,6 +12212,7 @@ class FarmbotWindow(FluentWindow):
                       reread_switch_list=self.reread_switch_list,
                       play_next=self.play_next,
                       on_play_next=lambda name, ok: self.events.put(("play_next", (name, ok))),
+                      list_accounts=lambda: (web := (self.hub or self).config.web).enabled and web.control,
                       read_army=self.read_army,
                       on_village=lambda name, v: self.events.put(("village", (name, v))),
                       village_path=self.village_file,
