@@ -561,3 +561,32 @@ Nothing. `bot.py` keeps importing the names that moved.
 - **`gui.py`'s `setLevel(INFO)`** (its second logging setup) stays. It is behaviour: with `--verbose`, the window still cuts logging back to INFO when it opens. Removing it would change what the log panel and the daily log show, so that's the user's call.
 - **The rest of `bot.py`** (the game and recovery, village chores, upgrades, the round): these read the module constants tests patch, so they move only with those tests updated to patch the new home.
 - **Other files over 500 lines** (section "Files over 500 lines"): unchanged.
+
+## Second round, item 1: `gui.py` split (2026-12-24, from `25fbdac`)
+
+### What changed
+- **`gui.py`: 13,584 → 4,515 lines.** 151 of its 187 top-level names and 252 of `FarmbotWindow`'s 414 members moved, as written, into the new package `farmbot/guiparts/`:
+  - widgets: `looks` (colours, pills, small pictures), `bindings`, `pages`, `cards`, `pickers`, `side_bar`, `log_panel`, `canvas` (crop and black-out), `dialogs`;
+  - pages, as mixins `FarmbotWindow` inherits: `making` (pages built in pieces), `controls`, `dashboard`, `status`, `history`, `home_village`, `wars_raids`, `builder_base`, `how_it_plays`, `pictures`, `settings_page`, `browser`, `updates`, `checks`, `form_state`.
+- **`packaging/locales.py`** reads `gui.py` and `guiparts/*.py` as one area, so every text keeps its `gui.…` key, and it keeps `en.json`'s order. The order matters: it settles ties between texts of the same shape in `i18n.Catalog`. `en.json` comes out byte for byte the same.
+- `gui.py` keeps all its old imports, used there or not: `farmbot.gui.QLabel`, `farmbot.gui.instances` and the like are used by tests and tools.
+
+### How the split was kept safe
+- **What tests replace on `farmbot.gui` itself** is `notice`, `Confirm`, `ReviewDialog` and `HAND_OFF_POLL`. Everything that reads one (or `undo_notice`, which calls `notice`) stayed in `gui.py`. Other patches change attributes of shared classes and modules, which reach moved code too. `tests/test_gui_parts.py` fails if a part ever reads one of those names, or if `farmbot.gui` lacks a name a part defines.
+- The mixins come before `FluentWindow`. The methods that override Qt's or the library's (`__init__`, `eventFilter`, `resizeEvent`, `showEvent`, `switchTo`, `closeEvent`) stayed in `FarmbotWindow`.
+- Each part logs through `logging.getLogger("farmbot.gui")`. No part imports `farmbot.gui` except for type hints.
+
+### How it was checked
+- By script: every top-level name and window member is AST-identical and exists exactly once; every old line, comments included, is still there; every global a moved function reads is the same object `farmbot.gui` has; no name is gone from `farmbot.gui` or `FarmbotWindow`; CRLF on disk.
+- Offscreen, at `d265f13`: the window tests (`-m gui`), 262 passed; the rest, 3412 passed, 333 skipped (nearly all the opt-in detection baseline: no detection code changed) and 5 failed, all known before: `test_every_language_file_matches_english`, `test_the_list_holds_every_opencv_name_the_code_uses`, and 3 in `test_web.py` about other devices, which a VPN blocks.
+- Not checked: the real window on screen, and a built exe.
+
+### What's risky
+- Setting a moved name on `farmbot.gui` (a constant, a helper) no longer reaches the moved code: patch it in its `guiparts` module, or on the class.
+- A change on another branch to a moved method lands in its old place in `gui.py` and must be carried over by hand.
+- **Android:** `bot-excludes.txt` in the Android repo needs the line `guiparts/**` at its next sync. It already lacks other Qt modules made since (`fluent.py`, `look.py`, `motion.py`, `slide.py`, `skeleton.py`, `gui_lang.py`, `history_view.py`).
+
+### Left in `gui.py`, and why
+- **They read a replaced name, most of them throughout:** the Farms page (`AccountsPanel`, `FarmRow`, `SpareRow`, `FarmsPage`), farms and accounts, modes, attack setups and the army, `start`, `_run_bot`, `_poll`. Moving them needs the tests to patch the new home first.
+- **The theme** (`_setting_theme`, `_sync_accent`, `_apply_theme`): one global written and read together.
+- **The AI cards:** being changed on another branch.
