@@ -609,3 +609,20 @@ Nothing. `bot.py` keeps importing the names that moved.
 - **They read a replaced name:** `ensure_game_running`, `_wait_for_android`, `_remove_home_obstacles`, `_save_error_screen`.
 - **They need the exceptions defined here** (a traceback names an exception by its module, so these stay): `_claim`, `_extra`, `_army` and the rounds.
 - **The round itself:** `__init__`, `cycle`, `run`, `_rounds`, the dark elixir run's judgement and the AI suggestions (`test_ai` reads this file's source for them).
+
+## Second round, item 3: `tasks/attack.py` split (2026-12-24, from `359860e`)
+
+### What changed
+- **`attack.py`: 3,754 → 2,238 lines.** 149 of its 245 names moved, as written, into the new package `farmbot/attackparts/`: `opening` (into the battle, what's known of the base), `points` (where troops go down), `spells` (where and when they land), `pace`, `heroes`, `bar` (the troop bar), `ending`. It's the half that works things out; the half that acts stayed. `farmbot.tasks.attack` keeps every name.
+
+### How it was checked
+- **41 names are replaced on `farmbot.tasks.attack`** by tests and live test scripts (`tests/test_attack_parts.py` lists them, and fails if a part reads one). What reads one stayed, and so did what needs something that stayed. Default arguments count as reads.
+- Names AST-identical and there once, every line kept, every global read the same object, the same defaults, and 120 of 122 functions the same bytecode. The other two (`_bar_strip`, `bar_scrolled`) import `cv2` themselves: Python 3.11 writes `cv2.x()` differently when the module imports it at the top too, and does the same thing.
+- Full suite on the code of the last move: 3,740 passed, 333 skipped (nearly all the opt-in detection baseline), 6 failed, the same known ones as in item 2.
+
+### What's risky
+- As for `bot.py`: an error's trail in the log names the file the code is in now, and setting a moved constant on `farmbot.tasks.attack` (`HEAL_GAP`, `RAGE_FIRST`, `DARK_NO_LOOT`...) no longer reaches the moved code.
+
+### Left in `attack.py`, and why
+- **They read a replaced name, or need what does:** the drops (`deploy_edges`, `deploy_card`, `hold_out`, `place_single(s)`), the casts, the Warden's mode, reviving, the reward cards, the result's wait, `attack`, `finish_battle`. Moving these needs the tests, and the live scripts, to replace them in their new home first.
+- `ResultNotFound` (a traceback names an exception by its module), and the constants only the code above reads.

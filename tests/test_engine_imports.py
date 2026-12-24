@@ -29,6 +29,8 @@ ENGINE = ["bot", "game", "screens", "vision", "text", "geometry", "redline", "de
           "platform", "platform.base", "platform.win_clipboard", "device", "touch", "adb_server",
           # Bot's parts (farmbot/botparts)
           *[f"botparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "botparts").glob("*.py")) if p.stem != "__init__"],
+          # the battle's parts (farmbot/attackparts)
+          *[f"attackparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "attackparts").glob("*.py")) if p.stem != "__init__"],
           *[f"tasks.{p.stem}" for p in sorted((ROOT / "farmbot" / "tasks").glob("*.py")) if p.stem != "__init__"]]
 
 PROBE = r"""
