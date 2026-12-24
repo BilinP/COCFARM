@@ -842,7 +842,7 @@ def test_a_model_can_only_answer_with_numbers_on_its_lists(monkeypatch):
         return '{"order": 1, "why": ""}'
 
     monkeypatch.setattr(ai, "chat", chat)
-    monkeypatch.setattr(ai, "pick_model", lambda base, model: "m")
+    monkeypatch.setattr(ai, "pick_model", lambda base, model, **k: "m")
     monkeypatch.setattr(commander, "start_thread", lambda work: work())
     cfg = Config()
     cfg.ai.enabled, cfg.ai.commander, cfg.ai.commander_by, cfg.ai.commander_ranked = True, "full", "ollama", True

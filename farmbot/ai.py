@@ -94,14 +94,22 @@ def models(base: str) -> list[str]:
     return sorted(m.get("name", "") for m in answer.get("models", []) if m.get("name"))
 
 
-def pick_model(base: str, wanted: str) -> str:
-    """The model to use: ``wanted`` if set, else the first Ollama has."""
+# The models that read settings best (tests/compare_sentences.py, right of 28
+# sentences nothing was tuned on, 24 Dec 2026): 25, 24, 19 (but no wrong change), 21 (5 wrong changes).
+BEST_MODELS = ("qwen3-vl:8b", "qwen3.5:4b", "gemma3:4b", "granite4.1:3b")
+
+
+def pick_model(base: str, wanted: str, in_battle: bool = False) -> str:
+    """The model to use: ``wanted`` if set, else the best tested one Ollama
+    has, else its first. ``in_battle``: always its first (how soon the
+    tested ones answer there isn't measured)."""
     if wanted.strip():
         return wanted.strip()
     found = models(base)
     if not found:
         raise AIError("Ollama has no model yet: download one first, e.g. \"ollama pull gemma3\"")
-    return found[0]
+    best = [m for b in BEST_MODELS for m in found if m == b or m.startswith(b + "-")]  # ("qwen3.5:4b-q4_K_M")
+    return best[0] if best and not in_battle else found[0]
 
 
 _THINKERS: dict[tuple[str, str], bool] = {}

@@ -176,3 +176,13 @@ def test_a_model_that_crashed_is_asked_once_more(monkeypatch):
     with pytest.raises(ai.AIError):
         ai.chat("", "m", [], 60)
     assert len(asked) == 1
+
+
+def test_the_best_tested_model_is_picked_when_none_is_set(monkeypatch):
+    have = ["gemma3:4b", "llama9:70b", "qwen3-vl:2b", "qwen3.5:4b-q4_K_M"]
+    monkeypatch.setattr(ai, "models", lambda base: have)
+    assert ai.pick_model("", "") == "qwen3.5:4b-q4_K_M"
+    assert ai.pick_model("", "llama9:70b") == "llama9:70b"  # (the player's own choice)
+    assert ai.pick_model("", "", in_battle=True) == "gemma3:4b"
+    have[:] = ["alpha:1b", "qwen3-vl:2b"]  # (a smaller one of the same family isn't the tested one)
+    assert ai.pick_model("", "") == "alpha:1b"

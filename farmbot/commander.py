@@ -711,7 +711,7 @@ class Ollama:
         limits = {"type": "object", "required": [*lists, "why"], "properties": {
             **{name: {"type": "integer", "enum": list(range(1, n + 1))} for name, n in lists.items()},
             "why": {"type": "string"}}}
-        self.model = ai.pick_model(self.base, self.model)
+        self.model = ai.pick_model(self.base, self.model, in_battle=True)
         answer = ai.chat(self.base, self.model, [{"role": "system", "content": system},
                                                  {"role": "user", "content": text}],
                          timeout, json_answer=limits, context=self.CONTEXT, temperature=0.0)
