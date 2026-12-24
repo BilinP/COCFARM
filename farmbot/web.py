@@ -99,7 +99,7 @@ select{flex:1;min-width:0;padding:8px 12px;border:1px solid var(--line);backgrou
 .loot div{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline}
 .loot dt{color:var(--soft);font-size:14px}.loot dd{margin:0;font-size:24px;font-weight:800;line-height:1.1}
 .tank{grid-column:1/-1;height:14px;border-radius:7px;background:var(--sunk);overflow:hidden}
-.tank i{display:block;height:100%;border-radius:7px;min-width:3px}
+.tank i{display:block;height:100%;border-radius:7px}
 .gold{background:var(--gold)}.elixir{background:var(--elixir)}.dark{background:var(--dark)}
 .chart{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(6px,2vw,18px);height:210px}
 .day{display:grid;grid-template-rows:auto 1fr auto;text-align:center;font-size:13px;min-width:0}
