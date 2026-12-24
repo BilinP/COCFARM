@@ -113,7 +113,8 @@ CLASSES = ("".join(f".f{n}{{background:{colour}}}" for n, colour in enumerate(AV
            + "".join(f".h{n}{{height:{n}%}}" for n in range(101)))
 STYLE = (f":root{{color-scheme:light dark;{_colours(False)}}}"
          f"@media(prefers-color-scheme:dark){{:root{{{_colours(True)}}}}}"
-         + "".join(f".{state}{{--state:{back};--on-state:{text}}}" for state, (text, back) in STATES.items())
+         + "".join(f".{state}{{--state:{back};--on-state:{text}}}" for state, (text, back) in {
+             **STATES, "pausing": STATES["paused"], "stopping": STATES["paused"]}.items())
          + f"""
 :root{{--round:{look.RADIUS}px;--inner:{look.INNER_RADIUS}px;--top:48px;--tabs:calc(60px + env(safe-area-inset-bottom))}}
 """ + """
@@ -168,8 +169,8 @@ select{min-height:36px;width:200px;max-width:52vw;padding:0 10px;border-radius:5
 .sr{position:absolute;clip-path:inset(50%)}.lines ul{list-style:none;margin:0;padding:0}.line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
 .lines li:first-child{border-top:0}.line .lost{grid-column:1/-1;padding-top:4px}.whom{display:flex;align-items:center;gap:10px;min-height:44px;min-width:0;color:inherit;text-decoration:none}
 .whom>:last-child{min-width:0}.whom .name,.whom .small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.whom b{font-weight:600}
-.running b,.attacking b,.paused b,.waiting b,.problem b{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
-.line :is(b)::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--state)}.line:not(.running,.attacking,.paused,.waiting,.problem) b::before{display:none}
+.running b,.attacking b,.paused b,.pausing b,.stopping b,.waiting b,.problem b{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.line :is(b)::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--state)}.line:not(.running,.attacking,.paused,.pausing,.stopping,.waiting,.problem) b::before{display:none}
 .lines .do{padding:0;margin:0;border:0;gap:8px;justify-content:flex-end}.lines .do button{flex:none;min-width:66px;min-height:44px;padding:0 10px;font-weight:600}
 .lines .mode{margin:0;padding:0;border:0}.lines .mode>svg,.lines .mode label{display:none}
 .work{columns:2 330px;column-gap:16px}.work .panel{break-inside:avoid}.work .panel:not(:last-child){margin-bottom:16px}

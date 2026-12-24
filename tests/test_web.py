@@ -715,6 +715,22 @@ def test_start_on_an_account_sharing_a_farm_switches_to_it(monkeypatch):
     assert start("Kit") == (["start"], []) and "couldn't start" in hub._web_said[1]
 
 
+def test_a_farm_still_finishing_its_battle_isnt_called_paused():
+    gui = pytest.importorskip("farmbot.gui")
+    from farmbot.friendly import describe_status
+
+    def state(text, farm):
+        return gui.FarmbotWindow._web_state(farm, describe_status(text))
+
+    asked = FakeFarm(running=True, paused=True)
+    assert state("Pausing after the current action\u2026", asked) == "Pausing"
+    assert state("Attacking", asked) == "Pausing"  # (the battle's own words since)
+    assert state("Paused by you: press Resume to carry on", asked) == "Paused"
+    assert state("Attacking", FakeFarm(running=True)) == "Attacking"
+    asked.switching_off = lambda: True
+    assert state("Attacking", asked) == "Stopping"
+
+
 def test_what_didnt_work_is_said_on_the_page(monkeypatch):
     gui = pytest.importorskip("farmbot.gui")
     from types import SimpleNamespace

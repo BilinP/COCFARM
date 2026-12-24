@@ -10841,6 +10841,16 @@ class FarmbotWindow(FluentWindow):
         store = playmodes.load(window._modes_file())
         return {"actions": actions, "modes": store.names(), "mode": store.active}
 
+    @staticmethod
+    def _web_state(window: FarmbotWindow, status) -> str:
+        """The farm's state in a word: asked to pause or stop, that it's still finishing what it's doing."""
+        if window.switching_off():
+            return "Stopping"
+        if window._running() and window.pause_event.is_set() and (
+                getattr(status, "state", "") != "paused" or status.headline.startswith("Pausing")):
+            return "Pausing"
+        return getattr(status, "word", "")
+
     def _web_control(self, n: int, do: str, mode: str, account: str = "") -> None:
         """A button on the page (on the server's thread): done on the window's."""
         self.events.put(("call", lambda: self._web_do(n, do, mode, account)))
@@ -10900,7 +10910,7 @@ class FarmbotWindow(FluentWindow):
         for n, window in sorted(self.farm_windows().items()):
             status = getattr(window, "status_now", None)
             farms.append({"farm": n, "account": window.config.profiles.active,
-                          "state": getattr(status, "word", ""), "headline": getattr(status, "headline", ""),
+                          "state": self._web_state(window, status), "headline": getattr(status, "headline", ""),
                           "detail": getattr(status, "detail", ""), "said": self._web_said.get(n, ""),
                           "next": next(iter(list(window.play_next)), ""), "switches": switches,
                           **(self._web_choices(window) if self.config.web.control else {})})

@@ -687,6 +687,8 @@
       "open_it_in_a_browser": "Open it in a browser.",
       "pin_and_devices": "PIN and devices",
       "set_a_pin_to_open": "Set a PIN to open the page with, and see or sign out the devices that did.",
+      "stopping": "Stopping",
+      "pausing": "Pausing",
       "downloading_cocfarm_version_you_can": "Downloading COCFARM {version}… You can keep farming meanwhile.",
       "restart_and_update": "Restart and update",
       "cocfarm_version_is_downloaded_it": "COCFARM {version} is downloaded. It installs when COCFARM restarts (about 10 seconds).",
@@ -1748,8 +1750,6 @@
     },
     "describe_status": {
       "attacking_builder_base": "Attacking (builder base)",
-      "pausing": "Pausing",
-      "stopping": "Stopping",
       "stopped_storage_full_in_both": "Stopped: storage full in both villages",
       "restarting_the_emulator": "Restarting the emulator",
       "starting": "Starting",
