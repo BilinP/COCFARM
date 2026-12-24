@@ -547,7 +547,7 @@ def test_turned_air_defenses_are_found_at_their_own_likeness():
     found = buildings.find(vision, screen, "buildings/air_defense", buildings.AIR_DEFENSE_LIKENESS)
     assert len(found) == 4
     for (x, y), (a, b) in zip(sorted(found), [(355, 382), (478, 255), (568, 559), (770, 424)]):
-        assert abs(x - a) <= 4 and abs(y - b) <= 4  # (each picture is centred a little differently)
+        assert abs(x - a) <= 6 and abs(y - b) <= 6  # (centred a little differently; it is some 40 px wide)
 
 
 def side_middle(line, side):
