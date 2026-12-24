@@ -22,6 +22,11 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Improved", "Full storages don't hold up the search",
          "Once a storage is full, bases aren't turned down for holding too little of it. With gold and elixir full, "
          "COCFARM looks for dark elixir alone. Your minimums stay as you set them."),
+        ("Fixed", "You're told when raids can't be made",
+         "On a Raid Weekend, if the capital army isn't full or the raid map won't open, you get a message instead of "
+         "missing the weekend's raids without knowing."),
+        ("Fixed", "Raid armies are judged fairly",
+         "With \"Pick the army\" on, an army that finishes off a nearly destroyed district now counts as a success."),
         ("New", "Fill your clan's war bases",
          "Wars & raids → Clan wars: on preparation day, COCFARM gives troops to every base on your clan's war map. Pick "
          "the army and its order (Ice Golem, Furnace, Ice Golem, then Archers to start with), for everyone or for each "

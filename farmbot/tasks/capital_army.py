@@ -92,7 +92,7 @@ def usable(plan: Plan, unlocked: set[str]) -> Plan | None:
 
 def choose(district: str, unlocked: set[str], history: dict | None = None) -> Plan | None:
     """The army for a district: of the ones the unlocked units allow, the
-    one that did the most damage there (by the account's history), an army
+    one that did best there (by the account's history), an army
     not tried yet counting by its place in the district's list."""
     order = DISTRICT_PLANS.get(district, tuple(PLANS))
     done = (history or {}).get(district, {})
@@ -120,8 +120,18 @@ def load_history(path: Path | None) -> dict:
         return {}
 
 
+def share_of_left(before: int, after: int) -> int | None:
+    """How much of what still stood a raid destroyed, in %: finishing a
+    district from 85% is all there was to do (100), not 15. None with
+    nothing left to destroy."""
+    if before >= 100:
+        return None
+    return round(100 * max(after - before, 0) / (100 - before))
+
+
 def note_result(path: Path | None, district: str, plan: str, gained: int) -> None:
-    """Keeps the damage an army did on a district (its last 5 raids there)."""
+    """Keeps how well an army did on a district (:func:`share_of_left`; its
+    last 5 raids there)."""
     if path is None:
         return
     history = load_history(path)

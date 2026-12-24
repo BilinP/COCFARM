@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from farmbot import diag, instances, playmodes, setups, strategies
 from farmbot.config import Config
@@ -55,8 +55,19 @@ class WarsMixin:
             log.info("Clan Capital: %d raid(s) made", raids)
             self.notifier.send(f"Clan Capital · {raids} raid{'s' if raids > 1 else ''}", raid_report(capital.results),
                                event="on_raids")
+        if capital.problem:
+            self._raid_problem(capital.problem, now)
         # Back home the village is shown at its default zoom.
         self.game.zoom_out()
+
+    def _raid_problem(self, text: str, now: datetime) -> None:
+        """Tells the player what keeps the raids from being made: once a Raid
+        Weekend for each account, though it's tried again every hour."""
+        told = (self._account, text, capital.weekend_end(now))
+        if told in self._raid_problems:
+            return
+        self._raid_problems.add(told)
+        self.notifier.send("Clan Capital · raids not made", text, event="on_raids", kind="warning")
 
     def ranked_attacks(self) -> None:
         """"Make the day's ranked attacks": every one left, before farming,
