@@ -283,3 +283,30 @@ def test_a_wait_for_the_other_device_turns_waiting_on():
               Setting("bot.other_device_wait", "Wait", "int", "30", 1, 600)]
     got = aicommand.read_answer(_answer([("bot.other_device_wait", 120)]), device, "wait 120 minutes before you take it back")
     assert got.changes == {"bot.other_device_wait": "120", "bot.other_device": "wait"}
+
+
+def test_changes_a_small_model_adds_are_refused():
+    """Each of these was made by a model with 3 to 4 billion parameters."""
+    offered = [Setting("search.match_any", "One minimum is enough", "bool", False, help="gold or elixir"),
+               Setting("upgrade.wait_for_town_hall", "Wait for the Town Hall", "bool", True, help="Lower upgrades wait"),
+               Setting("upgrade.enabled", "Upgrade buildings", "bool", False),
+               Setting("builder.upgrade", "Upgrade buildings", "bool", False),
+               Setting("builder.end_at_damage", "End at damage", "percent", "0"),
+               Setting("attack.end_at_damage", "End at damage", "percent", "0"),
+               Setting("human.waits", "Pauses like a person's", "bool", True, help="never always the same")]
+    extra = lambda said: aicommand.unasked([said], [s.path for s in offered], offered)  # noqa: E731
+    assert "search.match_any" in extra("only attack bases with 750k gold and 750k elixir or more")
+    assert "search.match_any" not in extra("attack when either the gold or the elixir minimum is met")
+    assert "upgrade.wait_for_town_hall" in extra("upgrade my buildings but never touch the town hall")
+    assert "upgrade.wait_for_town_hall" not in extra("don't wait for the town hall with my upgrades")
+    assert "builder.end_at_damage" in extra("end home village battles at 55% damage")
+    assert "attack.end_at_damage" not in extra("end home village battles at 55% damage")
+    assert "upgrade.enabled" in extra("turn on upgrades of the buildings in the builder base")
+    assert "builder.upgrade" not in extra("turn on upgrades of the buildings in the builder base")
+    assert "human.waits" in extra("the grand warden should always walk, never fly")
+
+
+def test_zero_only_counts_when_something_means_it():
+    assert aicommand.numbers("use an ability when the health is at 40%") == {40.0}
+    assert 0.0 in aicommand.numbers("i dont care about elixir")
+    assert 0.0 in aicommand.numbers("solo 700k oro")  # (another language: not known)

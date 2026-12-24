@@ -286,6 +286,30 @@ LEAST_FIT = 0.3  # of the best fitting setting (of 70 sentences: the right ones 
 _ENGLISH = re.compile(r"\b(the|my|when|and|with|if|only|after|every|until|for|turn|set|at|to|of|in)\b")
 
 
+# What must be said for a setting a small model picks for anything near it.
+_ONLY_SAID = {
+    "search.match_any": r"\b(either|any|one of|just one|all|both|or(?! (?:more|higher|better|above|over|less)))\b",
+    "upgrade.wait_for_town_hall": r"\bwait",
+}
+
+
+def _elsewhere(sentence: str, s: Setting) -> bool:
+    """Whether ``sentence`` names the one village and ``s`` is the other's."""
+    said = sentence.lower()
+    builder, home = "builder" in said, bool(re.search(r"\b(home|main) (village|base)", said))
+    theirs = s.path.startswith(("builder.", "storage.builder"))
+    return home and not builder and theirs or builder and not home and s.path in ("upgrade.enabled", "upgrade.first")
+
+
+def _named(sentence: str, s: Setting) -> bool:
+    """Whether ``sentence`` has a word of the setting's name or choices (its
+    help speaks of much that it isn't about)."""
+    said = _words(_plain(sentence)).union(*(_words(ALSO[w]) for w in re.findall(r"[a-z']+", sentence.lower()) if w in ALSO))
+    choices = s.choices or {}
+    return bool(said & _words(" ".join([ABOUT.get(s.path, ""), s.title, re.sub(r"[._]", " ", s.path),
+                                        *(choices.values() if len(choices) <= MOST_CHOICES else ())])))
+
+
 def unasked(texts: list[str], paths: list[str], settings: list[Setting]) -> set[str]:
     """Which of ``paths`` no text of ``texts`` (the sentence and its parts)
     speaks of: a small model likes to change something more."""
@@ -300,8 +324,11 @@ def unasked(texts: list[str], paths: list[str], settings: list[Setting]) -> set[
             return set()
         for s, score in zip(offered, scores):
             best[s.path] = max(best.get(s.path, 0), score / top)
-    needed = {s.needs for s in offered if s.path in paths and best[s.path] >= LEAST_FIT}
-    return {p for p in paths if p in best and best[p] < LEAST_FIT and p not in needed}
+    extra = {s.path for s in offered if s.path in paths and (
+        best[s.path] < LEAST_FIT or _elsewhere(texts[0], s) or not _named(texts[0], s)
+        or not re.search(_ONLY_SAID.get(s.path, ""), texts[0].lower()))}
+    needed = {s.needs for s in offered if s.path in paths and s.path not in extra}
+    return extra - needed
 
 
 def shortlist(sentence: str, settings: list[Setting], most: int = SHORTLIST) -> list[Setting]:
@@ -352,11 +379,16 @@ SPELLED = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seve
            "hundred": 100, "half": 50, "quarter": 25, "third": 33, "once": 1, "twice": 2, "both": 2}
 
 
+# Words that can mean 0 (a small model gives it to settings nobody spoke of).
+_NONE = re.compile(r"\b(no|not|none|nothing|never|without|zero|off|\w+n'?t|ignore|skip|remove|forget|whatever|any|away|"
+                   r"immediately|instantly|once|directly|straight)\b")
+
+
 def numbers(sentence: str) -> set[float] | None:
     """Every number ``sentence`` can mean: "1.2m", "two", "half an hour" (30).
     None: it isn't in English, so numbers may be spelled in ways not known."""
     text = sentence.lower()
-    found = {0.0}
+    found = {0.0} if _NONE.search(text) or not _ENGLISH.search(text) else set()
     for digits, unit in re.findall(r"(\d[\d.,]*)\s*(k|m|mil|million|thousand)?\b", text):
         plain = digits.rstrip(".,")
         for read in {plain.replace(",", ""), plain.replace(".", "").replace(",", ".")}:
