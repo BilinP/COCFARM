@@ -26,8 +26,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-POLL = 0.03  # s between looks at the keys while the emulator is in front (a quick click is down about 0.08)
-IDLE_POLL = 0.2  # ...and while it isn't
+POLL = 0.03  # s between looks at the keys while the emulator is in front
+IDLE_POLL = 0.05  # ...and while it isn't: the click that brings it to the front is down about 0.08
 ASK_AGAIN = 10.0  # s before an emulator window that wasn't this farm's is asked about again (it may be starting)
 PLAYERS = ("mumu", "dnplayer", "ldplayer", "hd-player")  # how the emulators' window programs' names begin
 KEYS = range(0x01, 0xFF)  # every key and mouse button
@@ -93,9 +93,13 @@ class Windows:
 
         return ports.process_path(pid)
 
-    def down(self) -> frozenset[int]:
-        """The keys and mouse buttons held down now."""
-        return frozenset(k for k in KEYS if self._user32.GetAsyncKeyState(k) & 0x8000)
+    def keys(self) -> tuple[frozenset[int], frozenset[int]]:
+        """The keys and mouse buttons held down now, and those pressed since
+        the last look (a touchpad's tap is over between two: 23 Dec, 11 of 40
+        presses of 10 ms were seen held)."""
+        states = {k: self._user32.GetAsyncKeyState(k) for k in KEYS}
+        return (frozenset(k for k, s in states.items() if s & 0x8000),
+                frozenset(k for k, s in states.items() if s & 0x0001))
 
 
 def _aside(work: Callable[[], None]) -> None:
@@ -162,11 +166,11 @@ class Watcher:
             self._held = None
             self._maybe.pop(pid, None)
             return False
-        down = self._windows.down()
-        # (held already as the window came to the front, an Alt+Tab say: not pressed in it. A mouse button
-        # is: the click that brought it to the front was on it.)
-        before = self._held if self._held is not None else frozenset(k for k in down if k > 0x06)
-        if down - before:
+        down, pressed = self._windows.keys()
+        # As the window comes to the front, a key held (an Alt+Tab, say) or pressed before wasn't pressed in
+        # it. A mouse button held is: the click that brought it to the front was on it.
+        new = (down - self._held) | pressed if self._held is not None else {k for k in down if k <= 0x06}
+        if new:
             self._maybe[pid] = self._clock()
         self._held = down
         if ours and pid in self._maybe:
