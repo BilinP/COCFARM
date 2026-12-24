@@ -286,7 +286,7 @@ def sign_in_page(nonce: str, wrong: bool = False) -> str:
     return ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover'>"
             f"<title>Sign in</title><style nonce='{nonce}'>{STYLE}"
-            ".sign{max-width:400px;margin:12vh auto 0}.sign form{flex-direction:column}"
+            "main.sign{display:block;max-width:400px;margin:12vh auto 0}.sign form{flex-direction:column}"
             ".sign input{font:inherit;font-size:28px;font-weight:700;letter-spacing:.12em;text-align:center;width:100%;"
             "min-height:60px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);color:var(--ink)}"
             "</style></head><body><div class='page'><main class='panel sign'><h1>Sign in to COCFARM</h1>"
@@ -432,16 +432,19 @@ class Dashboard:
 
             def do_POST(self):
                 self.close_connection = True  # (what isn't read of a body too long isn't taken for a request)
+                length = self.headers.get("Content-Length") or ""
+                size = int(length) if length.isascii() and length.isdecimal() and len(length) < 10 else -1
+                # Read before refusing anything, or Windows cuts the visitor off before the answer is there.
+                sent = self.rfile.read(min(size, 4 * MOST_SENT)) if size > 0 else b""
                 if not self._named_right():
                     return
                 if self.headers.get("Origin") != f"http://{self.headers['Host']}":
                     self._send(403, "COCFARM: this has to come from the page itself")
                     return
-                length = self.headers.get("Content-Length") or ""
-                if not (length.isascii() and length.isdecimal()) or len(length) > 9 or int(length) > MOST_SENT:
+                if not 0 <= size <= MOST_SENT:
                     self._send(400, "Bad request")
                     return
-                fields = parse_qs(self.rfile.read(int(length)).decode("utf-8", "replace"))
+                fields = parse_qs(sent.decode("utf-8", "replace"))
                 path = urlparse(self.path).path
 
                 def field(name: str) -> str:
