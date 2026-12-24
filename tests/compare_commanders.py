@@ -106,7 +106,7 @@ def main(models):
         if not by.instant:
             began = time.perf_counter()
             try:  # (loaded before it's timed, as commander.warm does before a battle)
-                by._ask("Answer with JSON only.", "{\"order\": 1}", 120)
+                by._ask("Answer with JSON only.", "{\"order\": 1}", {"order": 1}, 120)
             except ai.AIError as exc:
                 print(f"{name:<18} not tested: {exc}")
                 continue

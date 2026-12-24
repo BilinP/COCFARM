@@ -706,21 +706,26 @@ class Ollama:
     def __init__(self, known: list[dict], base: str, model: str):
         self.known, self.base, self.model = known, base, model
 
-    def _ask(self, system: str, text: str, timeout: float) -> dict:
+    def _ask(self, system: str, text: str, lists: dict[str, int], timeout: float) -> dict:
+        """``lists``: each number asked for, and how long its list is (Ollama lets the model write no other)."""
+        limits = {"type": "object", "required": [*lists, "why"], "properties": {
+            **{name: {"type": "integer", "enum": list(range(1, n + 1))} for name, n in lists.items()},
+            "why": {"type": "string"}}}
         self.model = ai.pick_model(self.base, self.model)
         answer = ai.chat(self.base, self.model, [{"role": "system", "content": system},
                                                  {"role": "user", "content": text}],
-                         timeout, json_answer=True, context=self.CONTEXT, temperature=0.0)
+                         timeout, json_answer=limits, context=self.CONTEXT, temperature=0.0)
         found = ai.json_object(answer)
         if found is None:
             raise ai.AIError("the model's answer wasn't JSON")
         return found
 
     def plan(self, state: dict, menus: dict, timeout: float, attack=None) -> dict:
-        return self._ask(PLAN_SYSTEM, plan_text(state, menus, self.known), timeout)
+        return self._ask(PLAN_SYSTEM, plan_text(state, menus, self.known),
+                         {name: len(menu) for name, menu in menus.items()}, timeout)
 
     def order(self, state: dict, options: list[dict], timeout: float) -> dict:
-        return self._ask(ORDER_SYSTEM, order_text(state, options), timeout)
+        return self._ask(ORDER_SYSTEM, order_text(state, options), {"order": len(options)}, timeout)
 
 
 def picker(cfg: Config, known: list[dict]) -> Scorer | Ollama:
@@ -1434,7 +1439,7 @@ def warm(cfg: Config, mode: str) -> None:
 
     def work() -> None:
         try:
-            by._ask("Answer with JSON only.", "{\"order\": 1}", 60)
+            by._ask("Answer with JSON only.", "{\"order\": 1}", {"order": 1}, 60)
         except Exception as exc:  # noqa: BLE001 - the battle finds out by itself
             log.info("Commander: the model isn't answering yet: %s", exc)
 

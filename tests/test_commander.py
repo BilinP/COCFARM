@@ -819,3 +819,22 @@ def test_an_old_result_isnt_taken_for_this_battles(make_game, monkeypatch, tmp_p
     game.last_result = Result(1, 55)
     commander.finish(game, Config(), "war", None, before, None)
     assert [r["stars"] for r in log_lines(tmp_path, "result")] == [None, 1]
+
+
+def test_a_model_can_only_answer_with_numbers_on_its_lists(monkeypatch):
+    asked = []
+
+    def chat(base, model, messages, timeout, json_answer=False, context=0, temperature=0.1):
+        asked.append(json_answer)
+        return '{"order": 1, "why": ""}'
+
+    monkeypatch.setattr(ai, "chat", chat)
+    monkeypatch.setattr(ai, "pick_model", lambda base, model: "m")
+    monkeypatch.setattr(commander, "start_thread", lambda work: work())
+    cfg = Config()
+    cfg.ai.enabled, cfg.ai.commander, cfg.ai.commander_by, cfg.ai.commander_ranked = True, "full", "ollama", True
+    commander.warm(cfg, "ranked")
+    assert asked[0]["properties"]["order"]["enum"] == [1]
+    by = commander.Ollama([], "", "m")
+    by._ask("", "", {"strategy": 3, "side": 2}, 5)
+    assert asked[1]["properties"]["strategy"]["enum"] == [1, 2, 3] and asked[1]["required"] == ["strategy", "side", "why"]

@@ -13346,7 +13346,7 @@ class FarmbotWindow(FluentWindow):
         if not self._autosave():
             return
         if not self.config.ai.enabled:
-            self.ai_status.setText("Turn on Explain errors with Ollama first.")
+            self.ai_status.setText("Turn on Use your Ollama first.")
             tint(self.ai_status, BAD)
             return
         from farmbot import ai
