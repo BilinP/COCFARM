@@ -358,6 +358,9 @@ def test_the_window_starts_and_stops_it(tmp_path):
         assert window.web_devices.code_left() == 0  # (closed: the code is gone)
         dialog.all_button.click()
         assert me.get()[0] == phone.get()[0] == 401
+        assert not window.web_server.control_lan
+        window.bindings["web.control_lan"].set(True)
+        assert window._autosave() and window.web_server.control_lan
         window.bindings["web.enabled"].set(False)
         assert window._autosave() and window.web_server is None and window.web_address.text() == "Off"
         window.close()
