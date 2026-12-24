@@ -19,6 +19,9 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("Improved", "Full storages don't hold up the search",
+         "Once a storage is full, bases aren't turned down for holding too little of it. With gold and elixir full, "
+         "COCFARM looks for dark elixir alone. Your minimums stay as you set them."),
         ("New", "Fill your clan's war bases",
          "Wars & raids → Clan wars: on preparation day, COCFARM gives troops to every base on your clan's war map. Pick "
          "the army and its order (Ice Golem, Furnace, Ice Golem, then Archers to start with), for everyone or for each "

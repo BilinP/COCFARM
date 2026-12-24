@@ -381,6 +381,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._zoom_due = False  # back from a battle the village isn't zoomed out: done by the first job needing it
         self._centred_in_a_row = 0  # rounds the village came back centred by itself (RECENTRE_RETIRE: no more looks)
         self._warned_minimums: dict[str, int] = {}  # loot minimums no base meets, once logged
+        self._full_left_out: list[str] = []  # full storages whose minimum doesn't count now, once logged
         self._said_dark_full = False  # "dark elixir storage full: no dark elixir run" said, till there's room
         self._break_due: int | None = None  # attacks between breaks, picked at random
         self._break_at: float | None = None  # breaks by minutes of play: the clock when the next is due
@@ -1332,6 +1333,20 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if self.config.search.maintain_only or not attack.is_dark_run(acfg, for_stars=False):
             return False
         return attack.is_dark_run(acfg, for_stars=self._stars_to_earn() is not None or self._games_fighting())
+
+    def _wants_with_room(self, wants, before: Loot | None):
+        """The search minimums (``wants``) without those of full storages:
+        what a base holds of that would be lost. Said when it changes."""
+        full = set() if before is None or self._games_loot() else self.full_storages(loot=before)
+        left = search.without_full(wants, full) if full else wants
+        out = [k for k in ("gold", "elixir", "dark") if k in full and getattr(wants, f"min_{k}")] if left != wants else []
+        if out != self._full_left_out:
+            self._full_left_out = out
+            if out:
+                names = " and ".join("dark elixir" if k == "dark" else k for k in out)
+                log.info("Search: your %s %s full, so a base isn't judged on %s", names,
+                         "storage is" if len(out) == 1 else "storages are", "that" if len(out) == 1 else "those")
+        return left
 
     def _room(self, before: Loot | None, wanted: list[str]) -> dict[str, int] | None:
         """What the home storages that count (``wanted``, or all whose size
@@ -2566,6 +2581,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if cfg.attack.league_bonus and bonus is None:
             # League bonus farming: the bonus is the loot, whatever the base holds; every base is attacked.
             wants = wants.scaled(0)
+        else:
+            wants = self._wants_with_room(wants, before)
         wants = self._games_wants(wants)
         seen = self.searched
         target = search.search(self.game, wants, cfg.regions, self._base_seen, zoom_out=self._left_zoomed_in,

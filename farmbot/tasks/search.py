@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Callable
 
 import cv2
@@ -86,6 +86,19 @@ def is_worth_attacking(loot: Loot, criteria: SearchConfig) -> bool:
     ]
     enough = any(checks) if criteria.match_any else all(checks)
     return enough
+
+
+NEVER = 10**12  # a minimum no base meets
+
+
+def without_full(criteria: SearchConfig, full: set[str]) -> SearchConfig:
+    """The minimums without those of the ``full`` storages: that loot would
+    be lost, so it neither rules a base out nor (with ``match_any``) makes it
+    worth attacking. As they are if none would be left for the others."""
+    kinds = ("gold", "elixir", "dark")
+    if not any(getattr(criteria, f"min_{k}") for k in kinds if k not in full):
+        return criteria
+    return replace(criteria, **{f"min_{k}": NEVER if criteria.match_any else 0 for k in kinds if k in full})
 
 
 LOWEST_SHARE = 0.5  # a long search lowers the minimums to half of them at most

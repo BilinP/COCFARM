@@ -3252,3 +3252,47 @@ def test_the_town_halls_rest_is_told_of_a_dark_run_to_make(make_game, monkeypatc
     told = []
     monkeypatch.setattr(bot, "_rest_for_town_hall", lambda loot, dark_run=False: told.append(dark_run) or True)
     assert not _searches(bot) and told == [goes]
+
+
+def _asked(bot) -> tuple[int, int, int, bool]:
+    assert _searches(bot)
+    wants = bot.searched_for[-1][0]
+    return wants.min_gold, wants.min_elixir, wants.min_dark, wants.match_any
+
+
+MINIMUMS = {"attack__dark_run": False, "search__min_gold": 900, "search__min_elixir": 800, "search__min_dark": 70}
+
+
+def test_a_full_storages_minimum_doesnt_count_in_the_search(make_game, monkeypatch, caplog):
+    caplog.set_level("INFO")
+    assert _asked(_dark_bot(make_game, monkeypatch, **MINIMUMS)) == (900, 800, 70, False)  # room in all three
+    assert "minimum" not in caplog.text
+    bot = _dark_bot(make_game, monkeypatch, **MINIMUMS, **FULL)
+    assert _asked(bot) == (0, 0, 70, False)
+    assert _asked(bot) == (0, 0, 70, False)
+    assert caplog.text.count("gold and elixir storages are full") == 1  # said once, not each round
+    assert (bot.config.search.min_gold, bot.config.search.min_elixir) == (900, 800)  # your settings stay
+    assert _asked(_dark_bot(make_game, monkeypatch, held=DARK_HOLDS, **MINIMUMS)) == (900, 800, 0, False)
+
+
+def test_with_any_one_minimum_enough_a_full_storages_never_is(make_game, monkeypatch):
+    bot = _dark_bot(make_game, monkeypatch, **MINIMUMS, **FULL, search__match_any=True)
+    assert _searches(bot)
+    wants = bot.searched_for[-1][0]
+    assert not search.is_worth_attacking(search.Loot(9_000_000, 9_000_000, 69), wants)
+    assert search.is_worth_attacking(search.Loot(0, 0, 70), wants)
+
+
+@pytest.mark.parametrize("settings", [
+    {"held": DARK_HOLDS, **FULL},  # all full: nothing to go by but your own minimums
+    {"search__min_dark": 0, **FULL},  # none set for what has room: any base would do
+])
+def test_the_minimums_stay_when_none_would_be_left(make_game, monkeypatch, settings):
+    settings = {**MINIMUMS, **settings}
+    assert _asked(_dark_bot(make_game, monkeypatch, **settings)) == (900, 800, settings["search__min_dark"], False)
+
+
+def test_a_clan_games_loot_challenge_keeps_full_storages_minimums(make_game, monkeypatch):
+    bot = _dark_bot(make_game, monkeypatch, **MINIMUMS, **FULL)
+    monkeypatch.setattr(bot, "_games_loot", lambda: True)  # (its loot counts, whether it fits or not)
+    assert _asked(bot) == (900, 800, 70, False)
