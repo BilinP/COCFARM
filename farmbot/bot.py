@@ -2546,7 +2546,10 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if dark and "dark" not in wanted:
             wanted = []  # (a dark elixir run brings home nothing else: gold and elixir may be full)
         if wanted and set(wanted) <= self.full_storages(loot=before):
-            return self._stop_storage_full(wanted)
+            if not self._games_at_home():
+                return self._stop_storage_full(wanted)
+            log.info("The storages are full: attacking on for the Clan Games challenge %r",
+                     self._games_going[0] or "going")
         if self.resting_full:
             self.resting_full = False
             log.info("Room in the storages again: attacking again")
