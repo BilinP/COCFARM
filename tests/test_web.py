@@ -574,7 +574,8 @@ def test_each_account_has_its_own_dashboard():
     assert "href='/?account=%3CKit%3E'" in everyone and "<Kit>" not in everyone + kits
     assert "data-farm='1'" in everyone and "data-farm='2'" in everyone and "class='panel card'" in everyone
     assert "data-farm='1'" in ava and "data-farm='2'" not in ava and "class='panel card'" not in ava
-    assert "data-farm" not in kits.split("<script")[0] and "it's on Ava" in kits and "No attacks yet" in kits
+    assert "shares farm 1" in kits and "is on Ava now" in kits and "No attacks yet" in kits
+    assert "data-farm='1'" in kits and "data-farm='2'" not in kits  # (the farm it shares, with its buttons)
     assert "<dd>77</dd>" in kits
     assert web.render(snap, account="nobody") == everyone  # (deleted since: all of them)
     assert "style=" not in everyone.split("<body>")[1].split("<script")[0]  # (the browser's told to ignore those)
@@ -590,6 +591,9 @@ def test_all_of_it_is_on_one_screen_but_on_a_phone():
     assert "popovertarget='all-Buildings'" in ava and "id='all-Buildings'" in ava  # (a long list opens over the page)
     assert "<details" in ava  # (and unfolds on a phone)
     assert "<th>Account</th>" in everyone and "<th>Account</th>" not in ava.split("Latest attacks")[1]
+    ten = web.render({**snap, "people": [person(f"P{n}", village=None if n else person()["village"]) for n in range(10)]})
+    assert ten.count("<a class='row'") == 10 and "account wide" not in ten and "2d 4h" in ten
+    assert "class='panel roster wide'" not in everyone
     crowd = {**snap, "farms": [{**snap["farms"][0], "farm": n} for n in (1, 2, 3)]}
     assert "class='farms many'" in web.render(crowd) and "class='farms many'" not in everyone
 
@@ -614,7 +618,8 @@ def test_what_an_account_earned():
     told = webdata.earned(rows, today)
     assert (told["loot"]["gold"], told["loot"]["attacks"], told["loot"]["best"]["gold"]) == (140, 2, 300)
     assert len(told["days"]) == 7 and told["days"][-1]["day"] == "Wed" and told["tiles"][0][1] == "4"
-    assert [r["time"] for r in told["recent"]] == ["10:05", "10:05", "Tue 10:05", "Sun 10:05", "Dec 01"]
+    assert [r["time"] for r in told["recent"]] == ["Dec 23 10:05", "Dec 23 10:05", "Dec 22 10:05", "Dec 20 10:05",
+                                                    "Dec 01 10:05"]
     assert told["recent"][0]["gold"] == "+40" and told["recent"][1]["account"] == "Ava" and len(told["recent"]) == 5
     people = webdata.people(["Kit"], rows, [(1, "Ava", ["Ava", "Max"]), (2, "", [])], lambda n: web.Path("none"),
                             datetime(2026, 12, 23, 12))

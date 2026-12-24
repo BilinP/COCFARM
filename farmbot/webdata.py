@@ -27,12 +27,6 @@ def short(value: int) -> str:
     return f"{sign}{size}"
 
 
-def _when(time: datetime, today: date) -> str:
-    """"22:38" today, "Tue 22:38" within the week, else "Dec 02"."""
-    days = (today - time.date()).days
-    return f"{time:%H:%M}" if days == 0 else f"{time:%a %H:%M}" if 0 < days < 7 else f"{time:%b %d}"
-
-
 def earned(rows: list[history.Row], today: date) -> dict:
     """The page's loot of today, of each of the last 7 days, how the battles went and the latest of
     them, from ``rows`` (oldest first)."""
@@ -50,7 +44,7 @@ def earned(rows: list[history.Row], today: date) -> dict:
                    f"and {short(hour.dark)} dark" if hour else "after a few attacks in a row"),
                   ("Won", "" if s.win_rate is None else f"{s.win_rate:.0%}",
                    f"{s.stars:.1f} stars on average" if s.stars is not None else "")],
-        "recent": [{"time": _when(r.time, today), "account": r.account,
+        "recent": [{"time": f"{r.time:%b %d %H:%M}", "account": r.account,
                     **{k: f"{getattr(r.gained, k):+,}" if r.gained else "" for k in KINDS},
                     "stars": "" if r.stars is None else f"{r.stars}★"} for r in reversed(rows[-LATEST:])]}
 

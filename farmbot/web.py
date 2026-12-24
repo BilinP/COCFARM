@@ -87,6 +87,7 @@ ACTIONS = {"start": "Start", "pause": "Pause", "resume": "Resume", "stop": "Stop
 KINDS = (("gold", "Gold"), ("elixir", "Elixir"), ("dark", "Dark elixir"))
 PAGES = (("dashboard", "Dashboard", "PIE_SINGLE"), ("history", "History", "HISTORY"),
          ("builders", "Builders", "DEVELOPER_TOOLS"))
+MOST_CARDS = 4  # accounts shown as cards on the one-screen page; more are a row each
 BUTTON_ICONS = {"start": "PLAY", "pause": "PAUSE", "resume": "PLAY", "stop": "CLOSE"}
 AVATARS = ("#2f6fdf", "#0f8a5f", "#b5530f", "#8b3fbf", "#c42b6a", "#00838f", "#5b5fc7")  # (as the app's)
 LOGO = Path(__file__).with_name("assets") / "cocfarm.png"
@@ -207,10 +208,10 @@ td::before{content:attr(data-of);display:block;color:var(--muted);font-size:12px
 @media(min-width:700px){.phone,nav a{display:none!important}.title,nav span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 nav{position:fixed;top:calc(env(safe-area-inset-top) + 2px);right:8px;z-index:4}nav button{justify-content:center;width:44px;height:44px}
 .bar #when{margin-right:44px}.people{position:fixed;top:env(safe-area-inset-top);left:134px;right:200px;z-index:4;border:0}
-.people a{min-height:var(--top);padding:0 12px}main{display:grid;gap:12px;padding:12px 14px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.people a{min-height:var(--top);padding:0 12px}main{display:grid;gap:12px;padding:12px 14px;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.12fr);align-items:start}
 #builders{order:1}#history{order:2}main>section{display:flex;flex-direction:column;gap:12px;min-width:0}main>section>*{flex:none}
 .panel{padding:12px 16px}.panel h2{margin-bottom:10px}.headline{font-size:18px}.now{padding:12px 16px;gap:14px}.mode{padding:8px 0}.do{padding:8px 16px 12px}
-.do button{max-width:none}.farms{gap:12px;grid-template-columns:minmax(0,1fr)}.loot,.facts{gap:10px}.facts{grid-template-columns:repeat(3,auto);justify-content:space-between}.loot>div{padding-left:8px;border-left-width:3px}
+.do button{max-width:none;min-height:46px;font-size:15px;font-weight:600}.mode select{width:130px;min-height:34px}.farms{gap:12px;grid-template-columns:minmax(0,1fr)}.loot,.facts{gap:10px}.facts{grid-template-columns:repeat(3,auto);justify-content:space-between}.loot>div{padding-left:8px;border-left-width:3px}
 .loot dd{font-size:18px}.facts{margin-top:10px;padding-top:10px}.facts strong{font-size:16px}.bars{height:92px;margin-top:8px;gap:3px}
 .bars .rest{display:none}.work,.extras{display:flex;flex-direction:column;gap:12px}.work .panel:not(:last-child){margin-bottom:0}.jobs li{padding:7px 0}
 .panel:has(.jobs){padding-bottom:5px}.levels{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px}.levels span{display:flex;justify-content:space-between;padding:0;background:none}
@@ -218,27 +219,31 @@ nav{position:fixed;top:calc(env(safe-area-inset-top) + 2px);right:8px;z-index:4}
 border:1px solid var(--edge);background:var(--panel);color:var(--ink);cursor:pointer}.more button:hover{border-color:var(--muted)}
 .sheet:popover-open{display:block;width:min(1000px,92vw);max-height:86vh;overflow:auto;padding:20px 24px;color:var(--text);background:var(--panel);
 border:1px solid var(--edge);border-radius:var(--round)}.sheet::backdrop{background:#0008}.sheet .holds{columns:3 230px}
-.many .farm{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}.many .now{grid-column:1/-1;padding-bottom:8px}.many .now div>.soft{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.many .mode{margin:0;padding:0 0 10px 16px;border:0}.many .mode label,.many .mode svg{display:none}.many select{width:100%;max-width:none}
-.many .do{padding:0 16px 10px 10px;border:0}.many .do button{font-size:0;gap:0;padding:0;width:48px}
+.many .farm{display:grid;grid-template-columns:122px minmax(0,1fr);align-items:center}.many .now{grid-column:1/-1;padding-bottom:8px}.many .now>div>.soft{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.many .mode{margin:0;padding:0 0 10px 16px;border:0}.many .mode label,.many .mode svg{display:none}.many .mode select{width:100%;max-width:none;padding:0 4px}
+.many .do{padding:0 16px 10px 10px;border:0}.many .do button{gap:8px;padding:0 6px;min-height:44px}.many .farm:not(:has(.mode)) .do{grid-column:1/-1;padding-left:16px}
 .account{display:flex;flex-direction:column;color:inherit;text-decoration:none}.account:hover{border-color:var(--muted)}.account .top{margin-bottom:8px}
-.account .top>.soft{margin-left:auto;text-align:right;white-space:nowrap}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 4px}.stats dt{font-size:12px;color:var(--muted)}.stats dd{font-weight:600}
-.latest th,.latest td{border:0;padding:0;font-size:13px}.latest tr{display:grid;grid-template-columns:62px 32px repeat(3,minmax(0,1fr));gap:8px;width:100%;padding:7px 0;border-bottom:1px solid var(--line)}
-.latest .of tr{grid-template-columns:62px minmax(0,1fr) 32px 66px 66px 50px;gap:6px}.latest td{overflow:hidden;text-overflow:ellipsis}.latest table,.latest tbody,.latest thead{display:block}}
+.account .top>.soft{margin-left:auto;text-align:right;white-space:nowrap}.roster .row{display:grid;grid-template-columns:24px minmax(0,1fr) 46px 46px 56px;gap:0 10px;align-items:center;padding:6px 0;border-top:1px solid var(--line);
+color:var(--ink);text-decoration:none;text-align:right}.roster .row>:nth-child(2){text-align:left}.roster .row div *{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.roster .heads{color:var(--muted);font-size:12px;border:0;padding-top:0}
+.roster a:hover{background:var(--subtle)}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 4px}.stats dt{font-size:12px;color:var(--muted)}.stats dd{font-weight:600}
+.latest th,.latest td{border:0;padding:0;font-size:13px}.latest tr{display:grid;grid-template-columns:84px 32px repeat(3,minmax(0,1fr));gap:8px;width:100%;padding:7px 0;border-bottom:1px solid var(--line)}
+.latest .of tr{grid-template-columns:84px minmax(0,1fr) 32px 68px 68px 50px;gap:6px}.latest td{overflow:hidden;text-overflow:ellipsis}.latest table,.latest tbody,.latest thead{display:block}}
 @media(min-width:700px) and (max-width:999px),(min-width:700px) and (orientation:portrait){main{grid-template-columns:repeat(2,minmax(0,1fr))}
-#history{grid-column:1/-1;flex-direction:row}#history>*{flex:1 1 0;min-width:0}.do button,select,.more button{min-height:44px}}
+#history{grid-column:1/-1;flex-direction:row}#history>*{flex:1 1 0;min-width:0}.more button{min-height:44px}}
 @media(min-width:1000px) and (min-height:600px) and (orientation:landscape),(min-width:700px) and (min-height:900px) and (orientation:portrait){
 main{height:calc(100vh - var(--top) - env(safe-area-inset-top));height:calc(100dvh - var(--top) - env(safe-area-inset-top));overflow:hidden;align-items:stretch;grid-template-rows:minmax(0,1fr)}
 main>section{min-height:0;overflow-y:auto;scrollbar-width:thin}
 .latest,.account{display:flex;flex-direction:column;flex:1 1 0!important;min-height:104px;overflow:hidden}.latest>div,.latest table{display:flex;flex-direction:column;flex:1;min-height:0}
 .account.quiet{flex:none!important;min-height:0}.latest tbody,.account .jobs{flex:1 1 0;min-height:0;display:flex;flex-flow:column wrap;overflow:hidden}.account .jobs li{width:100%;flex:none}.quiet .jobs{flex:none}}
 @media(min-width:700px) and (min-height:900px) and (orientation:portrait){main{grid-template-rows:minmax(0,1fr) 340px}}
-@media(min-width:1000px) and (max-height:859px) and (orientation:landscape),(min-width:700px) and (max-height:1199px) and (orientation:portrait){.many .now div>.soft{display:none}.jobs li{display:flex;gap:8px;padding:5px 0}.jobs li>:nth-child(2){order:2}
+@media(min-width:1000px) and (max-height:859px) and (orientation:landscape),(min-width:700px) and (max-height:1199px) and (orientation:portrait){.many .now>div>.soft{display:none}.jobs li{display:flex;gap:8px;padding:5px 0}.jobs li>:nth-child(2){order:2}
 .jobs li>:nth-child(3){order:1;margin-right:auto;align-self:center}.jobs li>:nth-child(4){display:none}.panel{padding:10px 14px}.panel h2{margin-bottom:6px}.pips{margin:8px 0 2px}
 main{gap:10px;padding:10px 12px}main>section,.work,.extras,.farms{gap:10px}.mode label .small{display:none}.bars{height:76px}}
 @media(min-width:1000px) and (max-height:729px) and (orientation:landscape),(min-width:700px) and (max-height:1079px) and (orientation:portrait){
 #dashboard .loot .small{display:none}.many .now{padding:8px 14px 6px}.many .headline{font-size:16px;margin:0}.many .who{margin-bottom:2px}.many .mode,.many .do{padding-bottom:8px}
-.many .do button,.many select{min-height:34px}.jobs li{padding:4px 0}}
+.do button,.many .do button{min-height:38px}.jobs li{padding:4px 0}.note{padding:5px 12px;font-size:13px}main>section,.work,.extras,.farms{gap:8px}#builders .panel:not(.roster){padding-top:8px;padding-bottom:8px}}
+@media(min-width:1000px) and (max-width:1099px),(min-width:700px) and (max-width:799px){.latest th,.latest td{font-size:12px}.latest .of tr{grid-template-columns:74px minmax(0,1fr) 28px 58px 58px 40px;gap:4px}.bob .pairs{font-size:12px;gap:4px 12px}.bob .pairs *{white-space:nowrap}
+.roster .row{grid-template-columns:24px minmax(0,1fr) 40px 40px 52px;gap:0 8px}}
 @media(prefers-reduced-motion:no-preference){button,nav a{transition:background-color .12s,filter .12s}}
 """)
 
@@ -421,11 +426,16 @@ def _pairs(pairs: list[tuple[str, object]]) -> str:
                                           for name, value in pairs) + "</dl>"
 
 
+def _on(person: dict) -> str:
+    """Which farm plays the account, or has it in turn with others."""
+    if person["playing"]:
+        return f", on farm {person['playing'][0]}"
+    return f", shares farm {person['also'][0][0]}" if person["also"] else ""
+
+
 def _person_card(person: dict) -> str:
     v, loot = person["village"], person["loot"]
-    where = f"Town Hall {v['town_hall']}" if v else "Village not read yet"
-    if person["playing"]:
-        where += f", on farm {person['playing'][0]}"
+    where = (f"Town Hall {v['town_hall']}" if v else "Village not read yet") + _on(person)
     pairs = [("Attacks today", f"{loot['attacks']:,}"),
              ("Gold today", webdata.short(loot["gold"])), ("Elixir today", webdata.short(loot["elixir"]))]
     if v:
@@ -461,9 +471,7 @@ def _group(group: dict, old: bool) -> str:
 def _account(person: dict) -> str:
     """An account on the one-screen page: today's loot, how the week went, and what's being built, soonest done first."""
     v, loot = person["village"], person["loot"]
-    where = f"Town Hall {v['town_hall']}" if v else "Village not read yet"
-    if person["playing"]:
-        where += f", on farm {person['playing'][0]}"
+    where = (f"Town Hall {v['town_hall']}" if v else "Village not read yet") + _on(person)
     busy = _builders(v) if v else ""
     won = next((value for label, value, _ in person["tiles"] if label == "Won"), "")
     stats = "".join(f"<div><dt>{name}</dt><dd>{_cell(value)}</dd></div>" for name, value in (
@@ -490,6 +498,22 @@ def _bob(v: dict) -> str:
             "done</span></div><div class='pips' aria-hidden='true'>"
             + "".join(f"<i{' class=on' if i < done else ''}></i>" for i in range(4)) + "</div>"
             + _pairs([(name, f"{min(have, need)} of {need}") for name, have, need in v["bob"]["tasks"]]) + "</section>")
+
+
+def _roster(people: list[dict]) -> str:
+    """Many accounts, a row each, so they fit on the one-screen page."""
+    rows = ""
+    for p in people:
+        v = p["village"]
+        jobs = [j for g in v["groups"] for j in g["jobs"]] if v else []
+        farm = p["playing"][0] if p["playing"] else p["also"][0][0] if p["also"] else None
+        where = (f"TH {v['town_hall']}" if v else "Not read yet") + (f", farm {farm}" if farm else "")
+        rows += (f"<a class='row' {_to(p['name'])}>{_face(p['name'])}<div><div class='name'>{html.escape(p['name'])}</div>"
+                 f"<div class='small soft'>{where}</div></div><span>{webdata.short(p['loot']['gold'])}</span>"
+                 f"<span>{webdata.short(p['loot']['elixir'])}</span>"
+                 f"<span>{_cell(min(jobs, key=lambda j: j['ends'])['left'] if jobs else '')}</span></a>")
+    return ("<section class='panel roster wide'><h2>Accounts today</h2><div class='row heads'><span></span><span>Account</span>"
+            f"<span>Gold</span><span>Elixir</span><span>Next up</span></div>{rows}</section>")
 
 
 def _extras(v: dict, sheets: bool) -> str:
@@ -537,7 +561,9 @@ def render(snap: dict, token: str | None = None, control: bool = True, nonce: st
     people = snap.get("people", [])
     person = next((p for p in people if p["name"] == account), None)
     shown = person or snap  # what's earned: the account's, or everyone's
-    farms = [f for f in snap.get("farms", []) if person is None or f["farm"] in person["playing"]]
+    shared = person["also"][0] if person and not person["playing"] and person["also"] else None  # (farm, who's on it)
+    farms = [f for f in snap.get("farms", [])
+             if person is None or f["farm"] in (person["playing"] or [shared and shared[0]])]
     links = "".join(f"<a href='#{page}' title='{name}'>{_icon(icon)}<span>{name}</span></a>" for page, name, icon in PAGES)
     who = "<div class='people' role='navigation' aria-label='Accounts'>" + "".join(
         f"<a {_to(name)}{' aria-current=true' if name == (person['name'] if person else '') else ''}>"
@@ -547,13 +573,17 @@ def render(snap: dict, token: str | None = None, control: bool = True, nonce: st
     def page(name: str, about: str, inside: str) -> str:
         return f"<section id='{name.lower()}'><div class='title'><h1>{name}</h1><p class='soft'>{about}</p></div>{inside}</section>"
 
+    dashboard = ""
+    if shared:
+        n, now_on = shared
+        dashboard = (f"<p class='note'>{html.escape(person['name'])} shares farm {n}, which plays one account at a time"
+                     + (f" and is on {html.escape(now_on)} now" if now_on else "")
+                     + (". These buttons are that farm's.</p>" if farms and control and token else ".</p>"))
     if farms:
-        dashboard = (f"<div class='farms{' one' if len(farms) == 1 else ' many' if len(farms) > 2 else ''}'>"
-                     + "".join(_farm(f, token if control else None) for f in farms) + "</div>")
-    elif person and person["also"]:
-        n, now_on = person["also"][0]
-        dashboard = (f"<p class='note'>Not playing now. Farm {n} has this account too"
-                     + (f"; it's on {html.escape(now_on)} at the moment" if now_on else "") + ".</p>")
+        dashboard += (f"<div class='farms{' one' if len(farms) == 1 else ' many' if len(farms) > 2 else ''}'>"
+                      + "".join(_farm(f, token if control else None) for f in farms) + "</div>")
+    elif shared:
+        pass
     elif person and person["playing"]:
         dashboard = f"<p class='note'>Farm {person['playing'][0]} plays this account. It isn't open.</p>"
     else:
@@ -587,7 +617,7 @@ def render(snap: dict, token: str | None = None, control: bool = True, nonce: st
         v = one["village"]
         work = _village(one) + (f"<div class='wide'>{_bob(v)}</div><div class='phone'>{_extras(v, False)}</div>" if v else "")
     else:
-        work = "".join(map(_account, people)) + "".join(
+        work = (_roster(people) if len(people) > MOST_CARDS else "".join(map(_account, people))) + "".join(
             f"<h2 class='owner phone'>{_face(p['name'])}{html.escape(p['name'])}"
             + (f"<span class='small soft'>Town Hall {p['village']['town_hall']}</span>" if p["village"] else "")
             + f"</h2><div class='phone'>{_village(p)}</div>" for p in people) or \
