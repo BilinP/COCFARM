@@ -32,6 +32,11 @@ from farmbot.botparts.schedule import ScheduleMixin
 from farmbot.botparts.wars import RANKED_LOOK, WAR_LOOK, WarsMixin, raid_report  # noqa: F401 (their old paths)
 from farmbot.botparts.accounts import (AccountsMixin, NAME_REREAD_WAIT, SWITCH_AGAIN, SWITCH_LOAD_WAIT, SWITCH_TRIES,
                                        SWITCH_WHY)
+from farmbot.botparts.recovery import (BLOCKED_WAIT, BLOCKED_WAIT_MAX, MAINTENANCE_LOOK, MAINTENANCE_MOST,
+                                       OTHER_DEVICE_POLL, PINCH_REOPEN_WINDOW, PINCH_REOPENS, PLAYING_ELSEWHERE,
+                                       RECENTRE, RECENTRE_RETIRE, RecoveryMixin, REFOCUS_SETTLE, STOP_APP_WAIT)
+from farmbot.botparts.reports import ReportsMixin, upgrade_name
+from farmbot.botparts.rests import IDLE_CHECK, IDLE_LOOK, IDLE_MOST, RestsMixin
 from farmbot.botparts.upgrades import (LAB_LOOKS, RESEARCH_BUILDINGS, TOWN_HALL_LOOK, TOWN_HALL_ROUNDS, UpgradesMixin,
                                        WAKE_REREAD)
 from farmbot.botparts.village import (_obstacles_file, OBSTACLES_EVERY, SETTLED_READ_GAP, SETTLED_READ_WAIT,
@@ -48,10 +53,6 @@ MAX_CONSECUTIVE_ERRORS = 3  # failed rounds in a row, the game restarted after e
 # in mode "auto") failing this many rounds in a row are left alone a while,
 # and the farm goes on attacking: only the battles are the farm.
 EXTRA_TRIES = 2
-MAINTENANCE_LOOK = 5 * 60  # seconds between looks while the game's on its maintenance break
-MAINTENANCE_MOST = timedelta(hours=6)  # waited out at most: longer, and something else is wrong
-OTHER_DEVICE_POLL = 5.0  # s between looks at Pause/Stop while the account is left to another device
-PLAYING_ELSEWHERE = "Paused: you're playing on another device"  # (the window shows Resume on it)
 EXTRA_PAUSE = timedelta(hours=2)
 NEVER_LEFT = ("war_attacks",)  # extras never left alone: looked at each half hour only, and the war doesn't wait
 EXTRA_NAMES = {"_collect": "collecting", "_loot_cart": "the loot cart", "_gravestones": "gravestones",
@@ -70,9 +71,6 @@ EXTRA_NAMES = {"_collect": "collecting", "_loot_cart": "the loot cart", "_graves
 ERROR_SCREENS_KEPT = 200  # newest failed-round screens kept; older ones are deleted
 MOST_REPEATS = 5  # times in a row a lockout, a refresh or the game's update is waited out as no failure
 IDLE_WAIT = 60.0  # seconds between village rounds when not attacking
-IDLE_MOST = 600.0  # attacking off: a wait for the next chat check or collecting is at most this long (s)
-IDLE_LOOK = (40.0, 120.0)  # s between idle looks around while waiting (clan.idle_actions)
-IDLE_CHECK = 15.0  # s between looks at the schedule (a play period ending) while waiting
 STAR_BONUS_WAIT = 4.0  # seconds, after an attack, for the Star Bonus window to open over the village
 STARTUP_TIMEOUT = 90  # seconds to wait for the home village after starting the game
 UPDATE_LOOK = 10.0  # seconds of an unknown screen while loading before its words are read (the update window)
@@ -80,20 +78,12 @@ UPDATE_LOOK = 10.0  # seconds of an unknown screen while loading before its word
 # started then is closed again: start it once Android has been up this long.
 BOOT_SETTLE = 20.0
 START_TRIES = 3  # starts of the game, if it closes while loading
-RECENTRE = True  # TEMPORARY: put the village back in the middle before map jobs (see Bot._centred)
-RECENTRE_RETIRE = 10  # rounds in a row the village came back centred by itself: then no longer looked at
-REFOCUS_SETTLE = 3.0  # s for the game to come back from the background
-PINCH_REOPENS = 3  # reopenings of the game for a pinch that moved the view, at most this many...
-PINCH_REOPEN_WINDOW = 3600.0  # ...in this many seconds: the emulator itself then needs a restart
-BLOCKED_WAIT = 180  # seconds the game stays closed after "Unable to attack Village!", at least...
-BLOCKED_WAIT_MAX = 300  # ...and at most (a different wait each time)
 ARMY_TRIES = 3  # visits home attack.army is tried at when My Army couldn't be used
 RECIPE_TRIES = 3  # visits home attack.recipe's saved recipes are tried at that couldn't be looked at
 PAUSE_POLL = 0.5  # between looks while paused
 APP_START_WAIT = 5  # after starting the game, before the first look
 LOAD_POLL = 1  # between looks while the game loads
 BOOT_POLL = 2  # between looks while Android boots
-STOP_APP_WAIT = 3  # after closing the game, before opening it again
 STAR_BONUS_POLL = 1  # between looks for the Star Bonus window
 HOME_POLL = 1  # between looks for the village after a battle
 HOME_CHESTS = 3  # chest rooms opened at most on the way home after a battle (each opens up to 3 chests)
@@ -129,20 +119,8 @@ def _army_file(village: object) -> Path:
 EXTRA_HARD = (Stopped, screens.NotLoggedIn, screens.MaintenanceBreak, SameAccount, DeviceError, GameNotInstalled,
               village.OtherDevice)
 
-
-def upgrade_name(where: str, what: int | str) -> str:
-    """What an upgrade under way is, for its message: the game's id's name
-    in the home village; the builder base's are known by who works on them."""
-    if where == "builder":
-        return "Star Laboratory research" if what == "lab" else "a builder base upgrade"
-    for names in (gamedata.BUILDINGS, gamedata.TRAPS, gamedata.HEROES, gamedata.TROOPS, gamedata.SPELLS,
-                  gamedata.PETS, gamedata.EQUIPMENT):
-        if what in names:
-            return names[what] + (" research" if names is gamedata.TROOPS or names is gamedata.SPELLS else "")
-    return "an upgrade"
-
 class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin, VillageMixin, UpgradesMixin,
-          AccountsMixin):
+          AccountsMixin, RecoveryMixin, RestsMixin, ReportsMixin):
     _was_paused = False  # the schedule paused the last round (set again in __init__)
     _bonus_before: "starbonus.Stars | None" = None  # the Star Bonus strip before the last home battle (None: unread)
 
@@ -447,112 +425,6 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         log.info("Resumed")
         self.status("Resuming")
 
-    def _rest(self, seconds: float) -> None:
-        """Wait between rounds, cut short when Pause is pressed."""
-        end = self.game.clock() + seconds
-        while not self.pause_event.is_set() and self.game.clock() < end:
-            self.game.wait(min(1.0, end - self.game.clock()), exact=True)
-
-    def _wait_offline(self, seconds: float) -> None:
-        """A long wait with the game closed: a capped farm closes its emulator
-        meanwhile, so another farm gets a turn."""
-        if self._hand_off is None or not self._hand_off(seconds):
-            self._rest(seconds)
-
-    def _sleeps_through(self, reason: str) -> bool:
-        """"Close the emulator outside these hours": whether this pause of the
-        schedule's closes the emulator. Not the few minutes into the first
-        hour it waits on "Start and stop off the hour" (it was just opened)."""
-        return (self._sleep_device is not None and self.config.schedule.close_emulator
-                and not reason.startswith("playing hours start at"))
-
-    def _rest_after_round(self, seconds: float) -> None:
-        """The rest between rounds: a little longer some times than others
-        ("Waits run a touch longer"), never shorter than set."""
-        varied = human.pause(self.game.rng, seconds, self.game.uses("waits"), shortest=1.0)
-        ledger = self.game.ledger
-        ledger.begin(ledger.village, "rest")
-        self.game.note("waits", human.pause_extra(seconds, shortest=1.0), varied - seconds)
-        away = human.distraction(self.game.rng) if self.game.uses("distracted") else 0.0
-        self.game.note("distracted", human.DISTRACTED_EXTRA, away)
-        if away:
-            log.info("Distracted: the next round starts %d s later", away)
-        if self._waiting_only():
-            self._idle_rest(varied + away)
-        else:
-            self._rest(varied + away)
-        ledger.end()
-
-    def _waiting_only(self) -> bool:
-        """Attacking off in the home village: the rounds are only waits."""
-        return self.config.search.maintain_only and self.playing() != "builder"
-
-    def _idle_wait(self, rest: float) -> float:
-        """Attacking off: the rest until the next thing due (a look at the
-        chat, collecting, a troop request), at most IDLE_MOST, at least ``rest``."""
-        if not self._waiting_only():
-            return rest
-        clan_cfg = self.config.clan
-        due = [t for t in (self._donate_at if clan_cfg.donate and clan_cfg.donate_every_max else None,
-                           self._collect_at if self.config.bot.collect_resources else None,
-                           self._next_request if clan_cfg.request_troops else None) if t is not None]
-        if not due:
-            return rest
-        return min(IDLE_MOST, max(rest, min(due) - self.game.clock()))
-
-    def _idle_rest(self, seconds: float) -> None:
-        """A wait with attacking off: cut short by Pause, a break by minutes
-        coming due (taken here) or the schedule's playing hours ending;
-        with clan.idle_actions (and donating on), a light look around now
-        and then (farmbot/tasks/browse.py: ``idle``)."""
-        game = self.game
-        acts = self.config.clan.idle_actions and self.config.clan.donate
-        end = game.clock() + seconds
-        if self._look_at is None:
-            self._look_at = game.clock() + game.rng.uniform(*IDLE_LOOK)
-        check_at = game.clock() + IDLE_CHECK
-        while not self.pause_event.is_set() and game.clock() < end:
-            if self._break_now():
-                self.take_break()
-                return
-            if game.clock() >= check_at:
-                check_at = game.clock() + IDLE_CHECK
-                if self.pause_reason():
-                    return  # (the round loop says why)
-            if acts and game.clock() >= self._look_at and end - game.clock() > 5:
-                self._look_at = game.clock() + game.rng.uniform(*IDLE_LOOK)
-                if not self._idle_look():
-                    acts = False  # (not on the village, or it failed: the next round sorts it out)
-                continue
-            step = min(1.0, end - game.clock(), self._look_at - game.clock() if acts else 1.0)
-            game.wait(max(0.05, step), exact=True)
-
-    def _idle_look(self) -> bool:
-        """One idle look around, from the village only. False if it isn't
-        on screen, or the look failed."""
-        game = self.game
-        try:
-            game.refresh()
-            if not game.find(T.BATTLE):
-                log.info("Idle looks: the village isn't on screen; none until the next round")
-                return False
-            self.status("Looking around while waiting")
-            what = browse.idle(game)
-            if what:
-                log.info("While waiting: looked at %s", what)
-            self.status("Waiting")
-            return True
-        except Stopped:
-            raise
-        except Exception as exc:  # noqa: BLE001 - a look is a look: the next round settles the screen
-            log.warning("An idle look failed (%s); none until the next round", diag.failure(exc))
-            return False
-
-    def _round_over(self, attacked: bool) -> None:
-        """The round's ledger is dropped: the "Like a person" tab shows
-        typical times, not ones measured here (nothing is kept in a file)."""
-        self.game.ledger.take()
-
     # -- game -----------------------------------------------------------
     def ensure_game_running(self) -> None:
         """Starts the game if it isn't in front, and waits until it shows
@@ -651,393 +523,6 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
             return
         raise DeviceError(f"Android wasn't ready after {STARTUP_TIMEOUT}s")
 
-    def session_fields(self) -> list[tuple[str, str]]:
-        """This run, beside its attacks and loot, for the message sent when
-        it stops: how long it ran, and what it upgraded and boosted."""
-        fields = []
-        if self._session_start is not None:
-            minutes = int((self._now() - self._session_start).total_seconds() // 60)
-            fields.append(("⏱️ Ran for", f"{minutes // 60}h {minutes % 60:02d}m" if minutes >= 60 else f"{minutes}m"))
-        for key, label in (("walls", "🧱 Walls upgraded"), ("upgrades", "🔨 Upgrades started"),
-                           ("super troops", "⭐ Super troops boosted"), ("raids", "🏰 Capital raids"),
-                           ("ranked", "🏆 Ranked attacks"), ("war", "⚔️ War attacks")):
-            if self.session[key]:
-                fields.append((label, f"{self.session[key]:,}"))
-        return fields
-
-    def _progress_update(self) -> None:
-        """Every notify.progress_every attacks: the run so far, as the stop
-        message has it."""
-        every = self.config.notify.progress_every
-        if every <= 0 or self.attacks - self._progress_at < every:
-            return
-        self._progress_at = self.attacks - self.attacks % every
-        self.notifier.send(f"Progress · {self.attacks:,} attacks", "Still farming: the run so far.", kind="summary",
-                           attacks=self.attacks, loot=self.gained, fields=self.session_fields())
-
-    def _deploy_alert(self) -> None:
-        """The last battle's army wouldn't go down (attack.attack set why)."""
-        why, self.game.deploy_failed = getattr(self.game, "deploy_failed", None), None
-        if why:
-            self.notifier.alert("deploy_failed", "Troops won't deploy", f"{why}. If this keeps happening, "
-                                "look at the emulator.", "on_deploy_failed", "warn",
-                                attacks=self.attacks)
-
-    def _upgrades_done(self, now: datetime) -> None:
-        """notify.on_upgrade_done: a message once upgrades the village data
-        showed under way are done (one message for all that finished since
-        the last look). Those already done when first seen aren't announced."""
-        village = self.village
-        if village is None or not self.config.notify.on_upgrade_done:
-            return
-        done = self._upgrade_watch.setdefault(self._account, tracker.Watch()).see(
-            village, now.timestamp(), self._just_started.pop(self._account, ()))
-        if not done:
-            return
-        names = [job.name for job in done]  # (the done post)
-        title = "Upgrade done" if len(names) == 1 else f"{len(names)} upgrades done"
-        self.notifier.send(title, "Finished: " + ", ".join(names) + ".", "on_upgrade_done", "good")
-
-    def _count_started(self, started: int) -> None:
-        """Upgrades the bot just started: counted, and the village data is read
-        again (next time at home) for what they are and when they end."""
-        self.session["upgrades"] += started
-        if started:
-            self._started_since_read[self._account] = self._started_since_read.get(self._account, 0) + started
-            self._read_village_again()
-
-    def _upgrade_started(self, before: "townhall.Village | None", after: "townhall.Village") -> None:
-        """notify.on_upgrade_started: what a reading made after the bot started
-        upgrades has under way that the one before didn't."""
-        count = self._started_since_read.pop(self._account, 0)
-        if not count:
-            return
-        now = self._now()
-        # Of what's new since, as many as the bot started: the last to end (one started by
-        # hand since the reading before most likely ends sooner).
-        new = sorted(tracker.started(before, after, now.timestamp()), key=lambda j: j.ends)[-count:]
-        self._just_started[self._account] = new
-        if not new or not self.config.notify.on_upgrade_started:
-            return
-        new.sort(key=lambda j: (j.ends, j.where != "home", str(j.what)))
-        lines = [f"{job.name}, done {datetime.fromtimestamp(job.ends, now.tzinfo):%a %H:%M}" for job in new]
-        title = "Upgrade started" if len(new) == 1 else f"{len(new)} upgrades started"
-        self.notifier.send(title, "; ".join(lines) + ".", "on_upgrade_started", "good")
-
-    def _daily_summary(self, day: date) -> None:
-        if not self.config.bot.history:
-            return
-        count, gained = history.totals_for(instances.resolve(self.config, self.config.bot.history), day)
-        text = "What COCFARM farmed yesterday." if count else "No attacks yesterday."
-        self.notifier.send(f"Daily summary · {day:%a %d %b}", text, "daily_summary", "summary",
-                           attacks=count, loot=gained)
-
-    def _break_by_time(self) -> bool:
-        sched = self.config.schedule
-        return sched.breaks and sched.break_by == "minutes"
-
-    def _break_now(self) -> bool:
-        """Breaks by minutes of play: the next one is due (its time picked
-        at random the first time it's asked)."""
-        if not self._break_by_time():
-            return False
-        now = self.game.clock()
-        if self._break_at is None:
-            sched = self.config.schedule
-            # ("Uneven days": further apart on a day it plays more.)
-            minutes = self.game.rng.randint(sched.break_play_min, sched.break_play_max) * self._day_factor()
-            self._played_from, self._break_at = now, now + max(1.0, minutes) * 60
-            log.info("Next break in about %d min of play", round(minutes))
-        return now >= self._break_at
-
-    def take_break(self) -> None:
-        """After a random number of attacks, or minutes of play, rest a
-        random number of minutes (schedule.breaks), as a person would."""
-        sched = self.config.schedule
-        if not sched.breaks:
-            return
-        rng = self.game.rng
-        if self._break_by_time():
-            if not self._break_now():
-                return
-            after = f"{round((self.game.clock() - (self._played_from or self.game.clock())) / 60)} minutes of play"
-        else:
-            if self._break_due is None:
-                # ("Uneven days": further apart on a day it plays more.)
-                self._break_due = max(1, round(rng.randint(sched.break_every_min, sched.break_every_max)
-                                               * self._day_factor()))
-            if self._since_break < self._break_due:
-                return
-            after = f"{self._since_break} attacks"
-        minutes = rng.randint(sched.break_minutes_min, sched.break_minutes_max)
-        log.info("Taking a %d-minute break after %s", minutes, after)
-        self.status(f"Taking a break: {minutes} min")
-        self._since_break, self._break_due, self._break_at = 0, None, None
-        self._go_offline("a break")
-        self._wait_offline(minutes * 60)
-        self._closed_for = None
-        self._fresh_at = self.game.clock()  # rested
-        self._collect_back = self.config.bot.collect_after_break
-
-    def _mend_pinch(self) -> None:
-        """A zoom-out moved the map over instead of zooming (the emulator's
-        pinch stopped getting through: LDPlayer's two-finger touch, which
-        its ctrl+scroll zoom uses too). Reopening the game brings it back."""
-        if not self.game.pinch_pans:
-            return
-        self.game.pinch_pans = False
-        if self._refocus_mends_pinch():
-            return
-        now = self.game.clock()
-        recent = [t for t in getattr(self, "_pinch_reopens", []) if now - t < PINCH_REOPEN_WINDOW]
-        if len(recent) >= PINCH_REOPENS:
-            log.warning("Zooming out still moves the view after reopening the game %d times: restart the emulator "
-                        "to bring its two-finger touch back (the view is dragged back after each zoom-out meanwhile)",
-                        len(recent))
-            self._pinch_reopens = recent
-            return
-        self._pinch_reopens = recent + [now]
-        log.warning("Zooming out stopped working (the view moved instead): reopening the game")
-        self.status("Reopening the game (zooming out stopped working)")
-        self.game.device.stop_app(self.config.device.package)
-        self.game.wait(STOP_APP_WAIT)
-        self.ensure_game_running()
-        self._left_selected = self._left_zoomed_in = False  # (the game opens afresh)
-        screens.settle(self.game)
-
-    def _refocus_mends_pinch(self) -> bool:
-        """The quick mend first: the game sent to the background and brought
-        back (it forgets the touch it thought was held), then one zoom-out to
-        see that it zooms again. False if the device can't, or the pinch still
-        only drags the map (the game is reopened then)."""
-        refocus = getattr(self.game.device, "refocus_app", None)
-        if refocus is None:
-            return False
-        log.info("Zooming out isn't working: putting the game in the background and back")
-        self.status("Bringing the game back (zooming out stopped working)")
-        try:
-            refocus(self.config.device.package)
-        except Exception as exc:  # noqa: BLE001 (the reopen below is the way out)
-            log.info("Couldn't put the game in the background and back (%s)", exc)
-            return False
-        self.game.wait(REFOCUS_SETTLE)
-        if screens.settle(self.game) is not screens.Screen.HOME:
-            return False
-        self.game.zoom_out(force=True)
-        if self.game.pinch_pans:
-            self.game.pinch_pans = False
-            log.info("Zooming out still moves the view: reopening the game")
-            return False
-        log.info("Zooming out works again")
-        return True
-
-    def _centred(self, zoom: bool = False) -> None:
-        """TEMPORARY (the game's November 2026 update): back from a battle,
-        the village no longer comes back centred. Before a job that taps
-        the map (collecting, the loot cart, the treasury, gravestones, the
-        boat), put the zoomed-out village back where the game showed it
-        when it loaded: once a round, and only in a round that has such a
-        job. The first zoomed-out village after a load is kept as the
-        centred one (with the game already open when the bot started, the
-        first one seen is all there is). Once the game has come back
-        centred RECENTRE_RETIRE rounds in a row (fixed in an update), it
-        isn't looked at again; RECENTRE off: never. The village is zoomed
-        out first, once a round (back from a battle it's zoomed in a
-        little); ``zoom``: zoomed out again (the boat: the view may be as
-        the last job left it)."""
-        if zoom or self._zoom_due:
-            self._zoom_due = False
-            self.game.zoom_out()
-            self._left_zoomed_in = False
-            self._mend_pinch()  # (the pinch only dragged the map: mended before the job taps it)
-            if self._home_fresh or self.game.zoom_reference is None:
-                # The village all the way out, as the game loaded it: a later
-                # zoom-out leaving it well bigger didn't zoom (see Game._pinch_ignored).
-                self.game.zoom_reference = self.game.refresh().copy()
-        if not (RECENTRE and self._centre_due) or self._centred_in_a_row >= RECENTRE_RETIRE:
-            return
-        self._centre_due = False
-        screen = self.game.refresh()
-        if self._home_view is None or self._home_fresh:
-            self._home_view, self._home_fresh = screen.copy(), False
-            return
-        if self.game.recentre(self._home_view) is not None:
-            self._centred_in_a_row = 0
-            return
-        self._centred_in_a_row += 1
-        if self._centred_in_a_row >= RECENTRE_RETIRE:
-            log.info("The village has come back centred %d rounds in a row: no longer checked", RECENTRE_RETIRE)
-
-    def use_device(self, device: Device) -> None:
-        """Drive ``device`` from now on: the emulator was closed and opened
-        again (another farm had a turn), so the game opens afresh, rested,
-        and the display is checked again."""
-        self.game.device = device
-        self.game.screen = None
-        self._left_selected = self._left_zoomed_in = False  # (the game opens afresh)
-        self._fresh_at = None
-        self._check_display()
-
-    def restart_game(self) -> None:
-        """Closes the game and starts it again (after a failed round)."""
-        log.warning("Restarting the game after a failed round")
-        self.game.device.stop_app(self.config.device.package)
-        self.game.wait(STOP_APP_WAIT)
-        self.ensure_game_running()
-
-    def _wait_out_blocked(self, exc: Exception) -> None:
-        """"Unable to attack Village! Try again later.": a battle left without
-        surrendering still runs, and the game won't start another until it's
-        over. Close the game, wait 3 to 5 minutes, start it again: the next
-        round searches again from the village."""
-        seconds = self.game.rng.uniform(BLOCKED_WAIT, BLOCKED_WAIT_MAX)
-        log.warning("%s: closing the game for %.1f minutes [%s]", exc, seconds / 60, self._diagnostics())
-        self._save_error_screen()
-        self.status(f"Can't attack yet: the game is closed for {round(seconds / 60)} minutes")
-        self.game.device.stop_app(self.config.device.package)
-        self._rest(seconds)
-        self.checkpoint()
-        self.ensure_game_running()
-        log.info("The game is back after the lockout: searching again")
-
-    def _leave_to_other_device(self, on: bool | None = None) -> None:
-        """Whether "Another device is connecting" is left up (bot.other_device
-        not "reload") rather than its Reload tapped: see village.clear_popups."""
-        if on is None:
-            on = self.config.bot.other_device != "reload" and not self._device_reload_next
-        try:
-            self.game.leave_to_other_device = on
-        except AttributeError:  # (a stand-in game that takes no new attributes)
-            pass
-        self._device_reload_next = False
-
-    def _other_device_shown(self) -> bool:
-        """bot.other_device leaves the account to another device, and its
-        window shows now."""
-        if self.config.bot.other_device == "reload" or not getattr(self.game, "leave_to_other_device", False):
-            return False
-        try:
-            self.game.refresh()
-            return village.another_device(self.game)
-        except Exception as exc:  # noqa: BLE001 - (the emulator gone, say: the usual recovery follows)
-            log.debug("Couldn't look for the other device's window: %s", exc)
-            return False
-
-    def _wait_for_other_device(self) -> None:
-        """The account was opened on another device: left to it for
-        bot.other_device_wait minutes ("wait") or until Resume ("pause"); then
-        the next round's Reload takes it back (once: if the other device takes
-        it again, it's left again)."""
-        cfg = self.config.bot
-        log.info("Another device is playing this account: %s", "paused until Resume" if cfg.other_device == "pause"
-                 else f"waiting {cfg.other_device_wait} min")
-        self.notifier.send("Playing on another device", "Someone opened this account elsewhere, so the farm "
-                           + ("pauses: press Resume to carry on." if cfg.other_device == "pause" else
-                              f"waits {cfg.other_device_wait} minute{'s' if cfg.other_device_wait != 1 else ''} "
-                              "before taking it back."), "on_stopped", "info")
-        if cfg.other_device == "pause":
-            self.pause_event.set()  # (the window shows Resume: see its "status" event)
-            self.status(PLAYING_ELSEWHERE)
-            while self.pause_event.is_set():
-                self.game.wait(OTHER_DEVICE_POLL)
-            log.info("Resumed")
-            self.status("Resuming")
-        else:
-            until = (self._now() + timedelta(minutes=cfg.other_device_wait)).strftime("%H:%M")
-            self.status(f"You're playing on another device: farming again at {until}")
-            self._rest(cfg.other_device_wait * 60)
-            self.checkpoint()
-        self._device_reload_next = True  # (the next round takes it back)
-
-    def _wait_out_maintenance(self, exc: Exception) -> None:
-        """Supercell's maintenance break: the game is closed and looked at
-        again every few minutes, until it opens (said once, not every look).
-        Stops only after MAINTENANCE_MOST."""
-        now = self._now()
-        if self._maintenance_since is None:
-            self._maintenance_since = now
-            log.warning("%s: waiting it out, looking again every %d minutes", exc, MAINTENANCE_LOOK // 60)
-            self._save_error_screen()
-            self.notifier.send("Maintenance break", "Clash of Clans is on a maintenance break: the farm waits and "
-                               "carries on when it's over.", "on_stopped", "info")
-        elif now - self._maintenance_since >= MAINTENANCE_MOST:
-            hours = MAINTENANCE_MOST.total_seconds() / 3600
-            raise screens.MaintenanceBreak() from RuntimeError(f"still on it after {hours:g} hours")
-        self.status(f"Maintenance break: looking again in {MAINTENANCE_LOOK // 60} min")
-        try:
-            self.game.device.stop_app(self.config.device.package)
-        except DeviceError as stop:
-            log.info("Couldn't close the game: %s", stop)
-        self._rest(MAINTENANCE_LOOK)
-        self.checkpoint()
-
-    def _check_display(self) -> None:
-        """The display Android uses put back to the standard (an emulator
-        the bot sets up), or warned about (manual): another size or density
-        draws the game's windows at sizes its pictures don't match. The
-        game, if running, is closed to start again at the right one."""
-        from farmbot.config import EMULATORS
-
-        emulator = self.config.device.mode in EMULATORS
-        try:
-            wrong = display.check(self.game.device, fix=emulator)
-        except Exception as exc:  # noqa: BLE001 - a check that fails isn't a reason not to play
-            log.warning("Couldn't check the display: %s", diag.failure(exc))
-            return
-        if not wrong:
-            return
-        if emulator:
-            log.warning("The emulator's display was off: %s. Closing the game to start it at the right one",
-                        "; ".join(wrong))
-            self.game.device.stop_app(self.config.device.package)
-            self.game.screen = None
-        else:
-            std = display.standard
-            log.warning("This device's display isn't the one COCFARM's pictures were made on: %s. "
-                        "Buttons may be missed; set it to %dx%d at %d DPI", "; ".join(wrong),
-                        std.WIDTH, std.HEIGHT, std.DPI)
-
-    def _log_device(self) -> None:
-        """The game's version and the device's display, once a run: what a
-        failure later on may come down to (a game update, a changed display)."""
-        found = diag.device_facts(self.game.device, self.config.device.package)
-        if found:
-            log.info("Playing on %s", diag.describe_facts(found))
-        from farmbot import compat
-
-        folder = instances.resolve(self.config, ".")
-        try:
-            old = compat.changed(folder, found.get("game"))
-        except Exception as exc:  # noqa: BLE001 - a check that fails isn't a reason not to play
-            log.info("Couldn't compare the game's version: %s", exc)
-            old = None
-        if old:
-            log.info("The game updated from %s to %s: the home screen gets a look first", old, found["game"])
-            self._updated_from = (old, found["game"])
-            self._version_folder = folder
-
-    def _look_after_update(self, home: bool = True) -> None:
-        """The first home screen after a game update: the buttons and the
-        resource bars still seen as before? (``farmbot/compat.py``). Not on
-        a screen that isn't the home one for sure (a news window the update
-        brought, not closed yet): looked at next round instead."""
-        update = self._updated_from
-        if update is None or not home:
-            return
-        self._updated_from = None
-        from farmbot import compat
-
-        problems = compat.check_home(self.game, self.config.regions)
-        folder = self._version_folder
-        if folder is not None:
-            compat.keep(folder, update[1])  # (looked at: not again)
-        if not problems:
-            log.info("After the game's update to %s: the home screen looks as before", update[1])
-            return
-        text = compat.advice(*update, problems)
-        log.warning(text)
-        self.notifier.send("The game updated: check COCFARM", text, "on_critical_error", "error")
-
     def _diagnostics(self) -> str:
         """The emulator and the scales the bot is using, the screen's size and
         what it last made of it, and what it was at: for a failure's log line."""
@@ -1054,28 +539,6 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         if doing:
             said.append(f"while: {doing}")
         return ", ".join(said)
-
-    def recover(self) -> None:
-        """After a failed round: close the game and start it again, or, if
-        that can't be done (the device doesn't answer), the emulator."""
-        try:
-            self.restart_game()
-            return
-        except (Stopped, GameNotInstalled, village.OtherDevice):  # a new emulator won't install the game; (OtherDevice:
-            raise  # the game restarted onto "Another device is connecting": left to you, not taken back)
-        except Exception as exc:  # ADB gone, say: the emulator needs restarting
-            log.error("Couldn't restart the game: %s", diag.failure(exc))
-        if self._reopen_device is None:
-            log.error("The game couldn't be restarted, and the emulator can't be restarted from here")
-            return
-        log.warning("Restarting the emulator")
-        self.status("Restarting the emulator")
-        self.notifier.send("Restarting the emulator", "The game kept failing, so COCFARM is restarting the "
-                           "emulator. It carries on by itself once the game is back.", "on_emulator_restart", "warn")
-        self.game.device = self._reopen_device()
-        self.game.screen = None
-        self._check_display()
-        self.ensure_game_running()
 
     def _stars_to_earn(self) -> "starbonus.Stars | None":
         """The day's Star Bonus stars, when some are still to earn and the
