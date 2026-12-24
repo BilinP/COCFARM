@@ -12,6 +12,7 @@ from pathlib import Path
 
 from farmbot import bob, gamedata, history, townhall, tracker
 from farmbot.tasks.search import Loot
+from farmbot.tasks.switch_account import simple
 
 KINDS = ("gold", "elixir", "dark")
 LATEST = 15  # attacks listed
@@ -110,7 +111,10 @@ def people(names: list[str], rows: list[history.Row], farms: list[tuple[int, str
     by: dict[str, list[history.Row]] = {}
     for row in rows:
         by.setdefault(row.account, []).append(row)
-    names = sorted({*names, *(now_on for _, now_on, _ in farms), *by} - {""}, key=str.lower)
+    known = {*names, *(now_on for _, now_on, _ in farms), *by} - {""}
+    same = {simple(name) for name in known}  # (the game's list is read off the screen: "Max." is Max)
+    listed = {simple(name): name for *_, others in farms for name in others if simple(name) not in same | {""}}
+    names = sorted({*known, *listed.values()}, key=str.lower)  # (never played yet: they can be started too)
     return [{"name": name, **earned(by.get(name, []), now.date()), "village": village(village_path(name), now.timestamp()),
              "playing": [n for n, now_on, _ in farms if now_on == name],
              "also": [(n, now_on) for n, now_on, others in farms if now_on != name and name in others]}

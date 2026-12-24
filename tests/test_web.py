@@ -863,6 +863,9 @@ def test_what_an_account_earned():
     ava, kit, max_ = people
     assert ava["loot"]["gold"] == 100 and max_["loot"]["gold"] == 40 and kit["loot"]["gold"] == 0
     assert ava["playing"] == [1] and max_["also"] == [(1, "Ava")] and not kit["playing"] + kit["also"]
+    listed = webdata.people(["Kit"], [], [(1, "Ava", ["Ava", "K it.", "Zoe"])], lambda n: web.Path("none"),
+                            datetime(2026, 12, 23, 12))  # (Zoe: in the game's list, never played yet)
+    assert [(p["name"], p["also"]) for p in listed] == [("Ava", []), ("Kit", []), ("Zoe", [(1, "Ava")])]
     assert webdata.earned([], today)["loot"]["best"]["gold"] == 0
     assert [webdata.short(n) for n in (950, 12_345, 1_250_000, -3_000_000_000)] == ["950", "12k", "1.2M", "-3.00B"]
 
