@@ -665,6 +665,7 @@ class Game:
         # New buildings the upgrades put down (not free walls): the bot reads
         # the village data again, since one may unlock something (a Laboratory).
         self.built_new = 0
+        self.free_rest_until = 0.0  # free new buildings: none tried before this (clock), after one had no room
         # Build list rows (resource, price) that wouldn't upgrade (no window,
         # a locked Town Hall), and until when (clock) they're passed over.
         self.unupgradable: dict[tuple, float] = {}  # (resource, price, look) -> until

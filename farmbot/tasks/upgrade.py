@@ -74,6 +74,7 @@ TOWN_HALL_MONEY = ("gold",)  # what the Town Hall's upgrade costs
 PICKED_NONE_FOR = 1800.0
 PICKED_MORE = 1.25
 SURVEY_AGAIN = 3600.0  # s before a list that couldn't be read through is tried again
+FREE_REST = 3600.0  # s before free new buildings are tried again after one wouldn't go down (no room for it)
 MAX_FREE_BUILDINGS = 5  # free new buildings (walls, mostly) put down in a round, a list trip each:
 # the rest wait for later rounds, so the farm keeps attacking
 # What each kind of upgrade may spend, in the order it's tried.
@@ -529,24 +530,28 @@ def _list_open(game: Game, lst: BuildList) -> bool:
 def _free_buildings(game: Game, lst: BuildList) -> int:
     """Put down what the list offers for nothing ("FREE": new walls, which
     take no builder, and some new buildings), up to MAX_FREE_BUILDINGS, one
-    list trip each. Returns how many."""
-    if not game.has(T.FREE_ROW):
+    list trip each. One that won't go down (no room) is passed over for what
+    is behind it, and then none is tried for FREE_REST. Returns how many."""
+    if not game.has(T.FREE_ROW) or game.clock() < game.free_rest_until:
         return 0
     open_tab(game, "buildings", lst)
     # Free is the cheapest: at the top, sorted Cost Min.
     sort = T.SORT_COST_MIN if game.has(T.SORT_COST_MIN) else T.SORT_COST_MAX
     if not set_filter(game, None, T.FILTER_NEW, sort, lst):
         return 0  # nothing new to build
-    placed = 0
-    while placed < MAX_FREE_BUILDINGS:
+    placed = stuck = 0
+    while placed < MAX_FREE_BUILDINGS and stuck < MAX_FAILED_ROWS:
         game.refresh()
         free = free_rows(game, lst)
-        if not free:
+        if len(free) <= stuck:
             break
-        built = place_free(game, free[0])
-        if not _list_open(game, lst) or not built:
+        if place_free(game, free[stuck]):
+            placed += 1
+        else:
+            stuck += 1
+            game.free_rest_until = game.clock() + FREE_REST
+        if not _list_open(game, lst):
             break
-        placed += 1
     if placed:
         log.info("Upgrades: built %d free new building%s (walls and the like)", placed, "" if placed == 1 else "s")
     return placed

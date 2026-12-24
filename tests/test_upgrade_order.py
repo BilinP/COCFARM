@@ -635,6 +635,7 @@ def test_a_tab_already_open_isnt_tapped_and_another_is(real_vision):
 
 def test_free_walls_are_put_down_a_few_a_round(monkeypatch):
     game = _Taps(shown=True)
+    game.clock, game.free_rest_until = lambda: 0.0, 0.0
     monkeypatch.setattr(upgrade, "open_tab", lambda *a, **k: None)
     monkeypatch.setattr(upgrade, "set_filter", lambda *a, **k: True)
     monkeypatch.setattr(upgrade, "free_rows", lambda g, lst: ["wall"])  # 17 walls waiting
@@ -642,6 +643,33 @@ def test_free_walls_are_put_down_a_few_a_round(monkeypatch):
     monkeypatch.setattr(upgrade, "_list_open", lambda g, lst: True)
     assert upgrade._free_buildings(game, None) == upgrade.MAX_FREE_BUILDINGS <= 5
     assert game.taps.count("wall") == upgrade.MAX_FREE_BUILDINGS  # the rest wait for later rounds
+
+
+def test_a_free_building_with_no_room_isnt_tried_after_every_battle(monkeypatch):
+    """Live (Bix, 24 Dec): the same one was tried every round, 10 s each."""
+    now = [100.0]
+    game = _Taps(shown=True)
+    game.clock, game.free_rest_until = lambda: now[0], 0.0
+    waiting = ["trap", "wall"]
+    monkeypatch.setattr(upgrade, "open_tab", lambda *a, **k: None)
+    monkeypatch.setattr(upgrade, "set_filter", lambda *a, **k: True)
+    monkeypatch.setattr(upgrade, "free_rows", lambda g, lst: list(waiting))
+    monkeypatch.setattr(upgrade, "_list_open", lambda g, lst: True)
+
+    def place(g, row):
+        g.taps.append(row)
+        if row == "wall":
+            waiting.remove("wall")
+        return row == "wall"  # (nowhere to put the trap)
+
+    monkeypatch.setattr(upgrade, "place_free", place)
+    assert upgrade._free_buildings(game, None) == 1  # what stands behind it in the list is still built
+    assert game.taps == ["trap", "wall"]
+    now[0] += 200
+    assert upgrade._free_buildings(game, None) == 0 and game.taps == ["trap", "wall"]
+    now[0] += upgrade.FREE_REST
+    upgrade._free_buildings(game, None)
+    assert game.taps == ["trap", "wall", "trap"]
 
 
 def test_a_list_that_fits_on_the_screen_isnt_scrolled(real_vision):
