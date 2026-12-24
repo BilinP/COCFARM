@@ -121,12 +121,13 @@ SPELLS: dict[str | None, tuple[tuple[str, ...], float, float]] = {
 # The defenses worth going for: their pictures (``templates/buildings/<folder>``) and how alike a match must be.
 # Up to TH15 from 254 kept bases, tried on the half no picture was cut from; TH16-19 from bases visited through the
 # league's Town Hall lists (21 Dec; the game named each building), tried on eight others. A Scattershot and a
-# Multi-Gear Tower turn: the high-level ones are known from few sides, and often missed.
+# Multi-Gear Tower turn: the high-level ones are known from few sides, and often missed. scattershot_average: each
+# picture the average of many that look alike (as the Air Defense's, buildings.py), for the turns no single cut fits.
 TARGETS = {
     "monolith": (("monolith", 0.53), ("monolith_th16", 0.66)),
     "eagle_artillery": (("eagle_artillery", 0.55),),
     "inferno_tower": (("inferno_tower", 0.55),),
-    "scattershot": (("scattershot", 0.57), ("scattershot_th16", 0.6)),
+    "scattershot": (("scattershot", 0.57), ("scattershot_average", 0.6), ("scattershot_th16", 0.6)),
     "revenge_tower": (("revenge_tower", 0.6),),
     "super_wizard_tower": (("super_wizard_tower", 0.6),),
     "multi_gear_tower": (("multi_gear_tower", 0.55),),
