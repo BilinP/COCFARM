@@ -3408,25 +3408,37 @@ class NameDialog(BelowTitleBar, MessageBoxBase):
 
 
 class DevicesDialog(BelowTitleBar, MessageBoxBase):
-    """The browsers signed in to the dashboard page, and a code to sign another in with (gone when it closes)."""
+    """The dashboard page's PIN, and the browsers signed in to it."""
 
-    def __init__(self, devices, address: str, lan: bool, parent: QWidget):
+    def __init__(self, devices, parent: QWidget):
         super().__init__(parent)
         self.devices, self.shown = devices, None
-        self.viewLayout.addWidget(SubtitleLabel("Devices signed in to the dashboard"))
-        self.viewLayout.addWidget(_wrapping(BodyLabel(
-            f"On the other device, open {address} and type the code." if lan else
-            "To use another device, turn on \"Open from other devices\" first.")))
-        self.code = TitleLabel("")
-        self.code.setTextFormat(Qt.PlainText)
-        self.code.setAlignment(Qt.AlignCenter)
-        self.left = _wrapping(CaptionLabel(""))
-        self.left.setAlignment(Qt.AlignCenter)
-        self.connect_button = PushButton(FIF.ADD, "Connect a device")
-        self.connect_button.setEnabled(lan)
-        self.connect_button.clicked.connect(self._new_code)
-        for w in (self.code, self.left, self.connect_button):
-            self.viewLayout.addWidget(w)
+        self.viewLayout.addWidget(SubtitleLabel("PIN and devices"))
+        self.about = _wrapping(BodyLabel(""))
+        self.viewLayout.addWidget(self.about)
+        self.pin = LineEdit()
+        self.pin.setMaxLength(8)
+        self.pin.setPlaceholderText("4 to 8 digits")
+        self.pin.setInputMethodHints(Qt.ImhDigitsOnly)
+        self.pin.returnPressed.connect(self._set)
+        self.set_button = PushButton(FIF.ACCEPT, "Set PIN")
+        self.set_button.clicked.connect(self._set)
+        self.none_button = PushButton(FIF.DELETE, "Remove PIN")
+        self.none_button.clicked.connect(lambda: self._change(""))
+        line = QHBoxLayout()
+        line.addWidget(self.pin, 1)
+        line.addWidget(self.set_button)
+        line.addWidget(self.none_button)
+        self.viewLayout.addLayout(line)
+        self.said = _wrapping(CaptionLabel(""))
+        self.said.hide()
+        self.viewLayout.addWidget(self.said)
+        self.locked = _wrapping(tint(BodyLabel("Too many wrong PINs were typed, so nobody can sign in with it now. "
+                                               "If that wasn't you, set a new PIN."), BAD))
+        self.allow_button = PushButton(FIF.ACCEPT, "Allow signing in again")
+        self.allow_button.clicked.connect(lambda: (self.devices.allow(), self._tick()))
+        self.viewLayout.addWidget(self.locked)
+        self.viewLayout.addWidget(self.allow_button)
         self.rows = QVBoxLayout()
         self.viewLayout.addLayout(self.rows)
         self.all_button = PushButton(FIF.CLOSE, "Sign out every device")
@@ -3434,31 +3446,36 @@ class DevicesDialog(BelowTitleBar, MessageBoxBase):
         self.viewLayout.addWidget(self.all_button)
         self.yesButton.setText("Done")
         self.cancelButton.hide()
+        for button in (self.yesButton, self.set_button, self.none_button, self.allow_button, self.all_button):
+            button.setAutoDefault(False)  # (Enter in the box sets the PIN; it doesn't press these)
         self.widget.setMinimumWidth(440)
-        self.waiting = False  # a code is shown
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(500)
         self._tick()
 
-    def _new_code(self) -> None:
-        self.before = {d[0] for d in self.devices.list()}
-        self.code.setText(self.devices.new_code())
-        self.waiting = True
+    def _set(self) -> None:
+        if self.pin.text():  # (an empty box isn't "no PIN": that has its own button)
+            self._change(self.pin.text())
+
+    def _change(self, pin: str) -> None:
+        problem = self.devices.set_pin(pin)
+        tint(self.said, BAD if problem else MUTED)
+        self.said.setText(problem or ("PIN set. Every device has to sign in with it." if pin else "PIN removed."))
+        self.said.show()
+        if not problem:
+            self.pin.clear()
         self._tick()
 
     def _tick(self) -> None:
-        now = self.devices.list()
-        if self.waiting:
-            left = self.devices.code_left()
-            self.left.setText(f"Works once, for another {left} s.")
-            if not left:
-                self.waiting = False
-                self.code.setText("")
-                self.left.setText("Signed in." if {d[0] for d in now} - self.before
-                                  else "That code no longer works. Get a new one.")
-        self.code.setVisible(self.waiting)
-        self.left.setVisible(bool(self.left.text()))
+        now, has = self.devices.list(), self.devices.has_pin
+        self.about.setText(
+            "A PIN is set: each device types it once. Set a new one to sign every device out." if has else
+            "No PIN: any device that can open the page sees it, and only this PC can control the farms. "
+            "Pick one you don't use anywhere else.")
+        self.none_button.setVisible(has)
+        self.locked.setVisible(self.devices.locked)
+        self.allow_button.setVisible(self.devices.locked)
         if now == self.shown:
             return
         self.shown = now
@@ -3479,7 +3496,6 @@ class DevicesDialog(BelowTitleBar, MessageBoxBase):
 
     def done(self, code: int) -> None:
         self.timer.stop()
-        self.devices.cancel_code()
         super().done(code)
 
 
@@ -10737,13 +10753,14 @@ class FarmbotWindow(FluentWindow):
         self.number(group, "web.port", FIF.CONNECT, "Port", "The number after the address's colon. Change it "
                     "only if another program uses it.")
         self.switch(group, "web.lan", FIF.PHONE, "Open from other devices",
-                    "On: other devices on your network, or on your Tailscale, can open it once you've signed them in "
-                    "below. Off: this PC only.")
+                    "On: other devices on your network, or on your Tailscale, can open it. Without a PIN (below), "
+                    "that's anyone on it. Off: this PC only.")
         self.switch(group, "web.control", FIF.PLAY, "Allow control",
                     "Start, pause and stop each farm from the page on this PC, and change its mode.")
         self.switch(group, "web.control_lan", FIF.PHONE, "Control from other devices",
-                    "Signed-in phones and tablets get the buttons too. The page isn't encrypted: someone on the "
-                    "same Wi-Fi with the right tools could take over. Use it on Wi-Fi you trust, or over Tailscale.")
+                    "Phones and tablets get the buttons too, once you've set a PIN below. The page isn't encrypted: "
+                    "someone on the same Wi-Fi with the right tools could take over. Use it on Wi-Fi you trust, or "
+                    "over Tailscale.")
         manage = PushButton(FIF.PHONE, "Manage")
         manage.clicked.connect(self._web_manage)
         self.web_address = CaptionLabel("Off")
@@ -10757,8 +10774,8 @@ class FarmbotWindow(FluentWindow):
             button.setEnabled(False)
         address = self._card(group, None, FIF.LINK, "Address", "Open it in a browser.", self.web_address, copy,
                              open_page)
-        devices = self._card(group, None, FIF.PEOPLE, "Devices",
-                             "Sign a phone, tablet or computer in with a one-time code, or sign it out.", manage)
+        devices = self._card(group, None, FIF.PEOPLE, "PIN and devices",
+                             "Set a PIN to open the page with, and see or sign out the devices that did.", manage)
         self.shown_when("web.enabled", "web.port", "web.lan", "web.control", address, devices)
         for needed in ("web.enabled", "web.lan", "web.control"):
             self.shown_when(needed, "web.control_lan")
@@ -10771,7 +10788,7 @@ class FarmbotWindow(FluentWindow):
 
     def _web_manage(self) -> None:
         if self.web_server is not None:
-            DevicesDialog(self.web_server.devices, self._web_url(), self.config.web.lan, self).exec()
+            DevicesDialog(self.web_server.devices, self).exec()
 
     def _web_url(self) -> str:
         from farmbot import web

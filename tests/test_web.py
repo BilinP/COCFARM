@@ -1,12 +1,14 @@
 """The dashboard in a browser."""
 
 import contextlib
+import hashlib
 import http.client
 import json
 import re
 import socket
 import threading
 import time
+from urllib.parse import quote
 
 import pytest
 
@@ -25,6 +27,9 @@ def snapshot():
                           "searches": "4.0", "per_hour": "1M", "dark_per_hour": "5k"} for a in ("Ava", "Max")],
             "recent": [{"time": "Nov 20 10:00", "account": "Ava", "gold": "+1", "elixir": "+2", "dark": "+3",
                         "stars": "2★"}]}
+
+
+PIN = "4071"
 
 
 class Browser:
@@ -58,7 +63,7 @@ class Browser:
         return self.ask("POST", path, urlencode(fields), **(headers or {}))[0]
 
     def sign_in(self):
-        assert self.post("/in", code=self.board.devices.new_code()) == 303
+        assert self.post("/in", pin=PIN) == 303
         return self
 
     @property
@@ -69,7 +74,14 @@ class Browser:
 @pytest.fixture
 def dashboards():
     made = []
-    yield lambda *a, **kw: made.append(web.Dashboard(*a, **kw)) or made[-1]
+
+    def make(*a, pin=PIN, **kw):
+        made.append(web.Dashboard(*a, **kw))
+        if pin and not made[-1].devices.has_pin:
+            made[-1].devices.set_pin(pin)
+        return made[-1]
+
+    yield make
     for d in made:
         d.close()
 
@@ -115,14 +127,15 @@ def test_the_logo_shows_before_signing_in(dashboards):
     link.close()
 
 
-def test_a_code_signs_in_one_device_once(dashboards):
+def test_the_pin_signs_devices_in(dashboards):
     board = dashboards(snapshot, 0)
-    code = board.devices.new_code()
-    assert re.fullmatch(r"\d{4} \d{4}", code)
     one, two = Browser(board), Browser(board)
-    assert one.post("/in", code=code.replace(" ", "")) == 303 and one.get()[0] == 200
+    assert one.post("/in", pin=PIN) == 303 and one.get()[0] == 200
     assert {"HttpOnly", "SameSite=Strict"} <= {p.strip() for p in one_cookie(board).split(";")}
-    assert two.post("/in", code=code) == 401 and two.get()[0] == 401
+    assert two.post("/in", pin="4072") == 401 and two.get()[0] == 401 and "Wrong PIN" not in two.get()[1]
+    assert two.post("/in", pin=PIN) == 303 and two.get()[0] == 200
+    board.devices.set_pin("5820")  # (a new PIN signs everyone out)
+    assert one.get()[0] == two.get()[0] == 401 and one.post("/in", pin=PIN) == 401
 
 
 def one_cookie(board):
@@ -130,45 +143,112 @@ def one_cookie(board):
     return b.headers["Set-Cookie"]
 
 
-def test_the_wrong_codes_cancel_it(dashboards):
-    board = dashboards(snapshot, 0)
-    code = board.devices.new_code()
-    wrong = "0000 0000" if code != "0000 0000" else "1111 1111"
-    for _ in range(webauth.CODE_TRIES):
-        assert Browser(board).post("/in", code=wrong) == 401  # (each as if from another visitor)
-    assert Browser(board).post("/in", code=code) == 401 and board.devices.code_left() == 0
-    assert Browser(board).post("/in", code="") == 401
-
-
-def test_a_code_guessed_at_by_many_at_once_lets_at_most_one_in():
+def test_which_pins_can_be_set():
     devices = webauth.Devices()
-    code, keys = devices.new_code(), []
-    crowd = [threading.Thread(target=lambda: keys.append(devices.use_code(code, "x"))) for _ in range(30)]
-    [t.start() for t in crowd], [t.join() for t in crowd]
-    assert sum(k is not None for k in keys) == 1
+    for bad in ("123", "123456789", "12a4", "٤٠٧١", " 4071", "0000", "1234", "9876", "1212", "121212"):
+        assert devices.set_pin(bad) and not devices.has_pin
+    assert not devices.set_pin("4071") and devices.has_pin
+    assert not devices.set_pin("") and not devices.has_pin
 
 
-def test_codes_tickets_and_devices_run_out(tmp_path):
+def test_guessing_the_pin_makes_a_device_wait_and_then_stops_everyone(tmp_path):
     clock = [1000.0]
     devices = webauth.Devices(tmp_path / webauth.FILE, lambda: clock[0])
-    code, ticket = devices.new_code(), devices.new_ticket()
-    clock[0] += webauth.CODE_LASTS + 1
-    assert devices.use_code(code, "x") is None and devices.use_ticket(ticket, "x") is None
+    devices.set_pin(PIN)
+    known = devices.use_pin(PIN, "x", "a")
+    for _ in range(webauth.WRONG_EACH):
+        assert devices.wait("a") == 0 and devices.use_pin("9999", "x", "a") is None
+    assert devices.wait("a") == webauth.WAIT and devices.use_pin(PIN, "x", "a") is None  # (even the right one)
+    assert devices.use_pin(PIN, "x", "b")  # (another device isn't held up)
+    clock[0] += webauth.WAIT
+    devices.use_pin("9999", "x", "a")
+    assert devices.wait("a") == 2 * webauth.WAIT
+    n = 0
+    while not devices.locked:  # (from a new address each time)
+        n += 1
+        devices.use_pin("9999", "x", f"c{n}")
+    assert n + webauth.WRONG_EACH + 1 == webauth.WRONG_ALL
+    clock[0] += 86400
+    again = webauth.Devices(tmp_path / webauth.FILE, lambda: clock[0])  # (COCFARM started again)
+    assert again.locked and again.use_pin(PIN, "x", "d") is None and again.who(known)  # (who's in stays in)
+    assert again.use_ticket(again.new_ticket(), "x")  # (as does this PC's own way in)
+    again.allow()
+    assert again.use_pin(PIN, "x", "d")
+
+
+def test_your_own_slips_are_forgotten_once_you_are_in():
+    devices = webauth.Devices()
+    devices.set_pin(PIN)
+    for _ in range(webauth.WRONG_ALL):
+        devices.use_pin("9999", "x", "me")
+        assert devices.use_pin(PIN, "x", "me")
+    assert not devices.locked
+
+
+def test_a_crowd_guessing_at_once_gets_no_more_tries():
+    devices = webauth.Devices()
+    devices.set_pin(PIN)
+    guesses = [f"{n:04d}" for n in range(4060, 4100)]  # (the right one among them, but not in the first few)
+    crowd = [threading.Thread(target=devices.use_pin, args=(g, "x", "a")) for g in guesses if g != PIN]
+    [t.start() for t in crowd], [t.join() for t in crowd]
+    assert devices._wrong_all == webauth.WRONG_EACH and devices.wait("a")
+
+
+def test_the_page_says_why_a_pin_isnt_taken(dashboards):
+    board = dashboards(snapshot, 0)
+    who = Browser(board)
+    said = [who.ask("POST", "/in", "pin=9999")[1] for _ in range(webauth.WRONG_EACH)]
+    assert "Wrong PIN." in said[0] and "Try again in 1 minute." in said[-1]
+    board.devices._wrong_all = webauth.WRONG_ALL
+    assert "allow it again" in who.ask("POST", "/in", f"pin={PIN}")[1] and who.get()[0] == 401
+
+
+def test_without_a_pin_other_devices_only_look(dashboards):
+    lan = web.lan_address()
+    if lan == "127.0.0.1" or not web.near(lan):
+        pytest.skip("no network here")
+    did, snap = [], snapshot()
+    snap["farms"][0]["actions"] = ["stop"]
+    board = dashboards(lambda: snap, 0, pin="", lan=True, control=lambda *a: did.append(a), control_lan=True)
+    phone, here = Browser(board, lan), Browser(board)
+    code, page = phone.get()
+    assert code == 200 and "Ava" in page and "value='stop'" not in page and "Sign out" not in page
+    assert phone.post(token=phone.token, farm=1, do="stop") == 403 and not did
+    assert Browser(board, lan).get("/api")[0] == 303  # (only the page itself lets a device in)
+    assert "value='stop'" in here.get()[1] and here.post(token=here.token, farm=1, do="stop") == 303 and did
+    board.devices.set_pin(PIN)  # (set now: everyone has to type it, and then may)
+    assert phone.get()[0] == here.get()[0] == 401
+    assert phone.sign_in().post(token=phone.token, farm=1, do="stop") == 303
+
+
+def test_tickets_run_out_and_devices_dont(tmp_path):
+    clock = [1000.0]
+    devices = webauth.Devices(tmp_path / webauth.FILE, lambda: clock[0])
+    ticket = devices.new_ticket()
+    clock[0] += webauth.TICKET_LASTS + 1
+    assert devices.use_ticket(ticket, "x") is None
     ticket = devices.new_ticket()
     key = devices.use_ticket(ticket, "x")
     assert devices.who(key) == "x" and devices.use_ticket(ticket, "x") is None  # (once)
-    clock[0] += webauth.UNSEEN + 1
-    assert devices.who(key) is None and devices.list() == []
-    key = devices.use_ticket(devices.new_ticket(), "x")
-    for _ in range(webauth.LONGEST // 86400):  # (looked at every day: a month and no more)
-        assert devices.who(key)
-        clock[0] += 86400
-    assert devices.who(key) is None
+    clock[0] += 3 * 365 * 86400
+    again = webauth.Devices(tmp_path / webauth.FILE, lambda: clock[0])  # (COCFARM started again, years later)
+    assert again.who(key) == "x" and len(again.list()) == 1  # (signed in once: never asked again)
+
+
+def test_a_signed_in_browser_is_never_asked_again(dashboards):
+    board = dashboards(snapshot, 0)
+    me = Browser(board).sign_in()
+    signed = me.cookie
+    assert me.get()[0] == 200 and me.cookie == signed
+    assert f"Max-Age={webauth.COOKIE_LASTS}" in me.headers["Set-Cookie"]  # (each look keeps it for longer)
 
 
 def test_the_devices_are_kept_without_their_keys(tmp_path):
     file = tmp_path / webauth.FILE
-    key = (one := webauth.Devices(file)).use_code(one.new_code(), "iPhone, Safari")
+    one = webauth.Devices(file)
+    one.set_pin(PIN)
+    key = one.use_pin(PIN, "iPhone, Safari", "a")
+    assert PIN not in json.loads(file.read_text())["pin"].values() and hashlib.sha256(PIN.encode()).hexdigest() not in file.read_text()
     assert key not in file.read_text() and webauth.form_key(key) not in file.read_text()
     again = webauth.Devices(file)
     assert again.who(key) == "iPhone, Safari"
@@ -176,7 +256,9 @@ def test_the_devices_are_kept_without_their_keys(tmp_path):
     assert again.who(key) is None and webauth.Devices(file).who(key) is None
     for broken in ("{", "[]", '{"a": 1}', '{"a": {"name": "x"}}'):
         file.write_text(broken)
-        assert webauth.Devices(file).list() == []
+        spoilt = webauth.Devices(file)  # (there may have been a PIN: it isn't open to all now)
+        assert spoilt.list() == [] and spoilt.has_pin and spoilt.locked and spoilt.let_in("x") is None
+        assert not spoilt.set_pin(PIN) and spoilt.use_pin(PIN, "x", "a")
 
 
 def test_a_device_signed_out_on_the_pc_is_out_at_once(dashboards):
@@ -315,12 +397,77 @@ def test_the_old_password_is_forgotten(tmp_path):
     from farmbot.config import load_config, save_config
 
     file = tmp_path / "farmbot.toml"
-    file.write_text('[web]\nenabled = true\ntoken = "s3cret-token"\n')
+    file.write_text('[web]\nenabled = true\nlan = true\ntoken = "s3cret-token"\n')
     cfg = load_config(file)
     assert cfg.web.enabled and not hasattr(cfg.web, "token")
+    assert not cfg.web.lan  # (it isn't suddenly open to the whole network without its password)
+    cfg.web.lan = True
     cfg.web.control = True
     save_config(cfg, file)
-    assert load_config(file).web.control  # (the file still loads, and saves)
+    assert load_config(file).web.control and load_config(file).web.lan  # (the file still loads, and saves)
+
+
+NASTY = ["<script>alert(1)</script>", "'><img src=x onerror=alert(1)>", "../../farmbot.toml", "%2e%2e%2f", "\x00\r\nX: y",
+         "'; DROP TABLE x;--", "$(calc.exe)", "| calc.exe", "{{7*7}}", "%n%s", "9" * 3000, "\u202e\ud7ff"]
+
+
+def test_nothing_malicious_sent_gets_through(dashboards, tmp_path, monkeypatch, caplog):
+    """From a device already signed in, which is the worst case."""
+    monkeypatch.chdir(tmp_path)
+    did = []
+    board = dashboards(snapshot, 0, control=lambda *a: did.append(a))
+    me = Browser(board).sign_in()
+    token = me.token
+    for nasty in NASTY:
+        for fields in ({"farm": nasty, "do": "stop"}, {"farm": 1, "do": nasty}):
+            assert me.post(token=token, **fields) in (400, 403)
+        assert me.post(token=nasty, farm=1, do="stop") == 403 and me.post("/" + nasty.encode().hex(), token=token) == 400
+        code, page = me.get("/?account=" + quote(nasty))
+        assert code == 200 and "<script>alert" not in page and "<img src=x" not in page
+        assert Browser(board).post("/in", pin=nasty) == 401
+        board.devices.allow()
+    assert not did
+    for mode in NASTY:  # (a mode's name is only ever looked up among the farm's own: see _web_do)
+        me.post(token=token, farm=1, do="mode", mode=mode)
+    assert {d[:2] for d in did} == {(1, "mode")} and not list(tmp_path.iterdir())
+    for path in ("/../farmbot.toml", "/..%2f..%2ffarmbot.toml", "/C:/Windows/win.ini", "/logo.png/../../x", "/web-devices.json"):
+        assert me.get(path)[0] == 404
+    assert "<script>" not in caplog.text
+
+
+def test_junk_and_oversized_requests_are_refused_and_it_keeps_working(dashboards):
+    board = dashboards(snapshot, 0, control=lambda *a: 1 / 0)
+    me = Browser(board).sign_in()
+    for method in ("PUT", "DELETE", "OPTIONS", "PATCH", "TRACE", "CONNECT", "<b>"):
+        assert me.ask(method, "/")[0] in (400, 501)
+    assert me.ask("POST", "/do", "x" * (web.MOST_SENT + 1))[0] == 400
+    assert me.ask("POST", "/do", b"\x89PNG\r\n" + bytes(range(256)), Content_Type="multipart/form-data")[0] == 403
+    for raw in (b"\x00" * 500, b"\x16\x03\x01\x02\x00\x01", b"GET " + b"/a" * 40000 + b" HTTP/1.1\r\n\r\n", b"GET //[ HTTP/1.1\r\nHost: "
+                + me.here.encode() + b"\r\n\r\n", b"POST /in HTTP/1.1\r\nHost: " + me.here.encode() + b"\r\nContent-Length: -1\r\n\r\n",
+                b"GET / HTTP/1.1\r\n" + b"X: y\r\n" * 200 + b"\r\n"):
+        with socket.create_connection(("127.0.0.1", board.port), timeout=5) as s, contextlib.suppress(ConnectionError):
+            s.sendall(raw)
+            s.shutdown(socket.SHUT_WR)
+            assert b" 200 " not in s.recv(200)
+    assert me.get()[0] == 200
+
+
+def test_the_page_can_do_nothing_to_the_browser_showing_it(dashboards):
+    """Names come from the game, where players pick them."""
+    snap = snapshot()
+    bad = "</script><script>alert(1)</script><img src=x onerror=alert(1)>'\""
+    snap["farms"][0].update(account=bad, headline=bad, detail=bad, state=bad, actions=["stop"], modes=[bad], mode=bad)
+    for row in snap["accounts"] + snap["recent"]:
+        row["account"] = bad
+    snap["people"] = [person(bad), person("Max")]
+    me = Browser(dashboards(lambda: snap, 0, control=lambda *a: None)).sign_in()
+    for path in ("/", "/?account=" + quote(bad)):
+        page = me.get(path)[1]
+        assert "<script>alert" not in page and "<img src=x" not in page and page.count("<script") == 1
+        assert not re.search(r"\son\w+\s*=|javascript:|https?://", re.sub(r"<(script|style).*?</\1>|&[a-z#0-9]+;[^<]*", "", page, flags=re.S))
+        policy = me.headers["Content-Security-Policy"]
+        assert "unsafe" not in policy and "default-src 'none'" in policy and "connect-src 'self'" in policy
+        assert me.headers["X-Content-Type-Options"] == "nosniff"
 
 
 def test_web_and_ai_are_this_pcs_settings_not_an_accounts():
@@ -352,7 +499,7 @@ def test_the_window_starts_and_stops_it(tmp_path):
         assert window._autosave() and window.web_server is not None
         assert window.web_address.text() == f"http://127.0.0.1:{port}/"
         me = Browser(window.web_server)
-        assert me.get()[0] == 401
+        assert me.get()[0] == 200  # (no PIN yet: it opens)
         assert me.get(window.web_server.ticket_url().split(str(port))[1])[0] == 303  # (the Open button)
         code, page = me.get()
         assert code == 200 and "Farm 1" in page and "action='/do'" not in page
@@ -366,17 +513,30 @@ def test_the_window_starts_and_stops_it(tmp_path):
         assert "<option selected>War</option>" in me.get()[1]
         from farmbot.gui import DevicesDialog
 
-        dialog = DevicesDialog(window.web_devices, window._web_url(), True, window)
-        dialog.connect_button.click()
-        phone = Browser(window.web_server)
-        assert phone.post("/in", code=dialog.code.text()) == 303
+        dialog = DevicesDialog(window.web_devices, window)
+        assert "No PIN" in dialog.about.text() and dialog.none_button.isHidden() and dialog.locked.isHidden()
+        dialog.pin.setText("1234")
+        dialog.set_button.click()
+        assert "too easy" in dialog.said.text() and not window.web_devices.has_pin
+        dialog.pin.setText(PIN)
+        dialog.set_button.click()
+        assert "PIN set" in dialog.said.text() and dialog.pin.text() == "" and not dialog.none_button.isHidden()
+        dialog.set_button.click()  # (an empty box leaves the PIN alone)
+        assert window.web_devices.has_pin and me.get()[0] == 401
+        phone = Browser(window.web_server).sign_in()
+        me.sign_in()
         dialog._tick()
-        assert dialog.rows.count() == 2 and dialog.left.text() == "Signed in."
-        dialog.connect_button.click()
-        dialog.done(0)
-        assert window.web_devices.code_left() == 0  # (closed: the code is gone)
+        assert dialog.rows.count() == 2
+        window.web_devices._wrong_all = webauth.WRONG_ALL
+        dialog._tick()
+        assert not dialog.locked.isHidden()
+        dialog.allow_button.click()
+        assert dialog.locked.isHidden() and not window.web_devices.locked
         dialog.all_button.click()
         assert me.get()[0] == phone.get()[0] == 401
+        dialog.none_button.click()
+        assert not window.web_devices.has_pin and me.get()[0] == 200
+        dialog.done(0)
         assert not window.web_server.control_lan
         window.bindings["web.control_lan"].set(True)
         assert window._autosave() and window.web_server.control_lan

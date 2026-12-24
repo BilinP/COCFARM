@@ -1286,7 +1286,7 @@ def web_address(text: str) -> bool:
 # Settings that existed once and were removed (the game dropped Quick Train;
 # dead-base search is out for now; Clan Castle troops come with the siege machine): older farmbot.toml files may still have
 # them, so they're skipped quietly.
-REMOVED_SETTINGS = {"web.token",  # one password for every browser, in the address: devices sign in now (webauth.py)
+REMOVED_SETTINGS = {"web.token",  # a password in the address: it's a PIN now, set or not (webauth.py)
                     "redline.reveal_tap",  # never used: inside a base, grass by buildings can take a troop
                     "profiles.switch_when_full",  # one switch for every farm now: instances.switching()
                     # Every emulator is set to farmbot.standard: the display, cores and memory aren't choices.
@@ -1471,6 +1471,10 @@ def load_config(path: str | Path | None) -> Config:
     if path is not None:
         # utf-8-sig: Notepad (and PowerShell) can save the file with a byte-order mark.
         data = tomllib.loads(Path(path).read_text(encoding="utf-8-sig"))
+        # The page had a password in its address; now it's a PIN, set or not. Without one the whole network
+        # could look, so other devices wait until that's chosen.
+        if isinstance(page := data.get("web"), dict) and page.get("token"):
+            page["lan"] = False
         # One switch for all of it, from before each habit had its own.
         human_like = data.get("bot", {}).pop("human_like", None) if isinstance(data.get("bot"), dict) else None
         _merge(config, data, "")
@@ -1600,6 +1604,15 @@ def _updated_toml(text: str, saved: Config, config: Config) -> str | None:
             # Save the master with the full selection when first editing an older file.
             changes.update({path: after[path] for path in obstacle_paths if path[1] not in bot})
     lines = text.splitlines()
+    if tomllib.loads(text).get("web", {}).get("token"):  # (gone from the file, or loading it would turn lan off again)
+        table: tuple[str, ...] | None = ()
+        kept = []
+        for line in lines:
+            table = _table_of(line) or table
+            if table != ("web",) or line.split("=")[0].strip() != "token":
+                kept.append(line)
+        lines = kept
+        changes["web", "lan"] = config.web.lan
     for path, value in changes.items():
         _set_line(lines, path[:-1], path[-1], value)
     result = "\n".join(lines) + "\n"

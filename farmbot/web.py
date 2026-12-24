@@ -8,11 +8,12 @@ off by default) is on too: then each farm has Start, Pause, Resume, Stop and
 its mode.
 
 It answers on this PC only (127.0.0.1), unless "Open from other devices" is
-on. Every browser has to be signed in, this PC's too (``farmbot/webauth.py``).
+on. With a PIN set, every browser has to sign in with it (``farmbot/webauth.py``).
 On top of that:
 
-- other devices only look, unless "Control from other devices" is on: the
-  page isn't encrypted, so on a shared network its cookie could be read;
+- other devices only look, unless there is a PIN and "Control from other
+  devices" is on: the page isn't encrypted, so on a shared network the PIN
+  or the cookie could be read;
 - only this PC, private networks and Tailscale are answered, never an
   address on the internet;
 - the request must name one of this PC's addresses (a web page whose name is
@@ -555,10 +556,11 @@ def _village(person: dict) -> str:
     return note + "<div class='work'>" + "".join(_group(g, v["old"]) for g in v["groups"]) + "</div>"
 
 
-def render(snap: dict, token: str | None = None, control: bool = True, nonce: str = "", account: str = "") -> str:
+def render(snap: dict, token: str | None = None, control: bool = True, nonce: str = "", account: str = "",
+           leave: bool = True) -> str:
     """The page for ``snap`` (see :meth:`Dashboard.snapshot`'s keys), of
-    every account or only ``account``, with a Sign out button when given the
-    form key (``token``) and, with ``control``, the farms' buttons. It looks
+    every account or only ``account``, with a Sign out button (``leave``) when given
+    the form key (``token``) and, with ``control``, the farms' buttons. It looks
     like the app's window. On a tablet or computer all of it is on one
     screen, side by side (``wide`` parts); on a phone it's pages, with tabs
     along the bottom (``phone`` parts). ``nonce`` marks its own style and script as
@@ -627,8 +629,8 @@ def render(snap: dict, token: str | None = None, control: bool = True, nonce: st
             + (f"<span class='small soft'>Town Hall {p['village']['town_hall']}</span>" if p["village"] else "")
             + f"</h2><div class='phone'>{_village(p)}</div>" for p in people) or \
             "<p class='soft'>Nothing to show yet. Accounts show here once a farm has played them.</p>"
-    leave = (f"<form method='post' action='/out'><input type='hidden' name='token' value='{html.escape(token)}'>"
-             f"<button title='Sign out'>{_icon('CANCEL')}<span>Sign out</span></button></form>" if token else "")
+    out = (f"<form method='post' action='/out'><input type='hidden' name='token' value='{html.escape(token)}'>"
+           f"<button title='Sign out'>{_icon('CANCEL')}<span>Sign out</span></button></form>" if token and leave else "")
     of = f" of {html.escape(person['name'])}" if person else ""
     main = "".join((
         who, page("Dashboard", f"What {html.escape(person['name']) if person else 'COCFARM'} is doing right now, and what it "
@@ -641,22 +643,33 @@ def render(snap: dict, token: str | None = None, control: bool = True, nonce: st
         _head("COCFARM", nonce), f"<noscript><meta http-equiv='refresh' content='{REFRESH}'></noscript></head><body>",
         "<header class='bar'><img src='/logo.png' alt=''><strong>COCFARM</strong>",
         f"<span id='when' class='small soft'>Updated {html.escape(snap.get('updated', ''))}</span></header>",
-        f"<div class='shell' data-page='dashboard'><nav aria-label='Pages'>{links}{leave}</nav>",
+        f"<div class='shell' data-page='dashboard'><nav aria-label='Pages'>{links}{out}</nav>",
         # (what the page's own looks compare: the browser rewrites the rest)
         f"<main data-is='{hashlib.sha256(main.encode()).hexdigest()[:16]}'>{main}</main></div><script nonce='{nonce}'>",
         SCRIPT.replace("LOOK", str(LOOK)).replace("PICKING", str(PICKING)), "</script></body></html>"))
 
 
-def sign_in_page(nonce: str, wrong: bool = False) -> str:
-    """Asks for the code. It says nothing about the farms, nor the version."""
-    problem = ("<p class='lost' role='alert'>That code didn't work. It may have run out: get a new one on the PC.</p>"
-               if wrong else "")
+def sign_in_page(nonce: str, problem: str = "") -> str:
+    """Asks for the PIN. It says nothing about the farms, nor the version."""
+    if problem:
+        problem = f"<p class='lost' role='alert'>{html.escape(problem)}</p>"
     return (f"{_head('Sign in', nonce)}</head><body class='door'><main class='panel sign'><img src='/logo.png' alt=''>"
-            f"<h1>Sign in to COCFARM</h1><p class='soft'>Type the code shown on your PC.</p>{problem}"
-            "<form method='post' action='/in'><input name='code' aria-label='Code' placeholder='0000 0000' "
-            "inputmode='numeric' autocomplete='one-time-code' maxlength='12' required autofocus>"
-            "<button class='start'>Sign in</button></form><p class='soft help'>No code yet? In COCFARM on the PC, open "
-            "<b>Settings</b>, <b>App</b>, <b>Devices</b> and press <b>Connect a device</b>.</p></main></body></html>")
+            f"<h1>Sign in to COCFARM</h1><p class='soft'>Type your PIN.</p>{problem}"
+            "<form method='post' action='/in'><input name='pin' type='password' aria-label='PIN' "
+            f"inputmode='numeric' autocomplete='current-password' maxlength='{webauth.PIN_LENGTH[1]}' required autofocus>"
+            "<button class='start'>Sign in</button></form><p class='soft help'>Forgot it? In COCFARM on the PC, open "
+            "<b>Settings</b>, <b>App</b>, <b>PIN and devices</b> and set a new one.</p></main></body></html>")
+
+
+def _refused(devices: webauth.Devices, address: str) -> str:
+    """Why the PIN from ``address`` wasn't taken."""
+    if devices.locked:
+        return ("Too many wrong PINs, so nobody can sign in now. In COCFARM on the PC, open Settings, App, "
+                "PIN and devices and allow it again.")
+    if wait := devices.wait(address):
+        minutes = -(-wait // 60)
+        return f"Too many wrong PINs. Try again in {minutes} minute{'s' if minutes > 1 else ''}."
+    return "Wrong PIN."
 
 
 class _Server(ThreadingHTTPServer):
@@ -715,7 +728,7 @@ class Dashboard:
     Qt in it) gives what's shown, to the signed-in ``devices``. ``control``
     (on that thread too) does what a button asks: the farm, what to do
     (``ACTIONS`` or "mode") and the mode's name. None: the page only shows.
-    ``control_lan``: other devices have the buttons too, not only this PC."""
+    ``control_lan``: other devices have the buttons too, not only this PC, if there's a PIN."""
 
     def __init__(self, snapshot: Callable[[], dict], port: int, lan: bool = False,
                  devices: webauth.Devices | None = None, host: str | None = None,
@@ -746,7 +759,7 @@ class Dashboard:
                         ("Cross-Origin-Opener-Policy", "same-origin"),
                         ("Referrer-Policy", "same-origin"),  # (no-referrer would hide the buttons' Origin too)
                         ("Content-Security-Policy",
-                         f"default-src 'none'; script-src {own}; style-src {own}; style-src-attr 'unsafe-inline'; "
+                         f"default-src 'none'; script-src {own}; style-src {own}; "
                          "img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"),
                         *headers):
                     self.send_header(name, value)
@@ -787,11 +800,15 @@ class Dashboard:
                 return webauth.device_name(self.headers.get("User-Agent") or "")
 
             def _may_control(self) -> bool:
-                return dashboard.control is not None and (dashboard.control_lan or self._this_pc())
+                return dashboard.control is not None and (
+                    self._this_pc() or dashboard.control_lan and dashboard.devices.has_pin)
 
-            def _ask(self, code: int = 401, wrong: bool = False) -> None:
+            def _ask(self, problem: str = "") -> None:
+                if not dashboard.devices.has_pin:  # (nothing to ask for: the page itself lets it in)
+                    self._go()
+                    return
                 nonce = secrets.token_urlsafe(16)
-                self._send(code, sign_in_page(nonce, wrong), "text/html", nonce)
+                self._send(401, sign_in_page(nonce, problem), "text/html", nonce)
 
             def do_POST(self):
                 self.close_connection = True  # (what isn't read of a body too long isn't taken for a request)
@@ -814,11 +831,12 @@ class Dashboard:
                     return (fields.get(name) or [""])[0]
 
                 if path == "/in":
-                    key = dashboard.devices.use_code(field("code"), self._name())
+                    peer = self.client_address[0]
+                    key = dashboard.devices.use_pin(field("pin"), self._name(), peer)
                     if key:
-                        self._go((self._cookie(key, webauth.LONGEST),))
+                        self._go((self._cookie(key, webauth.COOKIE_LASTS),))
                     else:
-                        self._ask(wrong=True)
+                        self._ask(_refused(dashboard.devices, peer))
                     return
                 key = self._key()
                 who = dashboard.devices.who(key)
@@ -857,7 +875,7 @@ class Dashboard:
                     ticket = (parse_qs(url.query).get("ticket") or [""])[0]
                     key = dashboard.devices.use_ticket(ticket, self._name()) if self._this_pc() else None
                     if key:
-                        self._go((self._cookie(key, webauth.LONGEST),))
+                        self._go((self._cookie(key, webauth.COOKIE_LASTS),))
                     else:
                         self._ask()
                     return
@@ -866,8 +884,10 @@ class Dashboard:
                     return
                 key = self._key()
                 if dashboard.devices.who(key) is None:
-                    self._ask()
-                    return
+                    key = dashboard.devices.let_in(self._name()) if url.path == "/" else None
+                    if key is None:
+                        self._ask()
+                        return
                 if url.path not in ("/", "/api"):
                     self._send(404, "Not found")
                     return
@@ -882,7 +902,9 @@ class Dashboard:
                 else:
                     nonce = secrets.token_urlsafe(16)
                     self._send(200, render(snap, webauth.form_key(key), self._may_control(), nonce,
-                                           (parse_qs(url.query).get("account") or [""])[0]), "text/html", nonce)
+                                           (parse_qs(url.query).get("account") or [""])[0],
+                                           leave=dashboard.devices.has_pin), "text/html", nonce,
+                               (self._cookie(key, webauth.COOKIE_LASTS),))  # (kept from now on again)
 
         self.server = _Server((host or ("0.0.0.0" if lan else "127.0.0.1"), port), Handler)
         self.port = self.server.server_address[1]

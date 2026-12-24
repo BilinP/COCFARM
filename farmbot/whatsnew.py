@@ -25,9 +25,10 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("New", "Every account on the browser page",
          "Pick an account at the top to see its own loot, attacks and village: who's building what and when it's done, "
          "the laboratory, the pets and its heroes. On a tablet or computer it's all on one screen."),
-        ("Improved", "A safer browser page",
-         "Each phone, tablet or browser now signs in with a one-time code from Settings → App → Devices, and you can "
-         "sign any of them out there. The old address with its token no longer works."),
+        ("Improved", "A PIN for the browser page",
+         "Set one in Settings → App → PIN and devices and type it once on each device. Without a PIN, other devices can "
+         "only look. The old address with its token no longer works, and \"Open from other devices\" is off until you turn "
+         "it on again."),
         ("Improved", "A simpler window",
          "Each page shows the settings most players use. The rest are under a \"More\" row, or show up once you turn on "
          "the switch they belong to. Nothing was removed, and your settings are kept."),
