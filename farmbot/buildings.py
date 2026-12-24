@@ -25,11 +25,12 @@ log = logging.getLogger(__name__)
 
 LIKENESS = 0.8  # a building's picture against the base: lower, and other buildings pass for it
 # An Air Defense's launcher turns and its level changes its colours, so no one
-# cut of it fits the next closely. The pictures that ship (m1-m12) are each the
+# cut of it fits the next closely. The pictures that ship (m1-m21) are each the
 # average of many Air Defenses that look alike: what is the building's stays,
-# what stood behind it fades. On 60 bases kept aside, marked by eye: 195 of 208
-# found and nothing else; 21 single cuts at 0.65 found 156. Walls and trees
-# reach 0.6.
+# what stood behind it fades. On 60 bases kept aside, marked by eye: 213 of 222
+# found and nothing else (21 single cuts at 0.65: 156). m13-m21 (24 Dec) are kinds
+# only the bases fought live had (dark green, blue-striped, grey, red): on 45 of
+# those none came from, 169 found, not 76. Walls and trees reach 0.6.
 AIR_DEFENSE_LIKENESS = 0.62
 APART = 0.6  # matches nearer than this share of the picture's size are the same building
 
