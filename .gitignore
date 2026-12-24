@@ -37,6 +37,10 @@ clan_games.json
 *.clan_games.json
 *.village.json
 
+# The browsers signed in to the dashboard page: kept locally
+web-devices.json
+web-devices.tmp
+
 # Which farms are picked on the Farms page: kept locally
 /instances/
 

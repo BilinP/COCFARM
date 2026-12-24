@@ -3434,6 +3434,98 @@ class NameDialog(BelowTitleBar, MessageBoxBase):
         self.widget.setMinimumWidth(360)
 
 
+class DevicesDialog(BelowTitleBar, MessageBoxBase):
+    """The dashboard page's PIN, and the browsers signed in to it."""
+
+    def __init__(self, devices, parent: QWidget):
+        super().__init__(parent)
+        self.devices, self.shown = devices, None
+        self.viewLayout.addWidget(SubtitleLabel("PIN and devices"))
+        self.about = _wrapping(BodyLabel(""))
+        self.viewLayout.addWidget(self.about)
+        self.pin = LineEdit()
+        self.pin.setMaxLength(8)
+        self.pin.setPlaceholderText("4 to 8 digits")
+        self.pin.setInputMethodHints(Qt.ImhDigitsOnly)
+        self.pin.returnPressed.connect(self._set)
+        self.set_button = PushButton(FIF.ACCEPT, "Set PIN")
+        self.set_button.clicked.connect(self._set)
+        self.none_button = PushButton(FIF.DELETE, "Remove PIN")
+        self.none_button.clicked.connect(lambda: self._change(""))
+        line = QHBoxLayout()
+        line.addWidget(self.pin, 1)
+        line.addWidget(self.set_button)
+        line.addWidget(self.none_button)
+        self.viewLayout.addLayout(line)
+        self.said = _wrapping(CaptionLabel(""))
+        self.said.hide()
+        self.viewLayout.addWidget(self.said)
+        self.locked = _wrapping(tint(BodyLabel("Too many wrong PINs were typed, so nobody can sign in with it now. "
+                                               "If that wasn't you, set a new PIN."), BAD))
+        self.allow_button = PushButton(FIF.ACCEPT, "Allow signing in again")
+        self.allow_button.clicked.connect(lambda: (self.devices.allow(), self._tick()))
+        self.viewLayout.addWidget(self.locked)
+        self.viewLayout.addWidget(self.allow_button)
+        self.rows = QVBoxLayout()
+        self.viewLayout.addLayout(self.rows)
+        self.all_button = PushButton(FIF.CLOSE, "Sign out every device")
+        self.all_button.clicked.connect(lambda: (self.devices.sign_out_all(), self._tick()))
+        self.viewLayout.addWidget(self.all_button)
+        self.yesButton.setText("Done")
+        self.cancelButton.hide()
+        for button in (self.yesButton, self.set_button, self.none_button, self.allow_button, self.all_button):
+            button.setAutoDefault(False)  # (Enter in the box sets the PIN; it doesn't press these)
+        self.widget.setMinimumWidth(440)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._tick)
+        self.timer.start(500)
+        self._tick()
+
+    def _set(self) -> None:
+        if self.pin.text():  # (an empty box isn't "no PIN": that has its own button)
+            self._change(self.pin.text())
+
+    def _change(self, pin: str) -> None:
+        problem = self.devices.set_pin(pin)
+        tint(self.said, BAD if problem else MUTED)
+        self.said.setText(problem or ("PIN set. Every device has to sign in with it." if pin else "PIN removed."))
+        self.said.show()
+        if not problem:
+            self.pin.clear()
+        self._tick()
+
+    def _tick(self) -> None:
+        now, has = self.devices.list(), self.devices.has_pin
+        self.about.setText(
+            "A PIN is set: each device types it once. Set a new one to sign every device out." if has else
+            "No PIN: any device that can open the page sees it, and only this PC can control the farms. "
+            "Pick one you don't use anywhere else.")
+        self.none_button.setVisible(has)
+        self.locked.setVisible(self.devices.locked)
+        self.allow_button.setVisible(self.devices.locked)
+        if now == self.shown:
+            return
+        self.shown = now
+        while self.rows.count():
+            self.rows.takeAt(0).widget().deleteLater()
+        for id_, name, since, _seen in now:
+            row = QWidget()
+            line = QHBoxLayout(row)
+            line.setContentsMargins(0, 0, 0, 0)
+            label = BodyLabel(f"{name} (since {time.strftime('%b %d, %H:%M', time.localtime(since))})")
+            label.setTextFormat(Qt.PlainText)
+            out = PushButton("Sign out")
+            out.clicked.connect(lambda _=False, i=id_: (self.devices.sign_out(i), self._tick()))
+            line.addWidget(label, 1)
+            line.addWidget(out)
+            self.rows.addWidget(row)
+        self.all_button.setEnabled(bool(now))
+
+    def done(self, code: int) -> None:
+        self.timer.stop()
+        super().done(code)
+
+
 class VillageDialog(BelowTitleBar, MessageBoxBase):
     """The account's village data, as the game's Data Export gave it: its
     Town Hall, buildings and army, and what isn't unlocked yet."""
@@ -4811,9 +4903,11 @@ class FarmbotWindow(FluentWindow):
             self.config.home = self.config_path.parent  # its attack history and error screens
         self.events: queue.Queue = queue.Queue()
         self.web_server = None  # the dashboard (farmbot/web.py), while it's on
+        self.web_devices = None  # ...and the browsers signed in to it (farmbot/webauth.py)
         self._web_said: dict[int, str] = {}  # farm -> why what the page asked didn't work
         self.stop_event: threading.Event | None = None
         self.pause_event = threading.Event()  # Pause: the bot waits at its next safe point
+        self.play_next: list[str] = []  # the account the browser page's Start asked for (none, or one)
         self.reread_switch_list = threading.Event()  # Read again (Farms page): its bot reads the Switch ID list
         # Read my army from the game (Army tab), the farm playing: the profiles that asked ("": the main
         # settings), shared with its bot, which reads My Army at that profile's next visit home.
@@ -10809,48 +10903,57 @@ class FarmbotWindow(FluentWindow):
         self.number(group, "web.port", FIF.CONNECT, "Port", "The number after the address's colon. Change it "
                     "only if another program uses it.")
         self.switch(group, "web.lan", FIF.PHONE, "Open from other devices",
-                    "On: other devices on your network, or on your Tailscale, can open it. Off: this PC only.")
+                    "On: other devices on your network, or on your Tailscale, can open it. Without a PIN (below), "
+                    "that's anyone on it. Off: this PC only.")
         self.switch(group, "web.control", FIF.PLAY, "Allow control",
-                    "Start, pause and stop each farm from the page, and change its mode. Anyone with the address "
-                    "can, so keep it to yourself.")
+                    "Start, pause and stop each farm from the page on this PC, and change its mode.")
+        self.switch(group, "web.control_lan", FIF.PHONE, "Control from other devices",
+                    "Phones and tablets get the buttons too, once you've set a PIN below. The page isn't encrypted: "
+                    "someone on the same Wi-Fi with the right tools could take over. Use it on Wi-Fi you trust, or "
+                    "over Tailscale.")
+        manage = PushButton(FIF.PHONE, "Manage")
+        manage.clicked.connect(self._web_manage)
         self.web_address = CaptionLabel("Off")
         self.web_address.setTextInteractionFlags(Qt.TextSelectableByMouse)
         copy = PushButton(FIF.COPY, "Copy")
         copy.clicked.connect(lambda: QApplication.clipboard().setText(self._web_url()))
         open_page = PushButton(FIF.LINK, "Open")
         open_page.clicked.connect(self._open_web)
-        self.web_buttons = (copy, open_page)
+        self.web_buttons = (copy, open_page, manage)
         for button in self.web_buttons:
             button.setEnabled(False)
         address = self._card(group, None, FIF.LINK, "Address", "Open it in a browser.", self.web_address, copy,
                              open_page)
-        self.shown_when("web.enabled", "web.port", "web.lan", "web.control", address)
+        devices = self._card(group, None, FIF.PEOPLE, "PIN and devices",
+                             "Set a PIN to open the page with, and see or sign out the devices that did.", manage)
+        self.shown_when("web.enabled", "web.port", "web.lan", "web.control", address, devices)
+        for needed in ("web.enabled", "web.lan", "web.control"):
+            self.shown_when(needed, "web.control_lan")
 
     def _open_web(self) -> None:
         import webbrowser
 
-        if self._web_url():
-            webbrowser.open(self._web_url())
+        if self.web_server is not None:
+            webbrowser.open(self.web_server.ticket_url())  # (signs this PC's browser in)
+
+    def _web_manage(self) -> None:
+        if self.web_server is not None:
+            DevicesDialog(self.web_server.devices, self).exec()
 
     def _web_url(self) -> str:
         from farmbot import web
 
         server = self.web_server
-        if server is None:
-            return ""
-        return web.address(server.port, server.lan, server.token)
+        return web.address(server.port, server.lan) if server is not None else ""
 
     def _apply_web(self) -> None:
         """Start, stop or restart the dashboard's server to match the settings (the main window's)."""
-        from farmbot import web
+        from farmbot import web, webauth
 
         cfg = self.config.web
-        if cfg.enabled and not cfg.token:  # (needed on this PC too: a web page made to point here can't know it)
-            cfg.token = web.new_token()
-            accounts.save_active(self.config, self.config_path)
-        want = (cfg.port, cfg.lan, cfg.token, cfg.control) if cfg.enabled else None
+        want = (cfg.port, cfg.lan, cfg.control, cfg.control_lan) if cfg.enabled else None
         server = self.web_server
-        have = ((server.wanted_port, server.lan, server.token, server.control is not None)
+        have = ((server.wanted_port, server.lan, server.control is not None, server.control_lan)
                 if server is not None else None)
         error = ""
         if want != have:
@@ -10859,8 +10962,11 @@ class FarmbotWindow(FluentWindow):
                 self.web_server = None
             if want is not None:
                 try:
-                    self.web_server = web.Dashboard(self._web_snapshot, cfg.port, cfg.lan, cfg.token,
-                                                    control=self._web_control if cfg.control else None)
+                    if self.web_devices is None:
+                        self.web_devices = webauth.Devices(Path(self.config_path).with_name(webauth.FILE))
+                    self.web_server = web.Dashboard(self._web_snapshot, cfg.port, cfg.lan, self.web_devices,
+                                                    control=self._web_control if cfg.control else None,
+                                                    control_lan=cfg.control_lan)
                 except OSError as exc:
                     log.warning("Dashboard not started on port %d: %s", cfg.port, exc)
                     error = f"Port {cfg.port} is in use by another program: pick another."
@@ -10884,30 +10990,55 @@ class FarmbotWindow(FluentWindow):
         store = playmodes.load(window._modes_file())
         return {"actions": actions, "modes": store.names(), "mode": store.active}
 
-    def _web_control(self, n: int, do: str, mode: str) -> None:
-        """A button on the page (on the server's thread): done on the window's."""
-        log.info("Dashboard in a browser: farm %d: %s", n, do)
-        self.events.put(("call", lambda: self._web_do(n, do, mode)))
+    @staticmethod
+    def _web_state(window: FarmbotWindow, status) -> str:
+        """The farm's state in a word: asked to pause or stop, that it's still finishing what it's doing."""
+        if window.switching_off():
+            return "Stopping"
+        if window._running() and window.pause_event.is_set() and (
+                getattr(status, "state", "") != "paused" or status.headline.startswith("Pausing")):
+            return "Pausing"
+        return getattr(status, "word", "")
 
-    def _web_do(self, n: int, do: str, mode: str) -> None:
-        """What the page asked of farm ``n``. The page may be old by now:
+    def _web_control(self, n: int, do: str, mode: str, account: str = "") -> None:
+        """A button on the page (on the server's thread): done on the window's."""
+        self.events.put(("call", lambda: self._web_do(n, do, mode, account)))
+
+    def _web_do(self, n: int, do: str, mode: str, account: str = "") -> None:
+        """What the page asked of farm ``n`` (Start: with ``account``, one of
+        those it shares its emulator between). The page may be old by now:
         nothing is done that the farm isn't in the middle of any more."""
         if not self.config.web.control or n not in instances.numbers():
             return
+        from farmbot import webdata
+
         self._web_said.pop(n, None)
         if do == "start":
             window = self.farm_window(n)
-            if window._running():
+            plays = self.farm_accounts(n)
+            if account and account != plays.active:
+                if not webdata.in_list(account, plays.switch_list) or not instances.detect_accounts() or window.switching_off():
+                    return  # (else the text is a visitor's, or the farm can't tell its accounts apart)
+                window.play_next[:] = [account]
+                if window._running():
+                    if window.pause_event.is_set():
+                        window.start(show=False)
+                    return
+            elif window._running():
                 return
             window.start(show=False)
             if not window._running():
+                window.play_next.clear()
                 self._web_said[n] = "It couldn't start: its window on the PC says why."
             return
         window = self.farm_window(n, create=False)
         if window is None:
             return
         if do == "mode":
-            error = window._use_mode(mode)
+            from farmbot import playmodes
+
+            known = mode in playmodes.load(window._modes_file()).names()  # (else the text is a visitor's)
+            error = window._use_mode(mode) if known else "there's no such mode any more."
             if error:
                 self._web_said[n] = f"Mode not changed: {error}"
         elif not window._running() or window.switching_off():
@@ -10917,66 +11048,36 @@ class FarmbotWindow(FluentWindow):
         elif do == "resume" and window.pause_event.is_set():
             window.start(show=False)
         elif do == "stop":
+            window.play_next.clear()
             window.stop_soon()
 
     def _web_snapshot(self) -> dict:
         """What the dashboard shows (on its server's thread: no Qt here, only reads)."""
-        from datetime import date, datetime, timedelta
+        from datetime import datetime
 
-        from farmbot import history
-        from farmbot.tasks.search import Loot
+        from farmbot import webdata
 
-        farms = []
+        farms, switches = [], instances.detect_accounts()  # (told apart by name: it can be asked for one)
         for n, window in sorted(self.farm_windows().items()):
             status = getattr(window, "status_now", None)
             farms.append({"farm": n, "account": window.config.profiles.active,
-                          "state": getattr(status, "word", ""), "headline": getattr(status, "headline", ""),
-                          "detail": self._web_said.get(n) or getattr(status, "detail", ""),
+                          "state": self._web_state(window, status), "headline": getattr(status, "headline", ""),
+                          "detail": getattr(status, "detail", ""), "said": self._web_said.get(n, ""),
+                          "next": next(iter(list(window.play_next)), ""), "switches": switches,
                           **(self._web_choices(window) if self.config.web.control else {})})
         if self.config.web.control:  # (not opened yet: they can be started)
             shown = {f["farm"] for f in farms}
             farms += [{"farm": n, "account": self.farm_profile(n), "state": "Stopped", "headline": "", "detail": "",
-                       "actions": ["start"]} for n in instances.numbers() if n not in shown]
+                       "switches": switches, "actions": ["start"]} for n in instances.numbers() if n not in shown]
             farms.sort(key=lambda f: f["farm"])
         rows = sorted((r for _, book in self._histories() for r in book.rows), key=lambda r: r.time)
-        today = date.today()
-        week = today - timedelta(days=6)
-
-        def gained(rows) -> Loot:
-            return history.sum_loot(r.gained for r in rows)
-
-        def loot(amounts) -> str:
-            return f"gold {_short(amounts.gold)} · elixir {_short(amounts.elixir)} · dark {_short(amounts.dark)}"
-
-        todays = [r for r in rows if r.time.date() == today]
-        recent = [r for r in rows if r.time.date() >= week]
-        s, hour = history.summary(recent), history.per_hour(recent)
-        tiles = [("Today", f"{len(todays):,} attacks", loot(gained(todays))),
-                 ("Last 7 days", f"{len(recent):,} attacks", loot(gained(recent))),
-                 ("Per hour of play", _short(hour.gold + hour.elixir) if hour else "—",
-                  loot(hour) if hour else "Needs a few attacks in a row"),
-                 ("Wins (7 days)", "—" if s.win_rate is None else f"{s.win_rate:.0%}",
-                  f"{s.stars:.1f} stars on average" if s.stars is not None else "")]
-        compared = []
-        for st in history.by_account(recent):
-            a, h = st.summary, st.per_hour
-            compared.append({"account": st.account, "attacks": a.attacks,
-                             "won": "" if a.win_rate is None else f"{a.win_rate:.0%}",
-                             "stars": "" if a.stars is None else f"{a.stars:.1f}",
-                             "damage": "" if a.damage is None else f"{a.damage:.0f}%",
-                             "searches": "" if a.searches is None else f"{a.searches:.1f}",
-                             "per_hour": _short(h.gold + h.elixir) if h else "",
-                             "dark_per_hour": _short(h.dark) if h else ""})
-        latest = [{"time": f"{r.time:%b %d %H:%M}", "account": r.account,
-                   "gold": f"{r.gained.gold:+,}" if r.gained else "",
-                   "elixir": f"{r.gained.elixir:+,}" if r.gained else "",
-                   "dark": f"{r.gained.dark:+,}" if r.gained else "",
-                   "stars": "" if r.stars is None else f"{r.stars}★"} for r in reversed(rows[-15:])]
-        from farmbot import tracker
-
-        return {"version": __version__, "updated": f"{datetime.now():%H:%M:%S}", "farms": farms, "tiles": tiles,
-                "accounts": compared, "recent": latest,
-                "builders": tracker.panel(self.current_village(), datetime.now().timestamp())}
+        now = datetime.now()
+        plays = [(n, self.farm_accounts(n)) for n in instances.numbers()]
+        return {"updated": f"{now:%H:%M:%S}", "farms": farms, **webdata.earned(rows, now.date()),
+                "accounts": webdata.compared(rows, now.date()),
+                "people": webdata.people(self.profiles.names(), rows,
+                                         [(n, p.active, list(p.switch_list)) for n, p in plays],
+                                         self.profiles.village_path, now)}
 
     def _check_for_update(self, force: bool = False) -> None:
         """Ask GitHub for a newer COCFARM in the background (see farmbot/update.py
@@ -12300,6 +12401,9 @@ class FarmbotWindow(FluentWindow):
                       on_account=self._account_from_bot if instances.detect_accounts() else None,
                       on_switch_list=lambda names, whole, full: self.events.put(("switch_list", (names, whole, full))),
                       reread_switch_list=self.reread_switch_list,
+                      play_next=self.play_next,
+                      on_play_next=lambda name, ok: self.events.put(("play_next", (name, ok))),
+                      list_accounts=lambda: (web := (self.hub or self).config.web).enabled and web.control,
                       read_army=self.read_army,
                       on_village=lambda name, v: self.events.put(("village", (name, v))),
                       village_path=self.village_file,
@@ -12819,10 +12923,18 @@ class FarmbotWindow(FluentWindow):
                     data()
                 elif kind == "error":
                     self._show_problem(explain(data, self._emulator_name()))
+                elif kind == "play_next":
+                    name, ok = data
+                    if not ok:
+                        (self.hub or self)._web_said[self.farm] = (
+                            f"Couldn't switch to {name}: it wasn't found in the game's list of accounts, or another "
+                            "farm plays it.")
                 elif kind == "left":
                     self._left_until = data
                 elif kind == "finished":
                     self._stop_when_paused = False
+                    if not self._running():  # (else started again already, maybe for another account)
+                        self.play_next.clear()
                     QTimer.singleShot(0, self.refresh_farm_pages)  # its row says it's off
                     if self.status_now.state != "problem":
                         self._show_status(self._stopped_status())

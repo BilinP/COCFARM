@@ -210,7 +210,7 @@ def worker(world, n, hub, mode="bluestacks", launch=True):
     config.device.launch_emulator = launch
     stop = threading.Event()
     window = SimpleNamespace(farm=n, hub=hub, config=config, separate=False, events=queue.Queue(),
-                             pause_event=threading.Event(), reread_switch_list=threading.Event(),
+                             pause_event=threading.Event(), reread_switch_list=threading.Event(), play_next=[],
                              read_army=set(), _account_from_bot=lambda *a: None,
                              village_file=lambda *a: None, _wait_to_restart=lambda *a: False)
     thread = threading.Thread(target=gui.FarmbotWindow._run_bot, args=(window, stop))
@@ -501,7 +501,7 @@ def worker_window(world, n, hub, run=None):
     config.device.launch_emulator = True
     stop = threading.Event()
     window = SimpleNamespace(farm=n, hub=hub, config=config, separate=False, events=queue.Queue(),
-                             pause_event=threading.Event(), reread_switch_list=threading.Event(),
+                             pause_event=threading.Event(), reread_switch_list=threading.Event(), play_next=[],
                              read_army=set(), _account_from_bot=lambda *a: None,
                              village_file=lambda *a: None, _wait_to_restart=lambda *a: False)
     thread = threading.Thread(target=gui.FarmbotWindow._run_bot, args=(window, stop))

@@ -202,6 +202,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         on_account: Callable[..., str | None] | None = None,
         on_switch_list: Callable[[list[str], bool, set[str]], None] | None = None,
         reread_switch_list: threading.Event | None = None,
+        play_next: list[str] | None = None,
+        on_play_next: Callable[[str, bool], None] | None = None,
+        list_accounts: Callable[[], bool] | None = None,
         read_army: set[str] | None = None,
         on_village: Callable[[str | None, townhall.Village], None] | None = None,
         village_path: Callable[[str | None], object] | None = None,
@@ -258,6 +261,12 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         # The profile each Supercell ID (a card's first line) loaded before: accounts.SupercellIds, or None.
         self._supercell_ids = supercell_ids
         self.reread_switch_list = reread_switch_list or threading.Event()  # set: read the list again (Farms page)
+        # The account asked for by hand (Start on the browser page; none, or one), shared with the window:
+        # switched to at the next round, and ``on_play_next`` told whether that worked.
+        self.play_next: list[str] = play_next if play_next is not None else []
+        self._on_play_next = on_play_next
+        # Whether the accounts are to be listed though it doesn't switch by itself (the browser page starts them).
+        self._list_accounts = list_accounts or (lambda: False)
         # Read my army from the game (Army tab): the profiles that asked ("": no profile, the main settings),
         # shared with the window. A profile's next visit home reads My Army into its army file, building
         # nothing that visit, and takes its name out (read, or given up on); other accounts leave it.
@@ -2476,6 +2485,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._mend_pinch()
         if self._check_account_first():
             return self.cycle()  # with that account's settings
+        if self._play_asked():
+            return False  # (the next round plays that account)
         if self.playing() == "builder":
             return self.builder_cycle()
         where = screens.settle(self.game)  # deal with chests, rewards, results, popups...
@@ -2483,7 +2494,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             return self.cycle()  # with that account's settings (which may farm the other village)
         if self.reread_switch_list.is_set():
             self._forget_switch_list()
-        if where is screens.Screen.HOME and not self._switch_list_read and self._switching():
+        if where is screens.Screen.HOME and not self._switch_list_read and self._wants_list():
             self._read_switch_list()
         if where is screens.Screen.HOME and self._switch_back_when_free():
             return False  # (the next round farms that account)
@@ -2689,6 +2700,10 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         """Switch accounts when full is on (the Farms page: every farm's), and
         the window tells accounts apart (profiles)."""
         return self._on_account is not None and instances.switching()
+
+    def _wants_list(self) -> bool:
+        """The emulator's accounts are of use: to switch between, or for the browser page's Start on each."""
+        return self._switching() or (self._on_account is not None and self._list_accounts())
 
     def _forget_switch_list(self) -> None:
         """Read again (Farms page): what this run knew of the emulator's
@@ -2898,6 +2913,55 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                            "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
         return True
 
+    def _switch_to(self, want: str, status: str) -> bool:
+        """Sign the game in to account ``want`` (the village showing). True if it now plays another account."""
+
+        def avoid(card: switch_account.Card) -> bool:
+            led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
+            return not (led == want or card.names(want))
+
+        self.status(status)
+        card = switch_account.switch(self.game, avoid)
+        if card is None:
+            log.info("Switch accounts: %s's card wasn't found in the list: farming on with %s", want, self._account)
+            return False
+        was = self._account
+        self.game.wait(SWITCH_LOAD_WAIT)
+        self._home_fresh = True
+        screens.settle(self.game)
+        self.game.refresh()
+        who = self._identify(card)
+        if who is not None and card.key:
+            self._switch_led[card.key] = who
+        return self._account != was
+
+    def _play_asked(self) -> bool:
+        """An account was asked for by hand (``play_next``): the game is signed
+        in to it, whatever the switching settings say. True if it now plays another account."""
+        if not self.play_next:
+            return False
+        want, was, switched = self.play_next[0], self._account, False
+        if want != was and self._on_account is not None and not instances.account_taken(want):
+            where = screens.settle(self.game)
+            if where is screens.Screen.BUILDER:
+                self.status("Sailing to the home village")
+                if builder.go_to_home_village(self.game):
+                    where = screens.Screen.HOME
+            if where is not screens.Screen.HOME:
+                return False  # (tried again next round)
+            if self.play_next[:1] == [want]:  # (once: a switch that fails isn't tried for ever)
+                self.play_next.clear()
+            log.info("Switch accounts: %s was asked for", want)
+            switched = self._switch_to(want, f"Switching to {want}, as you asked")
+            if switched:  # (only its own card is tapped: it's that account, whatever its profile is called)
+                self._full_accounts.discard(want)
+                self._busy_until.pop(want, None)
+        elif self.play_next[:1] == [want]:
+            self.play_next.clear()
+        if self._on_play_next is not None:
+            self._on_play_next(want, switched or self._account == want)
+        return self._account != was
+
     def _switch_back_when_free(self) -> bool:
         """Switching on: an account left with every builder busy is free again
         (its upgrade done), so the game is signed in to it (the account
@@ -2914,26 +2978,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if not due:
             return False
         want = due[0]
-
-        def avoid(card: switch_account.Card) -> bool:
-            led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
-            return not (led == want or card.names(want))
-
         log.info("Switch accounts: %s's upgrade is done: going back to it", want)
-        self.status(f"{want}'s builder is free: switching accounts")
-        card = switch_account.switch(self.game, avoid)
-        if card is None:
-            log.info("Switch accounts: %s's card wasn't found in the list: farming on with %s", want, self._account)
-            return False
-        was = self._account
-        self.game.wait(SWITCH_LOAD_WAIT)
-        self._home_fresh = True
-        screens.settle(self.game)
-        self.game.refresh()
-        who = self._identify(card)
-        if who is not None and card.key:
-            self._switch_led[card.key] = who
-        if self._account == was:
+        if not self._switch_to(want, f"{want}'s builder is free: switching accounts"):
             return False
         self.notifier.send("Switching accounts", f"{want}'s upgrade is done. Now farming {self._account}.",
                            "on_storage_full", "info", attacks=self.attacks, loot=self.gained)

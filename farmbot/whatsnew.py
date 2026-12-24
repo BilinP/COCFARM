@@ -51,8 +51,16 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "How it plays → When to play: the emulator is closed while COCFARM may not play, and opened again when it "
          "may."),
         ("New", "Control your farms from the browser page",
-         "Settings → App → Dashboard in a browser → Allow control: start, pause and stop each farm from your phone, "
-         "and change its mode."),
+         "Settings → App → Dashboard in a browser → Allow control: start, pause and stop each farm from a browser, "
+         "and change its mode. Each account has its own Start: where accounts share an emulator, the farm switches to the "
+         "one you start once its battle is done. The page now looks like this window, fits phones, tablets and computers, and updates by itself."),
+        ("New", "Every account on the browser page",
+         "Pick an account at the top to see its own loot, attacks and village: who's building what and when it's done, "
+         "the laboratory, the pets and its heroes. On a tablet or computer it's all on one screen."),
+        ("Improved", "A PIN for the browser page",
+         "Set one in Settings → App → PIN and devices and type it once on each device. Without a PIN, other devices can "
+         "only look. The old address with its token no longer works, and \"Open from other devices\" is off until you turn "
+         "it on again."),
         ("Improved", "A simpler window",
          "Each page shows the settings most players use. The rest are under a \"More\" row, or show up once you turn on "
          "the switch they belong to. Nothing was removed, and your settings are kept."),

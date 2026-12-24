@@ -255,6 +255,7 @@ FIELDS = [
     Field("web.port", "int", 1024, 65535),
     Field("web.lan", "bool"),
     Field("web.control", "bool"),
+    Field("web.control_lan", "bool"),
     Field("ai.enabled", "bool"),
     Field("ai.ollama_url", "text"),
     Field("ai.model", "text"),
