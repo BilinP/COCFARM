@@ -255,7 +255,7 @@ main{gap:10px;padding:10px 12px}main>section,.work,.extras,.farms{gap:10px}.mode
 @media(min-width:1000px) and (max-height:729px) and (orientation:landscape),(min-width:700px) and (max-height:1079px) and (orientation:portrait){
 #dashboard .loot .small{display:none}.many .now{padding:8px 14px 6px}.many .headline{font-size:16px;margin:0}.many .who{margin-bottom:2px}.many .mode,.many .do{padding-bottom:8px}
 .do button,.many .do button{min-height:38px}.jobs li{padding:4px 0}.note{padding:5px 12px;font-size:13px}main>section,.work,.extras,.farms{gap:8px}#builders .panel{padding-top:8px;padding-bottom:8px}}
-@media(min-width:1000px) and (max-width:1099px),(min-width:700px) and (max-width:799px){.latest th,.latest td{font-size:12px}.latest .of tr{grid-template-columns:74px minmax(0,1fr) 28px 58px 58px 40px;gap:4px}.bob .pairs{font-size:12px;gap:4px 12px}.bob .pairs *{white-space:nowrap}
+@media(min-width:1000px) and (max-width:1179px),(min-width:700px) and (max-width:859px){.latest th,.latest td{font-size:12px}.latest .of tr{grid-template-columns:74px minmax(0,1fr) 28px 58px 58px 40px;gap:4px}.bob .pairs{font-size:12px;gap:4px 12px}.bob .pairs *{white-space:nowrap}
 .line{grid-template-columns:minmax(0,1fr) 62px 64px 76px 90px 158px;gap:0 8px}.heads{white-space:nowrap}.lines .do button{font-size:13px;gap:5px;padding:0 5px}}
 @media(min-width:1000px) and (max-width:1199px) and (orientation:landscape){.where{display:none}}
 @media(min-width:1000px) and (max-height:679px) and (orientation:landscape){.line{padding:2px 0}.whom{min-height:36px;line-height:1.25}.lines .do button,.lines .mode select{min-height:36px}}
