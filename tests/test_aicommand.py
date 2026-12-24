@@ -313,3 +313,8 @@ def test_zero_only_counts_when_something_means_it():
     # (only number settings fit and no number was said: there is nothing to change)
     none = aicommand.schema([Setting("search.min_gold", "Gold", "amount", "5", 1)], set())["properties"]["changes"]
     assert none["maxItems"] == 0 and none["items"]["anyOf"]
+
+
+def test_both_villages_need_no_model():
+    assert aicommand.sure("switch between both villages automatically") == ({"bot.mode": "auto"}, True)
+    assert aicommand.sure("farm both villages") == ({"bot.mode": "auto"}, True)

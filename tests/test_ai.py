@@ -150,3 +150,29 @@ def test_localhost_is_asked_at_the_address_ollama_listens_on():
     assert ai._url("", "/x") == "http://127.0.0.1:11434/x"
     assert ai._url("http://192.0.2.7:11434", "/x") == "http://192.0.2.7:11434/x"
     assert ai._url("http://localhost.example:80", "/x") == "http://localhost.example:80/x"
+
+
+def test_a_model_that_crashed_is_asked_once_more(monkeypatch):
+    """Seen live: "model runner has unexpectedly stopped" lost the player's request."""
+    asked = []
+
+    def call(base, path, body=None, timeout=0):
+        asked.append(timeout)
+        if len(asked) == 1:
+            raise ai.AIError("Ollama said: model runner has unexpectedly stopped")
+        return {"message": {"content": "fine"}}
+
+    monkeypatch.setattr(ai, "thinks", lambda *a: False)
+    monkeypatch.setattr(ai, "_call", call)
+    assert ai.chat("", "m", [], 60) == "fine"
+    assert len(asked) == 2 and asked[1] <= 60  # (no longer in all than it was given)
+
+    def other(*a, **k):
+        asked.append(0)
+        raise ai.AIError("Ollama said: model not found")
+
+    asked.clear()
+    monkeypatch.setattr(ai, "_call", other)
+    with pytest.raises(ai.AIError):
+        ai.chat("", "m", [], 60)
+    assert len(asked) == 1

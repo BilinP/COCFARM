@@ -14,6 +14,7 @@ from __future__ import annotations
 import http.client
 import json
 import logging
+import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlparse
@@ -132,7 +133,15 @@ def chat(base: str, model: str, messages: list[dict], timeout: float, json_answe
             "options": {"num_ctx": context, "temperature": temperature}, "messages": messages}
     if json_answer:
         body["format"] = "json" if json_answer is True else json_answer
-    answer = _call(base, "/api/chat", body, timeout)
+    began = time.monotonic()
+    try:
+        answer = _call(base, "/api/chat", body, timeout)
+    except AIError as exc:
+        left = timeout - (time.monotonic() - began)
+        if "unexpectedly stopped" not in str(exc) or left < timeout / 2:
+            raise
+        log.info("%s: asking once more", exc)  # (Ollama starts the model anew by itself)
+        answer = _call(base, "/api/chat", body, left)
     text = ((answer.get("message") or {}).get("content") or "").strip()
     if "</think>" in text:
         text = text.rsplit("</think>", 1)[1].strip()

@@ -426,6 +426,8 @@ _A_DAY = re.compile(r"(?:do |make |i want |play )?(between |around |about )?"
 _ORDERS = (  # (a whole part of the sentence, nothing more: "stop attacking at night" is not one of them)
     (r"(?:stop|no|no more|don't|do not) attack(?:s|ing)?(?: bases)?(?: for now)?", {"search.maintain_only": False}),
     (r"(?:just|only) (?:look after|take care of|mind) (?:the|my) village", {"search.maintain_only": False}),
+    (r"(?:switch between|play|farm|do|alternate between) (?:both|the two|my two)(?: of my| my)? villages(?: automatically)?",
+     {"bot.mode": "auto"}),
     (r"(?:do|make|play|use) (?:all |both )?(?:of )?(?:my |the )?(?:clan )?wars?(?: attacks?)?", {"war.enabled": True}),
 )
 # The settings a rule answers for together: what the model says of the rest of them is dropped.
