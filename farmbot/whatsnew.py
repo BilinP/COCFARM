@@ -19,6 +19,9 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("Improved", "Farms come back after a long outage",
+         "A farm that keeps failing, say with the internet down all night, now tries again every hour instead of "
+         "stopping for good. After a single failed round it plays on right away."),
         ("Fixed", "War and ranked battles aren't given up after a hiccup",
          "If something goes wrong in the middle of one, COCFARM sends what's left of your army and lets the battle play "
          "out, instead of surrendering it."),

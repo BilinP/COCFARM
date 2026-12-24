@@ -4397,7 +4397,7 @@ class FarmRow(SimpleCardWidget):
 
 
 RESTART_WAITS = (10 * 60, 20 * 60, 40 * 60)  # seconds before a stopped farm starts again: 1st, 2nd, 3rd time
-RESTARTS_MOST = len(RESTART_WAITS)  # restarts in RESTART_WINDOW; more, and it stays stopped
+RESTART_LATER = 60 * 60  # ...and after those, for as long as it goes on (a night without internet, say)
 RESTART_WINDOW = 2 * 3600
 NEEDS_YOU = ("another COCFARM window", "was not found", "has no instance", "is not running. Start it")
 
@@ -4405,8 +4405,8 @@ NEEDS_YOU = ("another COCFARM window", "was not found", "has no instance", "is n
 def restart_wait(exc: Exception, restarts: list[float], now: float) -> float | None:
     """How long before a farm stopped by ``exc`` starts again by itself, or
     None to leave it stopped: what restarting can't fix (no login, no game, another
-    farm on the account, a maintenance break that never ended), or too many
-    restarts lately (``restarts``: when the earlier ones were)."""
+    farm on the account, a maintenance break that never ended). ``restarts``:
+    when the earlier ones were; after a few lately, it's once an hour."""
     from farmbot import bot, screens
     from farmbot.device import GameNotInstalled
 
@@ -4417,9 +4417,7 @@ def restart_wait(exc: Exception, restarts: list[float], now: float) -> float | N
     if any(words in str(exc) for words in NEEDS_YOU):
         return None
     recent = [t for t in restarts if now - t < RESTART_WINDOW]
-    if len(recent) >= RESTARTS_MOST:
-        return None
-    return RESTART_WAITS[len(recent)]
+    return RESTART_WAITS[len(recent)] if len(recent) < len(RESTART_WAITS) else RESTART_LATER
 
 
 class SpareRow(SimpleCardWidget):
@@ -12343,7 +12341,7 @@ class FarmbotWindow(FluentWindow):
                     if not self._wait_to_restart(stop_event, wait, exc):
                         break
                     restarts.append(time.monotonic())
-                    log.warning("Starting the farm again (%d of %d)", len(restarts), RESTARTS_MOST)
+                    log.warning("Starting the farm again (restart %d since Start)", len(restarts))
                     if capped_bluestacks():
                         end_turn()  # no-op if the slot was already released before waiting
                     elif device_cfg.mode in EMULATORS and device_cfg.launch_emulator:

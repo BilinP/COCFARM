@@ -3296,3 +3296,53 @@ def test_a_clan_games_loot_challenge_keeps_full_storages_minimums(make_game, mon
     bot = _dark_bot(make_game, monkeypatch, **MINIMUMS, **FULL)
     monkeypatch.setattr(bot, "_games_loot", lambda: True)  # (its loot counts, whether it fits or not)
     assert _asked(bot) == (900, 800, 70, False)
+
+
+def test_after_a_first_failure_the_next_round_comes_at_once(make_game, monkeypatch):
+    from farmbot.bot import IDLE_WAIT
+    from farmbot.game import Stopped
+
+    bot = _dark_bot(make_game, monkeypatch, attack__dark_run=False)
+    outcomes = [RuntimeError("a hiccup"), None, RuntimeError("one"), RuntimeError("two")]
+
+    def cycle():
+        what = outcomes.pop(0)
+        if what is not None:
+            raise what
+        return True
+
+    rests = []
+
+    def rest(seconds):
+        rests.append(seconds)
+        if not outcomes:
+            raise Stopped()
+
+    monkeypatch.setattr(bot, "cycle", cycle)
+    monkeypatch.setattr(bot, "recover", lambda: None)
+    monkeypatch.setattr(bot, "_save_error_screen", lambda: None)
+    monkeypatch.setattr(bot, "_update_game", lambda package: False)
+    monkeypatch.setattr(bot, "_rest_after_round", rest)
+    with pytest.raises(Stopped):
+        bot._rounds(0) if hasattr(bot, "_rounds") else bot.run()
+    assert rests[0] < IDLE_WAIT and rests[2] < IDLE_WAIT  # (the game was just restarted: on with it)
+    assert rests[3] >= IDLE_WAIT  # failing again right after: waited
+
+
+@pytest.mark.parametrize("closes", [True, False])
+def test_a_window_over_the_village_is_closed_before_the_search(make_game, monkeypatch, closes):
+    from farmbot.tasks import village
+
+    game, _ = make_game(lambda d: blank_screen())
+    closed, clicked = [], []
+    monkeypatch.setattr(village, "clear_popups", lambda g, rounds=4: closed.append(1) or int(closes))
+    monkeypatch.setattr(game, "find", lambda name, *a, **k: None)
+    monkeypatch.setattr(game, "click", lambda name, *a, **k: bool(closed and closes) and (clicked.append(name) or True))
+
+    def found(g, timeout):
+        raise KeyError("the battle menu opened")
+
+    monkeypatch.setattr(search, "_find_a_match", found)
+    with pytest.raises(KeyError if closes else search.SearchError):
+        search.start_search(game)
+    assert closed == [1] and clicked == ([search.T.BATTLE] if closes else [])

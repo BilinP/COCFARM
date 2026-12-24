@@ -466,7 +466,15 @@ def start_search(game: Game, super_troops: bool = False, dark: int | None = None
     game.refresh()
     # The battle menu may already be open (e.g. after a failed round).
     if not game.find(T.FIND_MATCH) and not game.click(T.BATTLE):
-        raise SearchError("battle button not visible; is the home village showing?")
+        # A window over the village (an event's page opens by itself): closed, and looked for once more.
+        from farmbot.tasks.village import clear_popups
+
+        closed = clear_popups(game, rounds=2)
+        if closed:
+            log.info("A window covered the village before the search: closed it")
+            game.refresh()
+        if not closed or not (game.find(T.FIND_MATCH) or game.click(T.BATTLE)):
+            raise SearchError("battle button not visible; is the home village showing?")
     if not _find_a_match(game, timeout=5):
         # A tap on Battle can go unanswered (the village just back from an
         # attack, say), or open a window first (the game's news, "League
