@@ -16,6 +16,23 @@ import numpy as np
 from farmbot import (armybar, buildings, commander, deployzone, diag, human, lootspots, plan, redline as rl, result, roles,
                      text)
 from farmbot.armybar import Card
+# (What farmbot/attackparts holds, and what's imported here only for it, stays farmbot.tasks.attack.<name>: tests,
+# the commander and other tasks reach it there)
+from farmbot.attackparts.opening import (BaseRead, BATTLE_REFOCUS_SETTLE, CONFIRM, into_battle, is_dark_run, LootFront,
+                                         mend_slid_pinch)
+from farmbot.attackparts.points import (_landed, base_center, batches_for, BUTTON_ROW_MARGIN, button_row_top,
+                                        cycle_points, DeployPoints, fixed_lines, funnel_ends, FUNNEL_REACH, HEART_REACH,
+                                        in_corner, LINE_POINTS, MAX_BATCHES, on_open_ground, PLAIN_SIDE_MAX,
+                                        POINT_MAX_BLOCKED, RIGHT_CORNER, SHADED_SIDE_MAX, SIDE_MAX_BLOCKED,
+                                        SIDE_REFUSALS, SKIP_POINT, step_out, TAPS_PER_UNIT, TEXTURE_SIDE_MAX,
+                                        tight_front, TIGHT_REACH, troop_side_points, warden_points)
+from farmbot.attackparts.spells import (_ring, _side_points, BAR_CLEAR, clear_of_bar, CORNERS, GOLDEN_ANGLE,
+                                        HEAL_DEEPEST, HEAL_GAP, heal_plan, HEAL_STEP, LaterSpell, nearest_air_defense,
+                                        path_spots, QUAKE_CLEAR, QUAKE_DEEPEST, QUAKE_DEPTHS, quake_front, quake_spots,
+                                        QUAKE_STEP, rage_after, RAGE_DEEPEST, RAGE_DEPTH, RAGE_FIRST, RAGE_GAP,
+                                        rage_plan, RAGE_STEP, RIM_ISO, rim_points, RIM_REACH, RING_GAP, ring_sides,
+                                        role_spot, SIDE_ROW, SIDE_STAGGER, spell_aim, spell_points, spell_spot,
+                                        SPOT_MOVE, SPOT_REACH, SPOT_TRIES, SPREAD_JITTER, waits_already)
 from farmbot.config import HEROES, QUAKE_SPELLS, Config
 from farmbot.game import VIEW_STILL, Game, Stopped, T, view_change
 from farmbot.geometry import STANDARD_WIDTH, Point, Rect, middle, points_along, scaled
@@ -102,19 +119,6 @@ def deploy_edges(game: Game, cfg: Config, war_map: bool = False) -> tuple[dict[s
     game.deploy_origins = dict(sources)
     game.deploy_outline = outline
     return found, center
-
-
-BUTTON_ROW_MARGIN = 24  # px on a screen 860 wide kept clear above End Battle's picture: the buttons' outlines
-# (Boost Army's and Boost Heroes' too) start about 7 px above the picture's top there, and a troop tap lands up
-# to 3 px off (Discord, 30 Nov: 12 px, unscaled, left 2 px at 1177 wide; taps pressed Boost Heroes, and the
-# heroes were never placed)
-RIGHT_CORNER = (0.88, 0.56, 0.86)  # the speed button and the Overall Damage: x from, y from, y to (screen shares)
-
-
-def in_corner(point: Point, width: int, height: int) -> bool:
-    """``point`` is on the speed button or the Overall Damage, right of the map."""
-    x0, y0, y1 = RIGHT_CORNER
-    return point[0] >= x0 * width and y0 * height <= point[1] <= y1 * height
 
 
 def _rhythm(cfg: Config) -> bool:
@@ -246,349 +250,6 @@ def damage_font(game: Game) -> Font | None:
         return None
 
 
-def button_row_top(game: Game) -> int | None:
-    """Top of the row of battle buttons (End Battle, Boost Army, Boost
-    Heroes, Next): taps at or below it could press one of them, so no troop
-    is dropped there. ``None`` if neither End Battle nor Next is seen."""
-    tops = [m.y - m.h // 2 for name in (T.END_BATTLE, T.NEXT) if game.has(name)
-            for m in game.find_all(name)[:1]]
-    width = game.screen.shape[1] if game.screen is not None else STANDARD_WIDTH
-    return round(min(tops) - scaled(BUTTON_ROW_MARGIN, width)) if tops else None
-
-
-POINT_MAX_BLOCKED = 0.5  # a red-line point with more non-ground around it is dropped
-SIDE_MAX_BLOCKED = 0.2  # and a side whose points typically have more is not trusted
-TEXTURE_SIDE_MAX = 0.2  # with no grass to judge by: a side whose points are typically busier with edges is a wall's
-# Grass in shade (the skull jungle's forest) reads partly as non-ground: a
-# side just over SIDE_MAX_BLOCKED is still trusted where its points sit on
-# plain ground, hardly any edges round them.
-SHADED_SIDE_MAX = 0.35
-PLAIN_SIDE_MAX = 0.1
-
-
-def on_open_ground(screen: np.ndarray, points: list[Point], cfg: Config, blocked: np.ndarray | None = None,
-                   rims: bool = False) -> list[Point]:
-    """Red-line points that sit on open ground. The real boundary runs over
-    grass; wall edges that look like it (golden walls do) sit among
-    buildings, so a side whose points are mostly cluttered is dropped.
-    ``blocked``: the screen's ``deployzone.open_ground``, if already made.
-    ``rims``: a line found along the rims of ground of its colour
-    (``RedLine.rims``): wall edges inside a base can look like that too,
-    so with no grass to judge by it isn't used.
-
-    With hardly any grass or dirt on screen (a city's paving, a stone
-    floor, snow, ice) the ground's colour tells nothing; there a point is
-    judged by how busy with edges it is round about instead
-    (:func:`deployzone.texture`): the line runs over plain ground, a
-    (golden) wall's edge through a clutter of buildings. Texture also
-    rescues a side on grass in shade, just over the grass limit
-    (``SHADED_SIDE_MAX``), whose points are plain round about."""
-    if not points:
-        return points
-    if blocked is None:
-        blocked = deployzone.open_ground(screen, cfg.zone)
-    most, side_most = POINT_MAX_BLOCKED, SIDE_MAX_BLOCKED
-    if deployzone.unknown_ground(blocked):
-        if rims:
-            return []
-        blocked, most, side_most = deployzone.texture(screen), deployzone.TEXTURE_BUSY, TEXTURE_SIDE_MAX
-    shares = [float(blocked[y, x]) for x, y in points]
-    kept = [p for p, b in zip(points, shares) if b <= most]
-    if not kept:
-        return []
-    typical = sorted(b for b in shares if b <= most)[len(kept) // 2]
-    if typical > side_most:
-        if side_most != SIDE_MAX_BLOCKED or typical > SHADED_SIDE_MAX:
-            return []
-        busy = deployzone.texture(screen)
-        if sorted(float(busy[y, x]) for x, y in kept)[len(kept) // 2] > PLAIN_SIDE_MAX:
-            return []
-    return kept
-
-
-def fixed_lines(width: int, cfg: Config) -> dict[str, list[Point]]:
-    """Points along the configured ``deploy_lines``. They are for a screen
-    ``deploy_lines_width`` wide; the map is centred, so they shift with the
-    screen's width, and points that end up off screen are dropped."""
-    shift = (width - cfg.attack.deploy_lines_width) // 2
-    lines = {}
-    for side, (x1, y1, x2, y2) in cfg.attack.deploy_lines.items():
-        line = points_along((x1 + shift, y1), (x2 + shift, y2), 12)
-        lines[side] = [p for p in line if 10 <= p[0] < width - 10] or line
-    return lines
-
-
-class DeployPoints:
-    """Endless deploy points that alternate between sides and walk along
-    each side, so troops spread around the base. A batch can be taken from
-    one side (:meth:`take`), so a side whose points the game refuses (a
-    guessed line running through a base that fills the map, say) shows up,
-    and is dropped: troops then go only where they land."""
-
-    def __init__(self, edges: dict[str, list[Point]], sides: list[str], rng=None, human_like: bool = False,
-                 spare: list[str] | tuple[str, ...] = ()):
-        # ``spare``: sides kept back ("Fewer sides some battles"), brought in
-        # if the game refuses the ones in use, so troops always have somewhere to go.
-        # Human-like: each side's points from a random one, in a random
-        # direction, and the sides in a new order each battle (the same
-        # points: only where along them, and which side first).
-        self.rng, self.human_like = rng, human_like and rng is not None
-        on = self.human_like
-        self.streams = {s: itertools.cycle(human.walk(rng, edges[s], on)) for s in [*sides, *spare]
-                        if edges.get(s)}
-        if not self.streams:
-            raise RuntimeError("no deploy points on any side")
-        first = [s for s in self.streams if s in sides] or list(self.streams)
-        self.reserve = [s for s in self.streams if s not in first]
-        self.live = human.order(rng, first, on) if on else first
-        self.misses: dict[str, int] = {}
-        self.turn = 0
-        self.seen_land: set[str] = set()  # sides where troops have landed
-        self.redrawn: set[str] = set()  # sides moved onto the red line a refusal showed
-        self.war_map = False  # a clan war base: the red line isn't judged by the ground around it
-        self.dropped: dict[str, int] = {}  # troop taps per side
-        self.spots: list[tuple[str, Point, float]] = []  # where units went out: side, point, how many
-        self.all_round = False  # league bonus farming: each batch round every side, a tap each (not one side's)
-        self.round_sides: list[str] = []  # the sides the last :meth:`round` batch went to
-        self.center = base_center(edges)
-        self.stepped: dict[int, Point] = {}  # hero/siege cards (by x) the game refused: where to try next
-
-    def __iter__(self) -> DeployPoints:
-        return self
-
-    def _side(self) -> str:
-        side = self.live[self.turn % len(self.live)]
-        self.turn += 1
-        return side
-
-    def __next__(self) -> Point:
-        return next(self.streams[self._side()])
-
-    def take(self, count: int) -> tuple[str, list[Point]]:
-        """``count`` points along one side, the sides taking turns. Human-
-        like, now and then one is passed over: a person's taps along a side
-        aren't evenly spaced."""
-        side = self._side()
-        stream = self.streams[side]
-        batch = []
-        for _ in range(count):
-            if self.human_like and self.rng.random() < SKIP_POINT:
-                next(stream)
-            batch.append(next(stream))
-        self.dropped[side] = self.dropped.get(side, 0) + count
-        return side, batch
-
-    def line(self, units: int) -> tuple[str, list[Point]]:
-        """A stretch of one side for a finger to slide along with ``units``
-        streaming out: its next points, as far as they follow on from one
-        another (not across the gap between the side's two ends), about
-        SLIDE_PER_UNIT of it for each unit. One point: no room to slide."""
-        side = self._side()
-        stream = self.streams[side]
-        path = [next(stream)]
-        length = 0.0
-        while length < units * human.SLIDE_PER_UNIT and len(path) < LINE_POINTS:
-            point = next(stream)
-            step = math.hypot(point[0] - path[-1][0], point[1] - path[-1][1])
-            if step > human.SLIDE_JUMP or point in path:
-                break
-            path.append(point)
-            length += step
-        self.dropped[side] = self.dropped.get(side, 0) + 1
-        return side, path
-
-    def round(self, count: int) -> list[Point]:
-        """``count`` troop taps round the sides, a point each."""
-        batch, self.round_sides = [], []
-        for _ in range(count):
-            side = self._side()
-            self.dropped[side] = self.dropped.get(side, 0) + 1
-            self.round_sides.append(side)
-            batch.append(next(self.streams[side]))
-        return batch
-
-    def went(self, side: str, points: list[Point], units: int) -> None:
-        """``units`` went out on ``points`` of ``side`` (seen on the card's count)."""
-        if units > 0 and points:
-            self.spots += [(side, point, units / len(points)) for point in points]
-
-    def heart(self) -> tuple[str, Point, int] | None:
-        """Where the troops are thickest: the point units went out on with
-        the most of them within HEART_REACH of it, as (side, point, how
-        many), or None if none were seen to go out."""
-        best = None
-        for side, (x, y), _ in self.spots:
-            if side not in self.live:
-                continue
-            near = sum(n for _, (px, py), n in self.spots if math.hypot(px - x, py - y) <= HEART_REACH)
-            if best is None or near > best[2]:
-                best = (side, (x, y), near)
-        return None if best is None else (best[0], best[1], round(best[2]))
-
-    def busiest(self) -> str | None:
-        """The side most troops went to (of those still in use), if any did."""
-        sides = [s for s in self.live if self.dropped.get(s)]
-        return max(sides, key=lambda s: self.dropped[s]) if sides else None
-
-    def on_side(self, side: str) -> Iterator[Point]:
-        """Points along just ``side``."""
-        stream = self.streams[side]
-        while True:
-            yield next(stream)
-
-    def refused(self, side: str) -> bool:
-        """A batch from ``side`` went nowhere: after SIDE_REFUSALS of them
-        in a row the side is dropped. True while there are other sides to
-        try (False: this is the last one)."""
-        if len(self.live) == 1 and self.reserve:
-            log.info("Deploy points: the %s side is refused; bringing in %s", side, ", ".join(self.reserve))
-            self.live += self.reserve
-            self.reserve = []
-        if len(self.live) == 1:
-            return False
-        self.misses[side] = self.misses.get(side, 0) + 1
-        if self.misses[side] >= SIDE_REFUSALS and side in self.live:
-            self.live.remove(side)
-            log.info("Deploy points: the %s side is refused; using %s", side, ", ".join(self.live))
-        return True
-
-    def landed(self, side: str) -> None:
-        """Troops landed on ``side``: its misses are forgotten."""
-        self.misses[side] = 0
-        self.seen_land.add(side)
-
-    def redraw(self, side: str, screen: np.ndarray, cfg: Config) -> bool:
-        """A batch from ``side`` was refused, and a refused tap makes the
-        game show the red line: read it off ``screen`` and move the sides
-        it shows (that haven't landed troops yet) onto it, once each. True
-        if ``side`` moved."""
-        if side in self.redrawn or not cfg.redline.enabled:
-            return False
-        self.redrawn.add(side)
-        found = rl.detect(screen, cfg.redline)
-        if found is None:
-            return False
-        moved = []
-        for s, points in found.sides.items():
-            if s not in self.streams or (s != side and (s in self.seen_land or s in self.redrawn)):
-                continue
-            if not self.war_map:
-                points = on_open_ground(screen, points, cfg, rims=found.rims)
-            if len(points) >= cfg.redline.min_side_points:
-                self.streams[s] = itertools.cycle(human.walk(self.rng, points, self.human_like))
-                self.redrawn.add(s)
-                self.misses[s] = 0
-                moved.append(s)
-        if moved:
-            log.info("Deploy points: the red line showed; %s moved onto it", ", ".join(moved))
-        return side in moved
-
-    def restore(self) -> None:
-        """Every side back (the taps were lost, not refused)."""
-        self.live = [s for s in self.live if s in self.streams] + [s for s in self.streams if s not in self.live]
-        self.reserve = []
-        self.misses.clear()
-
-
-SIDE_REFUSALS = 2  # batches in a row a side's points go nowhere before it's dropped
-SKIP_POINT = 0.2  # human-like: chance a point along a side is passed over
-
-
-def cycle_points(edges: dict[str, list[Point]], sides: list[str], rng: random.Random | None = None,
-                 human_like: bool = False, spare: list[str] | tuple[str, ...] = ()) -> DeployPoints:
-    """Deploy points round ``sides`` in turn (:class:`DeployPoints`)."""
-    return DeployPoints(edges, sides, rng, human_like, spare)
-
-
-GOLDEN_ANGLE = math.pi * (3 - math.sqrt(5))  # each spread spell this far round from the last: evenly round, any count
-SPREAD_JITTER = 0.15  # spread spells: this share in or out of the reach, and of a radian round, at random
-RING_GAP = math.radians(15)  # no deploy point this near a direction (cut off by the buttons): the ring's ellipse there
-
-
-def _ring(edges: dict[str, list[Point]], center: Point | None):
-    """The base's centre and a function giving, for a direction (in the
-    base's own proportions: radians round an ellipse), the point of the
-    deploy ring that way."""
-    every = [p for pts in edges.values() for p in pts]
-    cx, cy = center or base_center(edges)
-    rx = max(max(abs(x - cx) for x, _ in every), 1)
-    ry = max(max(abs(y - cy) for _, y in every), 1)
-    angles = [(math.atan2((y - cy) / ry, (x - cx) / rx), (x, y)) for x, y in every]
-
-    def toward(angle: float) -> tuple[float, float]:
-        def off(a: float) -> float:
-            return abs((a - angle + math.pi) % math.tau - math.pi)
-
-        gap, point = min(((off(a), p) for a, p in angles), key=lambda t: t[0])
-        if gap > RING_GAP:
-            return cx + rx * math.cos(angle), cy + ry * math.sin(angle)
-        return point
-
-    return (cx, cy), toward, min(rx, ry)
-
-
-def spell_points(edges: dict[str, list[Point]], center: Point | None, reach: float,
-                 rng: random.Random | None = None) -> Iterator[Point]:
-    """Spread spells: points ``reach`` of the way from the centre to the
-    deploy ring, evenly round the centre (each one a golden angle on from
-    the last, from a random start), a little in or out at random. However
-    many spells there are, they go all round the base, not in a row."""
-    (cx, cy), toward, _ = _ring(edges, center)
-    start = rng.random() * math.tau if rng is not None else 0.0
-    for k in itertools.count():
-        angle, out = start + k * GOLDEN_ANGLE, reach
-        if rng is not None:
-            angle += rng.uniform(-SPREAD_JITTER, SPREAD_JITTER)
-            out *= 1 + rng.uniform(-SPREAD_JITTER, SPREAD_JITTER)
-        x, y = toward(angle)
-        yield round(cx + (x - cx) * out), round(cy + (y - cy) * out)
-
-
-SPOT_REACH = 0.4  # random spell spot: this share of the way from the centre to the deploy ring, at most (the middle half)
-SPOT_MOVE = 0.5  # a random spot is at least this share of SPOT_REACH from the last battle's
-SPOT_TRIES = 30
-
-
-def spell_spot(edges: dict[str, list[Point]], center: Point | None, how: str, rng: random.Random,
-               last: Point | None = None) -> Point:
-    """The one spot for spells cast together: the middle of the base, or a
-    random spot within its middle half, a new one each battle (well away
-    from ``last``, the last battle's). The deploy ring lies outside the
-    walls, so "half the base" is under half the way out to it."""
-    (cx, cy), toward, near = _ring(edges, center)
-    if how != "random":
-        return round(cx), round(cy)
-    spot = (round(cx), round(cy))
-    for _ in range(SPOT_TRIES):
-        x, y = toward(rng.random() * math.tau)
-        reach = SPOT_REACH * math.sqrt(rng.random())  # sqrt: spread evenly over the area, not bunched at the centre
-        spot = round(cx + (x - cx) * reach), round(cy + (y - cy) * reach)
-        if last is None or math.dist(spot, last) >= SPOT_MOVE * SPOT_REACH * near:
-            break
-    return spot
-
-
-def spell_aim(edges: dict[str, list[Point]], center: Point | None, focus: list[str] | None,
-              acfg: AttackConfig, rng: random.Random,
-              last: Point | None = None) -> Point:
-    """The spells' one spot this battle. Fought for stars, they follow the
-    push (``focus``: its sides): its spot, or with "random" somewhere
-    round it, new each battle. Else :func:`spell_spot`."""
-    if not focus:
-        return spell_spot(edges, center, acfg.spell_spot, rng, last)
-    px, py = plan.push_spot(edges, center, focus, acfg.star_spell_depth)
-    if acfg.spell_spot != "random":
-        return px, py
-    _, _, near = _ring(edges, center)
-    spot = (px, py)
-    for _ in range(SPOT_TRIES):
-        angle, reach = rng.random() * math.tau, SPOT_REACH * near * 0.5 * math.sqrt(rng.random())
-        spot = round(px + reach * math.cos(angle)), round(py + reach * math.sin(angle))
-        if last is None or math.dist(spot, last) >= SPOT_MOVE * SPOT_REACH * near * 0.25:
-            break
-    return spot
-
-
 def _cards_like(game: Game, spells: list[Card], name: str) -> list[Card] | None:
     """The cards of ``spells`` that show the picture ``name`` (None: there's no such picture)."""
     if not game.vision.library.has(name):
@@ -647,16 +308,6 @@ def quake_cards(game: Game, spells: list[Card]) -> list[Card]:
 
 
 QUAKE_SPOTS = 5  # Earthquake spots at most: a card whose count isn't read stops there
-
-
-def quake_spots(first: Point, edges: dict[str, list[Point]], center: Point | None,
-                rng: random.Random) -> Iterator[Point]:
-    """Where Earthquakes go, a few at a time: the spells' spot first, then
-    new random spots in the middle half, each well away from the last."""
-    spot = first
-    while True:
-        yield spot
-        spot = spell_spot(edges, center, "random", rng, spot)
 
 
 def cast_quakes(game: Game, card: Card, spots: Iterator[Point], count: int | None, cfg: Config) -> None:
@@ -731,92 +382,12 @@ def _top_up_quakes(game: Game, card: Card, spot: Point, left: int, taps: int, cf
         _wait(game, cfg, 0.3, SETTLE)
     log.warning("Earthquakes: %d of %d still didn't go down on %s", missing, taps, spot)
     return missing
-
-
-# Earthquakes on the troops' way in ("path"): each spot this share of the way
-# from the stretch the troops go down on to the base's centre. The deploy
-# line lies a little outside the walls: the first opens the outer walls in
-# front of them, the next the walls round the core.
-QUAKE_DEPTHS = (0.3, 0.55, 0.8)
-QUAKE_CLEAR = 45.0  # px on a screen 860 wide: an Earthquake spot is this far from the troops' deploy points at least
-QUAKE_STEP = 0.05  # ...moved this share further in at a time until it is
-QUAKE_DEEPEST = 0.9
-
-
-def path_spots(edges: dict[str, list[Point]], center: Point | None, sides: list[str],
-               width: int = STANDARD_WIDTH) -> Iterator[Point]:
-    """Where Earthquakes go on the troops' way in from ``sides`` (their
-    stretches in ``edges``): the outer walls in front of them first, then
-    deeper toward the core; any more spots on the deepest. Never on the
-    grass the troops go down on: a deploy line far out from the walls (a
-    wide field, the fixed lines) puts a share of the way in still outside
-    them, so a spot that near the troops' points goes further in."""
-    near = [p for s in sides for p in edges.get(s, [])]
-    clear = scaled(QUAKE_CLEAR, width)
-    for depth in itertools.chain(QUAKE_DEPTHS, itertools.repeat(QUAKE_DEPTHS[-1])):
-        spot = plan.push_spot(edges, center, sides, depth)
-        while near and depth < QUAKE_DEEPEST and min(math.dist(spot, p) for p in near) < clear:
-            depth = min(depth + QUAKE_STEP, QUAKE_DEEPEST)
-            spot = plan.push_spot(edges, center, sides, depth)
-        yield spot
-
-
-def quake_front(edges: dict[str, list[Point]], troop_edges: dict[str, list[Point]], center: Point | None,
-                sides: list[str], push: list[str] | None, origins: dict[str, str],
-                rng: random.Random, width: int
-                ) -> tuple[list[str], dict[str, list[Point]]]:
-    """Where the troops go in behind the Earthquakes: the push's sides when
-    fought for stars, else one side (the widest found on the base itself; the
-    one with the most points if none was), and on each only its stretch
-    facing the quakes' line, so the whole army goes through the opening
-    together. Returns those sides and the troops' points with the stretches."""
-    have = [s for s in sides if troop_edges.get(s)]
-    if not have:
-        return sides, troop_edges
-    entry = [s for s in push or [] if s in have]
-    if not entry:
-        entry = plan.focus_sides(troop_edges, origins, have, "side", rng) or [
-            max(have, key=lambda s: len(troop_edges[s]))]
-    at = plan.push_spot(troop_edges, center, entry, 0.0)  # the middle of the entry's points
-    return entry, {**troop_edges, **{s: lootspots.front(troop_edges[s], at, width) for s in entry}}
-
-
-FUNNEL_REACH = 1.6  # a funnel's two ends: this many FRONT_REACHes either way of the middle of the way in
 FUNNEL_TROOPS = 2  # funnel "troops": this many units of the first troop card at each end
 FUNNEL_WAIT = 6.0  # s for the funnel to clear the outside before the main army goes in
 HERO_LEAD_REACH = 0.7  # push_lead "heroes": the heroes this many FRONT_REACHes either way of the troops' drop,
 # close enough to clear what stands right in front of it (FUNNEL_REACH's ends left that to the troops, who
 # then went round the base after it)
 HERO_LEAD_WAIT = 10.0  # s for the leading heroes to clear the front before the Earthquakes and the troops
-TIGHT_REACH = 35.0  # px on a screen 860 wide: push_lead "heroes": the troops' drop either way of the way in's middle
-
-
-def tight_front(points: list[Point], at: Point, width: int) -> list[Point]:
-    """push_lead "heroes": the troops' drop, the few points of ``points``
-    nearest ``at`` (the middle of the way in), so they all go through the
-    opening the heroes cleared either side of, none wandering round outside."""
-    nearest = min(points, key=lambda p: math.dist(p, at))
-    reach = scaled(TIGHT_REACH, width)
-    return [p for p in points if math.dist(p, nearest) <= reach] or [nearest]
-
-
-def funnel_ends(edges: dict[str, list[Point]], sides: list[str], at: Point, width: int,
-                share: float = FUNNEL_REACH) -> tuple[Point, Point] | None:
-    """The two ends of a funnel round ``at`` (the middle of the way in), on
-    the deploy points of ``sides`` (their whole length): the point nearest
-    FUNNEL_REACH away on one side of it, then the one nearest that far on the
-    other (well away from the first). None without points both ways.
-    ``share``: how far, in FRONT_REACHes, if not FUNNEL_REACH."""
-    points = [p for s in sides for p in edges.get(s, [])]
-    if not points:
-        return None
-    reach = lootspots.scaled(lootspots.FRONT_REACH * share, width)
-    first = min(points, key=lambda p: abs(math.dist(p, at) - reach))
-    other = [p for p in points if math.dist(p, first) >= reach]
-    if not other:
-        return None
-    second = min(other, key=lambda p: abs(math.dist(p, at) - reach))
-    return first, second
 
 
 WARDEN_BUTTON = (0.72, 0.87)  # the green walk/fly button on his card (before he's out): across, down, in card shares
@@ -1000,19 +571,6 @@ def cast_far_quakes(game: Game, cfg: Config, spots: Iterator[Point]) -> bool:
     return bool(quakes)
 
 
-def step_out(point: Point, center: Point, px: float) -> Point:
-    """``point`` moved ``px`` further from ``center``, along the line from it."""
-    dx, dy = point[0] - center[0], point[1] - center[1]
-    far = math.hypot(dx, dy) or 1.0
-    return round(point[0] + dx / far * px), round(point[1] + dy / far * px)
-
-
-def base_center(edges: dict[str, list[Point]]) -> Point:
-    """The middle of the deploy points' extent (:func:`geometry.middle`)."""
-    x, y = middle([p for pts in edges.values() for p in pts])
-    return int(x), int(y)
-
-
 SPELL_BURST = 11  # taps in one go when a spell card's count can't be read
 SPELL_GAP = 0.06  # human-like: about this long between one spell and the next (else as quick as it goes)
 
@@ -1033,113 +591,9 @@ def cast_together(game: Game, card: Card, spot: Point, count: int | None, cfg: C
     _wait(game, cfg, 0.3, SETTLE)
     if not armybar.is_spent(game.refresh(), card, cfg.bar):
         deploy_card(game, card, itertools.repeat(spot), cfg)
-
-
-RIM_REACH = 0.45  # league spells: this share of the way from the base's centre out to its deploy diamond (the outer buildings)
-RIM_ISO = 0.75  # the map's diamond: its half-height at most this share of its half-width
 RIM_FINGERS = 2  # league spells: this many go down together, as with two fingers
 RIM_PACE = (0.06, 0.14)  # s between one pair and the next, at random
 RIM_GAP = 0.04  # s between the two fingers of a pair
-SIDE_ROW = 4  # Totems along fewer sides: more than this on a side go in two rows...
-SIDE_STAGGER = 0.2  # ...every other one this share of the reach nearer the middle
-# Each side's quarter of the diamond, from this angle round (y down: 0 the right corner, pi/2 the bottom one).
-CORNERS = {"se": 0.0, "sw": math.pi / 2, "nw": math.pi, "ne": 1.5 * math.pi}
-BAR_CLEAR = 40  # px a spell spot keeps above the troop bar (it would pick a card there)
-
-
-def rim_points(edges: dict[str, list[Point]], center: Point | None, count: int, rng: random.Random | None = None,
-               reach: float = RIM_REACH, width: int | None = None, sides: list[str] | None = None) -> list[Point]:
-    """``count`` spots evenly round the base's outer part (not its middle),
-    from a random start, a little in or out and round at random. ``width``:
-    the screen's, whose middle the base's is taken to be when the deploy
-    points show on its left or right half only. ``sides``: the troops went
-    in from these only (fewer than four): the spots go along those sides of
-    the diamond, a line on each, not all round."""
-    # A diamond, as the map is (an oval through the deploy points reaches out
-    # past the base's corners, onto the grass the troops went down on). Its
-    # width from the side points; its height no more than the map's shape
-    # allows (the top and bottom points are cut short by the screen).
-    every = [p for pts in edges.values() for p in pts]
-    cx, cy = center or base_center(edges)
-    left = [p for side in ("nw", "sw") for p in edges.get(side, [])]
-    right = [p for side in ("ne", "se") for p in edges.get(side, [])]
-    if left and right:
-        # The diamond's left and right corners are level with its middle
-        # (the top and bottom points are cut short by the screen's edges).
-        low, high = min(left), max(right)
-        cx, cy = (low[0] + high[0]) / 2, (low[1] + high[1]) / 2
-    elif width and (left or right):
-        # One half only (2 Dec: ne and se): the red line's own middle is that
-        # half's, so the spots bunched there at half the size. The battle
-        # opens with the base in the screen's middle; the corner found is
-        # level with it.
-        corner = max(right) if right else min(left)
-        if (corner[0] - width / 2) * (1 if right else -1) > 0:
-            cx, cy = width / 2, corner[1]
-    rx = max(max(abs(x - cx) for x, _ in every), 1)
-    ry = rx * RIM_ISO
-    along = [s for s in CORNERS if s in (sides or ())]
-    if along and len(along) < len(CORNERS):
-        return _side_points(along, (cx, cy), rx, ry, count, rng, reach)
-    start = rng.random() * math.tau if rng is not None else 0.0
-    step = math.tau / max(count, 1)
-    spots = []
-    for k in range(count):
-        angle, out = start + k * step, reach
-        if rng is not None:
-            angle += rng.uniform(-SPREAD_JITTER, SPREAD_JITTER) * step / 2
-            out *= 1 + rng.uniform(-SPREAD_JITTER, SPREAD_JITTER) / 2
-        c, s = math.cos(angle), math.sin(angle)
-        edge = abs(c) + abs(s)  # (on the diamond |x|/rx + |y|/ry = 1)
-        spots.append((round(cx + rx * c / edge * out), round(cy + ry * s / edge * out)))
-    return spots
-
-
-def _side_points(sides: list[str], middle: Point, rx: float, ry: float, count: int, rng: random.Random | None,
-                 reach: float) -> list[Point]:
-    """rim_points along ``sides`` only: the spots shared out between them,
-    each side's evenly along its line (that side of the diamond, ``reach``
-    of the way out), a little in or out and along at random. More than
-    SIDE_ROW on one side: every other one SIDE_STAGGER nearer the middle,
-    two rows, not bunched in one."""
-    cx, cy = middle
-    quarter = math.pi / 2
-    spots = []
-    for i, side in enumerate(sides):
-        k = count // len(sides) + (i < count % len(sides))
-        step = quarter / max(k, 1)
-        for j in range(k):
-            angle, out = CORNERS[side] + (j + 0.5) * step, reach
-            if k > SIDE_ROW and j % 2:
-                out *= 1 - SIDE_STAGGER
-            if rng is not None:
-                angle += rng.uniform(-SPREAD_JITTER, SPREAD_JITTER) * step / 2
-                out *= 1 + rng.uniform(-SPREAD_JITTER, SPREAD_JITTER) / 2
-            c, s = math.cos(angle), math.sin(angle)
-            edge = abs(c) + abs(s)
-            spots.append((round(cx + rx * c / edge * out), round(cy + ry * s / edge * out)))
-    return spots
-
-
-def ring_sides(sides: list[str], league: bool) -> list[str] | None:
-    """The sides Totems (and ring Earthquakes) go along: the troops' when
-    they went in from fewer than all four; None (all round) when from every
-    side, or in a league bonus battle (everything round the whole base)."""
-    if league or len(set(sides) & set(CORNERS)) >= len(CORNERS):
-        return None
-    return [s for s in sides if s in CORNERS] or None
-
-
-def clear_of_bar(spots: list[Point], game: Game, cfg: Config) -> list[Point]:
-    """``spots`` kept on the map: none on the troop bar (a tap there picks
-    a card) or off the screen's edges (a spot far out, the base's bottom
-    corner cut short by the screen)."""
-    if game.screen is None:
-        return spots
-    h, w = game.screen.shape[:2]
-    bar = Rect.from_list(cfg.bar.band).resolve(w, h).y
-    low = (getattr(game, "bar_top", None) or bar) - BAR_CLEAR
-    return [(min(max(x, BAR_CLEAR), w - BAR_CLEAR), min(max(y, BAR_CLEAR), low)) for x, y in spots]
 
 
 def cast_round_rim(game: Game, card: Card, edges: dict[str, list[Point]], center: Point | None,
@@ -1163,47 +617,7 @@ def cast_round_rim(game: Game, card: Card, edges: dict[str, list[Point]], center
     if not armybar.is_spent(game.refresh(), card, cfg.bar):
         deploy_card(game, card, itertools.cycle(clear_of_bar(rim_points(edges, center, max(taps, 4), game.rng, reach,
                                                                         width, sides), game, cfg)), cfg)
-
-
-RAGE_FIRST = 4.0  # rage_ahead: s after the troops are down that the first Rage goes, as they reach the walls
-RAGE_GAP = 9.0  # ...and between one Rage and the next (Valkyries fight their way in slowly)
-RAGE_DEPTH = 0.6  # the first this far in along the way (0: the deploy line, 1: the centre)
-RAGE_STEP = 0.12  # each next one this much further in (30 Nov: 0.2 every 6 s ran well ahead of the Valkyries)
-RAGE_DEEPEST = 0.85
 RAGE_BEFORE = 0.35  # the very first goes this far in just before the troops do: they run through it
-
-
-def rage_plan(count: int | None, start: float, edges: dict[str, list[Point]], center: Point | None,
-              sides: list[str]) -> list[tuple[float, Point]]:
-    """rage_ahead: when (by the game's clock) and where each of a Rage card's
-    ``count`` spells goes: one at a time, ahead of the troops on their way in
-    from ``sides``, each further in than the last. None: the count wasn't
-    read, so one card's worth is guessed at 3."""
-    return [(start + RAGE_FIRST + i * RAGE_GAP,
-             plan.push_spot(edges, center, sides, min(RAGE_DEPTH + i * RAGE_STEP, RAGE_DEEPEST)))
-            for i in range(count or 3)]
-
-
-def rage_after(game: Game, card: Card, count: int | None, start: float, edges: dict[str, list[Point]],
-               troop_edges: dict[str, list[Point]], center: Point | None, sides: list[str]) -> None:
-    """rage_ahead: the ``count`` Rages left on ``card`` set to follow, each when due (:func:`cast_due`)."""
-    for due, at in rage_plan(count, start, troop_edges, center, sides):
-        game.later_spells.append(LaterSpell(card, roles.PUSH, due, at, 1, edges, center, one=True))
-    log.info("Rage: %d one at a time ahead of the troops, from %.0f s", count or 3, RAGE_FIRST)
-
-
-HEAL_GAP = 7.0  # a Heal card's spells one at a time: s between one and the next (a Heal lasts about that long)
-HEAL_STEP = 0.1  # ...each this much further in than the last, following the troops in
-HEAL_DEEPEST = 0.85
-
-
-def heal_plan(count: int | None, start: float, edges: dict[str, list[Point]], center: Point | None,
-              sides: list[str], depth: float) -> list[tuple[float, Point]]:
-    """When (by the game's clock) and where each of a Heal card's ``count``
-    spells goes: one at a time, from ``start``, the first ``depth`` of the
-    way in from ``sides``, each next one further in as the troops get there."""
-    return [(start + i * HEAL_GAP, plan.push_spot(edges, center, sides, min(depth + i * HEAL_STEP, HEAL_DEEPEST)))
-            for i in range(count or 1)]
 
 
 def cast_one(game: Game, card: Card, spot: Point, cfg: Config) -> None:
@@ -1214,24 +628,6 @@ def cast_one(game: Game, card: Card, spot: Point, cfg: Config) -> None:
     _wait(game, cfg, 0.2, SETTLE)
 
 
-@dataclass
-class LaterSpell:
-    """A spell card cast a while after the push's spells (see :mod:`farmbot.roles`)."""
-    card: Card
-    role: str
-    due: float  # by the game's clock
-    spot: Point | None  # one spot; None: round the base's outer part, where the troops are
-    count: int | None
-    edges: dict = field(default_factory=dict)
-    center: Point | None = None
-    heroes: list = field(default_factory=list)  # placed heroes: one hurt brings a Heal sooner, one gone a Revive
-    one: bool = False  # just one spell of the card (rage_ahead), not all it holds
-    tries: int = 0  # a Revive's taps that brought no one back: given up on after REVIVE_TRIES
-    not_before: float = 0.0  # a Revive the game wouldn't select (no one down after all): looked at again from then
-    name: str | None = None  # the spell, on a bar that scrolls: its card is found again by its picture when due
-    page: int = 0  # the bar's screenful it was seen on (swipes on from the start): looked for that way first
-
-
 def cast_at(game: Game, card: Card, spot: Point | None, edges: dict[str, list[Point]], center: Point | None,
             count: int | None, cfg: Config) -> None:
     """Every spell on ``card`` on ``spot``, or (None) round the base's outer part."""
@@ -1239,26 +635,6 @@ def cast_at(game: Game, card: Card, spot: Point | None, edges: dict[str, list[Po
         cast_round_rim(game, card, edges, center, count, cfg)
     else:
         cast_together(game, card, spot, count, cfg)
-
-
-def role_spot(role: str, focus: list[str] | None, troop_edges: dict[str, list[Point]], edges: dict[str, list[Point]],
-              center: Point | None, sides: list[str], castle: Point | None, cfg: Config) -> Point | None:
-    """Where a later spell of ``role`` goes: a Poison on the Clan Castle (or
-    the middle); a Freeze or Ice Block on the base ahead of the troops, never
-    on them (it freezes them too): further in than the Skeletons from one side,
-    else the middle; a Heal a little further in than the push's spells when
-    the army goes in from one side, else round the base's outer part with
-    the troops."""
-    if role in roles.AT_CASTLE:
-        return castle or center or base_center(edges)
-    if role in roles.FROZEN:
-        if focus:  # (an Ice Block after the Freeze: the next stretch in)
-            depth = cfg.attack.star_spell_depth + roles.AHEAD + roles.DEEPER * (2 if role == roles.ICE else 1)
-            return plan.push_spot(troop_edges, center, sides, min(depth, 0.9 if role == roles.FREEZE else 0.95))
-        return center or base_center(edges)
-    if focus:
-        return plan.push_spot(troop_edges, center, sides, min(cfg.attack.star_spell_depth + roles.DEEPER, 0.9))
-    return None
 
 
 def cast_due(game: Game, cfg: Config) -> None:
@@ -1438,22 +814,6 @@ def revive(game: Game, cfg: Config, spell: LaterSpell) -> None:
         game.later_spells.remove(spell)
 
 
-def nearest_air_defense(read: BaseRead, troop_edges: dict[str, list[Point]], sides: list[str]) -> Point | None:
-    """The Air Defense nearest where an air army goes in (a Lightning's
-    target), or None: not an air army, or no Air Defense found."""
-    front = [p for s in sides for p in troop_edges.get(s, [])]
-    if read.kind != "air" or not read.air_defenses or not front:
-        return None
-    fx, fy = plan.middle(front)
-    return min(read.air_defenses, key=lambda a: math.dist(a, (fx, fy)))
-
-
-def waits_already(game: Game, name: str | None) -> bool:
-    """A spell already waiting by its picture: a spell is one card, and on a
-    bar that scrolls it shows on two screenfuls where they overlap."""
-    return name is not None and any(s.name == name for s in getattr(game, "later_spells", []))
-
-
 def refind_card(game: Game, cfg: Config, spell: LaterSpell, scroll: bool = True) -> Card | None:
     """The card of a later spell on a bar that scrolls, found again by its
     picture: on show now, or (``scroll``) a screenful back or on. After a
@@ -1495,21 +855,6 @@ def refind_card(game: Game, cfg: Config, spell: LaterSpell, scroll: bool = True)
         for other in getattr(game, "later_spells", []):
             other.heroes = list(heroes)
     return card
-
-
-def batches_for(count: int | None, cfg: Config) -> int:
-    """How many batches a card of ``count`` units may take: enough for half
-    its taps to be refused (too close to the base, or lost in a burst), and
-    never fewer than max_batches_per_card."""
-    acfg = cfg.attack
-    if not count:
-        return acfg.max_batches_per_card
-    needed = math.ceil(count * TAPS_PER_UNIT / max(acfg.taps_per_batch, 1)) + 2
-    return min(max(acfg.max_batches_per_card, needed), MAX_BATCHES)
-
-
-TAPS_PER_UNIT = 1.5  # taps allowed per unit on a card
-MAX_BATCHES = 60  # a card's batches at most, whatever its count
 
 
 Rescue = Callable[[], "tuple[Iterator[Point], Iterator[Point] | None] | None"]
@@ -1633,23 +978,6 @@ def deploy_card(game: Game, card: Card, points: Iterator[Point], cfg: Config,
         return None
     log.warning("Card at x=%d still has units after %d batches", card.left, batches)
     return False
-
-
-def _landed(points: Iterator[Point], side: str | None, went_round: bool) -> None:
-    """Troops went out on ``side``'s batch, or on a batch round every side
-    (``went_round``: all its sides). Marked even when the batch emptied the
-    card: else a battle whose cards each go down in one batch (league bonus
-    farming) never shows a landing, and a later batch that seems to go
-    nowhere is taken for a view still zoomed in: pinched mid-battle, its
-    deploy points found again among the troops."""
-    if side is not None:
-        points.landed(side)
-    elif went_round and isinstance(points, DeployPoints):
-        for s in dict.fromkeys(points.round_sides):
-            points.landed(s)
-
-
-LINE_POINTS = 12  # of a side's points a slide goes through at most
 ROUND_LANDED = 0.8  # a round-every-side burst with fewer of its taps landing: a side at a time after it
 HOLD_MISSES = 3  # holds in a session that dropped nothing before it goes back to taps for good
 
@@ -1740,52 +1068,6 @@ def place_single(game: Game, card: Card, points: Iterator[Point], cfg: Config,
             return True
     log.warning("Hero/siege/Clan Castle card at x=%d was not placed after %d tries", card.left, SINGLE_TRIES)
     return False
-
-
-HEART_REACH = 130  # px: troops this near a point count as with it (the Warden's aura reaches about as far)
-
-
-def warden_points(game: Game, singles: list[Card], points: Iterator[Point]) -> dict[Card, Iterator[Point]]:
-    """The Grand Warden's card (from its picture), with the point most
-    troops went out at (then others on that side, should the game refuse
-    it): a person puts him right with the troops he's to guard. Where
-    they went wasn't seen (waves, an unread card): the side with the most."""
-    if not singles or not isinstance(points, DeployPoints) or not game.vision.library.has(T.WARDEN_CARD):
-        return {}
-    heart = points.heart()
-    side = heart[0] if heart else points.busiest()
-    if side is None:
-        return {}
-    # His picture is just the mouth and beard: the card's corners show his equipment and the air/ground
-    # button, which differ from one account to the next (with them in, it matched 0.77 on another account).
-    pictures = [picture for _, picture in game.vision.library.get(T.WARDEN_CARD)]  # (his looks: one per portrait)
-    screen = game.refresh()
-    warden = next((c for c in singles if any(armybar.card_is(screen, c, p) for p in pictures)), None)
-    if warden is None:
-        log.debug("Grand Warden: his card isn't among the %d hero card(s) (not brought, or a look not known)", len(singles))
-        return {}
-    if heart is None:
-        log.info("Grand Warden goes on the %s side, with the most troops (%d)", side, points.dropped[side])
-        return {warden: points.on_side(side)}
-    log.info("Grand Warden goes where most troops went out: (%d, %d) on the %s side, %d of them",
-             heart[1][0], heart[1][1], side, heart[2])
-    return {warden: itertools.chain([heart[1]], points.on_side(side))}
-
-
-def troop_side_points(singles: list[Card], points: Iterator[Point],
-                      own: dict[Card, Iterator[Point]]) -> dict[Card, Iterator[Point]]:
-    """``hero_side`` "troops": every hero and siege machine with the troops,
-    on the side most of them went out (from the point they were thickest, if
-    seen); the Warden keeps his own points in ``own``."""
-    if not singles or not isinstance(points, DeployPoints):
-        return own
-    heart = points.heart()
-    side = heart[0] if heart else points.busiest()
-    if side is None:
-        return own
-    together = itertools.chain([heart[1]] if heart else [], points.on_side(side))
-    log.info("Heroes and siege go on the %s side, with the troops", side)
-    return {c: own.get(c, together) for c in singles}
 
 
 HERO_BEAT = 0.6  # human-like: about this long between the last troops and the first hero
@@ -2552,24 +1834,6 @@ BASE_SCREENS = Path("screens/bases")  # the last few war and ranked bases: to cu
 LOOT_SCREENS = Path("screens/loot_bases")  # the last few bases troops went toward the loot on: the same
 
 
-class BaseRead:
-    """What a battle fought for stars knows of its army and the base."""
-
-    def __init__(self, kind: str | None = None, lure: Card | None = None, castle: Point | None = None,
-                 air_defenses: list[Point] | None = None):
-        self.kind = kind  # "air", "ground" or None (not known)
-        self.lure = lure  # the lure troop's card, when there's one and the Clan Castle was found
-        self.castle = castle
-        self.air_defenses = air_defenses or []
-
-    @property
-    def toward(self) -> list[Point]:
-        """What the push faces: the Clan Castle when lured, else the Air Defenses for an air army."""
-        if self.lure is not None and self.castle is not None:
-            return [self.castle]
-        return self.air_defenses if self.kind == "air" else []
-
-
 def read_army_and_base(game: Game, cfg: Config) -> BaseRead:
     """The army's kind and lure troop (by their card pictures) and where the
     Clan Castle and Air Defenses stand (by their building pictures). Only
@@ -2595,15 +1859,6 @@ def read_army_and_base(game: Game, cfg: Config) -> BaseRead:
     if kind:
         log.info("The army is a%s %s army", "n" if kind == "air" else "", kind)
     return BaseRead(kind, lure if castle else None, castle, air)
-
-
-@dataclass
-class LootFront:
-    """Where troops go toward the loot (see :func:`loot_front`)."""
-    sides: list[str]  # the sides nearest the heaps of loot, troops split between them
-    stretches: dict[str, list[Point]]  # each usable side's stretch nearest the loot (spare ones too)
-    heaps: list[Point]  # where each heap of loot sits, biggest first
-    spread: bool = False  # "By the base": the loot is all round it, so troops spread round every side
 
 
 def loot_front(game: Game, cfg: Config, edges: dict[str, list[Point]], target: Loot | None = None,
@@ -2675,81 +1930,12 @@ def loot_front(game: Game, cfg: Config, edges: dict[str, list[Point]], target: L
     return LootFront(sides, stretches, found)
 
 
-CONFIRM = Rect(280, 250, 620, 410)  # the "Confirm Attack" question (war and ranked alike)
-
-
-def into_battle(game: Game, timeout: float, who: str) -> bool:
-    """From a war base's or Ranked Battle's Find a Match to the base on
-    screen, as both go: the army's window (its own Attack!), then "Confirm
-    Attack" (this is where one of the day's or the war's attacks is spent),
-    and an obstructed layout's question if the game asks. True once the
-    battle's End Battle shows. ``who``: "War" or "Ranked", for the log."""
-    deadline = game.clock() + timeout
-    while game.clock() < deadline:
-        game.wait(1.0, exact=True)
-        game.refresh()
-        if game.find(T.WAR_CONFIRM_TITLE):
-            # Only its own green Attack!: a tap beside the question closes it.
-            if game.click(T.WAR_CONFIRM_ATTACK, region=game.region(CONFIRM)):
-                log.debug("%s: confirmed the attack", who)
-            continue
-        if game.click(T.WAR_ARMY_ATTACK) or (game.has(T.ARMY_ATTACK) and game.click(T.ARMY_ATTACK)):
-            log.debug("%s: the army's Attack!", who)
-            continue
-        if game.has(T.LAYOUT_OBSTRUCTED) and game.find(T.LAYOUT_OBSTRUCTED):
-            from farmbot.tasks.village import attack_despite_obstructed_layout
-
-            attack_despite_obstructed_layout(game)
-            continue
-        if game.find(T.END_BATTLE):
-            return True
-    return False
-
-
 def lure_out(game: Game, cfg: Config, card: Card, at: Point) -> None:
     """One lure troop by the Clan Castle, then a wait for its troops to come out to it."""
     log.info("Lure: one troop at %s to pull out the Clan Castle's troops; about %.0f s for them",
              at, cfg.attack.star_lure_wait)
     deploy_taps(game, card, iter([at]), 1, cfg)
     _wait(game, cfg, cfg.attack.star_lure_wait, SETTLE)
-
-
-
-BATTLE_REFOCUS_SETTLE = 3.0  # back in front, the game takes a moment before it answers a pinch
-
-
-def mend_slid_pinch(game: Game) -> bool:
-    """A zoom-out that only dragged the map (the game thinks a finger is
-    still down) leaves every tap of the battle unanswered too: before
-    anything is deployed, the game is put in the background and brought
-    back (it stays on this base, its timer running) and zoomed out again.
-    True if the pinch works again; the bot reopens the game after the
-    battle when it doesn't."""
-    refocus = getattr(game.device, "refocus_app", None)
-    if not game.pinch_pans or refocus is None or not game.package:
-        return False
-    log.info("Zooming out isn't working: putting the game in the background and back before deploying")
-    try:
-        refocus(game.package)
-    except Exception as exc:  # noqa: BLE001 (the battle goes on as it is)
-        log.info("Couldn't put the game in the background and back (%s)", exc)
-        return False
-    game.wait(BATTLE_REFOCUS_SETTLE)
-    game.pinch_pans = False
-    game.zoom_out(force=True)
-    if game.pinch_pans:
-        log.warning("Zooming out still moves the view; deploying as it is")
-        return False
-    log.info("Zooming out works again")
-    return True
-
-
-def is_dark_run(acfg: AttackConfig, for_stars: bool, war_map: bool = False) -> bool:
-    """Whether the battle fought with ``acfg`` is a dark elixir run (see
-    tasks/darkrun.py): never one fought for stars (war, ranked, the Star
-    Bonus, the Clan Games) or for the league bonus. (The bot asks it before
-    a search too: a run with nothing to bring home isn't started.)"""
-    return acfg.dark_run and not (for_stars or war_map or acfg.league_bonus)
 
 
 def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, int] | None = None,
