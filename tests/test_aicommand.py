@@ -114,6 +114,14 @@ def test_a_question_changes_nothing_and_asks_no_model(monkeypatch):
     assert not got.changes and "question" in got.note
 
 
+@pytest.mark.parametrize("said, question", [
+    ("why does it skip so many bases", True), ("Is 400k gold a good minimum?", True), ("how many builders do I have", True),
+    ("can you stop attacking?", False), ("when gold is full stop attacking", False), ("what a day, take a break", False),
+])
+def test_questions_are_told_from_orders(said, question):
+    assert bool(aicommand.QUESTION.match(said)) == question
+
+
 def test_a_number_nobody_said_is_refused():
     read = lambda said, path, value: aicommand.read_answer(_answer([(path, value)]), SETTINGS, said).changes  # noqa: E731
     assert read("at least 600k gold", "search.min_gold", 600000) == {"search.min_gold": "600,000"}
@@ -182,6 +190,7 @@ def test_breaks_are_read_without_a_model(said, found):
     ("play from 9 to 5pm", [9, 10, 11, 12, 13, 14, 15, 16]),
     ("farm from 22:00 to 6:30", [0, 1, 2, 3, 4, 5, 6, 22, 23]),
     ("don't play between 1am and 8am", [0, *range(8, 24)]),
+    ("dont play between 1am and 8am", [0, *range(8, 24)]),
 ])
 def test_play_hours_are_read_without_a_model(said, hours):
     assert aicommand.sure(said) == ({"schedule.enabled": True, "schedule.active_hours": hours}, True)

@@ -184,7 +184,9 @@ ALSO = {
 IDLE = set("a an the of to in on at for and or my me i it is be with when if then than that this please only just "
            "want do does dont don't not no by from as up out so can you your per each every all any once after "
            "until least most bot use turn set make have has are".split())
-QUESTION = re.compile(r"\s*(why|what|how|when|where|who|which)\b.*\?\s*$", re.I)
+# (with or without its question mark; "can you stop attacking?" is an order)
+QUESTION = re.compile(r"\s*(?:(?:why|what|how|when|where|who|which|is|are|does|did|should|will)\b.*\?\s*$"
+                      r"|(?:why|what|how|where|who) (?:is|are|do|does|did|can|should|much|many|long)\b)", re.I)
 
 
 @dataclass
@@ -414,15 +416,21 @@ def _breaks(text: str) -> dict[str, Any] | None:
     return found
 
 
+def _plain(sentence: str) -> str:
+    """``sentence`` in small letters, with the apostrophes players leave out ("dont play at 1am" is not "play")."""
+    text = " ".join(sentence.lower().replace("\u2019", "'").split())
+    return re.sub(r"\b(do|does|did|is|are|was|should|would|could|ca|wo)nt\b", r"\1n't", text)
+
+
 def sure(sentence: str) -> tuple[dict[str, Any], bool]:
     """What ``sentence`` asks for that needs no model (settings as the model
     would give them), and whether that is all of it."""
     found: dict[str, Any] = {}
     parts = [p.strip(" .!") for p in re.split(r"[,;]| but | then | and (?!(?:\d|gold|elixir|dark|noon|midnight)\b|\d)",
-                                              " ".join(sentence.lower().replace("\u2019", "'").split()))]
+                                              _plain(sentence))]
     rest = False
     for part in filter(None, parts):
-        part = re.sub(r"^(?:please|and|i want you to|i want to|can you)\s+", "", part)
+        part = re.sub(r"^(?:please|and|i want you to|i want to|can you)\s+|\s+please$", "", part)
         order = next((does for said, does in _ORDERS if re.fullmatch(said, part)), None)
         full = _FULL.fullmatch(part)
         breaks = _breaks(part)
