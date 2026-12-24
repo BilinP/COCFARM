@@ -4623,6 +4623,16 @@ class FarmsPage(Page):
                                self.every, _muted(BodyLabel("attacks")))
         self.switching.checkedChanged.connect(lambda _on: self._show_detect())
         shared.addSettingCard(self.every_card)
+        self.every_builder = LineEdit()
+        self.every_builder.setFixedWidth(110)
+        self.every_builder.setAlignment(Qt.AlignRight)
+        self.every_builder.setPlaceholderText(f"0–{instances.SWITCH_EVERY_MOST}")
+        self.every_builder.setText(str(instances.switch_every_builder()))
+        self.every_builder.textChanged.connect(self._every_builder_changed)
+        self.every_builder_card = Card(FIF.SYNC, "Or every so many in the Builder Base",
+                                       "Builder Base attacks counted by themselves. 0: counted with the others.",
+                                       self.every_builder, _muted(BodyLabel("attacks")))
+        shared.addSettingCard(self.every_builder_card)
         self.detect = SwitchButton()
         self.detect.setChecked(instances.detect_accounts())
         self.detect.checkedChanged.connect(self.hub.set_detect_accounts)
@@ -4686,6 +4696,7 @@ class FarmsPage(Page):
         on = self.detect.isChecked()
         self.switch_card.setEnabled(on)
         self.every_card.setVisible(on and self.switching.isChecked())
+        self.every_builder_card.setVisible(on and self.switching.isChecked())
 
     def _every_changed(self, text: str) -> None:
         value = int(text) if text.isdecimal() and len(text) <= 3 else -1
@@ -4697,6 +4708,18 @@ class FarmsPage(Page):
             instances.save_switch_every(value)
         except OSError as exc:
             log.warning("Couldn't save Switch every: %s", exc)
+
+    def _every_builder_changed(self, text: str) -> None:
+        value = int(text) if text.isdecimal() and len(text) <= 3 else -1
+        if not 0 <= value <= instances.SWITCH_EVERY_MOST:
+            self.every_builder_card.show_error(
+                f"A whole number from 0 to {instances.SWITCH_EVERY_MOST} (0: counted with the others)")
+            return
+        self.every_builder_card.show_error(None)
+        try:
+            instances.save_switch_every_builder(value)
+        except OSError as exc:
+            log.warning("Couldn't save Switch every in the Builder Base: %s", exc)
 
     def _limit_changed(self, text: str) -> None:
         value = int(text) if text.isdecimal() and len(text) <= 2 else -1
@@ -4771,6 +4794,11 @@ class FarmsPage(Page):
             self.every.blockSignals(True)
             self.every.setText(every)
             self.every.blockSignals(False)
+        every = str(instances.switch_every_builder())
+        if not self.every_builder.hasFocus() and self.every_builder.text() != every:
+            self.every_builder.blockSignals(True)
+            self.every_builder.setText(every)
+            self.every_builder.blockSignals(False)
         limit = str(self.hub.farm_queue.limit)
         if not self.maximum.hasFocus() and self.maximum.text() != limit:  # (set in another farm's window)
             self.maximum.blockSignals(True)

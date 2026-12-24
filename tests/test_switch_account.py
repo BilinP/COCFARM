@@ -744,6 +744,49 @@ def test_every_n_attacks_knows_an_emoji_named_account_by_its_card(make_game, mon
     assert bot._switch_after_attacks() and bot._account == "Ava"
 
 
+@pytest.mark.parametrize("every, builder_every, home, built, over", [
+    (5, 0, 3, 2, True), (5, 0, 2, 2, False),  # all counted together
+    (5, 2, 1, 2, True), (5, 2, 4, 1, False), (5, 2, 5, 1, True),  # each by its own number
+    (0, 2, 50, 1, False), (0, 2, 0, 2, True), (0, 0, 50, 50, False)])
+def test_builder_base_attacks_can_have_their_own_number(make_game, monkeypatch, every, builder_every, home, built, over):
+    bot, _ = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max"])
+    _every(monkeypatch, every)
+    monkeypatch.setattr(instances, "switch_every_builder", lambda root=None: builder_every)
+    assert not bot._turn_over()
+    bot.attacks, bot._bb_attacks = home + built, built
+    assert bot._turn_over() is over
+
+
+def test_a_farm_playing_only_the_builder_base_switches_too(make_game, monkeypatch):
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max"])
+    monkeypatch.setattr(bot.notifier, "send", lambda *a, **k: None)
+    _every(monkeypatch, 2)
+    did = []
+    for name in ("ensure_game_running", "_mend_pinch", "_tire", "_war_from_builder"):
+        monkeypatch.setattr(bot, name, lambda *a: None)
+    monkeypatch.setattr(bot, "_check_account_first", lambda: False)
+    monkeypatch.setattr(bot, "playing", lambda: "builder")
+    monkeypatch.setattr(bot, "check_account", lambda: False)
+    monkeypatch.setattr(bot, "_home_from_builder", lambda why: did.append("home") or sails[0])
+
+    def battle():
+        did.append(bot._account)
+        bot.attacks += 1
+        bot._bb_attacks += 1
+        return True
+
+    monkeypatch.setattr(bot, "builder_cycle", battle)
+    sails = [False]
+    for _ in range(3):
+        bot.cycle()
+    assert did == ["Ava", "Ava", "home", "Ava"]  # (no way home: played on, asked again after another 2)
+    sails[0] = True
+    did.clear()
+    for _ in range(4):
+        bot.cycle()
+    assert did == ["Ava", "home", "Max", "Max"] and tried == ["Max"]
+
+
 def test_switch_every_is_kept_beside_the_farms(tmp_path):
     assert instances.switch_every(tmp_path) == 0
     instances.save_switch_every(25, tmp_path)

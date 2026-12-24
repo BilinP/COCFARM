@@ -167,15 +167,29 @@ def switch_every(root: Path | None = None) -> int:
     """With switching on (:func:`switching`): also switch to the next account
     after this many attacks on one (0: only when full). For achievements
     counted per account, say. Every farm's, kept beside them."""
-    try:
-        value = json.loads(((root or ROOT) / FOLDER / "switch_every.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return 0
-    return value if type(value) is int and 0 <= value <= SWITCH_EVERY_MOST else 0
+    return _switch_number("switch_every.json", root)
 
 
 def save_switch_every(value: int, root: Path | None = None) -> None:
     _write_json((root or ROOT) / FOLDER / "switch_every.json", max(0, min(SWITCH_EVERY_MOST, int(value))))
+
+
+def switch_every_builder(root: Path | None = None) -> int:
+    """Builder Base attacks counted by themselves: on to the next account
+    after this many of them (0: they count toward :func:`switch_every`)."""
+    return _switch_number("switch_every_builder.json", root)
+
+
+def save_switch_every_builder(value: int, root: Path | None = None) -> None:
+    _write_json((root or ROOT) / FOLDER / "switch_every_builder.json", max(0, min(SWITCH_EVERY_MOST, int(value))))
+
+
+def _switch_number(name: str, root: Path | None) -> int:
+    try:
+        value = json.loads(((root or ROOT) / FOLDER / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    return value if type(value) is int and 0 <= value <= SWITCH_EVERY_MOST else 0
 
 
 def save_active_limit(value: int, root: Path | None = None) -> None:

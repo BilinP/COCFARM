@@ -54,6 +54,12 @@ def test_switch_every_saves_checks_and_follows_the_switch(tmp_path, monkeypatch)
         instances.save_switch_every(7, tmp_path)  # set in another farm's window
         page.refresh()
         assert page.every.text() == "7"
+        assert not page.every_builder_card.isHidden() and page.every_builder.text() == "0"
+        page.every_builder.setText("4")
+        page.every_builder.setText("-1")
+        assert instances.switch_every_builder(tmp_path) == 4 and instances.switch_every(tmp_path) == 7
+        page.switching.setChecked(False)
+        assert page.every_builder_card.isHidden()
     finally:
         window.close()
         app.processEvents()

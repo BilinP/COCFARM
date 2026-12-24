@@ -294,6 +294,7 @@ class BuilderBaseMixin:
         self._since_cart += 1
         self._builder_attacks += 1
         self.attacks += 1
+        self._bb_attacks += 1
         self.attacks_today += 1
         self._since_break += 1
         log.info("Builder attack #%d done (%d stage(s))", self.attacks, result.stages)
