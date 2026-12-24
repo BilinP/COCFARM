@@ -26,7 +26,8 @@ log = logging.getLogger(__name__)
 LIKENESS = 0.8  # a building's picture against the base: lower, and other buildings pass for it
 # An Air Defense's launcher turns, so no picture fits it closely: 10 pictures
 # at different turns, at 0.65, find more of them than 40 did at 0.7, with no
-# other building passing (250 kept bases); at 0.6 wall corners pass.
+# other building passing (250 kept bases); at 0.6 wall corners pass. 3 more
+# (d1-d3, 23 Dec, from a base where 1 of 4 was found): 662 on 260 bases, not 526.
 AIR_DEFENSE_LIKENESS = 0.65
 APART = 0.6  # matches nearer than this share of the picture's size are the same building
 
