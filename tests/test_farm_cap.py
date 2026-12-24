@@ -101,7 +101,7 @@ def make_bot(monkeypatch, attacks=2):
     bot.config = Config()
     bot.config.bot.max_attacks = attacks
     bot.game = SimpleNamespace(device=None)
-    bot.attacks, bot.gained, bot.errors = 0, None, 0
+    bot.attacks, bot.gained, bot.errors, bot._repeats = 0, None, 0, {}
     bot._now = datetime.now
     bot._maintenance_since, bot.left_until, bot.storage_full = None, None, False
     for name in ["_check_display", "_log_device", "checkpoint", "_deploy_alert", "_progress_update",
@@ -590,7 +590,7 @@ def sleepy_worker(world, monkeypatch, *, hours_open, pauses):
     stop = threading.Event()
     window = SimpleNamespace(farm=1, hub=SimpleNamespace(farm_queue=instances.FarmQueue(0)), config=config,
                              separate=False, events=queue.Queue(), pause_event=threading.Event(),
-                             reread_switch_list=threading.Event(), read_army=set(),
+                             reread_switch_list=threading.Event(), play_next=[], read_army=set(),
                              _account_from_bot=lambda *a: None, village_file=lambda *a: None,
                              _wait_to_restart=lambda *a: False)
     thread = threading.Thread(target=gui.FarmbotWindow._run_bot, args=(window, stop))
