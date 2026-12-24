@@ -3346,3 +3346,22 @@ def test_a_window_over_the_village_is_closed_before_the_search(make_game, monkey
     with pytest.raises(KeyError if closes else search.SearchError):
         search.start_search(game)
     assert closed == [1] and clicked == ([search.T.BATTLE] if closes else [])
+
+
+@pytest.mark.parametrize("going, kind, after, stops", [
+    (True, "loot", 1, False), (True, "stars", 1, False), (True, "loot", -1, True),
+    (False, "loot", 1, True)])
+def test_full_storages_dont_stop_a_clan_games_challenge(make_game, monkeypatch, going, kind, after, stops):
+    from datetime import timedelta
+
+    from farmbot.botparts import clan_games as part
+
+    bot = _dark_bot(make_game, monkeypatch, attack__dark_run=False, clan_games__enabled=True,
+                    bot__stop_when_full=["gold", "elixir"], bot__keep_on_when_full=False, bot__mode="home")
+    monkeypatch.setattr(part.clan_games, "phase", lambda now: ("games", now + timedelta(days=1)))
+    monkeypatch.setattr(bot, "full_storages", lambda *a, **k: {"gold", "elixir"})
+    monkeypatch.setattr(bot, "_clan_games", lambda: None)
+    bot._games_going = ("A challenge", kind) if going else None
+    bot._games_after = bot._now() + timedelta(hours=after)
+    assert _searches(bot) is not stops
+    assert bot.storage_full is stops

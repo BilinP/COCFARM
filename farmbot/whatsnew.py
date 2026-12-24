@@ -19,6 +19,11 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("Improved", "Clan Games challenges with full storages",
+         "A home village challenge that's going is finished though your storages are full, as in the Builder Base."),
+        ("New", "Switch accounts by Builder Base attacks",
+         "Farms → Or every so many in the Builder Base: those attacks counted by themselves. Farms that play only the "
+         "Builder Base now switch after their attacks too: before, they never did."),
         ("Fixed", "Builder Base battles that lose connection",
          "COCFARM now notices within seconds and plays on, instead of waiting for a result that never comes."),
         ("Improved", "Farms come back after a long outage",

@@ -40,6 +40,17 @@ class ClanGamesMixin:
             return False  # (the look is made at home)
         return clan_games.phase(self._now().astimezone(timezone.utc))[0] == "games"
 
+    def _games_at_home(self) -> bool:
+        """A Clan Games challenge going that home battles do (loot, stars,
+        destroying): they're made for it though the storages are full, as the
+        Builder Base's are, until the board is due a look."""
+        if not (self._games_fighting() or self._games_loot()):
+            return False
+        if (self._games_after is None or self._now() >= self._games_after or self._games_quiet >= GAMES_QUIET
+                or self._games_stuck()):
+            return False
+        return clan_games.phase(self._now().astimezone(timezone.utc))[0] == "games"
+
     def _loot_per_battle(self) -> dict[str, float]:
         """The loot this session's home battles brought each, on average
         (a few in at least): how fast a loot challenge goes."""

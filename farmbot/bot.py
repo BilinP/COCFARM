@@ -297,6 +297,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         # attack count when it began, and the accounts given their turn this time round.
         self._turn_account: str | None = None
         self._turn_from = 0
+        self._bb_attacks = self._turn_bb_from = 0  # the Builder Base's of them, this run and at the turn's start
         self._turns_had: set[str] = set()
         self._on_attack = on_attack
         self._on_builder = on_builder
@@ -2489,6 +2490,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if self._play_asked():
             return False  # (the next round plays that account)
         if self.playing() == "builder":
+            if self._turn_over():  # (accounts are switched from the home village)
+                if not self._home_from_builder("to switch accounts"):
+                    self._start_turn()  # (tried again after another N)
+                elif self.check_account() or self._switch_after_attacks():
+                    return False  # (the next round farms that account)
             self._war_from_builder()
             return self.builder_cycle()
         where = screens.settle(self.game)  # deal with chests, rewards, results, popups...
@@ -2540,7 +2546,10 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if dark and "dark" not in wanted:
             wanted = []  # (a dark elixir run brings home nothing else: gold and elixir may be full)
         if wanted and set(wanted) <= self.full_storages(loot=before):
-            return self._stop_storage_full(wanted)
+            if not self._games_at_home():
+                return self._stop_storage_full(wanted)
+            log.info("The storages are full: attacking on for the Clan Games challenge %r",
+                     self._games_going[0] or "going")
         if self.resting_full:
             self.resting_full = False
             log.info("Room in the storages again: attacking again")
@@ -2853,23 +2862,34 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
     def attacks_this_turn(self) -> int:
         """Attacks on the account playing since it was switched to (or the run began)."""
         if self._account != self._turn_account:
-            self._turn_account, self._turn_from = self._account, self.attacks
+            self._start_turn()
         return self.attacks - self._turn_from
+
+    def _start_turn(self) -> None:
+        """The account playing has its attacks counted from here."""
+        self._turn_account, self._turn_from, self._turn_bb_from = self._account, self.attacks, self._bb_attacks
+
+    def _turn_over(self) -> bool:
+        """Switch every N attacks (Farms page): the account playing has had its
+        N, or its own number of Builder Base attacks if that's set."""
+        every, builder_every = instances.switch_every(), instances.switch_every_builder()
+        if not (every or builder_every) or not self._switching() or not self._account:
+            return False
+        if self._switch_accounts is not None and self._switch_accounts < 2:
+            return False
+        done, built = self.attacks_this_turn(), self._bb_attacks - self._turn_bb_from
+        if builder_every:
+            return built >= builder_every or bool(every) and done - built >= every
+        return done >= every
 
     def _switch_after_attacks(self) -> bool:
         """Switch every N attacks (Farms page): the account has had its N, so
         the game is signed in to the next one in turn (each gets its turn
         before any gets a second; not a full one, a busy one or another
         farm's). True if it now plays another account."""
-        every = instances.switch_every()
-        if not every or not self._switching() or not self._account:
+        if not self._turn_over():
             return False
-        if self._switch_accounts is not None and self._switch_accounts < 2:
-            return False
-        done = self.attacks_this_turn()
-        if done < every:
-            return False
-        was = self._account
+        done, was = self.attacks_this_turn(), self._account
         self._turns_had.add(was)
         if self._switch_accounts is not None and len(self._turns_had) >= self._switch_accounts:
             self._turns_had = {was}  # every account had its turn: a new round of turns (the list not opened twice)
@@ -2896,7 +2916,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             card = switch_account.switch(self.game, avoid_for(self._turns_had))
         if card is None:
             log.info("Switch accounts: no other account to farm now: farming on with %s", was)
-            self._turn_from = self.attacks  # (asked again after another N)
+            self._start_turn()  # (asked again after another N)
             return False
         self.game.wait(SWITCH_LOAD_WAIT)
         self._home_fresh = True
@@ -2908,9 +2928,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if self._account == was:
             if card.key:
                 self._switch_dead.add(card.key)
-            self._turn_from = self.attacks
+            self._start_turn()
             return False
-        self._turn_account, self._turn_from = self._account, self.attacks  # (its turn starts now)
+        self._start_turn()
         self.notifier.send("Switching accounts", f"{done} attacks on {was}. Now farming {self._account}.",
                            "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
         return True

@@ -189,6 +189,18 @@ class WarsMixin:
         return (self.config.war.enabled or self._mode_rule(self.config.war.strategy)) and not (
             self._war_after and self._now() < self._war_after)
 
+    def _home_from_builder(self, why: str) -> bool:
+        """A farm playing the Builder Base goes to the home village, ``why``. True if it's there."""
+        where = screens.settle(self.game)
+        if where is screens.Screen.BUILDER:
+            log.info("Sailing home %s", why)
+            self.status("Sailing to the home village")
+            if builder.go_to_home_village(self.game):
+                where = screens.settle(self.game)
+        if where is not screens.Screen.HOME:
+            log.warning("Couldn't get to the home village %s: tried again later", why)
+        return where is screens.Screen.HOME
+
     def _war_from_builder(self) -> None:
         """Before a Builder Base round: the clan war is in the home village,
         so with a look at it due the farm sails there first (the round sails
@@ -196,17 +208,11 @@ class WarsMixin:
         if not (self._war_attacks_due() and not self._extra_off("war_attacks")
                 or self._war_donations_due() and not self._extra_off("war_donations")):
             return
-        where = screens.settle(self.game)
-        if where is screens.Screen.BUILDER:
-            log.info("Sailing home for a look at the clan war")
-            self.status("Sailing to the home village for the clan war")
-            if not builder.go_to_home_village(self.game):
-                log.warning("Couldn't sail home for the clan war: tried again in half an hour")
-                self._war_after = self._now() + WAR_LOOK
-                self._war_donate_after[getattr(self, "_account", None)] = self._now() + WAR_LOOK
-                return
-            where = screens.settle(self.game)
-        if where is not screens.Screen.HOME or self.check_account():
+        if not self._home_from_builder("for a look at the clan war"):
+            self._war_after = self._now() + WAR_LOOK
+            self._war_donate_after[getattr(self, "_account", None)] = self._now() + WAR_LOOK
+            return
+        if self.check_account():
             return  # (another account's settings now: the next round looks for it)
         self._extra(self.war_donations)
         self._extra(self.war_attacks)
