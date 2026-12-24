@@ -1,5 +1,7 @@
 """The building pictures that ship: levels that had none are found."""
 
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pytest
@@ -8,14 +10,19 @@ from farmbot import commander, imagefile
 from farmbot.buildings import AIR_DEFENSE_LIKENESS, find
 
 
-@pytest.mark.parametrize("level", ["e2", "e5", "e7"])
-def test_the_newest_air_defense_is_found(real_vision, level):
-    # Dark with red tips: it had no picture, and most of them were missed. Here a little lighter and blurred.
-    picture = real_vision.library.root / "buildings" / "air_defense" / f"{level}.png"
+CUTS = Path(__file__).parent / "building_cuts"  # single Air Defenses cut from bases: none of them ships
+
+
+@pytest.mark.parametrize("cut", ["13_2", "b12", "c18", "e2", "e5", "e7"])
+def test_an_air_defense_is_found_at_any_level(real_vision, cut):
+    # (e: the newest level, dark with red tips.) Here a little lighter and blurred.
+    picture = CUTS / f"air_defense_{cut}.png"
     seen = cv2.GaussianBlur(imagefile.read(str(picture)), (3, 3), 0.6)
     screen = np.full((600, 800, 3), (60, 150, 140), np.uint8)
-    screen[300:342, 400:438] = cv2.convertScaleAbs(seen, alpha=0.95, beta=8)
-    assert find(real_vision, screen, "buildings/air_defense", AIR_DEFENSE_LIKENESS) == [(419, 321)]
+    h, w = seen.shape[:2]
+    screen[300:300 + h, 400:400 + w] = cv2.convertScaleAbs(seen, alpha=0.95, beta=8)
+    found = find(real_vision, screen, "buildings/air_defense", AIR_DEFENSE_LIKENESS)
+    assert len(found) == 1 and abs(found[0][0] - 400 - w // 2) <= 3 and abs(found[0][1] - 300 - h // 2) <= 3
 
 
 @pytest.mark.parametrize("level", ["d1", "d2", "d3", "d5"])

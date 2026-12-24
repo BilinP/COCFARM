@@ -538,14 +538,16 @@ def test_buildings_are_found_once_each_and_only_with_a_picture(tmp_path):
 
 def test_turned_air_defenses_are_found_at_their_own_likeness():
     # Their launchers turn: none of the four passes the usual 0.8, all four
-    # pass 0.65 (with the pictures in templates/), and nothing else does.
+    # pass their own (with the pictures in templates/), and nothing else does.
     from farmbot import buildings
     from farmbot.vision import TemplateLibrary, Vision
     vision = Vision(TemplateLibrary("templates"))
     screen = fixture("air_defenses_4.webp")
     assert buildings.find(vision, screen, "buildings/air_defense") == []
     found = buildings.find(vision, screen, "buildings/air_defense", buildings.AIR_DEFENSE_LIKENESS)
-    assert sorted(found) == [(355, 382), (478, 255), (568, 559), (770, 424)]
+    assert len(found) == 4
+    for (x, y), (a, b) in zip(sorted(found), [(355, 382), (478, 255), (568, 559), (770, 424)]):
+        assert abs(x - a) <= 4 and abs(y - b) <= 4  # (each picture is centred a little differently)
 
 
 def side_middle(line, side):
