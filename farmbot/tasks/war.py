@@ -29,7 +29,7 @@ import numpy as np
 
 from farmbot import commander, screens, starlog
 from farmbot.config import Config
-from farmbot.game import Game, T
+from farmbot.game import Game, Stopped, T
 from farmbot.geometry import Rect
 from farmbot.tasks import attack
 from farmbot.text import TextStyle, segment
@@ -346,69 +346,98 @@ def to_battle(game: Game) -> bool:
     return attack.into_battle(game, BATTLE_WAIT, "War")
 
 
+LATE = timedelta(hours=3)  # of the war left: any base an attack can add a star to will do
+
+
 def attacks(game: Game, cfg: Config, dry_run: bool = False) -> int:
     """Every war attack there is to make, from the home village and back to
     it. Returns how many were made. ``dry_run``: everything but the tap on
     Attack! (to look at what would be attacked)."""
+    try:
+        done = _attacks(game, cfg, dry_run)
+    except Stopped:
+        raise  # (stopped, or you're playing yourself: going home would tap End Battle in a battle still on)
+    except Exception:
+        leave(game)
+        raise
+    leave(game)
+    return done
+
+
+def _late(game: Game) -> bool:
+    """Whether the war is in its last hours, by the war button's clock on the
+    home village (False if it can't be read)."""
+    game.refresh()
+    button = war_button(game)
+    left = None if button is None else time_left(game, button)
+    return left is not None and left <= LATE
+
+
+def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
     war = cfg.war
     done, attacked = 0, set()
     first = None  # the recommended target at the start: the game moves it on after an attack
-    try:
-        while done < MOST_ATTACKS:
-            opened = open_war(game)
-            if not opened:
-                log.info("War: %s", "no more attacks to make" if done else "no attacks to make now (the war "
-                         "button shows none)" if opened is None else "no war (no war button on the home village)")
-                break
-            if not battle_day(game):
-                log.info("War: it isn't battle day")
-                break
-            show_enemy_map(game)
-            opened = open_panel(game)
-            if not opened:
-                raise WarError("no enemy base's panel opened on the war map")
-            bases, at = survey(game)
-            first = first or (at if opened == "recommended" else None)
-            target = war.target if first or war.target == "bottom" else "bottom"
-            log.info("War: %d bases, stars so far: %s; %s", len(bases),
-                     " ".join(f"{b.number}:{b.stars}" for b in bases),
-                     f"the recommended target is {first}" if first else "no recommended target was on screen"
-                     + ("" if war.target == "bottom" else ": taking the lowest base that qualifies instead"))
-            fought = tried = False
-            while not fought:
-                pick = pick_target(bases, first or len(bases), target, war.max_stars, attacked)
-                if pick is None:
-                    _log_none_left(target, war.max_stars)
-                    return done
-                go_to(game, len(bases), pick.number)
-                button = attack_button(game)
-                if button is None:
-                    if not tried:  # the first grey one this time: most likely no attacks are left at all
-                        tried = True
-                        if _no_attacks_left(game, bases, pick):
-                            return done
-                    log.info("War: base %d can't be attacked (already attacked by this account)", pick.number)
-                    attacked.add(pick.number)
-                    go_to(game, pick.number, len(bases))
-                    continue
-                log.info("War attack %d: base %d (%d star%s so far), for stars", done + 1, pick.number,
-                         pick.stars, "" if pick.stars == 1 else "s")
-                if dry_run:
-                    return done
-                game.tap_match(button)
-                game.screen = None
+    while done < MOST_ATTACKS:
+        late = _late(game)
+        opened = open_war(game)
+        if not opened:
+            log.info("War: %s", "no more attacks to make" if done else "no attacks to make now (the war "
+                     "button shows none)" if opened is None else "no war (no war button on the home village)")
+            break
+        if not battle_day(game):
+            log.info("War: it isn't battle day")
+            break
+        show_enemy_map(game)
+        opened = open_panel(game)
+        if not opened:
+            raise WarError("no enemy base's panel opened on the war map")
+        bases, at = survey(game)
+        first = first or (at if opened == "recommended" else None)
+        target = war.target if first or war.target == "bottom" else "bottom"
+        log.info("War: %d bases, stars so far: %s; %s", len(bases),
+                 " ".join(f"{b.number}:{b.stars}" for b in bases),
+                 f"the recommended target is {first}" if first else "no recommended target was on screen"
+                 + ("" if war.target == "bottom" else ": taking the lowest base that qualifies instead"))
+        fought = tried = False
+        while not fought:
+            pick = pick_target(bases, first or len(bases), target, war.max_stars, attacked)
+            if pick is None and late and target != "gain":
+                # An attack not made is worth nothing: better on a base with stars taken already.
+                pick = pick_target(bases, first or len(bases), "gain", attacked=attacked)
+                if pick is not None:
+                    log.info("War: under %d hours left and no base with %d star%s or fewer: taking one where "
+                             "stars can still be won", LATE // timedelta(hours=1), war.max_stars,
+                             "" if war.max_stars == 1 else "s")
+            if pick is None:
+                _log_none_left(target, war.max_stars)
+                return done
+            go_to(game, len(bases), pick.number)
+            button = attack_button(game)
+            if button is None:
+                if not tried:  # the first grey one this time: most likely no attacks are left at all
+                    tried = True
+                    if _no_attacks_left(game, bases, pick):
+                        return done
+                log.info("War: base %d can't be attacked (already attacked by this account)", pick.number)
                 attacked.add(pick.number)
-                commander.warm(cfg, commander.WAR)
-                if not to_battle(game):
-                    raise WarError(f"Attack! on base {pick.number} led to no battle")
-                attack.attack(game, cfg, for_stars=True, war_map=True)
-                starlog.record(game, cfg, "war", note=f"base {pick.number}")
-                done += 1
-                fought = True
-                # Home between attacks: the war button there says whether another is left.
-                leave(game)
-    finally:
-        leave(game)
+                go_to(game, pick.number, len(bases))
+                continue
+            log.info("War attack %d: base %d (%d star%s so far), for stars", done + 1, pick.number,
+                     pick.stars, "" if pick.stars == 1 else "s")
+            if dry_run:
+                return done
+            game.tap_match(button)
+            game.screen = None
+            attacked.add(pick.number)
+            commander.warm(cfg, commander.WAR)
+            if not to_battle(game):
+                raise WarError(f"Attack! on base {pick.number} led to no battle")
+            attack.attack_for_keeps(game, cfg, war_map=True)
+            starlog.record(game, cfg, "war", note=f"base {pick.number}")
+            done += 1
+            fought = True
+            # Home between attacks: the war button there says whether another is left.
+            leave(game)
     return done
 
 

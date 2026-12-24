@@ -3221,7 +3221,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                 self._round_failed(exc)
             self.take_break()
             self.status("Waiting")
-            rest = self.config.bot.loop_delay if attacked else max(self.config.bot.loop_delay, IDLE_WAIT)
+            # (After a first failure the game was just restarted: on with it. Only failing again waits.)
+            rest = (self.config.bot.loop_delay if attacked or self.errors == 1
+                    else max(self.config.bot.loop_delay, IDLE_WAIT))
             self._rest_after_round(self._idle_wait(rest))
             self._round_over(attacked)
 

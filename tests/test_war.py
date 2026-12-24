@@ -1,4 +1,6 @@
-"""Clan war attacks: which enemy base is picked."""
+"""Clan war attacks: which enemy base is picked, and what an error in a battle does."""
+
+import pytest
 
 from farmbot.config import Config
 from farmbot.tasks.war import Base, pick_target
@@ -88,3 +90,102 @@ def test_war_target_must_be_known(tmp_path):
     path.write_text('[war]\ntarget = "weakest"\n', encoding="utf-8")
     with pytest.raises(ValueError, match="war.target"):
         load_config(path)
+
+
+def _keeps(make_game, monkeypatch, fails, showing="buttons/end_battle", finish=None):
+    """attack_for_keeps with a battle whose steps raise ``fails`` in turn; what was called, in order."""
+    from conftest import blank_screen, draw_button
+    from farmbot.config import Config
+    from farmbot.tasks import attack
+
+    def screen_of(device):
+        screen = blank_screen()
+        if showing:
+            draw_button(screen, showing, 100, 700)
+        return screen
+
+    game, device = make_game(screen_of)
+    called, left = [], list(fails)
+
+    def fight(g, cfg, **how):
+        called.append(("attack", how))
+        if left:
+            raise left.pop(0)
+        return 0.5
+
+    def wait_out(g, cfg, for_stars=False):
+        called.append(("finish", for_stars))
+        if finish:
+            raise finish.pop(0)
+
+    monkeypatch.setattr(attack, "attack", fight)
+    monkeypatch.setattr(attack, "finish_battle", wait_out)
+    return (lambda: attack.attack_for_keeps(game, Config(), war_map=True)), called, device
+
+
+def test_an_error_in_a_war_battle_sends_whats_left_and_never_ends_it(make_game, monkeypatch):
+    how = {"for_stars": True, "war_map": True}
+    go, called, device = _keeps(make_game, monkeypatch, [RuntimeError("a lost look")])
+    assert go() == 0.5
+    assert called == [("attack", how), ("attack", how)]
+    go, called, device = _keeps(make_game, monkeypatch, [RuntimeError("one"), RuntimeError("two")])
+    go()
+    assert called == [("attack", how), ("attack", how), ("finish", True)]  # the units out fight on
+    assert device.taps == []  # (End Battle was on screen all along)
+
+
+def test_a_wait_that_fails_too_is_gone_back_to(make_game, monkeypatch):
+    go, called, device = _keeps(make_game, monkeypatch, [RuntimeError("one"), RuntimeError("two")],
+                                finish=[RuntimeError("three")])
+    go()
+    assert [c for c, _ in called] == ["attack", "attack", "finish", "finish"] and device.taps == []
+
+
+@pytest.mark.parametrize("showing", ["buttons/return_home", None])
+def test_an_error_once_the_battle_is_over_is_passed_on(make_game, monkeypatch, showing):
+    go, called, _ = _keeps(make_game, monkeypatch, [RuntimeError("over")], showing)
+    with pytest.raises(RuntimeError, match="over"):
+        go()
+    assert len(called) == 1
+
+
+def test_stopping_in_a_war_battle_leaves_it_as_it_is(make_game, monkeypatch):
+    from farmbot.config import Config
+    from farmbot.game import Stopped, TakenOver
+    from farmbot.tasks import war
+
+    for stop in (Stopped, TakenOver):
+        go, called, _ = _keeps(make_game, monkeypatch, [stop()])
+        with pytest.raises(stop):
+            go()
+        assert len(called) == 1
+        left = []
+        monkeypatch.setattr(war, "_attacks", lambda *a, stop=stop: (_ for _ in ()).throw(stop()))
+        monkeypatch.setattr(war, "leave", lambda g: left.append(1))
+        with pytest.raises(stop):
+            war.attacks(None, Config())
+        assert left == []  # (it ends a battle on screen)
+    monkeypatch.setattr(war, "_attacks", lambda *a: (_ for _ in ()).throw(war.WarError("lost")))
+    with pytest.raises(war.WarError):
+        war.attacks(None, Config())
+    assert left == [1]
+
+
+@pytest.mark.parametrize("hours, taken", [(2, 3), (3, 3), (5, None), (None, None)])
+def test_in_the_wars_last_hours_any_base_with_stars_left_will_do(monkeypatch, hours, taken):
+    from datetime import timedelta
+    from types import SimpleNamespace
+
+    from farmbot.config import Config
+    from farmbot.tasks import war
+
+    game = SimpleNamespace(refresh=lambda: None)
+    monkeypatch.setattr(war, "war_button", lambda g: "button")
+    monkeypatch.setattr(war, "time_left", lambda g, b: None if hours is None else timedelta(hours=hours))
+    for name, value in {"open_war": True, "battle_day": True, "show_enemy_map": None, "open_panel": "recommended",
+                        "survey": (bases(3, 3, 1, 2, 3), 3), "attack_button": "Attack!", "leave": None}.items():
+        monkeypatch.setattr(war, name, lambda *a, value=value: value)
+    went = []
+    monkeypatch.setattr(war, "go_to", lambda g, at, number: went.append(number))
+    assert war.attacks(game, Config(), dry_run=True) == 0  # (mirror, and only bases without a star: none left)
+    assert went == ([taken] if taken else [])

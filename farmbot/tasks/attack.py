@@ -17,7 +17,7 @@ from farmbot import (armybar, buildings, commander, deployzone, diag, human, loo
                      text)
 from farmbot.armybar import Card
 from farmbot.config import HEROES, QUAKE_SPELLS, Config
-from farmbot.game import VIEW_STILL, Game, T, view_change
+from farmbot.game import VIEW_STILL, Game, Stopped, T, view_change
 from farmbot.geometry import STANDARD_WIDTH, Point, Rect, middle, points_along, scaled
 from farmbot.tasks.search import Loot, loot_value, read_loot
 from farmbot.tasks.village import open_event_chests, pick_reward
@@ -2208,6 +2208,54 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
         game.games_note = clan_games.catch_note(game)
     open_event_chests(game)
     return taken
+
+
+KEPT_TRIES = 2  # goes at sending the army in a battle that can't be fought again
+STILL_ON_LOOKS = 10  # looks (a second apart) for the battle after an error in it
+
+
+def _still_on(game: Game) -> bool:
+    """Whether the battle is still going after an error in it, looked for a
+    few seconds: a screenshot may fail, or a popup cover its End Battle."""
+    for look in range(STILL_ON_LOOKS):
+        if look:
+            game.wait(1.0, exact=True)
+        try:
+            game.refresh()
+            if game.find(T.END_BATTLE):
+                return True
+            if game.find(T.RETURN_HOME):
+                return False
+        except Stopped:
+            raise
+        except Exception as e:  # noqa: BLE001 (looked at again)
+            log.debug("Couldn't look at the battle: %s", e)
+    return False
+
+
+def attack_for_keeps(game: Game, cfg: Config, **how) -> float | None:
+    """A war or ranked battle: :func:`attack` (``how``: its other settings),
+    for stars. There are only a
+    few of these, so an error part-way doesn't give the battle up (whatever
+    tidies up after an error ends the battle on screen, and that surrenders
+    it): what's left of the army is sent, and if that fails too, the units
+    out fight on until the battle ends by itself."""
+    deadline = game.clock() + STAR_BATTLE
+    failed = 0
+    while True:
+        try:
+            if failed < KEPT_TRIES:
+                return attack(game, cfg, for_stars=True, **how)
+            game.later_spells, game.recharging, game.during_wait = [], [], None  # (one of these may be what fails)
+            return finish_battle(game, cfg, for_stars=True)
+        except (Stopped, ResultNotFound):
+            raise
+        except Exception as e:  # noqa: BLE001 (raised again once the battle is over)
+            failed += 1
+            if game.clock() >= deadline or not _still_on(game):
+                raise
+            log.warning("A step of the battle failed (%s: %s): %s", type(e).__name__, e,
+                        "sending what's left of the army" if failed < KEPT_TRIES else "letting it play out")
 
 
 class ResultNotFound(RuntimeError):
