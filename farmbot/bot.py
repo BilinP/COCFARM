@@ -46,6 +46,7 @@ MAINTENANCE_MOST = timedelta(hours=6)  # waited out at most: longer, and somethi
 OTHER_DEVICE_POLL = 5.0  # s between looks at Pause/Stop while the account is left to another device
 PLAYING_ELSEWHERE = "Paused: you're playing on another device"  # (the window shows Resume on it)
 EXTRA_PAUSE = timedelta(hours=2)
+NEVER_LEFT = ("war_attacks",)  # extras never left alone: looked at each half hour only, and the war doesn't wait
 TOWN_HALL_ROUNDS = 3  # rounds in a row with full storages and nothing to upgrade, before resting for the Town Hall
 SNACKS_LOOK = timedelta(hours=3)  # the snack box with nothing to use, its number unchanged: opened again after this
 TOWN_HALL_LOOK = timedelta(hours=2)  # the rest is cut into these: a potion or a book ends the upgrade sooner
@@ -71,6 +72,7 @@ OBSTACLES_EVERY = timedelta(days=1)
 TREASURY_EVERY = timedelta(hours=6)  # between looks at the Clan Castle's treasury (it fills from wars and Star Bonuses)
 TREASURY_FULL_RETRY = timedelta(hours=1)  # with the storages full, or nothing collected: looked at again after this
 STORAGE_RECHECK = 3600.0  # seconds: a storage that looks full is measured again before spending, at most this often
+MOST_REPEATS = 5  # times in a row a lockout, a refresh or the game's update is waited out as no failure
 IDLE_WAIT = 60.0  # seconds between village rounds when not attacking
 IDLE_MOST = 600.0  # attacking off: a wait for the next chat check or collecting is at most this long (s)
 LAB_LOOKS = 2  # rounds in a row a free laboratory has nothing to start before it's taken as having nothing left
@@ -201,6 +203,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         on_account: Callable[..., str | None] | None = None,
         on_switch_list: Callable[[list[str], bool, set[str]], None] | None = None,
         reread_switch_list: threading.Event | None = None,
+        play_next: list[str] | None = None,
+        on_play_next: Callable[[str, bool], None] | None = None,
+        list_accounts: Callable[[], bool] | None = None,
         read_army: set[str] | None = None,
         on_village: Callable[[str | None, townhall.Village], None] | None = None,
         village_path: Callable[[str | None], object] | None = None,
@@ -257,6 +262,12 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         # The profile each Supercell ID (a card's first line) loaded before: accounts.SupercellIds, or None.
         self._supercell_ids = supercell_ids
         self.reread_switch_list = reread_switch_list or threading.Event()  # set: read the list again (Farms page)
+        # The account asked for by hand (Start on the browser page; none, or one), shared with the window:
+        # switched to at the next round, and ``on_play_next`` told whether that worked.
+        self.play_next: list[str] = play_next if play_next is not None else []
+        self._on_play_next = on_play_next
+        # Whether the accounts are to be listed though it doesn't switch by itself (the browser page starts them).
+        self._list_accounts = list_accounts or (lambda: False)
         # Read my army from the game (Army tab): the profiles that asked ("": no profile, the main settings),
         # shared with the window. A profile's next visit home reads My Army into its army file, building
         # nothing that visit, and takes its name out (read, or given up on); other accounts leave it.
@@ -357,6 +368,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._treasury_after: datetime | None = None  # when to look at the Clan Castle's treasury again
         self._craft_after: datetime | None = None  # when to look at the Craft Event's board again
         self._capital_after: datetime | None = None  # when to look for Clan Capital raids again
+        self._raid_problems: set[tuple] = set()  # what kept raids from being made, told: (account, what, weekend)
         self._games_after: datetime | None = None  # when to look at the Clan Games board again
         self._games_memory = clan_games.Memory()  # challenges told apart, and the army's units
         self._games_choose = False  # a challenge was going at the last look: "Choose" means it's over
@@ -381,6 +393,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._zoom_due = False  # back from a battle the village isn't zoomed out: done by the first job needing it
         self._centred_in_a_row = 0  # rounds the village came back centred by itself (RECENTRE_RETIRE: no more looks)
         self._warned_minimums: dict[str, int] = {}  # loot minimums no base meets, once logged
+        self._repeats: dict[str, int] = {}  # recoveries since a round went well, by what they were for
+        self._full_left_out: list[str] = []  # full storages whose minimum doesn't count now, once logged
         self._said_dark_full = False  # "dark elixir storage full: no dark elixir run" said, till there's room
         self._break_due: int | None = None  # attacks between breaks, picked at random
         self._break_at: float | None = None  # breaks by minutes of play: the clock when the next is due
@@ -725,7 +739,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         except Exception as exc:  # (no OCR on this Windows)
             log.debug("Couldn't read the screen's words: %s", exc)
             return False
-        if button is None:
+        if button is None or self._too_often("update", "The game's update didn't go through"):
             return False
         self.status("Updating Clash of Clans")
         gameupdate.update(self.game, button, package)
@@ -1333,6 +1347,20 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             return False
         return attack.is_dark_run(acfg, for_stars=self._stars_to_earn() is not None or self._games_fighting())
 
+    def _wants_with_room(self, wants, before: Loot | None):
+        """The search minimums (``wants``) without those of full storages:
+        what a base holds of that would be lost. Said when it changes."""
+        full = set() if before is None or self._games_loot() else self.full_storages(loot=before)
+        left = search.without_full(wants, full) if full else wants
+        out = [k for k in ("gold", "elixir", "dark") if k in full and getattr(wants, f"min_{k}")] if left != wants else []
+        if out != self._full_left_out:
+            self._full_left_out = out
+            if out:
+                names = " and ".join("dark elixir" if k == "dark" else k for k in out)
+                log.info("Search: your %s %s full, so a base isn't judged on %s", names,
+                         "storage is" if len(out) == 1 else "storages are", "that" if len(out) == 1 else "those")
+        return left
+
     def _room(self, before: Loot | None, wanted: list[str]) -> dict[str, int] | None:
         """What the home storages that count (``wanted``, or all whose size
         is known) can still take: the battle ends once that's taken."""
@@ -1694,7 +1722,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                     self._diagnostics())
         diag.traceback_to_file(log, exc, what)
         self._save_error_screen()
-        if self._extra_fails[name] >= EXTRA_TRIES:
+        if self._extra_fails[name] >= EXTRA_TRIES and name not in NEVER_LEFT:
             self._extra_fails[name] = 0
             self._extra_paused[name] = self._now() + EXTRA_PAUSE
             hours = EXTRA_PAUSE.total_seconds() / 3600
@@ -2458,14 +2486,17 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         self._mend_pinch()
         if self._check_account_first():
             return self.cycle()  # with that account's settings
+        if self._play_asked():
+            return False  # (the next round plays that account)
         if self.playing() == "builder":
+            self._war_from_builder()
             return self.builder_cycle()
         where = screens.settle(self.game)  # deal with chests, rewards, results, popups...
         if where in (screens.Screen.HOME, screens.Screen.BUILDER) and self.check_account():
             return self.cycle()  # with that account's settings (which may farm the other village)
         if self.reread_switch_list.is_set():
             self._forget_switch_list()
-        if where is screens.Screen.HOME and not self._switch_list_read and self._switching():
+        if where is screens.Screen.HOME and not self._switch_list_read and self._wants_list():
             self._read_switch_list()
         if where is screens.Screen.HOME and self._switch_back_when_free():
             return False  # (the next round farms that account)
@@ -2566,6 +2597,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if cfg.attack.league_bonus and bonus is None:
             # League bonus farming: the bonus is the loot, whatever the base holds; every base is attacked.
             wants = wants.scaled(0)
+        else:
+            wants = self._wants_with_room(wants, before)
         wants = self._games_wants(wants)
         seen = self.searched
         target = search.search(self.game, wants, cfg.regions, self._base_seen, zoom_out=self._left_zoomed_in,
@@ -2669,6 +2702,10 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         """Switch accounts when full is on (the Farms page: every farm's), and
         the window tells accounts apart (profiles)."""
         return self._on_account is not None and instances.switching()
+
+    def _wants_list(self) -> bool:
+        """The emulator's accounts are of use: to switch between, or for the browser page's Start on each."""
+        return self._switching() or (self._on_account is not None and self._list_accounts())
 
     def _forget_switch_list(self) -> None:
         """Read again (Farms page): what this run knew of the emulator's
@@ -2878,6 +2915,55 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                            "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
         return True
 
+    def _switch_to(self, want: str, status: str) -> bool:
+        """Sign the game in to account ``want`` (the village showing). True if it now plays another account."""
+
+        def avoid(card: switch_account.Card) -> bool:
+            led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
+            return not (led == want or card.names(want))
+
+        self.status(status)
+        card = switch_account.switch(self.game, avoid)
+        if card is None:
+            log.info("Switch accounts: %s's card wasn't found in the list: farming on with %s", want, self._account)
+            return False
+        was = self._account
+        self.game.wait(SWITCH_LOAD_WAIT)
+        self._home_fresh = True
+        screens.settle(self.game)
+        self.game.refresh()
+        who = self._identify(card)
+        if who is not None and card.key:
+            self._switch_led[card.key] = who
+        return self._account != was
+
+    def _play_asked(self) -> bool:
+        """An account was asked for by hand (``play_next``): the game is signed
+        in to it, whatever the switching settings say. True if it now plays another account."""
+        if not self.play_next:
+            return False
+        want, was, switched = self.play_next[0], self._account, False
+        if want != was and self._on_account is not None and not instances.account_taken(want):
+            where = screens.settle(self.game)
+            if where is screens.Screen.BUILDER:
+                self.status("Sailing to the home village")
+                if builder.go_to_home_village(self.game):
+                    where = screens.Screen.HOME
+            if where is not screens.Screen.HOME:
+                return False  # (tried again next round)
+            if self.play_next[:1] == [want]:  # (once: a switch that fails isn't tried for ever)
+                self.play_next.clear()
+            log.info("Switch accounts: %s was asked for", want)
+            switched = self._switch_to(want, f"Switching to {want}, as you asked")
+            if switched:  # (only its own card is tapped: it's that account, whatever its profile is called)
+                self._full_accounts.discard(want)
+                self._busy_until.pop(want, None)
+        elif self.play_next[:1] == [want]:
+            self.play_next.clear()
+        if self._on_play_next is not None:
+            self._on_play_next(want, switched or self._account == want)
+        return self._account != was
+
     def _switch_back_when_free(self) -> bool:
         """Switching on: an account left with every builder busy is free again
         (its upgrade done), so the game is signed in to it (the account
@@ -2894,26 +2980,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
         if not due:
             return False
         want = due[0]
-
-        def avoid(card: switch_account.Card) -> bool:
-            led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
-            return not (led == want or card.names(want))
-
         log.info("Switch accounts: %s's upgrade is done: going back to it", want)
-        self.status(f"{want}'s builder is free: switching accounts")
-        card = switch_account.switch(self.game, avoid)
-        if card is None:
-            log.info("Switch accounts: %s's card wasn't found in the list: farming on with %s", want, self._account)
-            return False
-        was = self._account
-        self.game.wait(SWITCH_LOAD_WAIT)
-        self._home_fresh = True
-        screens.settle(self.game)
-        self.game.refresh()
-        who = self._identify(card)
-        if who is not None and card.key:
-            self._switch_led[card.key] = who
-        if self._account == was:
+        if not self._switch_to(want, f"{want}'s builder is free: switching accounts"):
             return False
         self.notifier.send("Switching accounts", f"{want}'s upgrade is done. Now farming {self._account}.",
                            "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
@@ -3148,6 +3216,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                 self._deploy_alert()
                 self._progress_update()
                 self.errors = 0
+                self._repeats.clear()
                 if self._maintenance_since is not None:
                     log.info("The maintenance break is over: farming again")
                     self.notifier.send("Back after the maintenance break", "The game opened again, so the "
@@ -3162,10 +3231,15 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
             except Stopped:
                 raise
             except search.GameRefreshed as exc:  # the game reloaded itself for new content: search again
-                log.info("%s; searching again", exc)
-                continue
+                if not self._too_often("refreshed", exc):
+                    log.info("%s; searching again", exc)
+                    continue
+                self._round_failed(exc)
             except search.SearchBlocked as exc:  # a battle left midway: closing the game a while clears it
-                self._wait_out_blocked(exc)
+                if self._too_often("blocked", exc):
+                    self._round_failed(exc)
+                else:
+                    self._wait_out_blocked(exc)
             except screens.MaintenanceBreak as exc:  # over in an hour or so: waited out
                 self._wait_out_maintenance(exc)
                 continue
@@ -3203,9 +3277,21 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin)
                 self._round_failed(exc)
             self.take_break()
             self.status("Waiting")
-            rest = self.config.bot.loop_delay if attacked else max(self.config.bot.loop_delay, IDLE_WAIT)
+            # (After a first failure the game was just restarted: on with it. Only failing again waits.)
+            rest = (self.config.bot.loop_delay if attacked or self.errors == 1
+                    else max(self.config.bot.loop_delay, IDLE_WAIT))
             self._rest_after_round(self._idle_wait(rest))
             self._round_over(attacked)
+
+    def _too_often(self, what: str, exc: Exception | str) -> bool:
+        """Counts a recovery that isn't a failed round. True once it has come
+        round MOST_REPEATS times with no good round between: it's not
+        helping, so from then on it counts as a failure (and is told)."""
+        self._repeats[what] = self._repeats.get(what, 0) + 1
+        if self._repeats[what] <= MOST_REPEATS:
+            return False
+        log.warning("%s: %d times in a row now, so it counts as a failed round", exc, self._repeats[what])
+        return True
 
     def _round_failed(self, exc: Exception) -> None:
         """A round failed (not one to stop on): counted, its screen kept, and the game restarted.

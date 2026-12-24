@@ -469,6 +469,55 @@ def test_a_full_account_waits_for_a_busy_one_then_switches_to_it(make_game, monk
     assert bot._account == "Ava" and not bot.storage_full
 
 
+def test_an_account_asked_for_by_hand_is_switched_to(make_game, monkeypatch):
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max", "Kit"], switch_on=False)  # (by hand: always)
+    said = []
+    bot._on_play_next = lambda name, ok: said.append((name, ok))
+    assert not bot._play_asked() and not tried
+    bot._full_accounts.add("Kit")
+    bot.play_next.append("Kit")
+    assert bot._play_asked() and bot._account == "Kit" and tried == ["Kit"]
+    assert said == [("Kit", True)] and not bot.play_next and not bot._full_accounts
+    bot.play_next.append("Kit")  # on it already
+    assert not bot._play_asked() and tried == ["Kit"] and said[-1] == ("Kit", True)
+    bot.play_next.append("Zoe")  # not in the game's list: said, once
+    assert not bot._play_asked() and bot._account == "Kit" and said[-1] == ("Zoe", False) and not bot.play_next
+    monkeypatch.setattr(instances, "account_taken", lambda name: name == "Max")
+    bot.play_next.append("Max")  # another farm plays it
+    assert not bot._play_asked() and tried == ["Kit"] and said[-1] == ("Max", False)
+
+
+def test_an_account_asked_for_with_a_profile_of_another_name_worked(make_game, monkeypatch):
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Kit"])
+    names = bot._on_account
+    bot._on_account = lambda *a, **k: {"Kit": "Kit 2"}.get(names(*a, **k), names(*a, **k))
+    said = []
+    bot._on_play_next = lambda name, ok: said.append((name, ok))
+    bot.play_next.append("Kit")
+    assert bot._play_asked() and bot._account == "Kit 2" and said == [("Kit", True)]
+
+
+def test_the_accounts_are_listed_for_the_browser_page_too(make_game, monkeypatch):
+    bot, _ = _bot(make_game, monkeypatch, ["Ava"], ["Ava"], switch_on=False)
+    assert not bot._wants_list()
+    bot._list_accounts = lambda: True
+    assert bot._wants_list() and not bot._switching()  # (listed, but it still doesn't switch by itself)
+    bot._on_account = None  # Tell accounts apart by name off: it couldn't tell where a switch led
+    assert not bot._wants_list()
+
+
+def test_an_account_asked_for_from_the_builder_base_sails_home_first(make_game, monkeypatch):
+    from farmbot.tasks import builder
+
+    bot, tried = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Kit"])
+    monkeypatch.setattr(screens, "settle", lambda g, steps=None: screens.Screen.BUILDER)
+    sailed = []
+    monkeypatch.setattr(builder, "go_to_home_village", lambda g: sailed.append(1) or len(sailed) > 1)
+    bot.play_next.append("Kit")
+    assert not bot._play_asked() and bot.play_next == ["Kit"] and not tried  # (no way home yet: next round)
+    assert bot._play_asked() and bot._account == "Kit"
+
+
 def test_an_account_is_gone_back_to_once_its_upgrade_is_done(make_game, monkeypatch):
     from datetime import timedelta
 

@@ -97,7 +97,7 @@ def attacks(game: Game, cfg: Config, most: int = MOST, prepare: Callable[[], Non
             log.info("Ranked: Find a Match led to no battle (no attacks left, most likely)")
             break
         log.info("Ranked battle %d: attacking for stars", done + 1)
-        attack.attack(game, cfg, for_stars=True)
+        attack.attack_for_keeps(game, cfg)
         starlog.record(game, cfg, "ranked")
         done += 1
         if screens.settle(game) is not screens.Screen.HOME:

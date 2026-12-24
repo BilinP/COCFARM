@@ -1,5 +1,5 @@
 """A farm stopped by a problem starts again by itself after a wait (10,
-20, then 40 minutes), unless restarting can't help or Stop was pressed."""
+20, 40 minutes, then an hour each time), unless restarting can't help or Stop was pressed."""
 
 import threading
 from datetime import datetime
@@ -8,12 +8,12 @@ from farmbot import bot, friendly, gui, screens
 from farmbot.device import DeviceError, GameNotInstalled, GaveUp
 
 
-def test_waits_grow_and_run_out():
+def test_waits_grow_to_an_hour():
     exc = bot.RoundsFailed("3 rounds in a row failed")
     assert gui.restart_wait(exc, [], 0) == 600
     assert gui.restart_wait(exc, [0], 100) == 1200
     assert gui.restart_wait(exc, [0, 100], 200) == 2400
-    assert gui.restart_wait(exc, [0, 100, 200], 300) is None  # three lately: it stays stopped
+    assert gui.restart_wait(exc, [0, 100, 200], 300) == 3600  # three lately: once an hour from then on
     assert gui.restart_wait(exc, [0, 100, 200], 2 * 3600 + 150) == 1200  # the old ones count no more
 
 
@@ -59,3 +59,14 @@ def test_a_missing_game_doesnt_restart_the_emulator():
     with pytest.raises(GameNotInstalled):
         bot.Bot.recover(fake)
     assert not reopened  # a new emulator start won't install the game
+
+
+def test_a_long_outage_is_waited_out():
+    now, restarts = 0.0, []
+    while now < 8 * 3600:  # no internet all night
+        wait = gui.restart_wait(bot.RoundsFailed("3 rounds in a row failed"), restarts, now)
+        assert wait is not None and wait <= 3600
+        now += wait
+        restarts.append(now)
+        now += 300  # (the rounds that fail)
+    assert 8 <= len(restarts) <= 16

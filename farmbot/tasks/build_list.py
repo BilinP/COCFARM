@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Iterable
 
 import cv2
@@ -880,6 +881,9 @@ def to_top(game: Game) -> None:
             return
 
 
+LIST_SCREENS = Path("screens/upgrade_list")  # lists with a row whose name couldn't be read, to learn it from
+
+
 @_swiping
 def _names_to_the_end(game: Game, lst: BuildList, which: str) -> set[str] | None:
     from farmbot.tasks import row_names
@@ -897,9 +901,18 @@ def _names_to_the_end(game: Game, lst: BuildList, which: str) -> set[str] | None
         named = row_names.match(found, lines)
         # (A row at the list's top edge may have its name cut off: read on the page before.)
         unread = [r for r in found if named[r] is None and r.y + WALL_ROW_BAND[0] >= LIST_TOP]
+        if unread:  # a "New" building's name is green, which reads worse: again with it made white
+            green = row_names.read(game, lst, which, green=True) or []
+            named = row_names.match(unread, green)
+            seen |= {n for n in named.values() if n}
+            unread = [r for r in unread if named[r] is None]
         if unread:
-            log.info("Upgrades: %d row(s) of the list without a name read: not sure what's left to upgrade",
-                     len(unread))
+            from farmbot.tasks.village import _keep_screen
+
+            log.info("Upgrades: %d row(s) of the list without a name read (at height %s; the screen is kept in "
+                     "%s): not sure what's left to upgrade", len(unread), ", ".join(str(r.y) for r in unread),
+                     LIST_SCREENS)
+            _keep_screen(LIST_SCREENS, game.screen)
             return None
         seen |= {n for _, n in lines if n}
         if list_ends_here(game):

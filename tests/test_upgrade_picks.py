@@ -570,3 +570,26 @@ def test_the_green_new_row_is_named_by_the_ocr(real_vision):
     named = row_names.names(game, found)
     assert named[max(found, key=lambda r: r.y)] == "Spell Tower"
     assert None not in named.values()
+
+
+@pytest.mark.parametrize("green_read", [True, False])
+def test_a_green_name_doesnt_spoil_the_whole_list(real_vision, monkeypatch, green_read):
+    from farmbot.tasks import build_list
+
+    monkeypatch.setattr(build_list, "set_filter", lambda g, r, k, sort, lst: True)
+    monkeypatch.setattr(build_list, "list_ends_here", lambda g: True)
+    game, _ = _screen_game(real_vision, "list_green_new.webp")
+    found = build_list.rows(game)
+    last = max(found, key=lambda r: r.y)
+
+    def read(g, lst, which, green=False):
+        return [(r.y - 25, "Spell Tower" if r is last else "Cannon") for r in found
+                if r is not last or green and green_read]
+
+    monkeypatch.setattr(row_names, "read", read)
+    names = build_list.upgradable_names(game, upgrade.HOME, "buildings")
+    kept = list(build_list.LIST_SCREENS.glob("*.png"))
+    if green_read:
+        assert names == {"Cannon", "Spell Tower"} and not kept
+    else:
+        assert names is None and len(kept) == 1  # (the screen, to learn the name from)

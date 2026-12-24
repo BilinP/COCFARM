@@ -19,6 +19,28 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("Fixed", "Builder Base battles that lose connection",
+         "COCFARM now notices within seconds and plays on, instead of waiting for a result that never comes."),
+        ("Improved", "Farms come back after a long outage",
+         "A farm that keeps failing, say with the internet down all night, now tries again every hour instead of "
+         "stopping for good. After a single failed round it plays on right away."),
+        ("Fixed", "War battles aren't given up after a hiccup",
+         "If something goes wrong in a war or ranked battle, COCFARM sends what's left of your army and lets the battle play "
+         "out, instead of surrendering it."),
+        ("Fixed", "New buildings in the upgrade list",
+         "A building marked New, with its name in green, no longer keeps COCFARM from knowing what's left to upgrade."),
+        ("Improved", "War attacks made from the Builder Base too",
+         "A farm playing the Builder Base sails home every half hour while war attacks are on, and makes the ones left."),
+        ("Improved", "Fewer war attacks left unused",
+         "In a war's last 3 hours, if no base fits your settings, COCFARM attacks one where stars can still be won."),
+        ("Improved", "Full storages don't hold up the search",
+         "Once a storage is full, bases aren't turned down for holding too little of it. With gold and elixir full, "
+         "COCFARM looks for dark elixir alone. Your minimums stay as you set them."),
+        ("Fixed", "You're told when raids can't be made",
+         "On a Raid Weekend, if the capital army isn't full or the raid map won't open, you get a message instead of "
+         "missing the weekend's raids without knowing."),
+        ("Fixed", "Raid armies are judged fairly",
+         "With \"Pick the army\" on, an army that finishes off a nearly destroyed district now counts as a success."),
         ("New", "Fill your clan's war bases",
          "Wars & raids → Clan wars: on preparation day, COCFARM gives troops to every base on your clan's war map. Pick "
          "the army and its order (Ice Golem, Furnace, Ice Golem, then Archers to start with), for everyone or for each "
@@ -33,8 +55,16 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "How it plays → When to play: the emulator is closed while COCFARM may not play, and opened again when it "
          "may."),
         ("New", "Control your farms from the browser page",
-         "Settings → App → Dashboard in a browser → Allow control: start, pause and stop each farm from your phone, "
-         "and change its mode."),
+         "Settings → App → Dashboard in a browser → Allow control: start, pause and stop each farm from a browser, "
+         "and change its mode. Each account has its own Start: where accounts share an emulator, the farm switches to the "
+         "one you start once its battle is done. The page now looks like this window, fits phones, tablets and computers, and updates by itself."),
+        ("New", "Every account on the browser page",
+         "Pick an account at the top to see its own loot, attacks and village: who's building what and when it's done, "
+         "the laboratory, the pets and its heroes. On a tablet or computer it's all on one screen."),
+        ("Improved", "A PIN for the browser page",
+         "Set one in Settings → App → PIN and devices and type it once on each device. Without a PIN, other devices can "
+         "only look. The old address with its token no longer works, and \"Open from other devices\" is off until you turn "
+         "it on again."),
         ("Improved", "A simpler window",
          "Each page shows the settings most players use. The rest are under a \"More\" row, or show up once you turn on "
          "the switch they belong to. Nothing was removed, and your settings are kept."),

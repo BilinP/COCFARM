@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import logging
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-from farmbot import diag, instances, playmodes, setups, strategies
+from farmbot import diag, instances, playmodes, screens, setups, strategies
 from farmbot.config import Config
-from farmbot.tasks import capital, ranked, recipes, war, war_donate
+from farmbot.tasks import builder, capital, ranked, recipes, war, war_donate
 
 log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in bot.py)
 
@@ -55,8 +55,19 @@ class WarsMixin:
             log.info("Clan Capital: %d raid(s) made", raids)
             self.notifier.send(f"Clan Capital · {raids} raid{'s' if raids > 1 else ''}", raid_report(capital.results),
                                event="on_raids")
+        if capital.problem:
+            self._raid_problem(capital.problem, now)
         # Back home the village is shown at its default zoom.
         self.game.zoom_out()
+
+    def _raid_problem(self, text: str, now: datetime) -> None:
+        """Tells the player what keeps the raids from being made: once a Raid
+        Weekend for each account, though it's tried again every hour."""
+        told = (self._account, text, capital.weekend_end(now))
+        if told in self._raid_problems:
+            return
+        self._raid_problems.add(told)
+        self.notifier.send("Clan Capital · raids not made", text, event="on_raids", kind="warning")
 
     def ranked_attacks(self) -> None:
         """"Make the day's ranked attacks": every one left, before farming,
@@ -170,6 +181,36 @@ class WarsMixin:
             return
         self._recipe_done = name  # (farming's recipe differs: made again at the next visit home)
 
+    def _war_donations_due(self) -> bool:
+        after = self._war_donate_after.get(getattr(self, "_account", None))
+        return self.config.war.donate and not (after and self._now() < after)
+
+    def _war_attacks_due(self) -> bool:
+        return (self.config.war.enabled or self._mode_rule(self.config.war.strategy)) and not (
+            self._war_after and self._now() < self._war_after)
+
+    def _war_from_builder(self) -> None:
+        """Before a Builder Base round: the clan war is in the home village,
+        so with a look at it due the farm sails there first (the round sails
+        back). Not getting there costs only this look."""
+        if not (self._war_attacks_due() and not self._extra_off("war_attacks")
+                or self._war_donations_due() and not self._extra_off("war_donations")):
+            return
+        where = screens.settle(self.game)
+        if where is screens.Screen.BUILDER:
+            log.info("Sailing home for a look at the clan war")
+            self.status("Sailing to the home village for the clan war")
+            if not builder.go_to_home_village(self.game):
+                log.warning("Couldn't sail home for the clan war: tried again in half an hour")
+                self._war_after = self._now() + WAR_LOOK
+                self._war_donate_after[getattr(self, "_account", None)] = self._now() + WAR_LOOK
+                return
+            where = screens.settle(self.game)
+        if where is not screens.Screen.HOME or self.check_account():
+            return  # (another account's settings now: the next round looks for it)
+        self._extra(self.war_donations)
+        self._extra(self.war_attacks)
+
     def war_donations(self) -> None:
         """"Fill your clan's war bases": on preparation day, every base gets
         the army picked, looked at again each hour. When nothing more can be
@@ -178,10 +219,9 @@ class WarsMixin:
         the clock on the war button. Without a war there's no button, or it
         says "Ended", and nothing is opened. A failure doesn't fail the round: the farming goes
         on."""
-        now, account = self._now(), getattr(self, "_account", None)
-        after = self._war_donate_after.get(account)
-        if not self.config.war.donate or (after and now < after):
+        if not self._war_donations_due():
             return
+        now, account = self._now(), getattr(self, "_account", None)
         self.checkpoint()
         self.status("Filling the clan's war bases")
         self._war_donate_after[account] = now + WAR_DONATE_LOOK
@@ -215,10 +255,9 @@ class WarsMixin:
         """"Make your war attacks": each one left, as soon as battle day has
         started, fought for stars. The war is looked at every half hour. A
         failure doesn't fail the round: the farming goes on."""
-        now = self._now()
-        if not (self.config.war.enabled or self._mode_rule(self.config.war.strategy)) or (
-                self._war_after and now < self._war_after):
+        if not self._war_attacks_due():
             return
+        now = self._now()
         self.checkpoint()
         self.status("Clan war")
         self._war_after = now + WAR_LOOK
