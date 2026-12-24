@@ -181,10 +181,15 @@ details{border-top:1px solid var(--line)}summary{padding:12px 0;cursor:pointer;c
 table{width:100%;border-collapse:collapse}th{color:var(--muted);font-size:12px;font-weight:400}td{color:var(--ink)}
 th,td{padding:10px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
 tr:last-child td{border-bottom:0}th:not(.n),td:not(.n){text-align:left}th:first-child,td:first-child{padding-left:0}th:last-child,td:last-child{padding-right:0}
-.sign{max-width:400px;margin:10vh auto;padding:24px}.sign img{width:56px;height:56px;margin-bottom:12px}.sign h1{font-size:20px;margin-bottom:8px}
-.sign form{display:grid;gap:12px;margin-top:18px}.sign button{min-height:44px}
-.sign input{font:inherit;font-size:26px;font-weight:600;letter-spacing:.1em;text-align:center;width:100%;min-height:56px;border-radius:5px;
-border:1px solid var(--edge);border-bottom-color:var(--muted);background:var(--page);color:var(--ink)}.sign .lost{margin-top:12px}
+.door{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:var(--page);padding:24px 24px max(24px,14vh)}
+main.sign{display:block;width:100%;max-width:380px;height:auto;min-height:0;overflow:visible;margin:0;padding:36px 32px 32px;border-width:1px;text-align:center}
+.sign img{display:block;width:80px;height:80px;margin:0 auto 16px}.sign h1{font-size:24px;margin-bottom:6px}
+.sign form{display:grid;gap:14px;margin-top:26px}.sign button{min-height:50px;font-size:16px;font-weight:600}
+.sign input{font:inherit;font-size:28px;font-weight:600;letter-spacing:.08em;text-align:center;width:100%;min-height:64px;border-radius:var(--inner);
+border:1px solid var(--muted);background:var(--page);color:var(--ink)}.sign input::placeholder{color:var(--muted);opacity:.45}
+.sign input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}.sign .lost{margin-top:16px}
+.sign .help{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);font-size:13px}.sign .help b{color:var(--ink);font-weight:600}
+@media(max-width:699px){main.sign{background:none;border:0;padding:0}.door{align-items:flex-start;padding-top:max(40px,12vh)}}
 @media(max-width:699px){.wide{display:none!important}main{min-height:calc(100vh - var(--top));padding:18px 14px calc(var(--tabs) + 20px)}
 main>section>.phone:not(.cards,h2,.panel){display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}main>section{scroll-margin-top:300px}main>section+section{margin-top:36px}.live main>section+section{margin-top:0}
 .live[data-page=dashboard] main>section:not(#dashboard),.live[data-page=history] main>section:not(#history),
@@ -646,11 +651,12 @@ def sign_in_page(nonce: str, wrong: bool = False) -> str:
     """Asks for the code. It says nothing about the farms, nor the version."""
     problem = ("<p class='lost' role='alert'>That code didn't work. It may have run out: get a new one on the PC.</p>"
                if wrong else "")
-    return (f"{_head('Sign in', nonce)}</head><body><main class='panel sign'><img src='/logo.png' alt=''>"
-            "<h1>Sign in to COCFARM</h1><p class='soft'>On the PC, open Settings, App, Devices and press Connect a "
-            f"device. Type the code it shows.</p>{problem}<form method='post' action='/in'><input name='code' "
-            "aria-label='Code' inputmode='numeric' autocomplete='one-time-code' maxlength='12' required autofocus>"
-            "<button class='start'>Sign in</button></form></main></body></html>")
+    return (f"{_head('Sign in', nonce)}</head><body class='door'><main class='panel sign'><img src='/logo.png' alt=''>"
+            f"<h1>Sign in to COCFARM</h1><p class='soft'>Type the code shown on your PC.</p>{problem}"
+            "<form method='post' action='/in'><input name='code' aria-label='Code' placeholder='0000 0000' "
+            "inputmode='numeric' autocomplete='one-time-code' maxlength='12' required autofocus>"
+            "<button class='start'>Sign in</button></form><p class='soft help'>No code yet? In COCFARM on the PC, open "
+            "<b>Settings</b>, <b>App</b>, <b>Devices</b> and press <b>Connect a device</b>.</p></main></body></html>")
 
 
 class _Server(ThreadingHTTPServer):

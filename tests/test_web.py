@@ -97,6 +97,7 @@ def test_a_stranger_sees_only_the_sign_in_page(dashboards):
     for path in ("/", "/api", "/settings", "/?token=t", "/open", "/open?ticket=guess", "/do?farm=1&do=stop"):
         code, page = who.get(path)
         assert code == 401 and "Sign in to COCFARM" in page
+        assert "main.sign{display:block" in page and "height:auto;min-height:0" in page  # (not laid out like the dashboard)
         assert not any(told in page for told in ("Ava", "9.9", "Farm 1", "Attacking"))
     who.cookie = f"{board.cookie}=guess"
     assert who.get()[0] == 401 and who.post(farm=1, do="stop", token=who.token) == 401
