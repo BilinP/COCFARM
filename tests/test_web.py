@@ -1,13 +1,15 @@
 """The dashboard in a browser."""
 
+import http.client
 import json
-import urllib.error
-import urllib.parse
-import urllib.request
+import re
+import socket
+import threading
+import time
 
 import pytest
 
-from farmbot import web
+from farmbot import web, webauth
 from farmbot.config import Config
 
 
@@ -24,12 +26,43 @@ def snapshot():
                         "stars": "2★"}]}
 
 
-def get(url):
-    try:
-        with urllib.request.urlopen(url, timeout=5) as response:
-            return response.status, response.read().decode()
-    except urllib.error.HTTPError as exc:
-        return exc.code, exc.read().decode()
+class Browser:
+    """A browser: it keeps its cookie, and says where a button was pressed."""
+
+    def __init__(self, board, host="127.0.0.1"):
+        self.board, self.host, self.cookie = board, host, ""
+        self.here = f"{host}:{board.port}"
+
+    def ask(self, method, path, body=None, **headers):
+        link = http.client.HTTPConnection(self.host, self.board.port, timeout=5)
+        send = {"Host": self.here, "User-Agent": "Mozilla/5.0 (iPhone) Safari/1", "Cookie": self.cookie,
+                **({"Origin": f"http://{self.here}", "Content-Type": "application/x-www-form-urlencoded"}
+                   if method == "POST" else {}), **{k.replace("_", "-"): v for k, v in headers.items()}}
+        try:
+            link.request(method, path, body, {k: v for k, v in send.items() if v is not None})
+            answer = link.getresponse()
+            self.headers, page = answer.headers, answer.read().decode()
+        finally:
+            link.close()
+        if "Set-Cookie" in self.headers:
+            self.cookie = self.headers["Set-Cookie"].split(";")[0]
+        return answer.status, page
+
+    def get(self, path="/", **headers):
+        return self.ask("GET", path, **headers)
+
+    def post(self, path="/do", headers=None, **fields):
+        from urllib.parse import urlencode
+
+        return self.ask("POST", path, urlencode(fields), **(headers or {}))[0]
+
+    def sign_in(self):
+        assert self.post("/in", code=self.board.devices.new_code()) == 303
+        return self
+
+    @property
+    def token(self):
+        return webauth.form_key(self.cookie.split("=", 1)[1])
 
 
 @pytest.fixture
@@ -41,50 +74,234 @@ def dashboards():
 
 
 def test_off_by_default_and_this_pc_only():
-    assert Config().web.enabled is False and Config().web.lan is False
-    assert web.address(8765, False, "tok") == "http://127.0.0.1:8765/?token=tok"
+    cfg = Config().web
+    assert not (cfg.enabled or cfg.lan or cfg.control or cfg.control_lan)
+    assert web.address(8765, False) == "http://127.0.0.1:8765/"
 
 
 def test_the_page_shows_the_farms_escaped(dashboards):
-    board = dashboards(snapshot, 0, token="t")
-    code, page = get(f"http://127.0.0.1:{board.port}/?token=t")
-    assert code == 200 and "Ava</span>" in page and "Farm 1</span>" in page and "Attacking &lt;b&gt;" in page and "<b>" not in page
+    me = Browser(dashboards(snapshot, 0)).sign_in()
+    code, page = me.get()
+    assert code == 200 and "Ava</span>" in page and "Farm 1</span>" in page
+    assert "Attacking &lt;b&gt;" in page and "<b>" not in page
     assert "Accounts side by side" in page and "Max" in page
-    code, data = get(f"http://127.0.0.1:{board.port}/api?token=t")
+    code, data = me.get("/api")
     assert code == 200 and json.loads(data)["farms"][0]["account"] == "Ava"
-    assert get(f"http://127.0.0.1:{board.port}/settings?token=t")[0] == 404
-    assert get(f"http://127.0.0.1:{board.port}/")[0] == 403  # (no token, even on this PC)
+    assert me.get("/settings")[0] == 404
 
 
-def test_from_the_network_the_token_is_needed(dashboards):
-    with pytest.raises(ValueError):
-        web.Dashboard(snapshot, 0, lan=True, token="")
-    with pytest.raises(ValueError):
-        web.Dashboard(snapshot, 0, token="")
-    board = dashboards(snapshot, 0, lan=True, token="s3cret", host="127.0.0.1")
-    assert get(f"http://127.0.0.1:{board.port}/")[0] == 403
-    assert get(f"http://127.0.0.1:{board.port}/?token=wrong")[0] == 403
-    assert get(f"http://127.0.0.1:{board.port}/api?token=wrong")[0] == 403
-    assert get(f"http://127.0.0.1:{board.port}/?token=s3cret")[0] == 200
-    assert web.address(8765, True, "s3cret").endswith(":8765/?token=s3cret")
+def test_a_stranger_sees_only_the_sign_in_page(dashboards):
+    board = dashboards(snapshot, 0, control=lambda *a: 1 / 0)
+    who = Browser(board)
+    for path in ("/", "/api", "/settings", "/?token=t", "/open", "/open?ticket=guess", "/do?farm=1&do=stop"):
+        code, page = who.get(path)
+        assert code == 401 and "Sign in to COCFARM" in page
+        assert not any(told in page for told in ("Ava", "9.9", "Farm 1", "Attacking"))
+    who.cookie = f"{board.cookie}=guess"
+    assert who.get()[0] == 401 and who.post(farm=1, do="stop", token=who.token) == 401
+    assert "Python" not in who.headers["Server"]
+
+
+def test_a_code_signs_in_one_device_once(dashboards):
+    board = dashboards(snapshot, 0)
+    code = board.devices.new_code()
+    assert re.fullmatch(r"\d{4} \d{4}", code)
+    one, two = Browser(board), Browser(board)
+    assert one.post("/in", code=code.replace(" ", "")) == 303 and one.get()[0] == 200
+    assert {"HttpOnly", "SameSite=Strict"} <= {p.strip() for p in one_cookie(board).split(";")}
+    assert two.post("/in", code=code) == 401 and two.get()[0] == 401
+
+
+def one_cookie(board):
+    b = Browser(board).sign_in()
+    return b.headers["Set-Cookie"]
+
+
+def test_the_wrong_codes_cancel_it(dashboards):
+    board = dashboards(snapshot, 0)
+    code = board.devices.new_code()
+    wrong = "0000 0000" if code != "0000 0000" else "1111 1111"
+    for _ in range(webauth.CODE_TRIES):
+        assert Browser(board).post("/in", code=wrong) == 401  # (each as if from another visitor)
+    assert Browser(board).post("/in", code=code) == 401 and board.devices.code_left() == 0
+    assert Browser(board).post("/in", code="") == 401
+
+
+def test_a_code_guessed_at_by_many_at_once_lets_at_most_one_in():
+    devices = webauth.Devices()
+    code, keys = devices.new_code(), []
+    crowd = [threading.Thread(target=lambda: keys.append(devices.use_code(code, "x"))) for _ in range(30)]
+    [t.start() for t in crowd], [t.join() for t in crowd]
+    assert sum(k is not None for k in keys) == 1
+
+
+def test_codes_tickets_and_devices_run_out(tmp_path):
+    clock = [1000.0]
+    devices = webauth.Devices(tmp_path / webauth.FILE, lambda: clock[0])
+    code, ticket = devices.new_code(), devices.new_ticket()
+    clock[0] += webauth.CODE_LASTS + 1
+    assert devices.use_code(code, "x") is None and devices.use_ticket(ticket, "x") is None
+    ticket = devices.new_ticket()
+    key = devices.use_ticket(ticket, "x")
+    assert devices.who(key) == "x" and devices.use_ticket(ticket, "x") is None  # (once)
+    clock[0] += webauth.UNSEEN + 1
+    assert devices.who(key) is None and devices.list() == []
+    key = devices.use_ticket(devices.new_ticket(), "x")
+    for _ in range(webauth.LONGEST // 86400):  # (looked at every day: a month and no more)
+        assert devices.who(key)
+        clock[0] += 86400
+    assert devices.who(key) is None
+
+
+def test_the_devices_are_kept_without_their_keys(tmp_path):
+    file = tmp_path / webauth.FILE
+    key = (one := webauth.Devices(file)).use_code(one.new_code(), "iPhone, Safari")
+    assert key not in file.read_text() and webauth.form_key(key) not in file.read_text()
+    again = webauth.Devices(file)
+    assert again.who(key) == "iPhone, Safari"
+    again.sign_out(again.list()[0][0])
+    assert again.who(key) is None and webauth.Devices(file).who(key) is None
+    for broken in ("{", "[]", '{"a": 1}', '{"a": {"name": "x"}}'):
+        file.write_text(broken)
+        assert webauth.Devices(file).list() == []
+
+
+def test_a_device_signed_out_on_the_pc_is_out_at_once(dashboards):
+    did = []
+    board = dashboards(snapshot, 0, control=lambda *a: did.append(a))
+    me, other = Browser(board).sign_in(), Browser(board).sign_in()
+    token = me.token
+    board.devices.sign_out(webauth._hash(me.cookie.split("=", 1)[1]))
+    assert me.get()[0] == 401 and me.post(token=token, farm=1, do="stop") == 401 and other.get()[0] == 200
+    kept = other.cookie
+    assert other.post("/out", token=other.token) == 303
+    other.cookie = kept  # (the old cookie, kept by somebody)
+    assert other.get()[0] == 401 and not did
+
+
+def test_a_devices_name_is_never_the_visitors_words():
+    assert webauth.device_name("Mozilla/5.0 (iPhone; CPU) Version/18 Safari/604") == "iPhone, Safari"
+    assert webauth.device_name("Mozilla/5.0 (Windows NT 10.0) Chrome/140 Safari/537 Edg/140") == "Windows PC, Edge"
+    assert webauth.device_name("<img src=x>\nERROR faked") == "Unknown device"
+
+
+def test_other_sites_cant_use_the_page(dashboards):
+    did = []
+    board = dashboards(snapshot, 0, control=lambda *a: did.append(a))
+    me = Browser(board).sign_in()
+    good = dict(token=me.token, farm=1, do="stop")
+    for origin in ("http://evil.example", "null", None, f"http://127.0.0.1:{board.port + 1}", f"https://{me.here}"):
+        assert me.post(headers={"Origin": origin}, **good) == 403
+    for host in ("evil.example", f"evil.example:{board.port}", "127.0.0.1", f"192.168.1.5:{board.port}"):  # (rebinding)
+        assert me.get(Host=host)[0] == 403
+        assert me.post(headers={"Host": host, "Origin": f"http://{host}"}, **good) == 403
+    assert not did and me.post(**good) == 303 and did
+    me.get()
+    csp = me.headers["Content-Security-Policy"]
+    assert "default-src 'none'" in csp and "frame-ancestors 'none'" in csp and "script-src 'nonce-" in csp
+    assert me.headers["X-Frame-Options"] == "DENY" and "Access-Control-Allow-Origin" not in me.headers
+
+
+def test_nothing_secret_is_shown(dashboards, caplog):
+    caplog.set_level("DEBUG")
+    board = dashboards(snapshot, 0, control=lambda *a: None)
+    me = Browser(board).sign_in()
+    key = me.cookie.split("=", 1)[1]
+    url = board.ticket_url()
+    assert me.post(token=me.token, farm=1, do="stop") == 303
+    pages = me.get()[1] + me.get("/api")[1]
+    assert key not in pages and me.token not in me.get("/api")[1]
+    assert key not in caplog.text and me.token not in caplog.text and url.split("=")[1] not in caplog.text
+    assert "from: iPhone, Safari" in caplog.text  # (who did it is)
+
+
+def test_only_near_addresses_are_answered():
+    assert all(map(web.near, ("127.0.0.1", "192.168.1.9", "10.0.0.3", "172.20.1.1", "100.101.102.103")))
+    assert not any(map(web.near, ("8.8.8.8", "100.128.0.1", "172.32.0.1", "nonsense", "")))
+
+
+def test_other_devices_only_look_unless_allowed(dashboards):
+    lan = web.lan_address()
+    if lan == "127.0.0.1" or not web.near(lan):
+        pytest.skip("no network here")
+    did = []
+    for allowed in (False, True):
+        board = dashboards(snapshot, 0, lan=True, control=lambda *a: did.append(a), control_lan=allowed)
+        phone = Browser(board, lan).sign_in()  # (this PC's network address: not loopback)
+        page = phone.get()[1]
+        assert "Ava" in page and ("action='/do'" in page) is False  # (the farm has no buttons in this snapshot)
+        assert phone.post(token=phone.token, farm=1, do="stop") == (303 if allowed else 403)
+        assert Browser(board).sign_in().get()[0] == 200
+        assert Browser(board, lan).get(f"/open?ticket={board.devices.new_ticket()}")[0] == 401  # (this PC's only)
+    assert len(did) == 1
+
+
+def test_a_visitor_that_says_nothing_doesnt_stop_the_others(dashboards, monkeypatch):
+    monkeypatch.setattr(web, "SLOWEST", 1)
+    board = dashboards(snapshot, 0)
+    quiet = [socket.create_connection(("127.0.0.1", board.port)) for _ in range(10)]
+    try:
+        began = time.monotonic()
+        assert Browser(board).get()[0] == 401 and time.monotonic() - began < 1
+        for s in quiet:
+            s.settimeout(5)
+            assert s.recv(10) == b""  # (hung up on)
+    finally:
+        for s in quiet:
+            s.close()
+
+
+def test_a_crowd_from_one_device_leaves_room_for_the_rest(dashboards, monkeypatch):
+    lan = web.lan_address()
+    if lan == "127.0.0.1" or not web.near(lan):
+        pytest.skip("no network here")
+    board = dashboards(snapshot, 0, lan=True)
+    crowd = [socket.create_connection((lan, board.port)) for _ in range(web.MOST_EACH + 5)]
+    try:
+        time.sleep(0.3)
+        assert max(board.server._busy.values()) == web.MOST_EACH
+        assert Browser(board).get()[0] == 401  # (this PC still gets in)
+    finally:
+        for s in crowd:
+            s.close()
+
+
+def test_its_port_cant_be_taken_over(dashboards):
+    board = dashboards(snapshot, 0)
+    with socket.socket() as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        with pytest.raises(OSError):
+            s.bind(("127.0.0.1", board.port))
+
+
+def test_it_can_be_restarted_on_its_port(dashboards):
+    board = dashboards(snapshot, 0)
+    me = Browser(board).sign_in()
+    board.close()
+    again = web.Dashboard(snapshot, board.port, lan=True, devices=board.devices)
+    try:
+        assert me.get()[0] == 200  # (still signed in)
+    finally:
+        again.close()
 
 
 def test_a_broken_snapshot_is_a_500_not_a_crash(dashboards):
     def broken():
         raise RuntimeError("no")
 
-    board = dashboards(broken, 0, token="t")
-    assert get(f"http://127.0.0.1:{board.port}/?token=t")[0] == 500
+    assert Browser(dashboards(broken, 0)).sign_in().get()[0] == 500
 
 
-def test_the_token_stays_out_of_bug_reports():
-    from farmbot.logshare import settings_section
+def test_the_old_password_is_forgotten(tmp_path):
+    from farmbot.config import load_config, save_config
 
-    cfg = Config()
-    cfg.web.token = "s3cret-token"
-    cfg.web.lan = True
-    text = "\n".join(settings_section(cfg))
-    assert "s3cret-token" not in text and "web.token = (set)" in text
+    file = tmp_path / "farmbot.toml"
+    file.write_text('[web]\nenabled = true\ntoken = "s3cret-token"\n')
+    cfg = load_config(file)
+    assert cfg.web.enabled and not hasattr(cfg.web, "token")
+    cfg.web.control = True
+    save_config(cfg, file)
+    assert load_config(file).web.control  # (the file still loads, and saves)
 
 
 def test_web_and_ai_are_this_pcs_settings_not_an_accounts():
@@ -95,7 +312,6 @@ def test_web_and_ai_are_this_pcs_settings_not_an_accounts():
 
 def test_the_window_starts_and_stops_it(tmp_path):
     import os
-    import socket
 
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("qfluentwidgets")
@@ -115,17 +331,33 @@ def test_the_window_starts_and_stops_it(tmp_path):
         window.bindings["web.port"].set(str(port))
         window.bindings["web.enabled"].set(True)
         assert window._autosave() and window.web_server is not None
-        assert window.web_address.text() == f"http://127.0.0.1:{port}/?token={window.web_server.token}"
-        code, page = get(window.web_address.text())
-        assert code == 200 and "Farm 1" in page
-        assert "<form" not in page
+        assert window.web_address.text() == f"http://127.0.0.1:{port}/"
+        me = Browser(window.web_server)
+        assert me.get()[0] == 401
+        assert me.get(window.web_server.ticket_url().split(str(port))[1])[0] == 303  # (the Open button)
+        code, page = me.get()
+        assert code == 200 and "Farm 1" in page and "action='/do'" not in page
         window.bindings["web.control"].set(True)
         assert window._autosave()
-        page = get(window.web_address.text())[1]
+        me.board = window.web_server
+        page = me.get()[1]
         assert "value='start'>Start<" in page and "<option selected>" in page
-        assert post(window.web_server, token=window.web_server.token, farm=1, do="mode", mode="War") == 303
+        assert me.post(token=me.token, farm=1, do="mode", mode="War") == 303
         window._poll()
-        assert "<option selected>War</option>" in get(window.web_address.text())[1]
+        assert "<option selected>War</option>" in me.get()[1]
+        from farmbot.gui import DevicesDialog
+
+        dialog = DevicesDialog(window.web_devices, window._web_url(), True, window)
+        dialog.connect_button.click()
+        phone = Browser(window.web_server)
+        assert phone.post("/in", code=dialog.code.text()) == 303
+        dialog._tick()
+        assert dialog.rows.count() == 2 and dialog.left.text() == "Signed in."
+        dialog.connect_button.click()
+        dialog.done(0)
+        assert window.web_devices.code_left() == 0  # (closed: the code is gone)
+        dialog.all_button.click()
+        assert me.get()[0] == phone.get()[0] == 401
         window.bindings["web.enabled"].set(False)
         assert window._autosave() and window.web_server is None and window.web_address.text() == "Off"
         window.close()
@@ -136,38 +368,26 @@ def test_the_window_starts_and_stops_it(tmp_path):
         FarmbotWindow.LAZY_PAGES = lazy
 
 
-def post(board, path="/do", **fields):
-    class Stay(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self, *a):
-            return None
-
-    data = urllib.parse.urlencode(fields).encode()
-    try:
-        with urllib.request.build_opener(Stay).open(f"http://127.0.0.1:{board.port}{path}", data, timeout=5) as r:
-            return r.status
-    except urllib.error.HTTPError as exc:
-        return exc.code
-
-
 def test_control_is_off_by_default(dashboards):
-    assert Config().web.control is False
-    board = dashboards(snapshot, 0, token="t")
-    assert post(board, token="t", farm=1, do="stop") == 403
-    assert "<form" not in get(f"http://127.0.0.1:{board.port}/?token=t")[1]
+    me = Browser(dashboards(snapshot, 0)).sign_in()
+    assert me.post(token=me.token, farm=1, do="stop") == 403 and "action='/do'" not in me.get()[1]
 
 
-def test_the_buttons_do_what_they_say_and_need_the_token(dashboards):
+def test_the_buttons_do_what_they_say_and_need_the_form_key(dashboards):
     did = []
-    board = dashboards(snapshot, 0, token="t", control=lambda *a: did.append(a))
-    assert post(board, farm=1, do="stop") == 403 and post(board, token="no", farm=1, do="stop") == 403
-    assert post(board, "/do?token=t", farm=1, do="stop") == 403  # (in what's sent, not the address)
-    assert post(board, token="t", farm=1, do="delete") == 400 and post(board, token="t", farm="x", do="stop") == 400
-    assert post(board, "/", token="t", farm=1, do="stop") == 400 and post(board, token="t", farm=1, do="mode") == 400
-    assert post(board, token="t", farm=1, do="stop", mode="x" * web.MOST_SENT) == 400
-    assert get(f"http://127.0.0.1:{board.port}/do?token=t&farm=1&do=stop")[0] == 404  # (a link can't)
+    me = Browser(dashboards(snapshot, 0, control=lambda *a: did.append(a))).sign_in()
+    t = me.token
+    assert me.post(farm=1, do="stop") == 403 and me.post(token="no", farm=1, do="stop") == 403
+    assert me.post(token="é", farm=1, do="stop") == 403
+    assert me.post(f"/do?token={t}", farm=1, do="stop") == 403  # (in what's sent, not the address)
+    assert me.post(token=t, farm=1, do="delete") == 400 and me.post(token=t, farm="x", do="stop") == 400
+    assert me.post(token=t, farm="9" * 50, do="stop") == 400
+    assert me.post("/", token=t, farm=1, do="stop") == 400 and me.post(token=t, farm=1, do="mode") == 400
+    assert me.post(token=t, farm=1, do="stop", mode="x" * web.MOST_SENT) == 400
+    assert me.get("/do?farm=1&do=stop")[0] == 404  # (a link can't)
     assert not did
-    assert post(board, token="t", farm=2, do="stop") == 303
-    assert post(board, token="t", farm=1, do="mode", mode="War & Farm") == 303
+    assert me.post(token=t, farm=2, do="stop") == 303
+    assert me.post(token=t, farm=1, do="mode", mode="War & Farm") == 303
     assert did == [(2, "stop", ""), (1, "mode", "War & Farm")]
 
 
@@ -189,7 +409,7 @@ def test_each_farms_buttons_and_modes():
     page = web.render(snap, "t")
     assert "value='pause'>Pause<" in page and "value='stop'>Stop<" in page and "value='start'" not in page
     assert "<option selected>&lt;War&gt;</option>" in page and "<option>Farm</option>" in page
-    assert "<form" not in web.render(snap)
+    assert "action='/do'" not in web.render(snap, "t", control=False) and "<form" not in web.render(snap)
 
 
 class FakeFarm:

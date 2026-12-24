@@ -661,7 +661,7 @@ MAPPING = {
                         "notify.on_emulator_restart", "notify.daily_summary", "notify.on_raids", "notify.progress_every",
                         "notify.on_critical_error", "notify.on_deploy_failed", "notify.on_upgrade_done",
                         "notify.on_upgrade_started", "notify.alert_cooldown_minutes"],
-    "Settings/app": ["bot.theme", "bot.language", "bot.check_updates", "web.enabled", "web.port", "web.lan", "web.control"],
+    "Settings/app": ["bot.theme", "bot.language", "bot.check_updates", "web.enabled", "web.port", "web.lan", "web.control", "web.control_lan"],
     "Settings/report": ["ai.enabled", "ai.ollama_url", "ai.model", "ai.suggest_every"],
     "Settings/settings": ["device.mode", "device.bluestacks_instance", "device.launch_emulator", "device.enable_adb", "device.mute",
                           "device.ldplayer", "device.ldplayer_index", "device.mumu_index", "device.serial",

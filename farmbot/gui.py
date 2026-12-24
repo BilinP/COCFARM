@@ -3407,6 +3407,82 @@ class NameDialog(BelowTitleBar, MessageBoxBase):
         self.widget.setMinimumWidth(360)
 
 
+class DevicesDialog(BelowTitleBar, MessageBoxBase):
+    """The browsers signed in to the dashboard page, and a code to sign another in with (gone when it closes)."""
+
+    def __init__(self, devices, address: str, lan: bool, parent: QWidget):
+        super().__init__(parent)
+        self.devices, self.shown = devices, None
+        self.viewLayout.addWidget(SubtitleLabel("Devices signed in to the dashboard"))
+        self.viewLayout.addWidget(_wrapping(BodyLabel(
+            f"On the other device, open {address} and type the code." if lan else
+            "To use another device, turn on \"Open from other devices\" first.")))
+        self.code = TitleLabel("")
+        self.code.setTextFormat(Qt.PlainText)
+        self.code.setAlignment(Qt.AlignCenter)
+        self.left = _wrapping(CaptionLabel(""))
+        self.left.setAlignment(Qt.AlignCenter)
+        self.connect_button = PushButton(FIF.ADD, "Connect a device")
+        self.connect_button.setEnabled(lan)
+        self.connect_button.clicked.connect(self._new_code)
+        for w in (self.code, self.left, self.connect_button):
+            self.viewLayout.addWidget(w)
+        self.rows = QVBoxLayout()
+        self.viewLayout.addLayout(self.rows)
+        self.all_button = PushButton(FIF.CLOSE, "Sign out every device")
+        self.all_button.clicked.connect(lambda: (self.devices.sign_out_all(), self._tick()))
+        self.viewLayout.addWidget(self.all_button)
+        self.yesButton.setText("Done")
+        self.cancelButton.hide()
+        self.widget.setMinimumWidth(440)
+        self.waiting = False  # a code is shown
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._tick)
+        self.timer.start(500)
+        self._tick()
+
+    def _new_code(self) -> None:
+        self.before = {d[0] for d in self.devices.list()}
+        self.code.setText(self.devices.new_code())
+        self.waiting = True
+        self._tick()
+
+    def _tick(self) -> None:
+        now = self.devices.list()
+        if self.waiting:
+            left = self.devices.code_left()
+            self.left.setText(f"Works once, for another {left} s.")
+            if not left:
+                self.waiting = False
+                self.code.setText("")
+                self.left.setText("Signed in." if {d[0] for d in now} - self.before
+                                  else "That code no longer works. Get a new one.")
+        self.code.setVisible(self.waiting)
+        self.left.setVisible(bool(self.left.text()))
+        if now == self.shown:
+            return
+        self.shown = now
+        while self.rows.count():
+            self.rows.takeAt(0).widget().deleteLater()
+        for id_, name, since, _seen in now:
+            row = QWidget()
+            line = QHBoxLayout(row)
+            line.setContentsMargins(0, 0, 0, 0)
+            label = BodyLabel(f"{name} (since {time.strftime('%b %d, %H:%M', time.localtime(since))})")
+            label.setTextFormat(Qt.PlainText)
+            out = PushButton("Sign out")
+            out.clicked.connect(lambda _=False, i=id_: (self.devices.sign_out(i), self._tick()))
+            line.addWidget(label, 1)
+            line.addWidget(out)
+            self.rows.addWidget(row)
+        self.all_button.setEnabled(bool(now))
+
+    def done(self, code: int) -> None:
+        self.timer.stop()
+        self.devices.cancel_code()
+        super().done(code)
+
+
 class VillageDialog(BelowTitleBar, MessageBoxBase):
     """The account's village data, as the game's Data Export gave it: its
     Town Hall, buildings and army, and what isn't unlocked yet."""
@@ -4764,6 +4840,7 @@ class FarmbotWindow(FluentWindow):
             self.config.home = self.config_path.parent  # its attack history and error screens
         self.events: queue.Queue = queue.Queue()
         self.web_server = None  # the dashboard (farmbot/web.py), while it's on
+        self.web_devices = None  # ...and the browsers signed in to it (farmbot/webauth.py)
         self._web_said: dict[int, str] = {}  # farm -> why what the page asked didn't work
         self.stop_event: threading.Event | None = None
         self.pause_event = threading.Event()  # Pause: the bot waits at its next safe point
@@ -10660,48 +10737,56 @@ class FarmbotWindow(FluentWindow):
         self.number(group, "web.port", FIF.CONNECT, "Port", "The number after the address's colon. Change it "
                     "only if another program uses it.")
         self.switch(group, "web.lan", FIF.PHONE, "Open from other devices",
-                    "On: other devices on your network, or on your Tailscale, can open it. Off: this PC only.")
+                    "On: other devices on your network, or on your Tailscale, can open it once you've signed them in "
+                    "below. Off: this PC only.")
         self.switch(group, "web.control", FIF.PLAY, "Allow control",
-                    "Start, pause and stop each farm from the page, and change its mode. Anyone with the address "
-                    "can, so keep it to yourself.")
+                    "Start, pause and stop each farm from the page on this PC, and change its mode.")
+        self.switch(group, "web.control_lan", FIF.PHONE, "Control from other devices",
+                    "Signed-in phones and tablets get the buttons too. The page isn't encrypted: someone on the "
+                    "same Wi-Fi with the right tools could take over. Use it on Wi-Fi you trust, or over Tailscale.")
+        manage = PushButton(FIF.PHONE, "Manage")
+        manage.clicked.connect(self._web_manage)
         self.web_address = CaptionLabel("Off")
         self.web_address.setTextInteractionFlags(Qt.TextSelectableByMouse)
         copy = PushButton(FIF.COPY, "Copy")
         copy.clicked.connect(lambda: QApplication.clipboard().setText(self._web_url()))
         open_page = PushButton(FIF.LINK, "Open")
         open_page.clicked.connect(self._open_web)
-        self.web_buttons = (copy, open_page)
+        self.web_buttons = (copy, open_page, manage)
         for button in self.web_buttons:
             button.setEnabled(False)
         address = self._card(group, None, FIF.LINK, "Address", "Open it in a browser.", self.web_address, copy,
                              open_page)
-        self.shown_when("web.enabled", "web.port", "web.lan", "web.control", address)
+        devices = self._card(group, None, FIF.PEOPLE, "Devices",
+                             "Sign a phone, tablet or computer in with a one-time code, or sign it out.", manage)
+        self.shown_when("web.enabled", "web.port", "web.lan", "web.control", address, devices)
+        for needed in ("web.enabled", "web.lan", "web.control"):
+            self.shown_when(needed, "web.control_lan")
 
     def _open_web(self) -> None:
         import webbrowser
 
-        if self._web_url():
-            webbrowser.open(self._web_url())
+        if self.web_server is not None:
+            webbrowser.open(self.web_server.ticket_url())  # (signs this PC's browser in)
+
+    def _web_manage(self) -> None:
+        if self.web_server is not None:
+            DevicesDialog(self.web_server.devices, self._web_url(), self.config.web.lan, self).exec()
 
     def _web_url(self) -> str:
         from farmbot import web
 
         server = self.web_server
-        if server is None:
-            return ""
-        return web.address(server.port, server.lan, server.token)
+        return web.address(server.port, server.lan) if server is not None else ""
 
     def _apply_web(self) -> None:
         """Start, stop or restart the dashboard's server to match the settings (the main window's)."""
-        from farmbot import web
+        from farmbot import web, webauth
 
         cfg = self.config.web
-        if cfg.enabled and not cfg.token:  # (needed on this PC too: a web page made to point here can't know it)
-            cfg.token = web.new_token()
-            accounts.save_active(self.config, self.config_path)
-        want = (cfg.port, cfg.lan, cfg.token, cfg.control) if cfg.enabled else None
+        want = (cfg.port, cfg.lan, cfg.control, cfg.control_lan) if cfg.enabled else None
         server = self.web_server
-        have = ((server.wanted_port, server.lan, server.token, server.control is not None)
+        have = ((server.wanted_port, server.lan, server.control is not None, server.control_lan)
                 if server is not None else None)
         error = ""
         if want != have:
@@ -10710,8 +10795,11 @@ class FarmbotWindow(FluentWindow):
                 self.web_server = None
             if want is not None:
                 try:
-                    self.web_server = web.Dashboard(self._web_snapshot, cfg.port, cfg.lan, cfg.token,
-                                                    control=self._web_control if cfg.control else None)
+                    if self.web_devices is None:
+                        self.web_devices = webauth.Devices(Path(self.config_path).with_name(webauth.FILE))
+                    self.web_server = web.Dashboard(self._web_snapshot, cfg.port, cfg.lan, self.web_devices,
+                                                    control=self._web_control if cfg.control else None,
+                                                    control_lan=cfg.control_lan)
                 except OSError as exc:
                     log.warning("Dashboard not started on port %d: %s", cfg.port, exc)
                     error = f"Port {cfg.port} is in use by another program: pick another."
@@ -10737,7 +10825,6 @@ class FarmbotWindow(FluentWindow):
 
     def _web_control(self, n: int, do: str, mode: str) -> None:
         """A button on the page (on the server's thread): done on the window's."""
-        log.info("Dashboard in a browser: farm %d: %s", n, do)
         self.events.put(("call", lambda: self._web_do(n, do, mode)))
 
     def _web_do(self, n: int, do: str, mode: str) -> None:

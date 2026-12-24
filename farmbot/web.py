@@ -5,26 +5,38 @@ each farm's status, today's attacks and loot, the accounts side by side and
 the latest attacks, never the alert addresses or the log. Nothing on it
 starts, stops or changes anything unless "Allow control" (``web.control``,
 off by default) is on too: then each farm has Start, Pause, Resume, Stop and
-its mode, sent as a POST with the token in it.
+its mode.
 
 It answers on this PC only (127.0.0.1), unless "Open from other devices" is
-on: then other devices on the network reach it too. Either way each request
-must carry the access token (``?token=...``) set in ``web.token`` (a web
-page whose name is made to point here can't know it).
+on. Every browser has to be signed in, this PC's too (``farmbot/webauth.py``).
+On top of that:
+
+- other devices only look, unless "Control from other devices" is on: the
+  page isn't encrypted, so on a shared network its cookie could be read;
+- only this PC, private networks and Tailscale are answered, never an
+  address on the internet;
+- the request must name one of this PC's addresses (a web page whose name is
+  made to point here doesn't), and a button's must come from the page itself
+  and carry the device's form key;
+- nothing secret is in the address, the page's data or the log.
 """
 
 from __future__ import annotations
 
 import hmac
 import html
+import ipaddress
 import json
 import logging
 import secrets
 import socket
 import threading
 from collections.abc import Callable
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, urlparse
+
+from farmbot import webauth
 
 log = logging.getLogger(__name__)
 
@@ -32,11 +44,10 @@ LOOK = 5  # seconds between the page's own looks for what's new
 PICKING = 20  # ...that a mode picker being used holds them back, at most
 REFRESH = 30  # ...between its reloads in a browser without scripts
 MOST_SENT = 4096  # bytes in what a button sends
-
-
-def new_token() -> str:
-    """A new random access token (for ``web.token``)."""
-    return secrets.token_urlsafe(16)
+SLOWEST = 10  # seconds a visitor may keep the server waiting
+MOST_AT_ONCE = 64  # requests under way
+MOST_EACH = 8  # ...from one other device
+TAILSCALE = ipaddress.ip_network("100.64.0.0/10")
 
 
 def lan_address() -> str:
@@ -50,10 +61,18 @@ def lan_address() -> str:
             return "127.0.0.1"
 
 
-def address(port: int, lan: bool, token: str) -> str:
-    """The page's address, as typed into a browser (always with its token)."""
-    host = lan_address() if lan else "127.0.0.1"
-    return f"http://{host}:{port}/?token={token}"
+def address(port: int, lan: bool) -> str:
+    """The page's address, as typed into a browser."""
+    return f"http://{lan_address() if lan else '127.0.0.1'}:{port}/"
+
+
+def near(peer: str) -> bool:
+    """Whether ``peer`` is this PC, on a private network or on Tailscale (so not on the internet)."""
+    try:
+        ip = ipaddress.ip_address(peer)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_private or ip in TAILSCALE
 
 
 def _cell(value) -> str:
@@ -93,6 +112,7 @@ button.start,button.resume{background:var(--go);box-shadow:inset 0 -4px 0 var(--
 button.stop{background:var(--halt);box-shadow:inset 0 -4px 0 var(--halt-edge)}
 button:active{box-shadow:none;transform:translateY(2px)}button:disabled{opacity:.55;cursor:default}
 select{flex:1;min-width:0;padding:8px 12px;border:1px solid var(--line);background:var(--sunk);color:var(--ink)}
+.out{flex:none}.out button{flex:none;min-height:44px}
 :focus-visible{outline:3px solid var(--elixir);outline-offset:2px}
 .live .apply{display:none}
 .loot{display:grid;gap:12px;margin:0}
@@ -131,7 +151,7 @@ SCRIPT = """
 const page=document.querySelector('.page');page.classList.add('live');
 let opened=0;document.addEventListener('focusin',()=>{opened=Date.now()});
 const busy=()=>document.activeElement&&document.activeElement.tagName==='SELECT'&&Date.now()-opened<PICKING*1000;
-const show=async(answer)=>{if(!answer.ok)throw 0;
+const show=async(answer)=>{if(answer.status===401){location.replace('/');return}if(!answer.ok)throw 0;
 const fresh=new DOMParser().parseFromString(await answer.text(),'text/html');
 document.querySelector('main').replaceWith(fresh.querySelector('main'));
 document.querySelector('#when').replaceWith(fresh.querySelector('#when'))};
@@ -144,7 +164,7 @@ if(button&&button.name)data.set(button.name,button.value);
 sending=true;for(const b of form.closest('.farm').querySelectorAll('button,select'))b.disabled=true;
 try{await fetch(form.action,{method:'POST',body:data})}catch{}
 await new Promise(r=>setTimeout(r,500));sending=false;document.activeElement.blur();look()};
-document.addEventListener('submit',e=>{e.preventDefault();send(e.target,e.submitter)});
+document.addEventListener('submit',e=>{if(!e.target.closest('.farm'))return;e.preventDefault();send(e.target,e.submitter)});
 document.addEventListener('change',e=>{if(e.target.name==='mode')send(e.target.form)});
 setInterval(look,LOOK*1000);document.addEventListener('visibilitychange',look);
 """
@@ -218,20 +238,23 @@ def _table(headers: list[str], rows: list[list], words: int = 1) -> str:
     return f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
 
 
-def render(snap: dict, token: str | None = None) -> str:
+def render(snap: dict, token: str | None = None, control: bool = True, nonce: str = "") -> str:
     """The page for ``snap`` (see :meth:`Dashboard.snapshot`'s keys), with
-    the farms' controls when given the ``token`` they send. One column on a
-    phone, two on a tablet, wider on a computer."""
-    farms = "".join(_farm(f, token) for f in snap.get("farms", []))
+    a Sign out button when given the form key (``token``) and, with
+    ``control``, the farms' buttons. One column on a phone, two on a tablet,
+    wider on a computer. ``nonce`` marks its own style and script as the only ones to run."""
+    farms = "".join(_farm(f, token if control else None) for f in snap.get("farms", []))
     accounts, recent, builders = snap.get("accounts", []), snap.get("recent", []), snap.get("builders", [])
     tiles = snap.get("tiles", [])
     parts = [
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>",
         "<meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover'>",
         f"<noscript><meta http-equiv='refresh' content='{REFRESH}'></noscript><title>COCFARM</title>",
-        f"<style>{STYLE}</style></head><body><div class='page'><header><h1>COCFARM</h1>",
+        f"<style nonce='{nonce}'>{STYLE}</style></head><body><div class='page'><header><h1>COCFARM</h1>",
         f"<span id='when' class='soft'>Version {html.escape(snap.get('version', ''))}, updated "
-        f"{html.escape(snap.get('updated', ''))}</span></header><main>",
+        f"{html.escape(snap.get('updated', ''))}</span>",
+        (f"<form class='out' method='post' action='/out'><input type='hidden' name='token' value='{html.escape(token)}'>"
+         "<button>Sign out</button></form>" if token else "") + "</header><main>",
         f"<section class='farms wide' aria-label='Farms'>{farms or '<p>No farm is open.</p>'}</section>",
     ]
     if snap.get("loot"):
@@ -252,99 +275,255 @@ def render(snap: dict, token: str | None = None) -> str:
             ["Time", "Account", "Stars", "Gold", "Elixir", "Dark elixir"],
             [[r["time"], r["account"], r["stars"], r["gold"], r["elixir"], r["dark"]] for r in recent], 2)
             + "</section>")
-    parts.append(f"</main></div><script>{SCRIPT.replace('LOOK', str(LOOK)).replace('PICKING', str(PICKING))}</script></body></html>")
+    parts.append(f"</main></div><script nonce='{nonce}'>{SCRIPT.replace('LOOK', str(LOOK)).replace('PICKING', str(PICKING))}</script></body></html>")
     return "".join(parts)
+
+
+def sign_in_page(nonce: str, wrong: bool = False) -> str:
+    """Asks for the code. It says nothing about the farms, nor the version."""
+    problem = ("<p class='lost' role='alert'>That code didn't work. It may have run out: get a new one on the PC.</p>"
+               if wrong else "")
+    return ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover'>"
+            f"<title>Sign in</title><style nonce='{nonce}'>{STYLE}"
+            ".sign{max-width:400px;margin:12vh auto 0}.sign form{flex-direction:column}"
+            ".sign input{font:inherit;font-size:28px;font-weight:700;letter-spacing:.12em;text-align:center;width:100%;"
+            "min-height:60px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);color:var(--ink)}"
+            "</style></head><body><div class='page'><main class='panel sign'><h1>Sign in to COCFARM</h1>"
+            "<p>On the PC, open Settings, App, Devices and press Connect a device. Type the code it shows.</p>"
+            f"{problem}<form method='post' action='/in'><input name='code' aria-label='Code' inputmode='numeric' "
+            "autocomplete='one-time-code' maxlength='12' required autofocus><button class='start'>Sign in</button>"
+            "</form></main></div></body></html>")
+
+
+class _Server(ThreadingHTTPServer):
+    """Turns strangers away before reading anything, and lets nobody take all its threads."""
+
+    daemon_threads = True
+    allow_reuse_address = False  # (on Windows it would let another program take the port over)
+
+    def __init__(self, *a):
+        self._busy: dict[str, int] = {}
+        self._busy_lock = threading.Lock()
+        super().__init__(*a)
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+    def verify_request(self, request, client_address):
+        return near(client_address[0])
+
+    def process_request(self, request, client_address):
+        peer = client_address[0]
+        with self._busy_lock:
+            full = (sum(self._busy.values()) >= MOST_AT_ONCE
+                    or self._busy.get(peer, 0) >= MOST_EACH and not ipaddress.ip_address(peer).is_loopback)
+            if not full:
+                self._busy[peer] = self._busy.get(peer, 0) + 1
+        if full:
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:  # (no thread to be had)
+            self._done(peer)
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._done(client_address[0])
+
+    def _done(self, peer: str) -> None:
+        with self._busy_lock:
+            self._busy[peer] -= 1
+            if not self._busy[peer]:
+                del self._busy[peer]
+
+    def handle_error(self, request, client_address):
+        log.debug("Dashboard in a browser: a visitor's request broke off", exc_info=True)
 
 
 class Dashboard:
     """The page's server: ``snapshot`` (called on the server's thread: no
-    Qt in it) gives what's shown. ``control`` (on that thread too) does what
-    a button asks: the farm, what to do (``ACTIONS`` or "mode") and the
-    mode's name. None: the page only shows."""
+    Qt in it) gives what's shown, to the signed-in ``devices``. ``control``
+    (on that thread too) does what a button asks: the farm, what to do
+    (``ACTIONS`` or "mode") and the mode's name. None: the page only shows.
+    ``control_lan``: other devices have the buttons too, not only this PC."""
 
-    def __init__(self, snapshot: Callable[[], dict], port: int, lan: bool = False, token: str = "",
-                 host: str | None = None, control: Callable[[int, str, str], None] | None = None):
-        if not token:
-            raise ValueError("a token is needed for the dashboard page")
-        self.snapshot, self.lan, self.token, self.wanted_port = snapshot, lan, token, port
-        self.control = control
+    def __init__(self, snapshot: Callable[[], dict], port: int, lan: bool = False,
+                 devices: webauth.Devices | None = None, host: str | None = None,
+                 control: Callable[[int, str, str], None] | None = None, control_lan: bool = False):
+        self.snapshot, self.lan, self.wanted_port = snapshot, lan, port
+        self.devices = devices if devices is not None else webauth.Devices()
+        self.control, self.control_lan = control, control_lan
         dashboard = self
 
         class Handler(BaseHTTPRequestHandler):
+            timeout = SLOWEST
+
             def log_message(self, *a):
                 pass
 
-            def _send(self, code: int, body: bytes, kind: str) -> None:
-                self.send_response(code)
-                self.send_header("Content-Type", kind)
-                self.send_header("Content-Length", str(len(body)))
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header("Referrer-Policy", "no-referrer")
-                self.end_headers()
-                self.wfile.write(body)
+            def version_string(self):
+                return "COCFARM"  # (not Python's version)
 
-            def _allowed(self, fields: dict) -> bool:
-                given = (fields.get("token") or [""])[0]
-                if hmac.compare_digest(given.encode(errors="replace"), dashboard.token.encode()):
+            def _send(self, code: int, body: str, kind: str = "text/plain", nonce: str = "",
+                      headers: tuple[tuple[str, str], ...] = ()) -> None:
+                data = body.encode()
+                own = f"'nonce-{nonce}'" if nonce else "'none'"
+                self.send_response(code)
+                for name, value in (
+                        ("Content-Type", f"{kind}; charset=utf-8"), ("Content-Length", str(len(data))),
+                        ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
+                        ("X-Frame-Options", "DENY"), ("Cross-Origin-Resource-Policy", "same-origin"),
+                        ("Cross-Origin-Opener-Policy", "same-origin"),
+                        ("Referrer-Policy", "same-origin"),  # (no-referrer would hide the buttons' Origin too)
+                        ("Content-Security-Policy",
+                         f"default-src 'none'; script-src {own}; style-src {own}; style-src-attr 'unsafe-inline'; "
+                         "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"),
+                        *headers):
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(data)
+
+            def _go(self, headers: tuple[tuple[str, str], ...] = ()) -> None:
+                self._send(303, "", headers=(("Location", "/"), *headers))
+
+            def _cookie(self, key: str, lasts: int) -> tuple[str, str]:
+                return ("Set-Cookie", f"{dashboard.cookie}={key}; Path=/; HttpOnly; SameSite=Strict; Max-Age={lasts}")
+
+            def _here(self) -> str:
+                """This PC's address the visitor connected to, as the browser has to write it."""
+                host, port = self.connection.getsockname()[:2]
+                return f"{host}:{port}"
+
+            def _this_pc(self) -> bool:
+                return ipaddress.ip_address(self.client_address[0]).is_loopback
+
+            def _named_right(self) -> bool:
+                hosts = self.headers.get_all("Host") or []
+                here = self._here()
+                if len(hosts) == 1 and (hosts[0] == here or self._this_pc()
+                                        and hosts[0] == f"localhost:{here.rsplit(':', 1)[1]}"):
                     return True
-                self._send(403, b"COCFARM: this page needs its access token (see Settings > App)",
-                           "text/plain; charset=utf-8")
+                self._send(403, "COCFARM: open the address shown in Settings > App")
                 return False
+
+            def _key(self) -> str:
+                try:
+                    kept = SimpleCookie(self.headers.get("Cookie") or "").get(dashboard.cookie)
+                except CookieError:
+                    return ""
+                return kept.value if kept else ""
+
+            def _name(self) -> str:
+                return webauth.device_name(self.headers.get("User-Agent") or "")
+
+            def _may_control(self) -> bool:
+                return dashboard.control is not None and (dashboard.control_lan or self._this_pc())
+
+            def _ask(self, code: int = 401, wrong: bool = False) -> None:
+                nonce = secrets.token_urlsafe(16)
+                self._send(code, sign_in_page(nonce, wrong), "text/html", nonce)
 
             def do_POST(self):
                 self.close_connection = True  # (what isn't read of a body too long isn't taken for a request)
+                if not self._named_right():
+                    return
+                if self.headers.get("Origin") != f"http://{self.headers['Host']}":
+                    self._send(403, "COCFARM: this has to come from the page itself")
+                    return
                 length = self.headers.get("Content-Length") or ""
-                if not length.isdecimal() or int(length) > MOST_SENT:
-                    self._send(400, b"Bad request", "text/plain; charset=utf-8")
+                if not (length.isascii() and length.isdecimal()) or len(length) > 9 or int(length) > MOST_SENT:
+                    self._send(400, "Bad request")
                     return
                 fields = parse_qs(self.rfile.read(int(length)).decode("utf-8", "replace"))
-                if not self._allowed(fields):
+                path = urlparse(self.path).path
+
+                def field(name: str) -> str:
+                    return (fields.get(name) or [""])[0]
+
+                if path == "/in":
+                    key = dashboard.devices.use_code(field("code"), self._name())
+                    if key:
+                        self._go((self._cookie(key, webauth.LONGEST),))
+                    else:
+                        self._ask(wrong=True)
                     return
-                if dashboard.control is None:
-                    self._send(403, b"COCFARM: this page only shows (Settings > App > Allow control)",
-                               "text/plain; charset=utf-8")
+                key = self._key()
+                who = dashboard.devices.who(key)
+                if who is None:
+                    self._ask()
                     return
-                farm, do, mode = ((fields.get(name) or [""])[0] for name in ("farm", "do", "mode"))
-                if urlparse(self.path).path != "/do" or not (farm.isascii() and farm.isdecimal()) \
+                if not hmac.compare_digest(field("token").encode(), webauth.form_key(key).encode()):
+                    self._send(403, "COCFARM: this page is out of date. Reload it.")
+                    return
+                if path == "/out":
+                    dashboard.devices.leave(key)
+                    self._go((self._cookie("", 0),))
+                    return
+                if not self._may_control():
+                    self._send(403, "COCFARM: this device can only look (see Settings > App)")
+                    return
+                farm, do, mode = field("farm"), field("do"), field("mode")
+                if path != "/do" or not (farm.isascii() and farm.isdecimal() and len(farm) < 6) \
                         or not (do in ACTIONS or do == "mode" and mode):
-                    self._send(400, b"Bad request", "text/plain; charset=utf-8")
+                    self._send(400, "Bad request")
                     return
+                log.info("Dashboard in a browser: farm %s: %s (from: %s)", farm, do, who)
                 try:
                     dashboard.control(int(farm), do, mode)
                 except Exception:
                     log.exception("Dashboard: %s farm %s failed", do, farm)
-                    self._send(500, b"COCFARM couldn't do that (see its log)", "text/plain; charset=utf-8")
+                    self._send(500, "COCFARM couldn't do that (see its log)")
                     return
-                self.send_response(303)  # (back to the page, so reloading it doesn't send it again)
-                self.send_header("Location", f"/?token={quote(dashboard.token)}")
-                self.send_header("Content-Length", "0")
-                self.end_headers()
+                self._go()  # (back to the page, so reloading it doesn't send it again)
 
             def do_GET(self):
+                if not self._named_right():
+                    return
                 url = urlparse(self.path)
-                if not self._allowed(parse_qs(url.query)):
+                if url.path == "/open":  # (this PC's own browser, sent here by the Open button)
+                    ticket = (parse_qs(url.query).get("ticket") or [""])[0]
+                    key = dashboard.devices.use_ticket(ticket, self._name()) if self._this_pc() else None
+                    if key:
+                        self._go((self._cookie(key, webauth.LONGEST),))
+                    else:
+                        self._ask()
+                    return
+                key = self._key()
+                if dashboard.devices.who(key) is None:
+                    self._ask()
                     return
                 if url.path not in ("/", "/api"):
-                    self._send(404, b"Not found", "text/plain; charset=utf-8")
+                    self._send(404, "Not found")
                     return
                 try:
                     snap = dashboard.snapshot()
                 except Exception:
                     log.exception("Dashboard page not made")
-                    self._send(500, b"COCFARM couldn't make the page (see its log)", "text/plain; charset=utf-8")
+                    self._send(500, "COCFARM couldn't make the page (see its log)")
                     return
                 if url.path == "/api":
-                    self._send(200, json.dumps(snap).encode(), "application/json")
+                    self._send(200, json.dumps(snap), "application/json")
                 else:
-                    self._send(200, render(snap, dashboard.token if dashboard.control else None).encode(), "text/html; charset=utf-8")
+                    nonce = secrets.token_urlsafe(16)
+                    self._send(200, render(snap, webauth.form_key(key), self._may_control(), nonce), "text/html", nonce)
 
-        self.server = ThreadingHTTPServer((host or ("0.0.0.0" if lan else "127.0.0.1"), port), Handler)
-        self.server.daemon_threads = True
+        self.server = _Server((host or ("0.0.0.0" if lan else "127.0.0.1"), port), Handler)
         self.port = self.server.server_address[1]
+        self.cookie = f"cocfarm{self.port}"  # (browsers share cookies between the ports of an address)
         self.thread = threading.Thread(target=self.server.serve_forever, name="dashboard", daemon=True)
         self.thread.start()
-        log.info("Dashboard in a browser: %s", address(self.port, lan, "…"))  # (the token kept out of the log)
+        log.info("Dashboard in a browser: %s", address(self.port, lan))
+
+    def ticket_url(self) -> str:
+        """The address that signs this PC's own browser in, once."""
+        return f"http://127.0.0.1:{self.port}/open?ticket={self.devices.new_ticket()}"
 
     def close(self) -> None:
         """Stops the dashboard's server."""

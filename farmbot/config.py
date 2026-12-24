@@ -727,9 +727,9 @@ class WebConfig:
 
     enabled: bool = False
     port: int = 8765
-    lan: bool = False  # other devices on the network reach it too (with the token)
+    lan: bool = False  # other devices on the network reach it too
     control: bool = False  # farms can be started, paused, stopped and given a mode from it
-    token: str = ""  # made when first needed; asked of every request from the network
+    control_lan: bool = False  # ...from other devices too, not only this PC's browser
 
 
 @dataclass
@@ -1286,7 +1286,8 @@ def web_address(text: str) -> bool:
 # Settings that existed once and were removed (the game dropped Quick Train;
 # dead-base search is out for now; Clan Castle troops come with the siege machine): older farmbot.toml files may still have
 # them, so they're skipped quietly.
-REMOVED_SETTINGS = {"redline.reveal_tap",  # never used: inside a base, grass by buildings can take a troop
+REMOVED_SETTINGS = {"web.token",  # one password for every browser, in the address: devices sign in now (webauth.py)
+                    "redline.reveal_tap",  # never used: inside a base, grass by buildings can take a troop
                     "profiles.switch_when_full",  # one switch for every farm now: instances.switching()
                     # Every emulator is set to farmbot.standard: the display, cores and memory aren't choices.
                     "device.set_display", "device.display_width", "device.display_height", "device.display_dpi",
