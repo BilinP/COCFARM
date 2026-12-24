@@ -335,7 +335,7 @@ SIDE_BY_SIDE_AREA = 200_000  # px looked at, at least: a small region is done so
 _picture_executor: ThreadPoolExecutor | None = None
 
 
-def _picture_pool() -> ThreadPoolExecutor:
+def picture_pool() -> ThreadPoolExecutor:
     global _picture_executor
     with _scale_lock:
         if _picture_executor is None:
@@ -387,7 +387,7 @@ class Vision:
             found = [self._find_picture(screen, tname, image, threshold, region) for tname, image in pictures]
         else:
             _half(area)  # (once, for all of them)
-            found = list(_picture_pool().map(
+            found = list(picture_pool().map(
                 lambda p: self._find_picture(screen, p[0], p[1], threshold, region), pictures))
         return sorted((m for hits in found for m in hits), key=lambda m: -m.score)
 

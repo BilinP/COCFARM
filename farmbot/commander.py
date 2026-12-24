@@ -180,7 +180,7 @@ def dangers(army: Army) -> dict[str, float]:
 def find_targets(vision, screen, edges: dict, center: Point | None, army: Army, air_defenses: list) -> list[Target]:
     """The strong defenses on the base, the most dangerous to ``army`` first.
     One that isn't found may still be there: only what's seen is said."""
-    from farmbot.vision import match_template
+    from farmbot.vision import _half, match_template, picture_pool
 
     around = [p for points in edges.values() for p in points]
     if screen is None or len(around) < 3:
@@ -195,16 +195,31 @@ def find_targets(vision, screen, edges: dict, center: Point | None, army: Army, 
     worth, library = dangers(army), vision.library
     found: list[tuple[str, Point]] = []
     until = time.monotonic() + LOOK_FOR
-    for name in sorted(TARGETS, key=lambda n: -worth[n]):
-        matches = []
-        for folder, likeness in TARGETS[name]:
-            pictures = library.get(f"buildings/{folder}") if library.has(f"buildings/{folder}") else []
-            for tname, picture in pictures:  # (every kept screen is one size, so the pictures' own size is right)
-                if time.monotonic() > until:
-                    log.info("Commander: no time to look for every strong defense (%s and on)", TARGET_TEXT[name])
-                    break
-                if field_.shape[0] >= picture.shape[0] and field_.shape[1] >= picture.shape[1]:
-                    matches += match_template(field_, picture, likeness, None, tname)
+    looks = [(name, tname, picture, likeness) for name in sorted(TARGETS, key=lambda n: -worth[n])
+             for folder, likeness in TARGETS[name] if library.has(f"buildings/{folder}")
+             for tname, picture in library.get(f"buildings/{folder}")]
+
+    def look(one) -> list | None:
+        _, tname, picture, likeness = one
+        if time.monotonic() > until:
+            return None
+        if field_.shape[0] < picture.shape[0] or field_.shape[1] < picture.shape[1]:
+            return []
+        return match_template(field_, picture, likeness, None, tname)  # (every kept screen is one size: the pictures')
+
+    if field_.size:
+        _half(field_)  # (once, for all of them)
+    # Side by side, begun in this order: out of time, it's the least dangerous that weren't looked for.
+    seen: dict[str, list] = {}
+    late = None
+    for (name, *_), matches in zip(looks, picture_pool().map(look, looks)):
+        if matches is None:
+            late = late or name
+        else:
+            seen.setdefault(name, []).extend(matches)
+    if late:
+        log.info("Commander: no time to look for every strong defense (%s and on)", TARGET_TEXT[late])
+    for name, matches in seen.items():
         for match in sorted(matches, key=lambda m: -m.score):
             p = (match.x + left, match.y + top)
             on_base = cv2.pointPolygonTest(hull, (float(p[0]), float(p[1])), False) >= 0  # (off it: a rock, a tree)
