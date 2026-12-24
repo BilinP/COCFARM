@@ -357,6 +357,9 @@ def _fetch(url: str, size: int, part: Path, progress, cancel, open_, limit: int 
                     raise UpdateError("The download is bigger than the release says it is; stopping there.")
                 if progress:
                     progress(done, total)
+    # Python's read(n) ends quietly when the other side closes early: a dropped connection too, to carry on from.
+    if size and done < size and not (cancel and cancel.is_set()):
+        raise ConnectionError(f"the connection closed at {done:,} of {size:,} bytes")
 
 
 def _matches(path: Path, size: int, sha256: str) -> bool:
