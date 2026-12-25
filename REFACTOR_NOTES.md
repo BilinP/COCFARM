@@ -697,3 +697,19 @@ Nothing. `bot.py` keeps importing the names that moved.
 - **Every dataclass:** `sharing.py` and `snapshots.py` look their types up by name in the module that defines them (`typing.get_type_hints`), and their comments document each setting. They are most of what's left.
 - **Loading and saving** (`load_config`, `save_config`, `dump_config`, `_merge`, `_updated_toml`), the core of the file; `_count_font`, which reads `BarConfig`.
 - `ensure_config` and `PROFILE` (found from this file's own folder), and `clean_army` (its import is relative to `farmbot`): moved as written, they'd break.
+
+## Second round, item 8: `build_list.py` split (2026-12-24, from `3af298b`)
+
+### What changed
+- **`build_list.py`: 1,294 → 817 lines.** 95 of its 155 names moved, as written, into the new package `farmbot/buildlistparts/`: `layout`, `looks`, `reading`, `counters`, `windows`. They read a screenshot; none of them buys. `farmbot.tasks.build_list` keeps every name.
+
+### How it was checked
+- AST, lines, global reads, defaults and bytecode the same; no name gone. Each part imports alone.
+- `tests/test_build_list_parts.py` lists the 9 names replaced on the module and fails if a part reads one.
+- The tests that use the list: 645 passed.
+
+### What's risky
+- Setting a moved constant on `build_list` no longer reaches the moved code: replace it in its part. The log's error trails name the new files.
+
+### Left in `build_list.py`, and why
+- **All that scrolls, filters, picks a row, taps or buys** (`set_filter`, `rows`, `first_affordable`, `dearest_affordable`, `upgrade_row`, `place`, `close_windows` and what they use): it spends loot, and most of it reads a replaced name.
