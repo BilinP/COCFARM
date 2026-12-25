@@ -36,7 +36,7 @@ from farmbot.attackparts.opening import (BaseRead, BATTLE_REFOCUS_SETTLE, CONFIR
 from farmbot.attackparts.pace import (_beat, _burst, _rhythm, _speed_green, _wait, slow_down, SPEED_GREEN, SPEED_SETTLE,
                                       speed_up)
 from farmbot.attackparts.points import (_landed, base_center, batches_for, BUTTON_ROW_MARGIN, button_row_top,
-                                        cycle_points, DeployPoints, fixed_lines, funnel_ends, FUNNEL_REACH, HEART_REACH,
+                                        cycle_points, DeployPoints, fixed_lines, funnel_ends, FUNNEL_REACH, FunnelEnds, HEART_REACH,
                                         in_corner, LINE_POINTS, MAX_BATCHES, on_open_ground, PLAIN_SIDE_MAX,
                                         POINT_MAX_BLOCKED, RIGHT_CORNER, SHADED_SIDE_MAX, SIDE_MAX_BLOCKED,
                                         SIDE_REFUSALS, SKIP_POINT, step_out, TAPS_PER_UNIT, TEXTURE_SIDE_MAX,
@@ -330,7 +330,7 @@ def open_funnel(game: Game, cfg: Config, ends: tuple[Point, Point], troops: list
         if heroes:
             log.info("Funnel: %d hero(es) at the ends of the way in, %s and %s%s", len(heroes), ends[0], ends[1],
                      "; the Grand Warden stays with the army" if warden else "")
-            went = place_singles(game, heroes, itertools.cycle(ends), cfg, fallback)
+            went = place_singles(game, heroes, FunnelEnds(ends, game.size), cfg, fallback)
     elif how == "troops" and troops:
         card = troops[0]
         log.info("Funnel: %d troop(s) at each end of the way in, %s and %s", FUNNEL_TROOPS, ends[0], ends[1])
@@ -973,9 +973,10 @@ def place_singles(game: Game, cards: list[Card], points: Iterator[Point], cfg: C
         waiting = [c for c in waiting if c not in out]
         if stepped is not None:
             # Refused: inside the red line. Out from the base along the same line, not off round the sides.
+            # (A funnel's end may be off the map too: to its rim.)
             for card in waiting:
                 if card.left in aimed:
-                    stepped[card.left] = step_out(aimed.pop(card.left), points.center, step)
+                    stepped[card.left] = points.again(aimed.pop(card.left), step)
     for card in waiting:
         log.warning("Hero/siege/Clan Castle card at x=%d was not placed after %d tries", card.left, SINGLE_TRIES)
     return placed

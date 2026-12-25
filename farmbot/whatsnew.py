@@ -159,6 +159,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Fixed", "Earthquakes used on every scenery",
          "On a scenery with the card's own colours, such as a desert, the Earthquake card could be read a little off "
          "and count as not brought: the walls then stayed up for your troops."),
+        ("Fixed", "Heroes that open the way in",
+         "Sent to a spot on the base or off the map's edge, they now go to the edge of the map at once. Before, they "
+         "could be tried on bad spots for 15 seconds and go in after the troops."),
         ("Fixed", "Dark elixir read over snow",
          "Snow behind a base's dark elixir could make it count as none, so a good base was skipped."),
         ("New", "Dark elixir mode",

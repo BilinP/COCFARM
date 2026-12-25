@@ -9,7 +9,7 @@ from typing import Iterator, TYPE_CHECKING
 
 import numpy as np
 
-from farmbot import armybar, deployzone, human, lootspots, redline as rl
+from farmbot import armybar, darkelixir, deployzone, human, lootspots, redline as rl
 from farmbot.armybar import Card
 from farmbot.config import Config
 from farmbot.game import Game, T
@@ -139,6 +139,10 @@ class DeployPoints:
         self.round_sides: list[str] = []  # the sides the last :meth:`round` batch went to
         self.center = base_center(edges)
         self.stepped: dict[int, Point] = {}  # hero/siege cards (by x) the game refused: where to try next
+
+    def again(self, point: Point, px: float) -> Point:
+        """Where a hero refused at ``point`` goes next: ``px`` further out."""
+        return step_out(point, self.center, px)
 
     def __iter__(self) -> DeployPoints:
         return self
@@ -324,6 +328,44 @@ def step_out(point: Point, center: Point, px: float) -> Point:
     dx, dy = point[0] - center[0], point[1] - center[1]
     far = math.hypot(dx, dy) or 1.0
     return round(point[0] + dx / far * px), round(point[1] + dy / far * px)
+
+
+# The map's diamond on a zoomed-out battle screen, as :data:`darkelixir.MIDDLE_Y` and HALF_HEIGHT have it (its half
+# width is 4/3 of its half height), and how far out on it a troop surely may land. (250 battles, 22-24 Dec: with
+# both ends 0.75 to 1.1 of the way out, one in 226 had a hero refused; where none went down, they were 0.43 to 0.72
+# of the way out, on the base, or 1.23 to 1.56, off the map.)
+RIM = 0.93
+AT_RIM = 0.08  # a point refused though it's this near the rim: a building stands there, so further out instead
+
+
+def to_rim(point: Point, size: tuple[int, int], px: float) -> Point:
+    """Where a hero refused at ``point`` goes next: the map's rim, on the line from the map's middle through it,
+    whether it was on the base or off the map; ``px`` further out if it was at the rim already."""
+    width, height = size
+    middle_x, middle_y, half = 0.5 * width - 1, darkelixir.MIDDLE_Y * height, darkelixir.HALF_HEIGHT * height
+    dx, dy = point[0] - middle_x, point[1] - middle_y
+    out = abs(dx) / (half * 4 / 3) + abs(dy) / half
+    if out < 0.05 or abs(out - RIM) <= AT_RIM:
+        return step_out(point, (round(middle_x), round(middle_y)), px)
+    return round(middle_x + dx * RIM / out), round(middle_y + dy * RIM / out)
+
+
+class FunnelEnds:
+    """The two ends of the way in, in turn, for the heroes who go first. ``stepped`` and ``again``: see
+    :func:`attack.place_singles` (a refused hero's next try)."""
+
+    def __init__(self, ends: tuple[Point, Point], size: tuple[int, int]):
+        self._ends, self.size = itertools.cycle(ends), size
+        self.stepped: dict[int, Point] = {}
+
+    def __iter__(self) -> FunnelEnds:
+        return self
+
+    def __next__(self) -> Point:
+        return next(self._ends)
+
+    def again(self, point: Point, px: float) -> Point:
+        return to_rim(point, self.size, px)
 
 
 def base_center(edges: dict[str, list[Point]]) -> Point:
