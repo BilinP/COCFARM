@@ -1402,7 +1402,7 @@ class Commander:
             self.heroes_at = now
         self.heroes_left = [c for c in self.heroes_left if c not in out]
         if not out and order["side"] == self.plan.side and self.troops_at is None and not self.f.out \
-                and self.f.other_front():
+                and any(c.kind == "single" for c in self.heroes_left) and self.f.other_front():
             if self.plan.side != order["side"]:
                 self.refused.add(order["side"])
             return False  # (sent again from the new side, before the troops and the Rage)

@@ -955,13 +955,14 @@ def place_singles(game: Game, cards: list[Card], points: Iterator[Point], cfg: C
                   fallback: Iterator[Point] | None = None,
                   own: dict[Card, Iterator[Point]] | None = None,
                   tapped: dict[int, float] | None = None, quick: bool = False,
-                  home: DeployPoints | None = None) -> list[Card]:
+                  home: DeployPoints | None = None, spots: dict[int, Point] | None = None) -> list[Card]:
     """Put every hero and siege machine down in one quick pass (card, point,
     next card...), then check them all on one screenshot; any the game
     refused get another point. ``own``: points for some cards alone (the
     Warden's, where most troops went). ``tapped``: filled with when each
     card (by id) last went onto the field. ``home``: the army's deploy
-    points, when ``points`` are only a few spots on them. Returns the cards
+    points, when ``points`` are only a few spots on them. ``spots``: filled
+    with where each card (by id) was last tapped down. Returns the cards
     that went out.
 
     A refused card is tried further out from the base each time, on the
@@ -990,6 +991,12 @@ def place_singles(game: Game, cards: list[Card], points: Iterator[Point], cfg: C
     outs: list[float] = []  # how far out from the front those that went had to step
 
     def spot(card: Card, late: bool) -> Point:
+        at = next_spot(card, late)
+        if spots is not None:
+            spots[id(card)] = at
+        return at
+
+    def next_spot(card: Card, late: bool) -> Point:
         # (a card with a spot further out to try has that first, the fixed lines last)
         if late and (stepped is None or card.left not in stepped or attempt == SINGLE_TRIES - 1):
             aimed.pop(card.left, None)
@@ -1031,7 +1038,7 @@ def place_singles(game: Game, cards: list[Card], points: Iterator[Point], cfg: C
             return placed
         if stepped is not None:
             # Refused: inside the red line. Out from the base along the same line, not off round the sides,
-            # each step longer than the last (24 Dec: 40 px wasn't enough where a whole front was refused).
+            # each step longer than the last.
             on_map = _map_check(game, cfg) if any(c.left in aimed for c in waiting) else None
             for card in waiting:
                 if card.left not in aimed:
@@ -1804,7 +1811,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         the Earthquakes, the Rage and the army follow them there, the push is
         moved to the next best side (or its points found again, when the view
         was still zoomed in). True if it was: they're tried again there."""
-        nonlocal sides, spare, focus, troop_edges, ends, front_left
+        nonlocal sides, spare, focus, troop_edges, ends, front_left, lightning_at
         if front_left or not (focus or quakes_first) or edge_points.seen_land or fixed_points.seen_land \
                 or battle_over(game, cfg):
             return False
@@ -1821,8 +1828,9 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             if quakes_first:
                 sides, troop_edges = quake_front(edges, troop_edges, center, sides, focus, game.deploy_origins,
                                                  game.rng, game.size[0])
-            lay_points()
+            lightning_at = pick_lightning([(t.name, t.at) for t in head.targets] if head is not None else None)
         ends = way_in() if quakes_first else None
+        lay_points()  # (after way_in: with the heroes leading, the troops go through its middle)
         game.reward_points = edge_points
         if head is not None:
             head.plan = replace(head.plan, side=sides[0])
@@ -1965,6 +1973,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         if page == 0 and not league:
             set_warden_mode(game, cfg, cards, singles)
 
+        # (A siege machine or Clan Castle card alone says nothing of the front: 24 Dec, the castle's went in none of 9.)
+        a_hero = any(c.kind == "single" for c in singles)
         led_first: list[Card] | None = None  # (None: no one was sent)
         if heroes_lead and (quakes or far) and page == 0 and singles:
             # The heroes and siege first, where the troops go in: they clear the outside of the
@@ -1977,7 +1987,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                         else place_singles(game, singles, edge_points, cfg, fixed_points))
 
             led_first = heroes_in()
-            if led_first == [] and other_front():
+            if led_first == [] and a_hero and other_front():
                 led_first = heroes_in()
             if led_first:
                 led_at = game.clock()
@@ -2024,7 +2034,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             log.info("%s: the heroes and siege go first, to open the way",
                      "Behind the Earthquakes" if quakes_first else "Ground army")
             here = place_singles(game, singles, edge_points, cfg, fixed_points)
-            if not here and page == 0 and not singles_seen and other_front():  # (no walker out there already)
+            if not here and a_hero and page == 0 and not singles_seen and other_front():  # (no walker out already)
                 here = place_singles(game, singles, edge_points, cfg, fixed_points)
             if here:
                 led_at = game.clock() if led_at is None else led_at

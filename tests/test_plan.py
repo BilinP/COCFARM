@@ -842,6 +842,26 @@ def test_a_front_that_refuses_every_hero_is_left_before_the_earthquakes_and_the_
     middle = line.sides["ne"][6:-6]  # (its ends meet the next sides)
     assert not any(k == "troop" and near(p, middle, 20) for k, p in taps)  # no troop is tapped there any more
     assert caplog.text.count("refused every hero") == 1
+    troops = [p for k, p in battle.deployed if k == "troop"]
+    reach = attack.scaled(attack.TIGHT_REACH, 2000)  # (through the middle of the opening, as on the first front)
+    assert max(math.dist(a, b) for a in troops for b in troops) <= 2 * reach + 12
+
+
+@pytest.mark.parametrize("lead", ["heroes", "quakes"])
+def test_a_castle_card_that_never_goes_doesnt_move_the_push(make_game, monkeypatch, caplog, lead):
+    # 24 Dec: the Clan Castle's card went in none of 9 battles; that says nothing of the front.
+    real = attack._bar_cards
+    monkeypatch.setattr(attack, "_bar_cards", lambda game, cfg: [
+        attack.replace(c, kind="castle") if c.kind == "single" else c for c in real(game, cfg)])
+    monkeypatch.setattr(attack.armybar, "unit_on_field", lambda *a: False)
+    spent = attack.armybar.is_spent
+    monkeypatch.setattr(attack.armybar, "is_spent", lambda screen, card, bar: card.kind != "castle"
+                        and spent(screen, card, bar))
+    caplog.set_level("INFO")
+    battle, _ = _heroes_first(monkeypatch, make_game, Rect(0, 60, 2000, 650), [("troop", 16), ("single", 1),
+                                                                             ("spell", 4)], push_lead=lead)
+    assert "refused every hero" not in caplog.text
+    assert [k for k, _ in battle.deployed].count("troop") == 16
 
 
 def test_a_card_refused_twice_where_others_went_isnt_tried_a_third_time(make_game):

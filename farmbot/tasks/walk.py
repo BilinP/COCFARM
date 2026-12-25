@@ -448,11 +448,13 @@ def walk(game: Game, cfg: Config, singles: list[Card], troops: list[Card], spell
     invisibility = _like(game, spells, T.INVISIBILITY_SPELL_CARD)  # (looked for now: not while she walks)
     before = game.refresh()
     tapped: dict[int, float] = {}
+    spots: dict[int, Point] = {}
     went = atk.place_singles(game, [hero], itertools.chain([start], itertools.cycle(edges[side])), cfg, fallback,
-                             tapped=tapped, home=home)
+                             tapped=tapped, home=home, spots=spots)
     if not went:
         log.warning("%s walk: she wasn't placed; the army goes in as usual", name)
         return None
+    start = spots.get(id(hero), start)  # (refused at first, she went down further out: her Healers too)
     # Her Spirit Fox's turns count from the tap that put her down (18 Nov: counted from before
     # placing, 3 s early, a spell went into the fox's own turn and was lost; from after its checks, late).
     done = Walk(hero, side, start, tapped.get(id(hero), game.clock()), before=before, seen=start, spear_level=spear)

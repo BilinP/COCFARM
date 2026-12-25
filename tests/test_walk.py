@@ -963,6 +963,24 @@ def test_the_champion_walks_in_the_missing_queens_place(make_game, monkeypatch):
     assert any(k == "spell" for k, _ in battle.deployed)  # the walk's Invisibility isn't left in the bar
 
 
+def test_healers_go_down_where_the_queen_did(monkeypatch):
+    # Refused on the army's line, she goes in further out: Healers tapped on the refused spot would stay in the bar.
+    bar = _Bar(monkeypatch, "queen", "healer")
+    cfg, taps = Config(), []
+    cfg.attack.hero_walk = "queen"
+    game = SimpleNamespace(refresh=lambda: None, clock=lambda: 0.0)
+
+    def place(game, cards, points, cfg, fallback=None, tapped=None, home=None, spots=None):
+        spots[id(cards[0])] = (350, 150)
+        return cards
+
+    monkeypatch.setattr(attack, "place_singles", place)
+    monkeypatch.setattr(attack, "deploy_taps", lambda game, card, points, taps_, cfg: taps.append(next(points)))
+    monkeypatch.setattr(walk, "_watch", lambda *a: None)
+    done = walk.walk(game, cfg, [bar.cards["queen"]], [bar.cards["healer"]], [], {}, {"nw": [(400, 200)]}, ["nw"])
+    assert taps == [(350, 150)] and done.start == done.seen == (350, 150)
+
+
 def test_the_walker_isnt_sent_out_with_the_heroes_who_lead(make_game, monkeypatch):
     # Behind Earthquakes with push_lead "heroes" she went out beside the others: the walk's tap set off her ability.
     _champion_walk(monkeypatch, lambda t: 1.0)
