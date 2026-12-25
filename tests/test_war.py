@@ -327,3 +327,31 @@ def test_how_much_of_the_wars_time_the_farm_plays(monkeypatch, tmp_path):
     assert playing_time(cfg, now, hours(9)) == hours(2)
     assert playing_time(cfg, now, hours(13)) == hours(4)  # this evening's, and tomorrow's first
     assert playing_time(cfg, now, timedelta(minutes=40)) == timedelta(minutes=40)
+
+
+def test_the_war_comes_before_closing_until_the_next_upgrade(make_game, monkeypatch):
+    # "Close between upgrades" closed the game for hours before the war was looked at.
+    from farmbot import screens
+    from farmbot.bot import Bot
+    from farmbot.config import Config
+
+    game, _ = make_game(lambda d: None)
+    bot, did = Bot(game, Config()), []
+    monkeypatch.setattr(screens, "settle", lambda g: screens.Screen.HOME)
+    for name in ("ensure_game_running", "_mend_pinch", "maintain_village", "war_donations", "war_attacks"):
+        monkeypatch.setattr(bot, name, lambda name=name: did.append(name))
+        getattr(bot, name).__name__ = name
+    for name in ("_check_account_first", "check_account", "_look_after_update"):
+        monkeypatch.setattr(bot, name, lambda **k: False)
+    monkeypatch.setattr(bot, "_leave_for_upgrades", lambda: did.append("closed") or True)
+    assert bot.cycle() is False
+    assert did[-3:] == ["war_donations", "war_attacks", "closed"]
+
+
+def test_a_builder_base_farm_knows_its_town_hall_before_the_war(monkeypatch, tmp_path):
+    # Its first round: "auto" picked no war strategy for a village not read yet.
+    bot, did, _ = _builder_farm(monkeypatch, tmp_path)
+    bot.village = None
+    monkeypatch.setattr(bot, "know_village", lambda: did.append("read"))
+    bot._war_from_builder()
+    assert did == ["sail home", "read", "war_donations", "war_attacks"]

@@ -215,6 +215,8 @@ class WarsMixin:
             return
         if self.check_account():
             return  # (another account's settings now: the next round looks for it)
+        if self.village is None:
+            self.know_village()  # (its Town Hall picks the war strategy)
         self._extra(self.war_donations)
         self._extra(self.war_attacks)
 

@@ -970,10 +970,10 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
             self._no_battle()
             return self.builder_cycle()
         self._mend_pinch()  # (the village's zoom-out after the last battle is where it shows)
+        self._extra(self.war_donations)
+        self._extra(self.war_attacks)  # before farming, or closing for hours: the clan's war comes first
         if self._leave_for_upgrades():
             return False
-        self._extra(self.war_donations)
-        self._extra(self.war_attacks)  # before farming: the clan's war comes first
         self._extra(self.ranked_attacks)  # ...then the day's ranked attacks
         before = self.read_resources()
         dark = self._next_is_dark_run()  # (then dark elixir's room counts, not gold's and elixir's)
