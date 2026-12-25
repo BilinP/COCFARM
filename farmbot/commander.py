@@ -120,17 +120,18 @@ SPELLS: dict[str | None, tuple[tuple[str, ...], float, float]] = {
 
 # -- the strong defenses ------------------------------------------------------
 # The defenses worth going for: their pictures (``templates/buildings/<folder>``) and how alike a match must be.
-# Up to TH15 from 254 kept bases, tried on the half no picture was cut from; TH16-19 from bases visited through the
-# league's Town Hall lists (21 Dec; the game named each building), tried on eight others. A Scattershot and a
-# Multi-Gear Tower turn: the high-level ones are known from few sides, and often missed. scattershot_average: each
-# picture the average of many that look alike (as the Air Defense's, buildings.py), for the turns no single cut fits.
-# The Inferno Towers' (m1-m11) are such averages too, the lowest levels' and the red one's among them: 273 of 280 on
-# 100 bases kept aside, marked by eye, nothing else (12 single cuts: 245).
+# Each picture (m1, m2...) is the average of many of the building that look alike (as the Air Defense's, buildings.py),
+# cut from some 650 bases. On 100 bases kept aside, marked by eye: Inferno Towers 273 of 280 (12 single cuts found
+# 245), Scattershots 138 of 156 (45 pictures: 102; it turns, so it takes the most), Monoliths 45 of 46 (41), Eagles
+# 71 of 73 (70), nothing else. scattershot: what nothing else resembles; scattershot_average: what other buildings
+# come nearer to; scattershot_th16: the red and dark blue ones. The four last kinds are single cuts from bases visited
+# through the league's Town Hall lists (21 Dec; the game named each building), tried on eight others; a Multi-Gear
+# Tower turns too, and is often missed.
 TARGETS = {
-    "monolith": (("monolith", 0.53), ("monolith_th16", 0.66)),
-    "eagle_artillery": (("eagle_artillery", 0.55),),
+    "monolith": (("monolith", 0.61),),
+    "eagle_artillery": (("eagle_artillery", 0.53),),
     "inferno_tower": (("inferno_tower", 0.55),),
-    "scattershot": (("scattershot", 0.57), ("scattershot_average", 0.6), ("scattershot_th16", 0.6)),
+    "scattershot": (("scattershot", 0.56), ("scattershot_average", 0.62), ("scattershot_th16", 0.6)),
     "revenge_tower": (("revenge_tower", 0.6),),
     "super_wizard_tower": (("super_wizard_tower", 0.6),),
     "multi_gear_tower": (("multi_gear_tower", 0.55),),

@@ -432,9 +432,9 @@ def seen(screen, army):
 
 @pytest.mark.parametrize("army, first", [(BIG, "monolith"), (SMALL, "scattershot")])
 def test_the_strong_defenses_are_ranked_by_the_army(army, first):
-    screen = base_with(("monolith", "15a", (700, 420)), ("scattershot", "14a", (500, 420)),
-                       ("inferno_tower", "m1", (590, 300)), ("eagle_artillery", "14a", (590, 520)),
-                       ("monolith", "15a", (60, 860)))  # (the last one off the base)
+    screen = base_with(("monolith", "m1", (700, 420)), ("scattershot", "m1", (500, 420)),
+                       ("inferno_tower", "m1", (590, 300)), ("eagle_artillery", "m1", (590, 520)),
+                       ("monolith", "m1", (60, 860)))  # (the last one off the base)
     found = seen(screen, army)
     assert sorted(t.name for t in found) == ["eagle_artillery", "inferno_tower", "monolith", "scattershot"]
     assert found[0].name == first
@@ -444,7 +444,7 @@ def test_the_strong_defenses_are_ranked_by_the_army(army, first):
 
 def test_high_level_defenses_are_known_too():
     found = seen(base_with(("super_wizard_tower", "th183", (500, 420)), ("revenge_tower", "th191", (700, 420)),
-                           ("monolith_th16", "th174", (590, 300))), SMALL)
+                           ("monolith", "m2", (590, 300))), SMALL)
     assert [t.name for t in found] == ["super_wizard_tower", "revenge_tower", "monolith"]
 
 
@@ -462,18 +462,18 @@ def test_an_empty_field_has_no_strong_defenses():
 def test_a_side_cut_short_leaves_no_defense_out():
     """Live (21 Dec): few points on the south sides, and the Eagle there was taken for scenery."""
     short = {**EDGES, "sw": [(80, 430), (300, 560)], "se": [(1100, 430), (900, 560)]}
-    screen = base_with(("eagle_artillery", "14a", (590, 700)))
+    screen = base_with(("eagle_artillery", "m1", (590, 700)))
     found = commander.find_targets(Vision(TemplateLibrary("templates")), screen, short, (590, 420), BIG, [])
     assert [t.name for t in found] == ["eagle_artillery"]
 
 
 def test_looking_for_the_strong_defenses_never_takes_long(monkeypatch):
     monkeypatch.setattr(commander, "LOOK_FOR", -1.0)
-    assert seen(base_with(("monolith", "15a", (700, 420))), BIG) == []
+    assert seen(base_with(("monolith", "m1", (700, 420))), BIG) == []
 
 
 def test_a_destroyed_defense_is_no_target():
-    screen = base_with(("monolith", "15a", (700, 420)))
+    screen = base_with(("monolith", "m1", (700, 420)))
     target = seen(screen, BIG)[0]
     assert commander.standing(screen, target) and not commander.standing(base_with(), target)
 
