@@ -713,3 +713,19 @@ Nothing. `bot.py` keeps importing the names that moved.
 
 ### Left in `build_list.py`, and why
 - **All that scrolls, filters, picks a row, taps or buys** (`set_filter`, `rows`, `first_affordable`, `dearest_affordable`, `upgrade_row`, `place`, `close_windows` and what they use): it spends loot, and most of it reads a replaced name.
+
+## Second round, item 9: `upgrade.py` split in part (2026-12-24, after item 8)
+
+### What changed
+- **`upgrade.py`: 963 → 806 lines.** 21 of its 55 names moved, as written, into the new package `farmbot/upgradeparts/`: `order` (which kinds, in what order), `builders` (how many builders a round may use), `kept` (rows passed over, picks not found, the sort that was quicker). `farmbot.tasks.upgrade` keeps every name.
+
+### How it was checked
+- AST, lines, global reads, defaults and bytecode the same; no name gone. Each part imports alone.
+- `tests/test_upgrade_parts.py` lists the 34 names replaced on the module and fails if a part reads one.
+- The tests that touch upgrades: 939 passed.
+
+### What's risky
+- Setting a moved constant (`PASS_OVER_FOR`, `PICKED_NONE_FOR`) on `upgrade` no longer reaches the moved code: replace it in its part.
+
+### Left in `upgrade.py`, and why
+- **All that opens the list, picks and buys**, for both villages: it spends loot, and nearly all of it reads a replaced name.
