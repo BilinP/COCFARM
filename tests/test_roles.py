@@ -263,6 +263,8 @@ def test_farming_from_one_side_the_spells_can_follow_the_troops(make_game, monke
         assert len({facing(p, line) for p, _ in rages}) == 2  # either end of the base, as before
         return
     assert all(facing(p, line) == side for p, _ in rages + heals)
+    (first, at), (second, later) = sorted(rages, key=lambda r: r[1])
+    assert later - at > 3 and math.dist(first, second) > 10  # not both at once on one spot
     first_troop = min(t for card, _, t in drops if card == 0)
     assert sum(t < first_troop for _, t in rages) == (1 if ahead else 0)
 

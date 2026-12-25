@@ -311,8 +311,9 @@ class AttackConfig:
     # at once round the base (only when the army goes in from one side).
     rage_ahead: bool = False
     # Farming, when the army goes in from one side (Earthquakes on its path, a hero
-    # walk): the other spells go on its way in, as in battles fought for stars. Off:
-    # a Heal or Rage lands anywhere round the base, seldom near the troops.
+    # walk): the other spells go on its way in, as in battles fought for stars (Rages one
+    # at a time once the troops are down; with rage_ahead, the first just before them),
+    # with no star_spell_delay. Off: a Heal or Rage lands anywhere round the base.
     spells_follow: bool = False
     # The Grand Warden walks (ground) or flies (air), by the button on his card:
     # "auto" sets it to the army's kind (by its card pictures: an air army, he

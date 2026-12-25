@@ -2099,7 +2099,9 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                                                         counts.get(card), edges, center,
                                                         name=name if scrolls else None,
                                                         page=getattr(game, "bar_page", 0)))
-                elif role == roles.PUSH and acfg.rage_ahead and (focus or quakes_first) and not scrolls:
+                elif (role == roles.PUSH and not scrolls
+                      and (acfg.rage_ahead and (focus or quakes_first) or not focus and way())):
+                    # (spells_follow: one at a time too, not all on one spot)
                     # (timed from when the troops went down: the Warden and the abilities take a while)
                     rage_after(game, card, counts.get(card), troops_at or game.clock(), edges, troop_edges, center,
                                sides)
