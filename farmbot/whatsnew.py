@@ -28,6 +28,11 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Improved", "Quicker rounds while all upgrades are busy",
          "With every builder, the laboratory and the pet house busy, the list of upgrades is opened every 10 minutes "
          "or once a builder is free, not before every battle."),
+        ("Improved", "Heroes the game won't let down",
+         "They are tried further out from the base, with the army behind them. If a side takes no hero at all, the attack "
+         "moves to another side before the army and spells go in."),
+        ("Improved", "A hero walk without its hero",
+         "If the Archer Queen isn't in the army, the Royal Champion walks instead, and the other way round."),
         ("Improved", "Less time lost in battles",
          "With an army too big for one screen, heroes already sent are no longer tapped again and still use their "
          "abilities. An empty slot isn't taken for Clan Castle troops, and nothing is waited for that didn't go down."),
