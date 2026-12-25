@@ -180,6 +180,7 @@ class Game:
         self.deploy_origins: dict[str, str] = {}  # the last battle's deploy sides: where their points came from
         self.deploy_outline: list = []  # the last battle's whole base edge, every side (see deploy_edges)
         self.last_result = None  # the last battle's stars and damage, off its result screen (see attack.read_result)
+        self.connection_drops = 0  # times the game's "Connection lost" or Reload was tapped (see farmbot/tuner.py)
         self.pinch_pans = False  # a zoom-out moved the map instead (see _pinch_panned): the game wants a restart
         # The village all the way out (the bot's, from when the game loaded): a
         # zoom-out that leaves the village well bigger than it didn't work.
@@ -872,6 +873,8 @@ class Game:
         match = min(matches, key=lambda m: m.x) if leftmost else matches[0]
         log.debug("tap %s at %s (%.2f)", name, match.point, match.score)
         self.tap_match(match)
+        if name in (T.TRY_AGAIN, T.RELOAD):
+            self.connection_drops += 1
         self.screen = None
         return True
 

@@ -1191,7 +1191,17 @@
       "pets": "Pets",
       "hero_equipment": "Hero equipment",
       "nothing_picked_yet_any_of": "Nothing picked yet: any of the {what}.",
-      "name_count_at_most": "{name} ({count} at most)"
+      "name_count_at_most": "{name} ({count} at most)",
+      "learn_from_my_battles": "Learn from my battles",
+      "tries_small_attack_changes_one": "Tries small attack changes, one at a time, and uses what does better for your army.",
+      "in_farming_and_star_bonus": "In farming and Star Bonus battles only, up to 200 for each change. Your settings here stay as they are. Never in wars, ranked battles, raids or Clan Games challenges.",
+      "undo_last": "Undo last",
+      "stop_using_the_change_learned": "Stop using the change learned last",
+      "forget_all": "Forget all",
+      "forget_everything_learned_with_this": "Forget everything learned with this account and start again",
+      "what_it_learned": "What it learned",
+      "no_longer_used": "No longer used",
+      "forgotten": "Forgotten"
     },
     "how_it_plays_mixin": {
       "the_hours_it_may_play": "The hours it may play, when it stops by itself, and how much like a person it plays.",
@@ -1937,6 +1947,47 @@
       "something_went_wrong": "Something went wrong",
       "the_bot_stopped_so_it": "The bot stopped so it doesn't do anything unexpected. The technical details below can help if it keeps happening.",
       "open_the_log_folder": "Open the log folder"
+    }
+  },
+  "tuner": {
+    "say": {
+      "leaving_after_value_s_without": "leaving after {value} s without loot",
+      "hero_abilities_after_value_s": "hero abilities after {value} s",
+      "leaving_once_share_of_the": "leaving once {share}% of the loot is taken",
+      "not_leaving_over_the_loot": "not leaving over the loot taken",
+      "troops_from_two_opposite_sides": "troops from two opposite sides",
+      "troops_from_all_your_sides": "troops from all your sides",
+      "troops_all_round": "troops all round",
+      "all_troops_at_once": "all troops at once",
+      "troops_in_value_waves": "troops in {value} waves",
+      "hero_abilities_at_health_health": "hero abilities at {health}% health",
+      "hero_abilities_by_time_only": "hero abilities by time only",
+      "heroes_in_first": "heroes in first",
+      "troops_in_first": "troops in first",
+      "no_funnel": "no funnel",
+      "rage_all_at_once": "Rage all at once",
+      "troops_placed_by_the_base": "troops placed by the base",
+      "troops_toward_the_loot": "troops toward the loot",
+      "heroes_clearing_the_way_in": "heroes clearing the way in",
+      "troops_clearing_the_way_in": "troops clearing the way in"
+    },
+    "trying": {
+      "star_bonus_battles_trying_what": "Star Bonus battles: trying {what} against {was}. {done} of {battles} battles.",
+      "farming_trying_what_against_was": "Farming: trying {what} against {was}. {done} of {battles} battles."
+    },
+    "learned": {
+      "star_bonus_battles_what_does": "Star Bonus battles: {what} does better, about {gain} more damage. In use.",
+      "farming_what_does_better_about": "Farming: {what} does better, about {gain}% more loot an hour. In use."
+    },
+    "finished": {
+      "star_bonus_battles_everything_that": "Star Bonus battles: everything that fits your army is tried ({tried}).",
+      "farming_everything_that_fits_your": "Farming: everything that fits your army is tried ({tried})."
+    },
+    "waiting": {
+      "it_starts_with_your_next": "It starts with your next farming or Star Bonus battles."
+    },
+    "on_hold": {
+      "on_hold_the_attack_commander": "On hold: the attack commander plans your farming battles."
     }
   }
 }

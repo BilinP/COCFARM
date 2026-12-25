@@ -24,7 +24,7 @@ BLOCKED_OWN = ("gui", "gui_wake", "splash", "tour", "icons", "glyphs", "window",
 ENGINE = ["bot", "game", "screens", "vision", "text", "geometry", "redline", "deployzone", "lootspots", "armybar",
           "roles", "darkelixir", "result", "starbonus", "bubbles", "basescore", "buildings", "plan", "config",
           "human", "timings", "friendly", "commander", "history", "accounts", "redact", "notify", "instances",
-          "catalog", "townhall",
+          "catalog", "townhall", "tuner",
           # the platform layer's interface, the clipboard and ADB: importable without Windows' modules
           "platform", "platform.base", "platform.win_clipboard", "device", "touch", "adb_server",
           # Bot's parts (farmbot/botparts)
@@ -43,6 +43,8 @@ ENGINE = ["bot", "game", "screens", "vision", "text", "geometry", "redline", "de
           *[f"buildlistparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "buildlistparts").glob("*.py")) if p.stem != "__init__"],
           # the upgrades' parts (farmbot/upgradeparts)
           *[f"upgradeparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "upgradeparts").glob("*.py")) if p.stem != "__init__"],
+          # Learn from my battles' parts (farmbot/tunerparts)
+          *[f"tunerparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "tunerparts").glob("*.py")) if p.stem != "__init__"],
           # the game's screen parts (farmbot/gameparts)
           *[f"gameparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "gameparts").glob("*.py")) if p.stem != "__init__"],
           *[f"tasks.{p.stem}" for p in sorted((ROOT / "farmbot" / "tasks").glob("*.py")) if p.stem != "__init__"]]

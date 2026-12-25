@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from farmbot import (accounts, army, armydata, diag, display, gamedata, history, human, imagefile, instances, language, screens,
-                     starbonus, strategies, townhall, tracker, upgradable, wakeup)  # noqa: F401
+                     starbonus, strategies, townhall, tracker, tuner, upgradable, wakeup)  # noqa: F401
 from farmbot.timings import Timings
 from farmbot.notify import Notifier
 from farmbot.config import BotConfig, Config, search_minimums_for, unreachable_minimums, unreachable_note
@@ -1071,13 +1071,20 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self.game.last_result = None  # (this battle's own, once its result screen is read)
         # (Its note is caught right after Return Home, and read once home.)
         self.game.note_wanted, self.game.games_note = bool(self.config.clan_games.enabled and self._games_going), None
-        self._pending.taken = attack.attack(self.game, cfg, target, room=self._room(before, counted),
+        room = self._room(before, counted)
+        # ("Learn from my battles": fought with a copy of the settings, a change being tried over them)
+        learning = tuner.begin(self.game, cfg, tuner.path_for(self._village_path(self._account)),
+                               tuner.kind_of(cfg, bonus is not None, dark,
+                                             games=bool(cfg.clan_games.enabled and self._games_going)),
+                               self.village.town_hall if self.village else None, target, room)
+        self._pending.taken = attack.attack(self.game, learning.cfg, target, room=room,
                                             for_stars=for_stars,
                                             push=False,  # (fought to its end; the sides stay the army's)
                                             village=self.village)
         fought = getattr(self.game, "last_result", None)
         if fought is not None:
             self._pending.stars, self._pending.damage = fought.stars, fought.damage
+        learning.done(self._pending.taken)
         self._left_selected = False  # the battle dropped it
         self.attacks += 1
         self.attacks_today += 1

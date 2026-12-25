@@ -313,6 +313,10 @@ class Profiles:
         """The account's kept army and army space (``farmbot/armydata.py``)."""
         return self.folder / f"{name}.army.json"
 
+    def learned_path(self, name: str) -> Path:
+        """What was learned from the account's battles (``farmbot/tuner.py``)."""
+        return self.folder / f"{name}.tuner.json"
+
     def mask(self, name: str) -> np.ndarray | None:
         """The profile's picture as a grey image, or None if it has none."""
         return self._picture(self.picture_path(name))
@@ -468,6 +472,7 @@ class Profiles:
         for path, renamed in ((self.path(old), self.path(new)), (self.picture_path(old), self.picture_path(new)),
                               (self.village_path(old), self.village_path(new)),
                               (self.army_path(old), self.army_path(new)),
+                              (self.learned_path(old), self.learned_path(new)),
                               *zip(self.more_pictures(old), self.more_pictures(new))):
             if path.exists():
                 path.rename(renamed)
@@ -478,7 +483,7 @@ class Profiles:
     def delete(self, name: str) -> None:
         """Deletes the profile, its picture, village export and army."""
         for path in (self.path(name), self.picture_path(name), self.village_path(name),
-                     self.army_path(name), *self.more_pictures(name)):
+                     self.army_path(name), self.learned_path(name), *self.more_pictures(name)):
             path.unlink(missing_ok=True)
         self._renamed(name, None)
         self.supercell_ids.rename(name, None)

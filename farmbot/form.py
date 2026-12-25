@@ -115,6 +115,7 @@ FIELDS = [
     *(Field(f"bot.{name}", "bool") for name in OBSTACLE_KINDS),
     Field("bot.use_snacks", "bool"),
     Field("bot.collect_treasury", "bool"),
+    Field("bot.learn_attacks", "bool"),
     Field("bot.read_village", "bool"),
     Field("bot.stop_when_full", "resources"),
     Field("bot.keep_on_when_full", "bool"),

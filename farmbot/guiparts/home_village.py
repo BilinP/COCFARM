@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from PySide6.QtCore import Qt, QTimer
@@ -176,6 +177,21 @@ class HomeVillageMixin:
         self.switch(deploy, "attack.star_bonus", Glyph.TROPHY, "Earn the daily Star Bonus",
                     "Battles are fought for stars until the day's five Star Bonus stars are lit.")
         yield
+        self.switch(deploy, "bot.learn_attacks", FIF.EDUCATION, "Learn from my battles",
+                    "Tries small attack changes, one at a time, and uses what does better for your army.")
+        self._explain("bot.learn_attacks", "In farming and Star Bonus battles only, up to 200 for each change. Your "
+                      "settings here stay as they are. Never in wars, ranked battles, raids or Clan Games challenges.")
+        yield
+        self.unlearn_button = TransparentPushButton(FIF.RETURN, "Undo last")
+        self.unlearn_button.setToolTip("Stop using the change learned last")
+        self.unlearn_button.clicked.connect(self._unlearn_last)
+        forget = TransparentPushButton(FIF.DELETE, "Forget all")
+        forget.setToolTip("Forget everything learned with this account and start again")
+        forget.clicked.connect(self._forget_learned)
+        self.learned_card = self._card(deploy, None, FIF.HISTORY, "What it learned", " ", self.unlearn_button, forget)
+        self.shown_when("bot.learn_attacks", self.learned_card)
+        self._show_learned()
+        yield
         more = self.more_battle = MoreCard(FIF.SETTING, "More battle options", "Waves, speeds, the red line and event rewards")
         self.switch(more, "redline.enabled", Glyph.CROSSHAIR, "Follow the red line",
                     "Along the thin boundary the game draws around a base.")
@@ -192,6 +208,47 @@ class HomeVillageMixin:
         yield
         self.switch(more, "attack.speed_up", Glyph.FAST, "Play battles at 4x",
                     "Presses the 1x button as soon as it shows, while the army goes down.")
+
+    def _learned_file(self) -> Path | None:
+        """Where what was learned from this account's battles is kept (None: no farm folder yet)."""
+        from farmbot import tuner
+
+        try:
+            return tuner.path_for(self.village_file(self.config.profiles.active or None))
+        except Exception:  # no farm folder yet
+            log.debug("Nothing learned to read yet", exc_info=True)
+            return None
+
+    def _show_learned(self) -> None:
+        """What "Learn from my battles" is trying and what it learned."""
+        from farmbot import tuner
+
+        card = getattr(self, "learned_card", None)
+        if card is None:  # (the tab isn't built yet: shown when it is)
+            return
+        path = self._learned_file()
+        card.contentLabel.setText("\n".join(tuner.status(path, self.config)))
+        self.unlearn_button.setEnabled(bool(tuner.wins(path, self.config)))
+        card._fit_soon()
+
+    def _unlearn_last(self) -> None:
+        from farmbot import tuner
+
+        path = self._learned_file()
+        self._learned_changed("No longer used", path and tuner.undo_last(path, self.config))
+
+    def _forget_learned(self) -> None:
+        from farmbot import tuner
+
+        path = self._learned_file()
+        self._learned_changed("Forgotten", path and tuner.forget(path))
+
+    def _learned_changed(self, title: str, put_back: Callable[[], None] | None) -> None:
+        from farmbot import gui
+
+        self._show_learned()
+        if put_back:
+            gui.undo_notice(title, lambda: (put_back(), self._show_learned()), self)
 
     def _army_tab(self, page: Page) -> Pieces:
         from farmbot import army

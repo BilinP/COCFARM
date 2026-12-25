@@ -781,6 +781,10 @@ class BotConfig:
     # Export): the Town Hall's level and every building's, so what this
     # account can't do yet is left out (farmbot/townhall.py).
     read_village: bool = True
+    # Tries small changes of the attack settings in some farming and Star Bonus
+    # battles and uses what does better for this account's army, from a file of
+    # its own: the settings here stay as they are (farmbot/tuner.py).
+    learn_attacks: bool = False
     # Stop farming once all of these storages are full ("gold", "elixir", "dark").
     stop_when_full: list[str] = field(default_factory=list)
     # ...or, on, only stop attacking: donating, collecting and upgrades go on,

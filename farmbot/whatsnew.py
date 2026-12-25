@@ -22,6 +22,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Fixed", "One account, one profile",
          "An account whose name reads a little differently no longer gets a second or third profile. Copies you already "
          "have are kept, and COCFARM tells you which they are."),
+        ("New", "Learn from my battles",
+         "Home village → Attacking: COCFARM tries small attack changes, one at a time, and keeps what does better for your "
+         "army. Off until you turn it on; your own settings are never changed."),
         ("New", "Pick what your Lightning Spells hit",
          "Home village → Army → Lightning goes for: an Air Defense, the Monolith, the strongest one and more. They land "
          "at its corner, so the buildings beside it are hit too."),
