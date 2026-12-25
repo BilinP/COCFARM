@@ -411,6 +411,7 @@ def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
                  + ("" if war.target == "bottom" else ": taking the lowest base that qualifies instead"))
         fought = tried = False
         at = len(bases)  # the base whose panel shows
+        changes = 0  # bases found with other stars than on the way up
         while not fought:
             pick = pick_target(bases, first or len(bases), target, war.max_stars, attacked)
             if pick is None and late:
@@ -426,7 +427,8 @@ def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
             go_to(game, at, pick.number)
             at = pick.number
             now = stars(game.screen)
-            if now != pick.stars:
+            if now != pick.stars and changes < len(bases):  # (stars read differently every time: not for ever)
+                changes += 1
                 log.info("War: base %d has %d star%s now, not %d: picking again", pick.number, now,
                          "" if now == 1 else "s", pick.stars)
                 bases[pick.number - 1] = Base(pick.number, now)
