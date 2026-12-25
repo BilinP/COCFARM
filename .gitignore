@@ -39,6 +39,9 @@ clan_games.json
 # What was learned from an account's battles (farmbot/tuner.py): kept locally
 tuner.json
 *.tuner.json
+# The bases an account's searches offered (farmbot/searchlog.py): kept locally
+searches.jsonl
+*.searches.jsonl
 
 # The browsers signed in to the dashboard page: kept locally
 web-devices.json
