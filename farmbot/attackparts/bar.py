@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from typing import Sequence
 
 import numpy as np
@@ -120,10 +121,60 @@ def _out_already(screen, card: Card) -> bool:
     return health is not None and health >= PLACED_HEALTH
 
 
+GREY_CARD = 60  # mean colour under which a card is grey: nothing to send from it (12 Dec: 1-10 grey, 101-160 lit)
+SAME_HERO = 0.75  # a hero's card, once out, matches its own picture this well, lit or grey (0.91-0.99; others 0.57 at most)
+HERO_PLAIN = 8.0  # a picture this even (its brightness's spread) tells no one apart
+HERO_MOVED = 14  # px round a card its picture is looked for: a card picked is raised
+
+
+def keep_hero_art(game: Game, screen: np.ndarray, out: list[Card]) -> None:
+    """Before the bar scrolls on: the pictures on the cards of the heroes
+    that are ``out`` (they change once a hero is out, lit or grey the same),
+    to know them by on the next screenful."""
+    kept = [_grey_art(screen, c) for c in out if c.kind == "single"]
+    game.hero_art = [*getattr(game, "hero_art", []), *(a for a in kept if a.size and float(a.std()) >= HERO_PLAIN)]
+
+
+def _grey_art(screen: np.ndarray, card: Card, pad: int = 0) -> np.ndarray:
+    import cv2
+
+    art = armybar.card_art(screen, card, pad)
+    return cv2.cvtColor(art, cv2.COLOR_BGR2GRAY) if art.size else art
+
+
+def _hero_seen_out(game: Game, screen: np.ndarray, card: Card) -> bool:
+    """``card`` is a hero's who went out on an earlier screenful, by the
+    picture kept then (:func:`keep_hero_art`), however hurt they are. (A
+    placed Dragon Duke's card is taken for a troop's: 12 Dec.)"""
+    import cv2
+
+    known = getattr(game, "hero_art", [])
+    if not known or card.kind not in ("single", "troop"):
+        return False
+    area = _grey_art(screen, card, HERO_MOVED)
+    return any(area.shape[0] >= a.shape[0] and area.shape[1] >= a.shape[1]
+               and float(cv2.matchTemplate(area, a, cv2.TM_CCOEFF_NORMED).max()) >= SAME_HERO for a in known)
+
+
+def nothing_to_send(game: Game, screen: np.ndarray, card: Card) -> bool:
+    """A hero's or siege machine's card with no one left on it: out already,
+    hurt or fallen too, or grey (7 Dec: tapped up to 12 times, about 30 s,
+    while the spells waited; or a hurt hero's ability went off)."""
+    if card.kind in ("single", "siege") and (card.saturation < GREY_CARD or _out_already(screen, card)):
+        return True
+    return _hero_seen_out(game, screen, card)
+
+
 def _placed_on_show(game: Game, cfg: Config) -> list[Card]:
+    """The heroes and siege machines out on the field whose cards are on
+    show: by their health bar, or (one hurt) by their picture, unless grey
+    (their ability used, or fallen)."""
     screen = game.refresh()
-    return [c for c in armybar.find_cards(screen, cfg.bar)
-            if c.kind in ("single", "siege") and _out_already(screen, c)]
+    cards = armybar.find_cards(screen, cfg.bar)
+    out = [c for c in cards if c.kind in ("single", "siege") and _out_already(screen, c)]
+    hurt = [replace(c, kind="single") for c in cards
+            if c not in out and c.saturation >= GREY_CARD and _hero_seen_out(game, screen, c)]
+    return sorted(out + hurt, key=lambda c: c.left)
 
 
 def _bar_cards(game: Game, cfg: Config) -> list[Card]:
