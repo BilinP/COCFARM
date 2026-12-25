@@ -35,6 +35,8 @@ ENGINE = ["bot", "game", "screens", "vision", "text", "geometry", "redline", "de
           *[f"builderparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "builderparts").glob("*.py")) if p.stem != "__init__"],
           # the village chores' parts (farmbot/villageparts)
           *[f"villageparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "villageparts").glob("*.py")) if p.stem != "__init__"],
+          # the Clan Games' parts (farmbot/clangamesparts)
+          *[f"clangamesparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "clangamesparts").glob("*.py")) if p.stem != "__init__"],
           *[f"tasks.{p.stem}" for p in sorted((ROOT / "farmbot" / "tasks").glob("*.py")) if p.stem != "__init__"]]
 
 PROBE = r"""

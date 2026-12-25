@@ -661,3 +661,20 @@ Nothing. `bot.py` keeps importing the names that moved.
 ### Left in `village.py`, and why
 - **They read a replaced name, or need what does:** `clear_popups`, `open_event_chests`, `pick_reward`, `upgrade_walls` and its buying, `remove_home_obstacle`, `clear_gravestones`, `collect_treasury`.
 - `OtherDevice` (a traceback names an exception by its module), and `_keep_screen` with the folders it writes to (tests move those).
+
+## Second round, item 6: `tasks/clan_games.py` split (2026-12-24, from `943f8d7`)
+
+### What changed
+- **`clan_games.py`: 1,469 → 659 lines.** 110 of its 150 names moved, as written, into the new package `farmbot/clangamesparts/`: `timings`, `when` (the games' days), `telling` (a challenge's kind and worth from its words), `memory` (`Tile`, `Visit`, `Memory`), `units`, `board` (opened, scrolled, its tiles found), `reading`, `rewards`. `farmbot.tasks.clan_games` keeps every name.
+
+### How it was checked
+- **25 names are replaced on `farmbot.tasks.clan_games`** (`tests/test_clan_games_parts.py` lists them, and fails if a part reads one).
+- Names AST-identical and there once, every line kept, every global read the same object, the same defaults, and 67 of 68 functions the same bytecode. The other, `play`, calls `_scroll.update()`: Python 3.11 writes that differently for a name the module imports, and does the same thing.
+- The Clan Games' tests, `test_flow`, `test_bot_parts` and the engine import guard pass. The full suite: see item 7.
+
+### What's risky
+- As for the other splits: an error's trail names the file the code is in now, and a moved constant must be replaced in its part.
+
+### Left in `clan_games.py`, and why
+- **They read a replaced name, or need what does:** `play` and what it runs, `read_board`, a challenge's window read, started or trashed (`read_popup`, `tell`, `start`), the score and the note, `collect_rewards`.
+- `stuck_after`, `goal_of`, `_at_goal`, `_over`, `cant_do`: small, and only the playing uses them.
