@@ -1,8 +1,8 @@
 """Which of two ways to attack did better.
 
 **Farming** goes by loot an hour: the share taken of what the base offered
-(so a rich base on one side doesn't count for it) over the time a battle
-costs, the time between battles included. That time is the same for both
+(so a rich base on one side doesn't count for it), and the bonus a won
+battle pays on top (``WIN_SHARE``), over the time a battle costs, the time between battles included. That time is the same for both
 sides, so it's taken as one number: a change that ends battles sooner is
 worth less than the battle's clock alone says.
 
@@ -29,6 +29,9 @@ from farmbot.tunerparts.knobs import FARM
 OWN, NEW = "own", "new"  # the sides: the settings as they are, and with the one change
 PLAN = {FARM: 100, "stars": 45}  # battles a side: loot is noisier than damage, and farming battles come faster
 LEAST = {FARM: 0.05, "stars": 5.0}  # the least gain worth taking: 5% loot an hour, 5 points of damage
+# The loot bonus of a battle with a star, as a share of what a base offers: 0.46M gold and elixir against 0.08M
+# without one, of 1.46M offered (49 battles at TH16, 25 Dec). Without it, giving up wins for speed looked free.
+WIN_SHARE = 0.25
 STARS_LOST = 0.1  # stars a battle the change may be behind by (the reading of two even sides)
 USUAL_GAP = 60.0  # s between two battles, until enough are timed
 Z = 1.645  # a 90% interval: this many standard errors either way
@@ -52,7 +55,7 @@ def _t(n: int) -> float:
 
 def _loot(rows: list[dict], gap: float) -> tuple[float, float]:
     """The log of the loot taken per second, and its variance."""
-    share = np.array([r["share"] for r in rows], float)
+    share = np.array([r["share"] + WIN_SHARE * bool(r.get("stars")) for r in rows], float)
     time = np.array([r["seconds"] for r in rows], float) + gap
     if share.mean() <= 0:
         return -np.inf, 0.0

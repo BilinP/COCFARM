@@ -658,3 +658,16 @@ def test_a_profile_takes_what_was_learned_along(tmp_path):
     assert profiles.learned_path("Kit").exists() and not profiles.learned_path("Max").exists()
     profiles.delete("Kit")
     assert not profiles.learned_path("Kit").exists()
+
+
+def test_a_farming_change_that_gives_up_wins_for_speed_isnt_better():
+    # A won battle pays a loot bonus on top of the loot taken: leaving sooner, before the star, costs it.
+    from farmbot.tunerparts import judge
+
+    def rows(new_stars):
+        return [{"side": side, "share": share + 0.02 * (i % 5 - 2), "seconds": seconds, "gap": 20,
+                 "stars": 1 if side == judge.OWN else new_stars, "damage": 50}
+                for i in range(100) for side, share, seconds in ((judge.OWN, 0.52, 100), (judge.NEW, 0.52, 85))]
+
+    assert judge.compare(judge.FARM, rows(1))[0] > 0.1
+    assert judge.compare(judge.FARM, rows(0))[0] < -0.1
