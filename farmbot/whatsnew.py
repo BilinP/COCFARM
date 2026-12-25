@@ -22,6 +22,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Fixed", "One account, one profile",
          "An account whose name reads a little differently no longer gets a second or third profile. Copies you already "
          "have are kept, and COCFARM tells you which they are."),
+        ("Fixed", "Battles no longer hang behind a firewall",
+         "When a firewall on the PC held back COCFARM's connection to the emulator, every tap waited 30 seconds. It "
+         "now switches to a second way in after 3 seconds."),
         ("Improved", "Less time lost in battles",
          "With an army too big for one screen, heroes already sent are no longer tapped again and still use their "
          "abilities. An empty slot isn't taken for Clan Castle troops, and nothing is waited for that didn't go down."),

@@ -116,6 +116,30 @@ def test_no_server_yet_falls_back_to_adb_exe():
     assert ran and ran[0][-3:] == ["shell", "getprop", "sys.boot_completed"]
 
 
+def test_a_connection_held_back_isnt_waited_for_every_time(monkeypatch):
+    """(Live, 25 Dec: every command waited 30 s, and a battle lasted 15 minutes.)"""
+    from farmbot import adb_server
+
+    server = FakeServer(lambda s: v2(b"direct\n"))
+    tried, ran, now, real = [], [], [1000.0], socket.create_connection
+
+    def held(at, timeout):
+        tried.append(timeout)
+        raise socket.timeout("timed out")
+
+    monkeypatch.setattr(adb_server, "_held_back", {})
+    monkeypatch.setattr(adb_server.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(adb_server.socket, "create_connection", held)
+    d = make(server)
+    d._run = lambda cmd: ran.append(cmd) or b"adb.exe\n"
+    assert [d.shell("echo") for _ in range(5)] == ["adb.exe\n"] * 5
+    assert len(ran) == 5 and tried == [adb_server.CONNECT_WAIT]  # one short wait, not five
+    monkeypatch.setattr(adb_server.socket, "create_connection", real)
+    now[0] += adb_server.HELD_BACK + 1
+    assert d.shell("echo") == "direct\n" and len(ran) == 5  # let through again
+    assert not adb_server._held_back
+
+
 def test_a_stand_in_runner_is_always_used():
     d = AdbDevice("127.0.0.1:5555", "adb", runner=lambda cmd: b"x", server_port=1)
     assert not d._direct and d.shell("echo") == "x"

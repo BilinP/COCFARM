@@ -8,11 +8,14 @@ Moved unchanged from ``device.py``, which imports them back.
 
 from __future__ import annotations
 
+import logging
 import socket
 import struct
 import time
 
 from farmbot.platform.base import DeviceError
+
+log = logging.getLogger(__name__)
 
 
 class _NoServer(Exception):
@@ -20,6 +23,32 @@ class _NoServer(Exception):
 
 
 SERVER_TIMEOUT = 30  # seconds, as adb.exe's calls get
+# Connecting to a server on this PC takes milliseconds, and one that isn't there refuses within ~2 s. No answer at
+# all (live, 25 Dec: a firewall held back every connection of the bot's process, not those of a new one) made each
+# command wait 30 s and a battle last 15 minutes: adb.exe, a process of its own, does the calls meanwhile.
+CONNECT_WAIT = 3.0  # s
+HELD_BACK = 30.0  # s adb.exe is used before a direct connection is tried again
+_held_back: dict[int, float] = {}  # port: (monotonic) not tried before then
+
+
+def _connect(port: int) -> socket.socket:
+    """A connection to the adb server on ``port``; ``_NoServer`` without one."""
+    if time.monotonic() < _held_back.get(port, 0.0):
+        raise _NoServer()
+    try:
+        sock = socket.create_connection(("127.0.0.1", port), timeout=CONNECT_WAIT)
+    except socket.timeout as exc:
+        if port not in _held_back:
+            log.warning("This PC isn't letting COCFARM connect to the emulator's adb directly (a firewall?): "
+                        "using adb.exe, which is slower")
+        _held_back[port] = time.monotonic() + HELD_BACK
+        raise _NoServer() from exc
+    except OSError as exc:
+        raise _NoServer() from exc
+    if _held_back.pop(port, None) is not None:
+        log.info("Connecting to adb directly works again")
+    sock.settimeout(SERVER_TIMEOUT)
+    return sock
 
 
 MAX_READ = 64 << 20  # bytes: no answer of adb's is bigger; a peer claiming more is not adb
@@ -50,11 +79,7 @@ def _request(sock: socket.socket, message: str) -> None:
 
 def _server_features(port: int, serial: str) -> set[str]:
     """What the device's adbd can do (e.g. "shell_v2"), as the server knows it."""
-    try:
-        sock = socket.create_connection(("127.0.0.1", port), timeout=SERVER_TIMEOUT)
-    except OSError as exc:
-        raise _NoServer() from exc
-    with sock:
+    with _connect(port) as sock:
         try:
             _request(sock, f"host-serial:{serial}:features")
             text = _read_exact(sock, int(_read_exact(sock, 4), 16)).decode(errors="replace")
@@ -66,11 +91,7 @@ def _server_features(port: int, serial: str) -> set[str]:
 def _server_call(port: int, serial: str, service: str, v2: bool = False) -> bytes:
     """Run ``service`` on ``serial`` through the adb server on ``port``:
     its output (raising like adb.exe on a failed command with shell v2)."""
-    try:
-        sock = socket.create_connection(("127.0.0.1", port), timeout=SERVER_TIMEOUT)
-    except OSError as exc:
-        raise _NoServer() from exc
-    with sock:
+    with _connect(port) as sock:
         try:
             _request(sock, f"host:transport:{serial}")
             _request(sock, service)
@@ -109,11 +130,7 @@ SYNC_CHUNK = 64 * 1024  # the most adb's sync protocol takes in one DATA packet
 def _server_push(port: int, serial: str, data: bytes, remote: str, mode: int = 0o644) -> None:
     """``adb push`` of ``data`` to ``remote``, spoken to the adb server (its
     sync protocol: SEND, DATA chunks, DONE, then OKAY or FAIL back)."""
-    try:
-        sock = socket.create_connection(("127.0.0.1", port), timeout=SERVER_TIMEOUT)
-    except OSError as exc:
-        raise _NoServer() from exc
-    with sock:
+    with _connect(port) as sock:
         try:
             _request(sock, f"host:transport:{serial}")
             _request(sock, "sync:")
