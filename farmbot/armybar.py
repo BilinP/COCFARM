@@ -269,7 +269,10 @@ def find_cards(screen: np.ndarray, cfg: BarConfig) -> list[Card]:
     cards = [Card(r.x, r.x + r.w, r.y, r.y + r.h,
                   _classify(hsv, r, cfg, no_level=_no_level_badge(screen, r)), _saturation(hsv, r))
              for r in sorted(picked, key=lambda r: r.x)]
-    return cards
+    # Castle troops sit left of the spells: past one it's an empty slot with blue scenery behind it (24 Dec: in 10
+    # of 616 battles, tapped 12 times and more, about 30 s, while the spells waited; the game never took one).
+    first = next((c.left for c in cards if c.kind == "spell"), w)
+    return [c for c in cards if c.kind != "castle" or c.left < first]
 
 
 ART = (0.28, 0.80, 0.14, 0.88)  # a card's picture: top, bottom, left, right shares (no count, no level)
