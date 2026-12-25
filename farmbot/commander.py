@@ -173,6 +173,34 @@ def troop_size(army: Army) -> str:
     return "big" if big * 2 >= sum(taken.values()) and big else "small"
 
 
+# The troops that fly (their Super ones too). The Healer flies, but goes where the troops she heals go.
+FLYERS = {"balloon", "dragon", "baby_dragon", "electro_dragon", "dragon_rider", "minion", "lava_hound", "ice_hound",
+          "rocket_balloon", "super_dragon", "inferno_dragon", "super_minion"}
+
+
+def flies(army: Army) -> bool:
+    """Most of the army's housing space flies, going by the troops told by
+    name. Its cards alone don't say: eleven Electro Dragons are one card,
+    as two Wizards are. An unread count is taken for one."""
+    from farmbot import units
+
+    space = {units.slug(u.name): u.housing for u in units.TROOPS}
+    taken = {n: space.get(n, 0) * (c or 1) for n, c in army.units.items() if n != "healer"}
+    return army.unknown <= len(army.units) and 2 * sum(v for n, v in taken.items() if n in FLYERS) > sum(taken.values())
+
+
+def told_by_name(game, screen, read, army: Army) -> None:
+    """``army`` found to fly though its cards didn't say so: noted, and the
+    base's Air Defenses looked for."""
+    from farmbot import buildings
+    from farmbot.game import T
+
+    if read is None or read.kind == "air" or not flies(army):
+        return
+    read.kind = army.kind = "air"
+    read.air_defenses = buildings.find(game.vision, screen, T.AIR_DEFENSE, buildings.AIR_DEFENSE_LIKENESS)
+
+
 def dangers(army: Army) -> dict[str, float]:
     """How much each strong defense matters to ``army``."""
     return {**DANGER[troop_size(army)], **({"air_defense": AIR_DEFENSE_DANGER} if army.kind == "air" else {})}
@@ -1502,6 +1530,7 @@ def _begin(game, cfg, mode, how, edges, center, started) -> Commander | None:
                                                     buildings.AIR_DEFENSE_LIKENESS)
     counts = {c: attack.read_count(game, c, cfg) for c in cards if c.kind in ("troop", "spell")}
     army = read_army(game, screen, cards, counts, cfg, head.read.kind if head.read else None)
+    told_by_name(game, screen, head.read, army)
     defenses = head.read.air_defenses if head.read else []
     if mode != FARMING:
         head.targets = find_targets(game.vision, screen, edges, center, army, defenses)

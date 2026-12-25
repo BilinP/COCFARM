@@ -381,6 +381,36 @@ def test_what_is_left_after_the_heroes_led_doesnt_hold_the_army_back():
 # -- the strong defenses -----------------------------------------------------
 EDGES = {"nw": [(590, 60), (80, 430)], "ne": [(590, 60), (1100, 430)],
          "sw": [(80, 430), (590, 780)], "se": [(1100, 430), (590, 780)]}
+def test_an_army_that_flies_is_told_by_its_space_not_its_cards():
+    """Live (BOB, 24 Dec): 11 Electro Dragons beside a Healer and 2 Wizards were one flyer's card of three, so no
+    air army, and the Air Defenses were never looked for."""
+    flies = commander.flies
+    assert flies(commander.Army(units={"electro_dragon": 11, "healer": 1, "wizard": 2}))
+    assert flies(commander.Army(units={"electro_dragon": None, "wizard": 2}))  # (its count unread)
+    assert not flies(commander.Army(units={"valkyrie": 30, "balloon": 5, "minion": 3}))  # two flyers' cards of three
+    assert not flies(commander.Army(units={"yeti": 12, "healer": 5}))  # Healers follow walkers
+    assert not flies(commander.Army()) and not flies(commander.Army(units={"balloon": 10}, unknown=2))
+
+
+def test_the_air_defenses_are_looked_for_once_the_army_is_known_to_fly(monkeypatch):
+    from types import SimpleNamespace
+
+    from farmbot import buildings
+    from farmbot.tasks import attack
+
+    looked = []
+    monkeypatch.setattr(buildings, "find", lambda vision, screen, name, likeness: looked.append(name) or [(5, 5)])
+    game = SimpleNamespace(vision=None)
+    air = commander.Army(units={"electro_dragon": 11, "wizard": 2})
+    read = attack.BaseRead(None)
+    commander.told_by_name(game, None, read, air)
+    assert (read.kind, air.kind, read.air_defenses, len(looked)) == ("air", "air", [(5, 5)], 1)
+    commander.told_by_name(game, None, read, air)  # known already: not looked for again
+    walkers, read = commander.Army(units={"valkyrie": 37}), attack.BaseRead(None)
+    commander.told_by_name(game, None, read, walkers)
+    assert (read.kind, walkers.kind, len(looked)) == (None, None, 1)
+
+
 BIG, SMALL = commander.Army(units={"yeti": 12, "healer": 5}), commander.Army(units={"valkyrie": 37})
 
 
