@@ -2516,6 +2516,7 @@
     "hero_walk": "off",
     "league_bonus": false,
     "league_bonus_damage": 0.7,
+    "lightning_target": "auto",
     "max_batches_per_card": 12,
     "no_loot_seconds": 15.0,
     "pair_sides": false,

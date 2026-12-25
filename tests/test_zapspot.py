@@ -57,8 +57,9 @@ def _found(monkeypatch, *targets):
     from farmbot import buildings, commander
     from farmbot.tasks import darkrun
 
-    monkeypatch.setattr(buildings, "find", lambda *a: [])
-    monkeypatch.setattr(commander, "find_targets", lambda *a: [SimpleNamespace(name=n, at=at) for n, at in targets])
+    monkeypatch.setattr(buildings, "find", lambda *a: [at for n, at in targets if n == "air_defense"])
+    monkeypatch.setattr(commander, "find_targets", lambda *a: [SimpleNamespace(name=n, at=at) for n, at in targets
+                                                               if n != "air_defense"])
     monkeypatch.setattr(darkrun, "aimable", lambda at, game, cfg: at[1] < 700)
     return SimpleNamespace(vision=None, refresh=lambda: np.zeros((920, W, 3), np.uint8))
 
@@ -70,7 +71,20 @@ def test_the_bots_own_choice_doesnt_even_look():
 def test_the_aim_is_where_the_defense_stands_not_its_top(monkeypatch):
     game, cfg = _found(monkeypatch, ("monolith", (590, 300))), Config()
     cfg.attack.lightning_target = "monolith"
-    assert zapspot.aim(game, cfg, {}, MIDDLE, None) == (590, 300 + zapspot.FEET["monolith"] + 16)
+    assert zapspot.aim(game, cfg, {}, MIDDLE, None) == zapspot._toward((590, 317), (1, 1), W)
+
+
+def test_the_strongest_is_an_air_defense_only_for_an_army_that_flies(monkeypatch):
+    from farmbot import buildings
+
+    game, cfg = _found(monkeypatch, ("scattershot", (800, 300)), ("monolith", (590, 300))), Config()
+    monkeypatch.setattr(buildings, "find", lambda *a: [(400, 300)])
+    cfg.attack.lightning_target = "strongest"
+    assert math.dist(zapspot.aim(game, cfg, {}, MIDDLE, None), (590, 317)) < 30
+    assert math.dist(zapspot.aim(game, cfg, {}, MIDDLE, None, flies=True), (400, 313)) < 30
+    # (in the order the commander found for this very army, when it looked already)
+    known = [("scattershot", (800, 300)), ("monolith", (590, 300))]
+    assert math.dist(zapspot.aim(game, cfg, {}, MIDDLE, None, known=known), (800, 305)) < 30
 
 
 def test_one_under_a_button_isnt_picked(monkeypatch):

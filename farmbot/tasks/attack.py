@@ -1612,12 +1612,13 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     keep_lightning = dark  # what's left of it stays in the bar for the next battle
     picks = acfg.lightning_target != zapspot.AUTO and acfg.spells in ("auto", "all") and not (dark or league)
 
-    def pick_lightning() -> Point | None:
+    def pick_lightning(known: list | None = None) -> Point | None:
         """The spot for the Lightnings, when the player picked what they go for."""
         near = [p for s in sides for p in troop_edges.get(s, [])]
-        return zapspot.aim(game, cfg, edges, center, plan.middle(near) if near else None) if picks else None
+        return zapspot.aim(game, cfg, edges, center, plan.middle(near) if near else None, read.kind == "air",
+                           known) if picks else None
 
-    lightning_at = pick_lightning()
+    lightning_at = pick_lightning([(t.name, t.at) for t in head.targets] if head is not None else None)
     # (a commander's orders are its own; in battles for stars, what the player picked goes before the Air Defenses)
     may_zap = (acfg.spells in ("auto", "all") and not dark and head is None
                and not (for_stars and lightning_at))

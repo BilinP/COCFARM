@@ -88,9 +88,11 @@ def choose(found: list[tuple[str, Point]], wanted: str, center: Point | None, fr
 
 
 def aim(game: Game, cfg: Config, edges: dict[str, list[Point]], center: Point | None,
-        front: Point | None) -> Point | None:
+        front: Point | None, flies: bool = False, known: list[tuple[str, Point]] | None = None) -> Point | None:
     """Where every Lightning goes this battle, on the screen as it is now;
-    None: no target is picked, or none of the defenses the bot knows is found."""
+    None: no target is picked, or none of the defenses the bot knows is found.
+    ``flies``: the army does (an Air Defense hurts nothing else). ``known``:
+    the strong defenses found on this screen already, the worst first."""
     wanted = cfg.attack.lightning_target
     if wanted == AUTO:
         return None
@@ -99,9 +101,15 @@ def aim(game: Game, cfg: Config, edges: dict[str, list[Point]], center: Point | 
 
     screen = game.refresh()
     air = buildings.find(game.vision, screen, T.AIR_DEFENSE, buildings.AIR_DEFENSE_LIKENESS)
-    targets = commander.find_targets(game.vision, screen, edges, center, commander.Army(kind="air"), air)
+    if not known:
+        known = [(t.name, t.at) for t in
+                 commander.find_targets(game.vision, screen, edges, center, commander.Army(kind="air"), air)]
+        known.sort(key=lambda k: -commander.DANGER["big"].get(k[0], 0))
+    known = [(n, at) for n, at in known if n != "air_defense"]
+    air = [("air_defense", at) for at in air]
+    known = air + known if flies else known + air
     width = screen.shape[1]
-    found = [(t.name, stands_at(t.name, t.at, width)) for t in targets]
+    found = [(n, stands_at(n, at, width)) for n, at in known]
     # (one under a button can't be hit: another is picked)
     picked = choose([(n, at) for n, at in found if darkrun.aimable(at, game, cfg)], wanted, center, front, width)
     links = diag.links(("Lightning goes for", "attack.lightning_target"))
