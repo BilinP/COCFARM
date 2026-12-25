@@ -33,7 +33,7 @@ CORNER = 1.0  # tiles toward the corner along both ways of the grid: a corner it
 # How far below where its picture matches a defense stands, in px of 1177 across: the picture is mostly its top
 # (24 Dec: read off the average of each on 120 bases). Aimed at the top, a Lightning toward the far corner missed.
 FEET = {"monolith": 17, "eagle_artillery": 10, "inferno_tower": 14, "scattershot": 5, "super_wizard_tower": 24,
-        "firespitter": 15, "air_defense": 13}
+        "firespitter": 15, "air_defense": 13, "air_sweeper": 4}
 FEET_ELSE = 12
 CORNERS = ((-1, -1), (1, -1), (1, 1), (-1, 1))  # top, right, bottom, left, in steps of the grid
 
@@ -108,6 +108,9 @@ def aim(game: Game, cfg: Config, edges: dict[str, list[Point]], center: Point | 
     known = [(n, at) for n, at in known if n != "air_defense"]
     air = [("air_defense", at) for at in air]
     known = air + known if flies else known + air
+    if wanted == "air_sweeper":  # (looked for only when picked: it hurts nothing, so it's never "the strongest")
+        known += [(wanted, at) for at in buildings.find(game.vision, screen, T.AIR_SWEEPER,
+                                                        buildings.AIR_SWEEPER_LIKENESS)]
     width = screen.shape[1]
     found = [(n, stands_at(n, at, width)) for n, at in known]
     # (one under a button can't be hit: another is picked)

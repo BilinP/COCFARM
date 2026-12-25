@@ -142,7 +142,7 @@ TARGETS = {
 TARGET_TEXT = {"monolith": "Monolith", "eagle_artillery": "Eagle Artillery", "inferno_tower": "Inferno Tower",
                "scattershot": "Scattershot", "revenge_tower": "Revenge Tower",
                "super_wizard_tower": "Super Wizard Tower", "multi_gear_tower": "Multi-Gear Tower",
-               "firespitter": "Firespitter", "air_defense": "Air Defense"}
+               "firespitter": "Firespitter", "air_defense": "Air Defense", "air_sweeper": "Air Sweeper"}
 LOOK_FOR = 4.0  # s at most spent looking for them (the preparation is 30 s in all), the most dangerous first
 SAME_SPOT = 20  # px: two pictures of one kind of defense this near each other matched the same one
 # How much each hurts: the Monolith takes a share of a troop's health and an Inferno Tower burns one thing ever
