@@ -533,7 +533,9 @@ HERO_MARGIN = 0.2  # ...and better by this than any other hero's (seen 12 Dec: 0
 HERO_TITLES = {"king": "Barbarian King", "queen": "Archer Queen", "warden": "Grand Warden",
                "champion": "Royal Champion", "prince": "Minion Prince", "duke": "Dragon Duke"}
 REVIVE_TRIES = 3  # taps of a Revive that bring no one back before it's given up on
-REVIVE_SETTLE = 1.2  # s for a revived hero's card to light again (it flashes green first)
+REVIVE_SETTLE = 1.2  # s at most for a revived hero's card to light again (it flashes green first)
+REVIVE_SELECT = 0.5  # s at most for the Revive's card to show selected
+REVIVE_LOOK = 0.15  # s between looks for either
 REVIVE_AGAIN = 3.0  # s before a Revive the game wouldn't select is tried again
 
 
@@ -562,7 +564,23 @@ def note_heroes(game: Game, cards: list[Card]) -> None:
         game.heroes_out |= set(name_heroes(game.screen, cards, hero_pictures(game)))
 
 
+def _seen(game: Game, cfg: Config, what: Callable[[np.ndarray], bool], seconds: float) -> bool:
+    """Look until ``what`` shows on the screen, ``seconds`` at most."""
+    for _ in range(max(1, round(seconds / REVIVE_LOOK))):
+        _wait(game, cfg, REVIVE_LOOK, SETTLE)
+        if what(game.refresh()):
+            return True
+    return False
+
+
 def revive(game: Game, cfg: Config, spell: LaterSpell) -> None:
+    """:func:`_revive_one` until no hero is down, or the Revives are spent."""
+    for _ in HEROES:
+        if not _revive_one(game, cfg, spell) or spell not in game.later_spells:
+            return
+
+
+def _revive_one(game: Game, cfg: Config, spell: LaterSpell) -> bool:
     """A Revive Spell: once a hero it's for (``revive_heroes``; none picked:
     any) has fallen, its card, then the fallen hero's card on the bar. One
     spell each fall, while the card holds any. Tested live 12 Dec (BOB): the
@@ -570,10 +588,12 @@ def revive(game: Game, cfg: Config, spell: LaterSpell) -> None:
 
     A fallen hero's card is grey and no longer found as a card, so where each
     hero's card is gets read while they're lit, a screenful of the bar at a
-    time, and kept."""
+    time, and kept. After a revive the spell may stay selected: it isn't
+    tapped again then, and the fallen's cards are lit (``hero_down``). True
+    if one was brought back."""
     screen = game.screen
     if screen is None or game.clock() < spell.not_before:
-        return
+        return False
     page = getattr(game, "bar_page", 0)
     known = getattr(game, "hero_cards", None)
     if not isinstance(known, dict):
@@ -591,35 +611,37 @@ def revive(game: Game, cfg: Config, spell: LaterSpell) -> None:
         if known[page]:
             log.info("Heroes on the bar: %s", ", ".join(f"{HERO_TITLES[h]} at x={c.left}" for h, c in known[page].items()))
     wanted = cfg.attack.revive_heroes or HEROES
-    fallen = next((h for h in wanted if h in known[page] and armybar.hero_down(screen, known[page][h], cfg.bar)),
-                  None)
+    selected = spell.page == page and armybar.is_selected(screen, spell.card)
+    fallen = next((h for h in wanted if h in known[page]
+                   and armybar.hero_down(screen, known[page][h], cfg.bar, lit=selected)), None)
     if fallen is None:
-        return
+        return False
     hero = known[page][fallen]
     pictures = pictures or hero_pictures(game)
     if hero_likeness(screen, hero, pictures.get(fallen, [])) < HERO_LIKE:
         known.pop(page)  # (the bar moved under it: a reward's card came in) read again next look
-        return
-    card = refind_card(game, cfg, spell, scroll=False) if spell.name else spell.card
+        return False
+    card = refind_card(game, cfg, spell, scroll=False) if spell.name and not selected else spell.card
     if card is None:
-        return  # (on another screenful: the hero's card would scroll away; looked for again next time)
+        return False  # (on another screenful: the hero's card would scroll away; looked for again next time)
     if card is not spell.card:
         spell.card, spell.page = card, page
-    game.tap(*card.center)
-    _wait(game, cfg, 0.5, SETTLE)
-    if not armybar.is_selected(game.refresh(), card):
+    if not selected:
+        game.tap(*card.center)
+        selected = _seen(game, cfg, lambda now: armybar.is_selected(now, card), REVIVE_SELECT)
+    if not selected:
         # 12 Dec, BOB: the Duke and the Warden, alive, their cards grey from their abilities and their bars
         # nearly empty, were read as fallen; the game didn't select the Revive (no one down), and a tap on
         # the Duke's card only said "You have used the ability already!". Not tapped: looked at again soon.
         log.debug("Revive Spell: the game didn't select it; the %s isn't down after all", HERO_TITLES[fallen])
         spell.not_before = game.clock() + REVIVE_AGAIN
-        return
+        return False
     log.info("Revive Spell: the %s has fallen; bringing them back by their card", HERO_TITLES[fallen],
              extra=diag.links(("Revive Spells bring back", "attack.revive_heroes")))
     game.tap(*hero.center)
-    _wait(game, cfg, REVIVE_SETTLE, SETTLE)
-    after = game.refresh()
-    if armybar.hero_down(after, hero, cfg.bar):
+    back = _seen(game, cfg, lambda now: not armybar.hero_down(now, hero, cfg.bar, armybar.is_selected(now, card)),
+                 REVIVE_SETTLE)
+    if not back:
         spell.tries += 1
         log.warning("Revive Spell: the %s is still down after it (%d of %d tries)", HERO_TITLES[fallen],
                     spell.tries, REVIVE_TRIES)
@@ -627,8 +649,9 @@ def revive(game: Game, cfg: Config, spell: LaterSpell) -> None:
         spell.tries = 0
         if spell.count is not None:
             spell.count -= 1
-    if spell.tries >= REVIVE_TRIES or spell.count == 0 or armybar.is_spent(after, card, cfg.bar):
+    if spell.tries >= REVIVE_TRIES or spell.count == 0 or armybar.is_spent(game.screen, card, cfg.bar):
         game.later_spells.remove(spell)
+    return back
 
 
 def refind_card(game: Game, cfg: Config, spell: LaterSpell, scroll: bool = True) -> Card | None:
@@ -1029,6 +1052,7 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
     damage = None
     best_damage = -1  # (league: the highest Overall Damage read, and when it last went up)
     loot_read_at = None  # when the loot was last read (league: not on every look)
+    reconnected = False
     while True:
         # Nothing is tapped while the battle plays out, so the check made before
         # taps is made here: a game that crashed or closed shows no loot, and
@@ -1041,6 +1065,11 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
                 continue  # (past the time limit: on to the checks that end the battle, popup or not)
         if can_return and game.find(T.RETURN_HOME):
             break
+        if lost_connection(game) and game.clock() - started < acfg.battle_timeout and reconnect(game, look=False):
+            reconnected, last_change = True, game.clock()  # (no loot came in meanwhile: not a stalled battle)
+            continue
+        if reconnected and game.find(T.BATTLE) and game.find(T.BUILD):
+            break  # (it reloaded into the village: the result wait knows it)
         cast_due(game, cfg)
         ability_again(game, cfg)
         if speed_up(game, cfg):
@@ -1114,7 +1143,9 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
         if watch:
             game.wait(LEAGUE_LOOK, exact=True)  # (at 4x, 70% can come in a few seconds)
         else:
-            _wait(game, cfg, 2, note=False)  # (a longer look doesn't make the battle longer)
+            # (a longer look doesn't make the battle longer; a hero down is waited for with a closer one)
+            waiting = any(s.role == roles.REVIVE for s in getattr(game, "later_spells", None) or [])
+            _wait(game, cfg, 1 if waiting else 2, note=False)
     game.later_spells = []  # (the battle is over: any not cast yet stay in the bar)
     game.recharging = []  # (and no ability comes back)
     if for_stars and game.star_plan:
@@ -1167,9 +1198,10 @@ def attack_for_keeps(game: Game, cfg: Config, **how) -> float | None:
     few of these, so an error part-way doesn't give the battle up (whatever
     tidies up after an error ends the battle on screen, and that surrenders
     it): what's left of the army is sent, and if that fails too, the units
-    out fight on until the battle ends by itself."""
+    out fight on until the battle ends by itself. A "Connection lost" over
+    it gets its Try Again, and isn't one of the goes."""
     deadline = game.clock() + STAR_BATTLE
-    failed = 0
+    failed = lost = 0
     while True:
         try:
             if failed < KEPT_TRIES:
@@ -1179,9 +1211,13 @@ def attack_for_keeps(game: Game, cfg: Config, **how) -> float | None:
         except (Stopped, ResultNotFound):
             raise
         except Exception as e:  # noqa: BLE001 (raised again once the battle is over)
-            failed += 1
+            back = lost < TRY_AGAIN_TAPS and reconnect(game)
+            lost, failed = lost + back, failed + (not back)
             if game.clock() >= deadline or not _still_on(game):
                 raise
+            if back:
+                log.warning("The battle is still on after the lost connection: going on with it")
+                continue
             log.warning("A step of the battle failed (%s: %s): %s", type(e).__name__, e,
                         "sending what's left of the army" if failed < KEPT_TRIES else "letting it play out")
 
@@ -1225,6 +1261,36 @@ def _keep_result_screen(game: Game) -> None:
 RECONNECT_WAIT = 20.0  # s more for the result screen after a "Connection lost" Try Again
 END_AGAIN_TRIES = 2  # times a battle still on after a reconnect is ended again
 TRY_AGAIN_TAPS = 3  # taps on a "Connection lost" Try Again that stays (each gives RECONNECT_WAIT more)
+
+
+def lost_connection(game: Game) -> bool:
+    """Whether "Connection lost" and its Try Again cover the screen last looked at."""
+    return bool(game.has(T.TRY_AGAIN) and game.find(T.TRY_AGAIN))  # (an optional picture)
+
+
+def reconnect(game: Game, look: bool = True) -> bool:
+    """A "Connection lost" over a battle that's on: its Try Again tapped, a
+    few times if it stays. False if there's none. (Everything on the battle
+    still shows behind it, dimmed, End Battle too, but no tap gets there.)
+    ``look``: take a new screen first."""
+    try:
+        if look:
+            game.refresh()
+        if not lost_connection(game):
+            return False
+        for _ in range(TRY_AGAIN_TAPS):
+            log.info("Connection lost in the battle: tapping Try Again")
+            game.click(T.TRY_AGAIN)
+            game.wait(2.0, exact=True)
+            game.refresh()
+            if not lost_connection(game):
+                break
+        return True
+    except Stopped:
+        raise
+    except Exception as e:  # noqa: BLE001 (looked at again)
+        log.debug("Couldn't look for a lost connection: %s", e)
+        return False
 
 
 def _wait_for_result(game: Game, timeout: float) -> bool | str:
@@ -1678,7 +1744,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     for page in range(BAR_PAGES):
         cards = _bar_cards(game, cfg)
         if not cards and page == 0:
-            raise RuntimeError("no cards found in the troop bar")
+            raise RuntimeError("the game lost its connection before the army went in" if lost_connection(game)
+                               else "no cards found in the troop bar")
         told = cards if by_role else [c for c in cards if c.kind == "spell"]  # (auto spells: not the troops)
         found = roles.identify(game.screen, told, known) if known else {}  # (one screen, before any tap)
         counts = {card: read_count(game, card, cfg) for card in cards

@@ -848,6 +848,17 @@ def test_a_selected_revive_card_shows_its_white_frame(name, selected):
     assert armybar.is_selected(fixture(name), revive) == selected
 
 
+def test_the_fallen_are_told_while_a_revive_is_selected(real_vision):
+    # Max, 12 Dec: a selected Revive lights the cards of the heroes it can bring back (the King's 71 to 112), and
+    # they weren't told as fallen till another card was selected: the second Revive waited (a ticket, 24 Dec).
+    named = attack.name_heroes(fixture("revive_heroes_lit_bob.webp"),
+                               armybar.find_cards(fixture("revive_heroes_lit_bob.webp"), _bar()),
+                               attack.hero_pictures(SimpleNamespace(vision=real_vision)))
+    screen = fixture("revive_selected_bob.webp")
+    assert {h for h, c in named.items() if armybar.hero_down(screen, c, _bar(), lit=True)} == {"champion", "king"}
+    assert not armybar.hero_down(screen, named["king"], _bar())  # (as a card is without one selected)
+
+
 @pytest.mark.parametrize("name, revived", [
     ("walk_champion_fox_alive_bob.webp", False),  # on the field, her bar on her card
     ("walk_champion_ability_grey_bob.webp", False),  # grey from her ability, her bar still on it
@@ -864,7 +875,7 @@ def test_a_revive_brings_back_a_fallen_hero_by_her_card(monkeypatch, real_vision
     taps = []
     monkeypatch.setattr(attack, "cast_at", lambda *a: pytest.fail("a Revive is never cast onto the field"))
     monkeypatch.setattr(attack, "_wait", lambda *a, **k: None)
-    monkeypatch.setattr(armybar, "is_selected", lambda screen, card: True)
+    monkeypatch.setattr(armybar, "is_selected", lambda screen, card: revive.center in taps)
     cfg = Config()
     cfg.bar = _bar()
     cfg.attack.revive_heroes = picked

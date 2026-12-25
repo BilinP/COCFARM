@@ -445,12 +445,13 @@ def _revive_battle(monkeypatch, heroes: dict[str, Card], count: int | None = 2):
     monkeypatch.setattr(attack, "name_heroes", lambda screen, cards, pictures: dict(heroes))
     monkeypatch.setattr(attack, "hero_likeness", lambda screen, card, pictures: 1.0)
     monkeypatch.setattr(armybar, "find_cards", lambda screen, bar: [])
-    monkeypatch.setattr(armybar, "hero_down", lambda screen, card, bar: by_card.get(id(card)) in down)
+    monkeypatch.setattr(armybar, "hero_down", lambda screen, card, bar, lit=False: by_card.get(id(card)) in down
+                        and (lit or not dims["on"] or not selected["on"]))
     monkeypatch.setattr(armybar, "is_spent", lambda screen, card, bar: False)
     monkeypatch.setattr(attack, "_wait", lambda *a, **k: None)
     monkeypatch.setattr(attack, "cast_at", lambda *a: pytest.fail("a Revive is never cast onto the field"))
 
-    selected = {"on": False}  # (the game selects a Revive only while someone is down)
+    selected, dims = {"on": False}, {"on": False}  # (the game selects a Revive only while someone is down)
     monkeypatch.setattr(armybar, "is_selected", lambda screen, card: card is revive and selected["on"])
 
     def tap(x, y, **k):
@@ -465,6 +466,7 @@ def _revive_battle(monkeypatch, heroes: dict[str, Card], count: int | None = 2):
     game = SimpleNamespace(clock=lambda: clock["now"], screen=np.zeros((4, 4, 3), np.uint8), tap=tap,
                            refresh=lambda: game.screen, bar_page=0, hero_cards={})
     game.later_spells = [attack.LaterSpell(revive, roles.REVIVE, math.inf, None, count, heroes=list(heroes.values()))]
+    game.selected, game.lights_up = selected, dims
     return game, revive, down, taps, clock
 
 
@@ -489,6 +491,25 @@ def test_a_revive_taps_its_card_then_the_fallen_hero_s(monkeypatch):
     assert taps[2:] == [revive.center, king.center] and game.later_spells == []  # the card's spent
 
 
+def test_two_heroes_down_are_brought_back_one_after_the_other(monkeypatch):
+    king, duke = _card(100, "single"), _card(200, "single")
+    game, revive, down, taps, clock = _revive_battle(monkeypatch, {"king": king, "duke": duke}, count=3)
+    down |= {"king", "duke"}
+    attack.cast_due(game, Config())  # one look
+    assert not down and taps == [revive.center, king.center, revive.center, duke.center]
+    assert game.later_spells[0].count == 1
+
+
+def test_a_revive_still_selected_isnt_tapped_again_and_the_next_to_fall_is_seen(monkeypatch):
+    """A ticket, 24 Dec: with the spell still selected after the first revive, the next one took very long."""
+    king = _card(100, "single")
+    game, revive, down, taps, clock = _revive_battle(monkeypatch, {"king": king}, count=3)
+    game.selected["on"] = game.lights_up["on"] = True  # (still selected; it lights the fallen's cards)
+    down.add("king")
+    attack.cast_due(game, Config())
+    assert taps == [king.center] and not down and game.later_spells[0].count == 2
+
+
 def test_a_revive_is_only_for_the_heroes_picked(monkeypatch):
     king, duke = _card(100, "single"), _card(200, "single")
     game, revive, down, taps, clock = _revive_battle(monkeypatch, {"king": king, "duke": duke})
@@ -507,7 +528,7 @@ def test_a_revive_the_game_won_t_select_taps_no_hero(monkeypatch):
     # game didn't select the Revive, and a tap on his card only said "You have used the ability already!".
     duke = _card(200, "single")
     game, revive, down, taps, clock = _revive_battle(monkeypatch, {"duke": duke})
-    monkeypatch.setattr(armybar, "hero_down", lambda screen, card, bar: True)  # (misread)
+    monkeypatch.setattr(armybar, "hero_down", lambda screen, card, bar, lit=False: True)  # (misread)
     attack.cast_due(game, Config())
     assert taps == [revive.center] and len(game.later_spells) == 1 and game.later_spells[0].tries == 0
     attack.cast_due(game, Config())
@@ -525,7 +546,7 @@ def test_a_revive_that_brings_no_one_back_is_given_up_on(monkeypatch):
     down.add("king")
     for _ in range(attack.REVIVE_TRIES + 2):
         attack.cast_due(game, Config())
-    assert len(taps) == 2 * attack.REVIVE_TRIES and game.later_spells == []
+    assert taps == [king.center] * attack.REVIVE_TRIES and game.later_spells == []
 
 
 def test_the_revive_card_is_kept_whatever_spells_are_cast(monkeypatch):

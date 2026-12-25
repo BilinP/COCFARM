@@ -389,19 +389,21 @@ def is_selected(screen: np.ndarray, card: Card) -> bool:
     return bool(shares) and sum(shares) / len(shares) >= SELECTED_WHITE
 
 
-def hero_down(screen: np.ndarray, card: Card, cfg: BarConfig) -> bool:
+def hero_down(screen: np.ndarray, card: Card, cfg: BarConfig, lit: bool = False) -> bool:
     """A placed hero has fallen: the card has greyed out and shows no health
     bar. (Its ability greys it too, but with the bar still on it.) Read off
     one screen: no need to have seen the hero's bar before. A card not on
-    the screen isn't read as down."""
+    the screen isn't read as down. ``lit``: a Revive Spell is selected, which
+    lights the cards of the heroes it can bring back."""
     h, w = screen.shape[:2]
     if card.bottom > h or card.right > w or card.left < 0 or card.top < 0:
         return False
     return (is_spent(screen, card, cfg) and hero_bar(screen, card) is None and not empty_bar(screen, card)
-            and art_brightness(screen, card) < FALLEN_DARK)
+            and art_brightness(screen, card) < (FALLEN_LIT if lit else FALLEN_DARK))
 
 
 FALLEN_DARK = 100  # a card's art brightness (0-255) under which it's dark: 12 Dec, fallen 51-85, grey from an ability 119-144
+FALLEN_LIT = 118  # ...and while a Revive is selected (12 Dec: the fallen 97-112, one grey from its ability still 121)
 
 
 def art_brightness(screen: np.ndarray, card: Card) -> float:
