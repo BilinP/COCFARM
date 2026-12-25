@@ -617,6 +617,23 @@ def test_the_army_is_built_and_checked(_ocr, _window):
     assert _window == [game]
 
 
+def test_the_army_there_was_is_told_before_anything_changes(_ocr, _window, monkeypatch):
+    told = []
+    game = _Building({"troop": [("archer", 1)]})
+    _ocr.append(game)
+    notes = {"changing": lambda old: told.append(("before", old, list(game.army["troop"]))),
+             "changed": lambda now, made: told.append(("after", now, made))}
+    mine, wanted = [{"id": ARCHER, "count": 1}], [{"id": DRAGON, "count": 3}]
+    assert B.build_army(game, wanted, **notes) == (True, SPACE)
+    assert told == [("before", mine, [["archer", 1]]), ("after", wanted, True)]
+    told.clear()
+    assert B.build_army(game, wanted, **notes) == (True, SPACE) and told == []  # (it's that already: nothing changes)
+    monkeypatch.setattr(B, "_matches", lambda now, want, *a: now == want and want != mine)  # (built, but it reads wrong)
+    game.army["troop"][:] = [["dragon", 3]]
+    assert B.build_army(game, mine, **notes) == (False, SPACE)
+    assert told == [("before", wanted, [["dragon", 3]]), ("after", wanted, False)]
+
+
 @pytest.mark.parametrize("why", ["no picture", "grey"])
 def test_a_card_not_found_is_left_out_and_the_rest_built(_ocr, _window, caplog, why):
     picks = {**PICKS, "troop": [s for s in PICKS["troop"] if s != "dragon"]} if why == "no picture" else PICKS

@@ -113,6 +113,11 @@ def targets_reached(cfg: BotConfig, held: Loot | None) -> list[str]:
     return list(targets)
 
 
+def _army_links() -> dict:
+    """The log's link to where the army is picked, by its card's title."""
+    return diag.links(("Army" if army.ENABLED else "Army recipe", "attack.recipe"))
+
+
 def _army_file(village: object) -> Path:
     """Kept beside the village export: ``x.village.json`` -> ``x.army.json``."""
     p = Path(village)
@@ -126,6 +131,7 @@ EXTRA_HARD = (Stopped, screens.NotLoggedIn, screens.MaintenanceBreak, SameAccoun
 
 class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin, VillageMixin, UpgradesMixin,
           AccountsMixin, RecoveryMixin, RestsMixin, ReportsMixin):
+    _army_waits: tuple | None = None  # the strategy's army said to wait for the village to be read
     _was_paused = False  # the schedule paused the last round (set again in __init__)
     _bonus_before: "starbonus.Stars | None" = None  # the Star Bonus strip before the last home battle (None: unread)
 
@@ -614,7 +620,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         if key == self._army_done and self._recipe_done is None:
             return
         self._army_done = self._recipe_done = None  # (a recipe used since, for a war say: this army is made again)
-        links = diag.links(("Army recipe", "attack.recipe"))
+        links = _army_links()
         village = self._village_path(self._account)
         kept_file = None if village is None else _army_file(village)
         given_up = [list(pair) for pair in key]  # (as the army file keeps it)
@@ -624,6 +630,14 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
             self._army_done, self._army_tries = key, 0
             return
         have = armydata.have(village, kept_file) if village is not None else army.Have(None, None)
+        if strategy is not None and strategy.recipe and have.units is None:
+            # (Barch is had by every account; what these need may not be unlocked, and would leave the camps part empty)
+            if self._army_waits != key:
+                log.warning("Army: \"%s\"'s army waits until the bot has read this village (what's unlocked): your "
+                            "army is left as it is till then", strategy.name, extra=links)
+                self._army_waits = key
+            self._army_done = None
+            return
         if strategy is not None:
             wanted = strategies.army_for(strategy, have)
         root = army_reading.library_root(self.game)
@@ -656,8 +670,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
                 # doesn't try it again. A window that wouldn't open or a read that broke may pass later: tried after a restart)
                 armydata.save(kept_file, given_up=given_up, today=self._now().date())
 
+        notes = {} if kept_file is None else {  # (the player's own army is kept, to go back to)
+            "changing": lambda old: armydata.about_to_change(kept_file, old, self._now().date()),
+            "changed": lambda now, made: armydata.changed(kept_file, now, made, self._now().date())}
         try:
-            result, space = army_task.build_army(self.game, kept, fit=refit,
+            result, space = army_task.build_army(self.game, kept, fit=refit, **notes,
                                                  **({} if strategy is None else {"keep_rest": True}))
         except EXTRA_HARD:
             raise
@@ -683,7 +700,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
     def _read_my_army(self) -> None:
         """Read my army from the game (Army tab): My Army's units and space
         kept in the account's army file, where the window takes them from."""
-        links = diag.links(("Army recipe", "attack.recipe"))  # (the Army card sits under it)
+        links = _army_links()
         village = self._village_path(self._account)
         if village is None:
             log.warning("Army: there's no file to keep the army read in", extra=links)
@@ -722,7 +739,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
             if self._recipe_tries < RECIPE_TRIES:
                 return  # (tried again at the next visit home)
             log.warning("Army: the saved recipes couldn't be looked at %d times: \"%s\" isn't tried again until "
-                        "Army recipe changes", RECIPE_TRIES, name, extra=diag.links(("Army recipe", "attack.recipe")))
+                        "%s changes", RECIPE_TRIES, name, "the army picked" if army.ENABLED else "Army recipe",
+                        extra=_army_links())
         self._recipe_done, self._recipe_tries = name, 0
 
     def _settle_attack(self, after: Loot | None) -> None:

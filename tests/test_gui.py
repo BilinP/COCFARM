@@ -3171,7 +3171,7 @@ def test_the_read_army_fills_the_setting(app, tmp_path):
     from farmbot.config import load_config
 
     window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
-    assert window.army_card.contentLabel.text().startswith("None: the army is left as it is")
+    assert window.army_card.contentLabel.text().startswith("The army is left as it is")
     path = window.army_file(None)
     read = [{"id": 4000000, "count": 20}, {"id": 4000001, "count": 5}]
     armydata.save(path, army=read, space={"troop": 300}, today=date(2026, 12, 7))

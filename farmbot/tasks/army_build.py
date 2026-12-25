@@ -537,14 +537,17 @@ def _put_back(game: Game, old: list[Entry], changes: list[tuple[int, int, int]],
     return _matches(now, old, heroes)
 
 
-def build_army(game: Game, wanted: list[Entry], fit=None,
-               keep_rest: bool = False) -> tuple[bool | None, dict[str, int] | None]:
+def build_army(game: Game, wanted: list[Entry], fit=None, keep_rest: bool = False,
+               changing=None, changed=None) -> tuple[bool | None, dict[str, int] | None]:
     """My Army made ``wanted`` (an army that fits: ``army.fit``'s), the
     army window opened and closed again after. ``fit``: given each row's
     room as My Army shows it, the army that fits it (called once My Army
     is read, so an army is fitted to the space even when none was seen
     before). ``keep_rest``: a row ``wanted`` has nothing for is left as it
-    is (otherwise it's emptied). A unit or hero the game won't give (its
+    is (otherwise it's emptied). ``changing``: called with My Army as it
+    was before the first tap that changes it; ``changed``: with My Army as
+    it then is, and whether it's the one wanted (else the old one, put
+    back); not called when it was left half built. A unit or hero the game won't give (its
     card grey or not there) is left out and logged; the rest is built. Returns the result
     and each row's room as My Army shows it (None if it was never read):
     True: My Army is ``wanted`` less what was left out (the same units and
@@ -590,6 +593,8 @@ def build_army(game: Game, wanted: list[Entry], fit=None,
         changes: list[tuple[int, int, int]] = []
         skipped: set[int] = set()
         gone = _game_gone()
+        if changing is not None:
+            changing(old)
         try:
             _build(game, _rows_of(old), wanted, columns, changes, skipped)
             built = [e for e in wanted if e["id"] not in skipped]
@@ -604,6 +609,8 @@ def build_army(game: Game, wanted: list[Entry], fit=None,
                 if skipped:
                     log.warning("Army: built without %s (the game didn't offer them)",
                                 ", ".join(A._name(unit) for unit in skipped))
+                if changed is not None:
+                    changed(now, True)
                 return True, space
             problem = f"My Army reads {army.describe(now)}"
         except (BuildError, A.ArmyReadError) as exc:
@@ -618,6 +625,8 @@ def build_army(game: Game, wanted: list[Entry], fit=None,
         try:
             if _put_back(game, old, changes, heroes, rows):
                 log.warning("Army: the old army is put back (%s)", army.describe(old))
+                if changed is not None:
+                    changed(old, False)
                 return False, space
             log.warning("Army: the old army couldn't be put back either: My Army isn't %s", army.describe(old))
         except gone:

@@ -55,6 +55,7 @@ class FormStateMixin:
                 self._pending[path] = str(value) if kind in ("int", "instance") and isinstance(value, int) else value
         self._loading = False
         self._fit_search_minimums()  # this account's Town Hall's, if known and never set by hand
+        self._adopt_army()
         self._show_army()  # (not on the form: shown from the settings)
         self._watch_army_file()  # (this account's: only a newer army in it is taken)
 
