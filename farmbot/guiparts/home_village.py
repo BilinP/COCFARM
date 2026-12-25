@@ -399,7 +399,7 @@ class HomeVillageMixin:
                       "found on a base, the strongest one found is hit instead.")
         self.switch(spells, "attack.zap_air_defenses", Glyph.BOLT, "Lightning on the Air Defenses",
                     "When farming: Lightning Spells destroy the Air Defenses before your army goes in, for an army "
-                    "that flies. War and ranked attacks with an air army always do this.")
+                    "that flies. War and ranked attacks with an air army always do this. A defense picked above goes first.")
         yield
         self.switch(spells, "attack.rage_ahead", Glyph.TARGET, "Rage ahead of the troops",
                     "From one side: Rage and Haste Spells one at a time just ahead of the troops, not all at once.")

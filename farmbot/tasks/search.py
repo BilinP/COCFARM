@@ -173,9 +173,11 @@ def near_miss(rng: random.Random, loot: Loot, criteria: SearchConfig, accepted: 
 
 def asked(criteria: SearchConfig) -> str:
     """The minimums in words, for the log: "gold 400,000, elixir 320,000, dark 0"."""
-    if criteria.min_gold_elixir:
-        return f"gold + elixir {criteria.min_gold_elixir:,}, dark {criteria.min_dark:,}"
-    return f"gold {criteria.min_gold:,}, elixir {criteria.min_elixir:,}, dark {criteria.min_dark:,}"
+    kinds = ({"gold + elixir": criteria.min_gold_elixir} if criteria.min_gold_elixir else
+             {"gold": criteria.min_gold, "elixir": criteria.min_elixir})
+    # (one a full storage has no use for is NEVER, less what a long search takes off it)
+    return ", ".join(f"{kind} not looked for" if least >= NEVER // 100 else f"{kind} {least:,}"
+                     for kind, least in {**kinds, "dark": criteria.min_dark}.items())
 
 
 def closeness(loot: Loot, criteria: SearchConfig) -> float:

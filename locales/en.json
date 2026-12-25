@@ -256,7 +256,6 @@
       "how_far_out_they_land": "How far out they land, from the base's middle (0%) to the red line (100%).",
       "from_the_base_s_middle": "From the base's middle (0%) to the red line (100%), a little more or less each time. Troops from every side: all round the base. From fewer: along those sides. Ring Earthquakes too.",
       "lightning_on_the_air_defenses": "Lightning on the Air Defenses",
-      "when_farming_lightning_spells_destroy": "When farming: Lightning Spells destroy the Air Defenses before your army goes in, for an army that flies. War and ranked attacks with an air army always do this.",
       "rage_ahead_of_the_troops": "Rage ahead of the troops",
       "from_one_side_rage_and": "From one side: Rage and Haste Spells one at a time just ahead of the troops, not all at once.",
       "when_the_army_goes_in": "When the army goes in from one side: Rage (and Haste) Spells one at a time just ahead of the troops as they get there, each further in, not all at once round the base.",
@@ -1603,7 +1602,8 @@
       "no_longer_used": "No longer used",
       "forgotten": "Forgotten",
       "or_this_much_gold_elixir": "Or this much gold + elixir together",
-      "takes_the_place_of_the": "Takes the place of the gold and elixir amounts above. If one of the two storages is full, the other alone must offer half. 0: off."
+      "takes_the_place_of_the": "Takes the place of the gold and elixir amounts above. If one of the two storages is full, the other alone must offer half. 0: off.",
+      "when_farming_lightning_spells_destroy": "When farming: Lightning Spells destroy the Air Defenses before your army goes in, for an army that flies. War and ranked attacks with an air army always do this. A defense picked above goes first."
     },
     "label_of": {
       "none_leave_the_army_as": "None: leave the army as it is",

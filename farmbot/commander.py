@@ -960,7 +960,10 @@ class Commander:
             # (the battle code tells few troops apart: with every picture, the tanks are known as the plan knew them)
             field_.found = {**tell_troops(self.game.vision.library, self.game.screen, field_.troops), **field_.found}
             self.waves = split_waves(self.plan.waves, field_.troops, field_.counts, field_.found)
-            while not self.given_up():
+            if not any(self.waves):
+                log.info("Commander: no troops are left to send; the normal battle code sends the rest")
+            # (its clock starts with the troops: without any, heroes and spells waited for it until the battle's end)
+            while any(self.waves) and not self.given_up():
                 if self._over():
                     ended = True
                     break

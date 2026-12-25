@@ -133,3 +133,25 @@ def test_the_setting_takes_only_what_it_knows():
 
     assert set(LIGHTNING_TARGETS) == {zapspot.AUTO, zapspot.STRONGEST, *commander.TARGET_TEXT}
     assert Config().attack.lightning_target == zapspot.AUTO
+
+
+@pytest.mark.parametrize("switch", [False, True])
+def test_the_picked_defense_goes_before_the_air_defenses_when_farming(make_game, monkeypatch, switch):
+    from farmbot import buildings, roles
+    from farmbot.tasks import attack, darkrun
+    from test_plan import CountingBattle, base_screen, battle_on
+
+    battle = CountingBattle([("troop", 8), ("spell", 4)])
+    game, _ = make_game(lambda d: battle_on(base_screen(), battle), on_tap=battle.tap)
+    cfg = Config()
+    cfg.attack.lightning_target, cfg.attack.zap_air_defenses = "monolith", switch
+    monkeypatch.setattr(attack, "read_army_and_base", lambda *a: attack.BaseRead("ground"))
+    monkeypatch.setattr(buildings, "find", lambda *a: [])
+    monkeypatch.setattr(zapspot, "aim", lambda *a: (480, 300))
+    monkeypatch.setattr(roles, "spell_role", lambda card, found: roles.ZAP)
+    monkeypatch.setattr(darkrun, "is_lightning", lambda card, names: True)
+    monkeypatch.setattr(darkrun, "names_of", lambda game, spells: {})
+    cast = []
+    monkeypatch.setattr(attack, "cast_together", lambda game, card, at, *a: cast.append(at))
+    attack.attack(game, cfg, for_stars=False)
+    assert cast and set(cast) == {(480, 300)}

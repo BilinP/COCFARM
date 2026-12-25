@@ -957,3 +957,18 @@ def test_heroes_refused_all_along_the_front_move_the_push_before_the_troops(make
     assert head._heroes({"side": "ne"}) is False
     assert asked == [1] and head.plan.side == "nw" and head.refused == {"ne"}
     assert head.heroes_left == [hero] and head.hero_tries == 0 and head.tries == 0  # sent again, from there
+
+
+@pytest.mark.parametrize("how", ["plan", "full"])
+def test_heroes_and_spells_go_down_with_no_troops_left(make_game, monkeypatch, tmp_path, how):
+    """A battle taken up again after an error, its troops all out: they waited for troops until it ended."""
+    ends = Fought.over
+
+    def over(self):
+        self.began_at = getattr(self, "began_at", None) or self.game.clock()
+        return self.game.clock() - self.began_at > 170 or ends(self)
+
+    monkeypatch.setattr(Fought, "over", over)
+    battle = Fought(make_game, monkeypatch, settings(how, by="scorer"), bar=[(k, n) for k, n in BAR if k != "troop"],
+                    names=[None, None, "rage_spell", "healing_spell"])
+    assert battle.all_out()

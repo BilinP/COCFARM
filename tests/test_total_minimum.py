@@ -316,3 +316,10 @@ def test_a_gold_minimum_said_in_words_ends_the_one_that_stands_in_for_it():
     out.values["search.min_gold"] = out.changes["search.min_gold"] = 600_000
     aicommand.complete(out, settings, "only bases with at least 600k gold")
     assert out.changes["search.min_gold_elixir"] == aicommand._value(settings[2], 0)
+
+
+def test_the_log_names_a_full_storage_instead_of_a_huge_minimum():
+    from farmbot.tasks.search import NEVER, asked
+
+    said = asked(SearchConfig(min_gold=360_000, min_elixir=NEVER * 9 // 10, min_dark=4500))
+    assert said == "gold 360,000, elixir not looked for, dark 4,500"
