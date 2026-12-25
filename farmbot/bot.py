@@ -290,6 +290,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._upgrades_busy: dict[tuple, dict] = {}  # per account and kinds: when everything was last found busy
         self._upgrade_report: tuple[dict, int] | None = None  # this round's upgrades: what they found, started
         self.left_until: datetime | None = None  # closed until then (Windows opens COCFARM again)
+        self.left_for = ""  # ...for the clan war (wars.BATTLE_DAY...), "" for the next upgrade
         self._lab_looks = 0  # rounds in a row the free laboratory had nothing to start, the storages full
         self._lab_spent: tuple | None = None  # what the account was like when that was seen (see _lab_state)
         self._wake_said: str | None = None  # why it doesn't close, once said
@@ -338,6 +339,10 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._war_misses = 0  # looks at the war that failed, one after another
         # The end of the war an account can make no attack in, and whether that's sure, by account.
         self._war_out: dict[str | None, tuple[datetime, bool]] = {}
+        # When each account's war has to be looked at again at the latest, and why (a farm closed between upgrades is
+        # back by then); and the end of the war's day last opened to see whether it's battle day, and whether it was.
+        self._war_next: dict[str | None, tuple[datetime, str]] = {}
+        self._war_days: dict[str | None, tuple[datetime, bool]] = {}
         self._war_donate_after: dict[str | None, datetime] = {}  # ...and at the clan's war bases, by account
         # Upgrades, last before a battle, leave what they upgraded selected
         # (the battle drops it); if no battle came, it's dropped next round.

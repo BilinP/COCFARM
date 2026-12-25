@@ -513,14 +513,17 @@ class AccountsMixin:
         due = sorted((t, name) for name, t in self._busy_until.items() if t <= now)
         for _, name in due:
             del self._busy_until[name]
+        fights = {name for t, name in due if self._wake_reason(t)}  # (back for the clan war, its builders still busy)
         due = [name for _, name in due if name != self._account and name not in self._full_accounts
                and not instances.account_taken(name)]
         if not due:
             return False
         want = due[0]
-        log.info("Switch accounts: %s's upgrade is done: going back to it", want)
-        if not self._switch_to(want, f"{want}'s builder is free: switching accounts"):
+        why, shown = ((f"{want}'s clan war is due",) * 2 if want in fights
+                      else (f"{want}'s upgrade is done", f"{want}'s builder is free"))
+        log.info("Switch accounts: %s: going back to it", why)
+        if not self._switch_to(want, f"{shown}: switching accounts"):
             return False
-        self.notifier.send("Switching accounts", f"{want}'s upgrade is done. Now farming {self._account}.",
+        self.notifier.send("Switching accounts", f"{why}. Now farming {self._account}.",
                            "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
         return True

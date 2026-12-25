@@ -40,6 +40,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Fixed", "The clan war comes before closing for upgrades",
          "With Close COCFARM between upgrades on, war attacks, war donations and ranked attacks are now made before it "
          "closes."),
+        ("Fixed", "Back in time for the clan war",
+         "Closed or paused while every builder is busy, COCFARM now comes back when battle day begins, and for the war's "
+         "last hours if you have attacks left, not just for the next upgrade."),
         ("Improved", "No time lost on wars you're not in",
          "An account that isn't in the clan war, or has no attacks left, looks at it once or twice and then leaves it "
          "alone until the next one."),

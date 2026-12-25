@@ -21,6 +21,10 @@ WAR_DONATE_LOOK = timedelta(hours=1)  # between looks at the clan's war bases on
 WAR_DONATE_IDLE = timedelta(hours=6)  # ...and on battle day, when the war's clock can't be read
 WAR_BATTLE_DAY = timedelta(hours=24)  # a battle day lasts
 WAR_OVER = timedelta(minutes=5)  # past the end of a war, to be sure of it
+WAR_BEGUN = timedelta(minutes=1)  # past the start of battle day, to be sure of it
+WAR_INTO_LATE = timedelta(minutes=15)  # come back this far into the war's last hours, to be sure they count as those
+# What it comes back for when it's closed between upgrades, besides the next upgrade (``Bot.left_for``, for the window).
+BATTLE_DAY, LAST_HOURS, RETRY = "battle day", "last hours", "retry"
 RANKED_LOOK = timedelta(hours=1)  # between looks for ranked attacks, once there are none to make
 
 
@@ -218,6 +222,68 @@ class WarsMixin:
         if sure:
             log.info("War: no attacks to make in this war: left alone until it's over, %s", end.strftime("%a %H:%M"))
 
+    def _note_war_next(self, looked: datetime) -> None:
+        """After a look at the war (at ``looked``): when it has to be looked at again at the
+        latest, for a farm about to close between upgrades. When battle day
+        begins, or, with an attack left no base qualified for, in the war's
+        last hours (when any base will do)."""
+        account, left = getattr(self, "_account", None), getattr(self.game, "war_next", None)
+        self._war_next.pop(account, None)
+        if left is None or self.game.war_out:
+            return
+        end = self._war_ends()
+        if end is None:
+            return
+        if left == war.NONE_SHOWN:
+            self._war_next[account] = end + WAR_BEGUN, BATTLE_DAY
+            if self._wake_on() and self._war_begun(end):
+                del self._war_next[account]  # (it's battle day already, with no attack to make)
+        elif schedule.playing_time(self.config, looked, end - looked) > war.LATE:  # (else that look took any base)
+            self._war_next[account] = (schedule.last_hours_from(self.config, looked, end, war.LATE - WAR_INTO_LATE),
+                                       LAST_HOURS)
+
+    def _war_begun(self, end: datetime) -> bool:
+        """Whether the day of the war that ends at ``end`` is battle day: the war is opened to
+        see, once a day of it. False if that can't be told."""
+        account = getattr(self, "_account", None)
+        seen = self._war_days.get(account)
+        if seen is None or abs(seen[0] - end) > WAR_SAME:
+            day = war.begun(self.game)
+            if day is None:
+                return False
+            seen = self._war_days[account] = end, day
+        return seen[1]
+
+    def _war_wake(self) -> datetime | None:
+        """When this account's war has to be looked at again at the latest; None: nothing is known to come."""
+        when = self._war_next.get(getattr(self, "_account", None))
+        return when[0] if when is not None and (self.config.war.enabled or self._mode_rule(
+            self.config.war.strategy)) else None
+
+    def _war_first(self) -> bool:
+        """Before closing between upgrades: the war was to be looked at again
+        by now, and wasn't yet (battle day began since the last look, a
+        round ago). The next round does, before anything closes. True: this round ends here."""
+        when = self._war_wake()
+        if when is None or when > self._now():
+            return False
+        self._war_next.pop(getattr(self, "_account", None))
+        log.info("Close between upgrades: the clan war is looked at first")
+        self._war_look_next()
+        return True
+
+    def _war_look_next(self) -> None:
+        """The next round looks at the war first, and then again at whether to
+        close: from home, for a farm playing the Builder Base too."""
+        self._war_after = None
+        self._upgrades_busy.clear()  # (the list of upgrades is opened again)
+        self._bb_sent_home = False
+
+    def _wake_reason(self, at: float) -> str:
+        """What ``at`` (seconds since 1970) is waited for: BATTLE_DAY, LAST_HOURS or
+        RETRY of an account's war, else "" (an upgrade)."""
+        return next((why for when, why in self._war_next.values() if when.timestamp() == at), "")
+
     def _home_from_builder(self, why: str) -> bool:
         """A farm playing the Builder Base goes to the home village, ``why``. True if it's there."""
         where = screens.settle(self.game)
@@ -299,6 +365,7 @@ class WarsMixin:
         now = self._now()
         self.checkpoint()
         self._war_after = now + WAR_LOOK
+        self._war_next.pop(getattr(self, "_account", None), None)
         out = self._war_out_until()
         if out is not None:
             ends = self._war_ends()
@@ -309,7 +376,7 @@ class WarsMixin:
         self.game.plays_for = lambda left: schedule.playing_time(self.config, self._now(), left)  # (of the war's end)
         self.game.ledger.begin("home", "battle")
         cfg = self._war_config()
-        self.game.war_out = None
+        self.game.war_out = self.game.war_next = None
         try:
             if self._army_to_make(cfg) and war.attacks_to_make(self.game):
                 self._fight_army("War", cfg)
@@ -318,6 +385,7 @@ class WarsMixin:
             self._war_misses += 1
             if self._war_misses <= WAR_MISSES:
                 self._war_after = now + WAR_AGAIN
+                self._war_next[getattr(self, "_account", None)] = self._war_after, RETRY
             raise
         self._war_misses = 0
         self.session["war"] += made
@@ -326,5 +394,6 @@ class WarsMixin:
         why = self.game.war_out
         if why or getattr(self, "_war_out", None):
             self._note_war_out(why)
+        self._note_war_next(now)
         # Back home the village is shown at its default zoom.
         self.game.zoom_out()

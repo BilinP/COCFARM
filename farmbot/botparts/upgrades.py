@@ -8,6 +8,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 
 from farmbot import gamedata, upgradable, wakeup
+from farmbot.botparts.wars import BATTLE_DAY, LAST_HOURS, RETRY
 from farmbot.device import DeviceError
 from farmbot.tasks import upgrade, village
 from farmbot.tasks.search import Loot
@@ -426,13 +427,19 @@ class UpgradesMixin:
     def _close_or_pause_until(self, at: float) -> bool:
         """Every slot the upgrades may use is busy until ``at`` (seconds since 1970): close the
         game, and COCFARM until Windows opens it again, or (sooner than wakeup.SOON, or that not
-        set) wait it out here. True: the round ends here."""
+        set) wait it out here. Sooner if the clan war has to be looked at before then (``_war_next``).
+        True: the round ends here."""
         self._wake_said = None
+        if self._war_first():
+            return True
+        war = self._war_wake()  # (back for the clan war, if that's sooner)
+        if war is not None:
+            at = min(at, war.timestamp())
         if self._switch_while_busy(at):
             return True  # (another account on this emulator farms meanwhile)
         mine, at = at, self._first_free(at)
         if at < mine:
-            log.info("Switch accounts: every account on this emulator is busy or full: the next is free at %s",
+            log.info("Switch accounts: every account on this emulator is busy or full: the next is played at %s",
                      f"{datetime.fromtimestamp(at) + wakeup.AFTER:%a %H:%M}")
         return self._leave_until(at)
 
@@ -440,8 +447,16 @@ class UpgradesMixin:
         """Close the game until ``at`` (seconds since 1970), and COCFARM till
         Windows opens it again, or (sooner than wakeup.SOON, or that not set)
         wait it out here. True: the round ends here."""
+        if self._war_first():
+            return True
+        war = self._war_wake()
+        if war is not None:
+            at = min(at, war.timestamp())
         now = self._now()
         back = datetime.fromtimestamp(at) + wakeup.AFTER
+        why = self._wake_reason(at)
+        for_what = {"": "the next upgrade", BATTLE_DAY: "battle day in the clan war",
+                    LAST_HOURS: "the clan war's last hours", RETRY: "another try at the clan war"}[why]
         try:
             self.game.device.stop_app(self.config.device.package)
         except DeviceError as stop:
@@ -449,25 +464,29 @@ class UpgradesMixin:
         self._left_selected = self._left_zoomed_in = False  # (the game opens afresh)
         closes = self.config.upgrade.wake_up and self._schedule_wake is not None  # (else: paused, COCFARM open)
         if back - now >= wakeup.SOON and closes and self._schedule_wake(back):
-            self.left_until = back
-            log.info("Close between upgrades: every builder and laboratory is busy: closing until %s",
-                     f"{back:%a %H:%M}")
-            self.notifier.send("Closed until the next upgrade", "Every builder (and laboratory) is busy, so "
-                               f"COCFARM closed. Windows opens it again at {back:%a %H:%M} for the next upgrade.",
+            self.left_until, self.left_for = back, why
+            log.info("Close between upgrades: every builder and laboratory is busy: closing until %s, for %s",
+                     f"{back:%a %H:%M}", for_what)
+            self.notifier.send(f"Closed until {for_what}", "Every builder (and laboratory) is busy, so "
+                               f"COCFARM closed. Windows opens it again at {back:%a %H:%M} for {for_what}.",
                                "on_stopped", "info")
-            self.status(f"Closed until {back:%a %H:%M}: Windows opens COCFARM for the next upgrade")
+            self.status(f"Closed until {back:%a %H:%M}: Windows opens COCFARM for {for_what}")
             return True
         if back - now >= wakeup.SOON and self.config.upgrade.wake_up:
             log.info("Close between upgrades: Windows wasn't set to open COCFARM: waiting with it open")
         log.info("Pause between upgrades: every builder and laboratory is busy (or has nothing left to start): "
-                 "not attacking until %s, when the next upgrade is done", f"{back:%a %H:%M}")
+                 "not attacking until %s, %s", f"{back:%a %H:%M}",
+                 f"for {for_what}" if why else "when the next upgrade is done")
         if not self.config.upgrade.wake_up:
-            self.notifier.send("Paused until the next upgrade", f"Every builder (and laboratory) is busy, so the "
-                               f"farm paused. It carries on at {back:%a %H:%M}, once the next upgrade is done.",
+            self.notifier.send(f"Paused until {for_what}", f"Every builder (and laboratory) is busy, so the "
+                               f"farm paused. It carries on at {back:%a %H:%M}, "
+                               + (f"for {for_what}." if why else "once the next upgrade is done."),
                                "on_stopped", "info")
-        self.status(f"Every builder busy: paused until the next upgrade at {back:%a %H:%M}")
+        self.status(f"Every builder busy: paused until {for_what} at {back:%a %H:%M}")
         self._wait_offline(max((back - now).total_seconds(), 0))
         self._upgrades_busy.clear()  # (what it waited for is done: the list is opened again)
+        if why:
+            self._war_look_next()
         self.checkpoint()
         return True
 

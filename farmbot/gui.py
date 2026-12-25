@@ -1204,7 +1204,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self._names_read_again: set[str] = set()  # "Account 1" profiles whose name was read again
         self.full_accounts: set[str] = set()  # Switch accounts when full: the accounts found full this run
         self.separate = False  # opened in a window of its own, beside the main one
-        self._left_until: datetime | None = None  # closed between upgrades until then
+        self._left_until: tuple[datetime, str] | None = None  # closed between upgrades until then, and what for
         self.main_view = 1  # the hub's: the farm in COCFARM's main window
         self.found: list[instances.Choice] = []  # the hub's: every emulator instance on this PC
         self.found_emulators: list[instances.Emulator] = []
@@ -3711,9 +3711,9 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         if self._running():
             return
         if not (self.config.upgrade.wake_up and (self.config.upgrade.enabled or self.config.builder.upgrade)):
-            log.info("Opened for the next upgrade, but Close COCFARM between upgrades is off: not starting")
+            log.info("Opened by Windows, but Close COCFARM between upgrades is off: not starting")
             return
-        log.info("Opened by Windows for the next upgrade: starting")
+        log.info("Opened by Windows between upgrades: starting")
         self.start()
 
     def listen_for_wake(self) -> None:
@@ -4000,7 +4000,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                       sleep_device=(lambda: sleep_device(bot)) if sleeps else None)
             bot.run()
             if bot.left_until is not None:
-                self.events.put(("left", bot.left_until))
+                self.events.put(("left", (bot.left_until, bot.left_for)))
 
         restarts: list[float] = []  # when this farm was started again by itself
         try:
@@ -4335,9 +4335,10 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                     self._show_big_buttons()
                     self._show_profiles()
                     if self._left_until is not None:
-                        until, self._left_until = self._left_until, None
-                        self._show_status(describe_status(f"Closed until {until:%a %H:%M}: Windows opens "
-                                                          "COCFARM for the next upgrade"))
+                        (until, war), self._left_until = self._left_until, None
+                        self._show_status(describe_status(
+                            f"Closed until {until:%a %H:%M}: Windows opens COCFARM for the clan war" if war else
+                            f"Closed until {until:%a %H:%M}: Windows opens COCFARM for the next upgrade"))
                         QTimer.singleShot(3000, self._close_for_wake)
         except queue.Empty:
             pass

@@ -60,6 +60,10 @@ MOST_ATTACKS = 2
 # Why this account can make no attack in the war on (``game.war_out``, for the bot): it isn't in it, both its attacks
 # were made just now, or two bases' Attack! were grey (less sure: that's looked at once more).
 SPECTATOR, ATTACKS_USED, ALL_GREY = "spectator", "used", "grey"
+# What a look at the war leaves to come back for (``game.war_next``, for the bot; None: nothing): the war button showed
+# no attacks (battle day is still to come, or they're all made: the button doesn't say which), or it's battle day and
+# an attack is left that no base qualified for (in the war's last hours, any will do).
+NONE_SHOWN, ATTACKS_LEFT = "none shown", "left"
 
 # A base's panel (opened by a tap on the base), at the bottom of the war map.
 PANEL = Rect(315, 600, 560, 310)
@@ -247,6 +251,15 @@ def battle_day(game: Game) -> bool:
     return game.find(T.WAR_BATTLE_DAY) is not None
 
 
+def begun(game: Game) -> bool | None:
+    """From the home village and back to it: whether the war is on its battle
+    day, whatever its button shows. None if it didn't open."""
+    opened = open_war(game, any_day=True)
+    day = battle_day(game) if opened else None
+    leave(game)
+    return day
+
+
 def spectating(game: Game) -> bool:
     """Whether the war map says this account isn't in the war ("War Spectator")."""
     return game.find(T.WAR_SPECTATOR) is not None
@@ -413,20 +426,24 @@ def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
     war = cfg.war
     done, attacked = 0, set()
     first = None  # the recommended target at the start: the game moves it on after an attack
+    game.war_next = None
     while done < MOST_ATTACKS:
         late = _late(game)
         opened = open_war(game)
         if not opened:
             log.info("War: %s", "no more attacks to make" if done else "no attacks to make now (the war "
                      "button shows none)" if opened is None else "no war (no war button on the home village)")
+            game.war_next = NONE_SHOWN if opened is None and not done else None
             break
         if not battle_day(game):
             log.info("War: it isn't battle day")
+            game.war_next = NONE_SHOWN
             break
         if spectating(game):
             log.info("War: this account isn't in the war (War Spectator)")
             game.war_out = SPECTATOR
             break
+        game.war_next = ATTACKS_LEFT
         show_enemy_map(game)
         opened = open_panel(game)
         if not opened:

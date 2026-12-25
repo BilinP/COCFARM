@@ -85,6 +85,7 @@ def _war_bot(strategy, town_hall):
     bot = Bot.__new__(Bot)
     bot.config = cfg
     bot.village = SimpleNamespace(town_hall=town_hall) if town_hall else None
+    bot._war_next = {}
     bot._war_after, bot._now = None, lambda: datetime(2026, 11, 29, 20)
     bot.session = {"war": 0}
     bot._recipe_done = None
