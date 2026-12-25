@@ -5036,7 +5036,10 @@ def test_settings_a_switch_brings_in_unroll_and_turn_round_part_way(app, tmp_pat
         assert card.isHidden()
         switch.setChecked(True)
         assert not card.isHidden() and card.height() == 0  # (from nothing, not all there at once)
-        _pump(app, 0.15)
+        for _ in range(100):  # (its first frame: a fixed wait missed it on a busy PC)
+            _pump(app, 0.02)
+            if card.height():
+                break
         part_way = card.height()
         assert 0 < part_way
         switch.setChecked(False)
