@@ -189,11 +189,14 @@ def test_pause_then_resume_carries_on_at_once(make_game, monkeypatch):
     bot._watch_for_you(True)
     began = you.last = bot.game.clock()
     rests = []
-    monkeypatch.setattr(bot.game, "rest", lambda s: rests.append(s) or bot.pause_event.set())
-    real = bot.game.wait
-    monkeypatch.setattr(bot.game, "wait", lambda *a, **k: (real(*a, **k), bot.pause_event.clear()))
+
+    def rest(seconds):
+        rests.append(seconds)
+        (bot.pause_event.set if len(rests) == 1 else bot.pause_event.clear)()  # (Pause, then Resume)
+
+    monkeypatch.setattr(bot.game, "rest", rest)
     bot._wait_for_you()
-    assert len(rests) == 1 and bot.game.clock() - began < 5 and not bot.game.hands_off()
+    assert len(rests) == 2 and bot.game.clock() - began < 5 and not bot.game.hands_off()
 
 
 def test_off_nothing_watches(make_game, monkeypatch):

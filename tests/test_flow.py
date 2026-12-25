@@ -1300,15 +1300,15 @@ def test_pause_waits_at_a_safe_point_until_resumed(make_game):
 
     pause.set()
     waits = []
-    real_wait = game.wait
+    real_rest = game.rest
 
-    def wait(seconds, **kw):  # resume after a few seconds paused
+    def rest(seconds):  # resume after a few seconds paused
         waits.append(seconds)
         if len(waits) == 4:
             pause.clear()
-        real_wait(seconds, **kw)
+        real_rest(seconds)
 
-    game.wait = wait
+    game.rest = rest
     bot.checkpoint()
     assert statuses[0].startswith("Paused by you") and statuses[-1] == "Resuming" and len(waits) == 4
 
