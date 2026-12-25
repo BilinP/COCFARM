@@ -16,6 +16,7 @@ log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in b
 WAR_LOOK = timedelta(minutes=30)  # between looks at the clan war (battle day may have started)
 WAR_AGAIN = timedelta(minutes=5)  # ...and after one that failed (the war may be nearly over)
 WAR_MISSES = 3  # failed looks in a row that are tried again that soon
+WAR_SAME = timedelta(minutes=5)  # two ends read off the war's clock this near each other are the same war's
 WAR_DONATE_LOOK = timedelta(hours=1)  # between looks at the clan's war bases on preparation day, and for a new war
 WAR_DONATE_IDLE = timedelta(hours=6)  # ...and on battle day, when the war's clock can't be read
 WAR_BATTLE_DAY = timedelta(hours=24)  # a battle day lasts
@@ -192,6 +193,31 @@ class WarsMixin:
         return (self.config.war.enabled or self._mode_rule(self.config.war.strategy)) and not (
             self._war_after and self._now() < self._war_after)
 
+    def _war_out_until(self) -> datetime | None:
+        """The end of the war this account is known to have no attack to make in; None without one."""
+        end, sure = getattr(self, "_war_out", {}).get(getattr(self, "_account", None), (None, False))
+        return end if sure and self._now() < end + WAR_OVER else None
+
+    def _war_ends(self) -> datetime | None:
+        """When the war on ends, by the war button's clock on the home village; None if it can't be read."""
+        self.game.refresh()
+        button = war.war_button(self.game)
+        left = war.time_left(self.game, button) if button is not None else None
+        return self._now() + left if left else None
+
+    def _note_war_out(self, why: str | None) -> None:
+        """After a look at the war: ``why`` no attack can be made in it
+        (``game.war_out``), kept with the war's end, or forgotten."""
+        account = getattr(self, "_account", None)
+        before = self._war_out.pop(account, None)
+        end = self._war_ends() if why else None
+        if end is None:
+            return
+        sure = why != war.ALL_GREY or before is not None and abs(before[0] - end) <= WAR_SAME
+        self._war_out[account] = end, sure
+        if sure:
+            log.info("War: no attacks to make in this war: left alone until it's over, %s", end.strftime("%a %H:%M"))
+
     def _home_from_builder(self, why: str) -> bool:
         """A farm playing the Builder Base goes to the home village, ``why``. True if it's there."""
         where = screens.settle(self.game)
@@ -208,7 +234,7 @@ class WarsMixin:
         """Before a Builder Base round: the clan war is in the home village,
         so with a look at it due the farm sails there first (the round sails
         back). Not getting there costs only this look."""
-        if not (self._war_attacks_due() and not self._extra_off("war_attacks")
+        if not (self._war_attacks_due() and not self._extra_off("war_attacks") and not self._war_out_until()
                 or self._war_donations_due() and not self._extra_off("war_donations")):
             return
         if not self._home_from_builder("for a look at the clan war"):
@@ -265,18 +291,25 @@ class WarsMixin:
     def war_attacks(self) -> None:
         """"Make your war attacks": each one left, as soon as battle day has
         started, fought for stars. The war is looked at every half hour, sooner
-        after a look that failed. A failure doesn't fail the round: the
-        farming goes on."""
+        after a look that failed. One this account can make no attack in isn't
+        opened again: its clock on the home village tells it's the same one.
+        A failure doesn't fail the round: the farming goes on."""
         if not self._war_attacks_due():
             return
         now = self._now()
         self.checkpoint()
-        self.status("Clan war")
         self._war_after = now + WAR_LOOK
+        out = self._war_out_until()
+        if out is not None:
+            ends = self._war_ends()
+            if ends is not None and abs(ends - out) <= WAR_SAME:
+                return
+        self.status("Clan war")
         self.game.town_hall = self.village.town_hall if self.village is not None else None  # (for the commander)
         self.game.plays_for = lambda left: schedule.playing_time(self.config, self._now(), left)  # (of the war's end)
         self.game.ledger.begin("home", "battle")
         cfg = self._war_config()
+        self.game.war_out = None
         try:
             if self._army_to_make(cfg) and war.attacks_to_make(self.game):
                 self._fight_army("War", cfg)
@@ -290,5 +323,8 @@ class WarsMixin:
         self.session["war"] += made
         if made:
             log.info("War: %d attack(s) made", made)
+        why = self.game.war_out
+        if why or getattr(self, "_war_out", None):
+            self._note_war_out(why)
         # Back home the village is shown at its default zoom.
         self.game.zoom_out()

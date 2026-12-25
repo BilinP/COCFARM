@@ -336,6 +336,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._ranked_after: datetime | None = None  # ...and for ranked attacks
         self._war_after: datetime | None = None  # ...and at the clan war
         self._war_misses = 0  # looks at the war that failed, one after another
+        # The end of the war an account can make no attack in, and whether that's sure, by account.
+        self._war_out: dict[str | None, tuple[datetime, bool]] = {}
         self._war_donate_after: dict[str | None, datetime] = {}  # ...and at the clan's war bases, by account
         # Upgrades, last before a battle, leave what they upgraded selected
         # (the battle drops it); if no battle came, it's dropped next round.

@@ -56,6 +56,9 @@ CONFIRM = attack.CONFIRM  # the "Confirm Attack" question
 STEP_WAIT = 1.0  # s for the panel to show the next base
 MOST_BASES = 50  # a war has at most 50 a side
 MOST_ATTACKS = 2
+# Why this account can make no attack in the war on (``game.war_out``, for the bot): it isn't in it, both its attacks
+# were made just now, or two bases' Attack! were grey (less sure: that's looked at once more).
+SPECTATOR, ATTACKS_USED, ALL_GREY = "spectator", "used", "grey"
 
 # A base's panel (opened by a tap on the base), at the bottom of the war map.
 PANEL = Rect(315, 600, 560, 310)
@@ -241,6 +244,11 @@ def battle_day(game: Game) -> bool:
     return game.find(T.WAR_BATTLE_DAY) is not None
 
 
+def spectating(game: Game) -> bool:
+    """Whether the war map says this account isn't in the war ("War Spectator")."""
+    return game.find(T.WAR_SPECTATOR) is not None
+
+
 def show_enemy_map(game: Game) -> None:
     """The enemy's side of the map. The side button names the side it
     leads to: "Enemy" on the home map, "Home" on the enemy's (told apart by
@@ -398,10 +406,17 @@ def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
         if not battle_day(game):
             log.info("War: it isn't battle day")
             break
+        if spectating(game):
+            log.info("War: this account isn't in the war (War Spectator)")
+            game.war_out = SPECTATOR
+            break
         show_enemy_map(game)
         opened = open_panel(game)
         if not opened:
             raise WarError("no enemy base's panel opened on the war map")
+        if _all_grey(game):  # (before every base is walked through)
+            game.war_out = ALL_GREY
+            break
         bases, at = survey(game)
         first = first or (at if opened == "recommended" else None)
         target = war.target if first or war.target == "bottom" else "bottom"
@@ -438,6 +453,7 @@ def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
                 if not tried:  # the first grey one this time: most likely no attacks are left at all
                     tried = True
                     if _no_attacks_left(game, bases, pick):
+                        game.war_out = ALL_GREY
                         return done
                 log.info("War: base %d can't be attacked (already attacked by this account)", pick.number)
                 attacked.add(pick.number)
@@ -458,7 +474,25 @@ def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
             fought = True
             # Home between attacks: the war button there says whether another is left.
             leave(game)
+    if done >= MOST_ATTACKS:
+        game.war_out = ATTACKS_USED
     return done
+
+
+def _all_grey(game: Game) -> bool:
+    """Whether Attack! is grey on the base whose panel shows and on the one beside it: no attacks to make (one alone
+    may be the base this account attacked already). If not, the view is back on the first."""
+    if attack_button(game) is not None:
+        return False
+    for there, back in ((NEXT, PREVIOUS), (PREVIOUS, NEXT)):
+        if step(game, there):
+            if attack_button(game) is None:
+                log.info("War: no attacks left in this war")
+                return True
+            if not step(game, back):
+                raise WarError("couldn't step back to the base shown first")
+            return False
+    return False
 
 
 def _log_none_left(target: str, max_stars: int) -> None:
