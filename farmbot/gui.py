@@ -3951,6 +3951,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                         self._update_stats()
                     self._show_today()
                     self._show_history()
+                    self._show_learned()
                 elif kind == "seen":
                     self._show_seen(data)
                 elif kind == "screen":

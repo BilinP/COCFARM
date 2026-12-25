@@ -30,6 +30,7 @@ from farmbot import i18n  # noqa: E402
 
 # (the window's parts are gui.py's too: a text moved between them keeps its key)
 SOURCES = {"gui": [ROOT / "farmbot" / "gui.py", *sorted((ROOT / "farmbot" / "guiparts").glob("*.py"))],
+           "tuner": [ROOT / "farmbot" / "tunerparts" / "words.py"],
            "tour": [ROOT / "farmbot" / "tour.py"], "form": [ROOT / "farmbot" / "form.py"],
            "friendly": [ROOT / "farmbot" / "friendly.py"]}
 # Words qfluentwidgets shows itself (its switches, its dialogs' buttons).

@@ -56,6 +56,7 @@ class FormStateMixin:
         self._loading = False
         self._fit_search_minimums()  # this account's Town Hall's, if known and never set by hand
         self._show_army()  # (not on the form: shown from the settings)
+        self._show_learned()
         self._watch_army_file()  # (this account's: only a newer army in it is taken)
 
     def _changed(self, save: bool = True) -> None:
@@ -497,6 +498,7 @@ class FormStateMixin:
             return False
         if self.farm == 1:
             self._apply_web()
+        self._show_learned()  # (for these settings)
         self.save_label.setText("✓ Saved")
         tint(self.save_label, MUTED)
         return True

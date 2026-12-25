@@ -624,7 +624,7 @@ MAPPING = {
                            "search.maintain_only", "search.max_searches",
                            "search.lower_after", "search.lower_by", "search.min_loot_reach"],
     "Home village/attacking": ["attack.sides", "attack.placement", "attack.dark_run", "attack.waves", "attack.troop_speed", "attack.wave_speed",
-                               "attack.speed_up", "attack.league_bonus", "attack.league_bonus_damage", "attack.star_bonus",
+                               "attack.speed_up", "attack.league_bonus", "attack.league_bonus_damage", "attack.star_bonus", "bot.learn_attacks",
                                "attack.reward_first", "attack.reward_second", "attack.reward_final", "attack.end_when_no_loot", "attack.no_loot_seconds",
                                "attack.end_at_loot_share", "attack.end_at_damage", "attack.end_at_stars", "attack.end_when_full", "redline.enabled", "zone.enabled"],
     "Home village/army": ["attack.recipe", "attack.spell_placement", "attack.spells", "attack.unit_roles", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead", "attack.zap_air_defenses", "attack.totem_reach", "attack.spell_spot", "attack.use_siege",
@@ -5110,3 +5110,38 @@ def test_the_browser_page_gets_every_account(app, tmp_path, monkeypatch):
     assert max_["village"]["groups"][0]["jobs"][0]["name"] == "Archer Tower"
     page = web.render(json.loads(json.dumps(snap)), account="Max")  # (/api gives the same as JSON)
     assert "Archer Tower" in page and "1 of 5 busy" in page
+
+
+def test_the_window_shows_what_it_learned_and_undoes_it(app, tmp_path, monkeypatch):
+    from farmbot import gui, tuner
+    from farmbot.tunerparts import words
+
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("Home village", "attacking")
+        window.build_all_pages()
+        assert window.learned_card.hidden_for  # (off: only the switch shows)
+        window._set_value("bot.learn_attacks", True)
+        assert window.config.bot.learn_attacks or window._autosave() and window.config.bot.learn_attacks
+        assert not window.learned_card.hidden_for
+        assert window.learned_card.contentLabel.text() == words.waiting()
+        assert not window.unlearn_button.isEnabled()
+
+        path, state = window._learned_file(), tuner.load(None)
+        state.update(army={"units": {"dragon": 15}, "spells": {}, "heroes": [], "unknown": 0}, town_hall=13)
+        setup = tuner._setup(state, window.config, "farm")
+        setup["wins"] = [{"knob": "waves", "value": 2, "was": 1, "gain": 0.12, "at": 1.0}]
+        setup["done"] = {"waves=2": {"outcome": "better", "battles": 200}}
+        tuner._save(path, state)
+        window._show_learned()
+        assert "troops in 2 waves does better, about 12% more loot an hour" in window.learned_card.contentLabel.text()
+        undo = []
+        monkeypatch.setattr(gui, "undo_notice", lambda title, back, parent: undo.append(back))
+        window.unlearn_button.click()
+        assert "2 waves" not in window.learned_card.contentLabel.text() and not window.unlearn_button.isEnabled()
+        undo[0]()
+        assert window.unlearn_button.isEnabled()
+        window._forget_learned()
+        assert window.learned_card.contentLabel.text() == words.waiting()
+    finally:
+        window.close()
