@@ -12,6 +12,8 @@ from farmbot.game import Game, Stopped, T
 from farmbot.tasks.search import Loot, loot_value, read_loot
 
 if TYPE_CHECKING:
+    import numpy as np
+
     from farmbot.text import Font
 
 log = logging.getLogger("farmbot.tasks.attack")  # (its lines keep the name they had in attack.py)
@@ -137,6 +139,46 @@ class DarkReadings:
             return now
         self._waiting = now  # (falling at every look, each one confirms the one before)
         return waiting or good
+
+
+STAR_DAMAGE = 50  # % damage that earns the first star
+STAR_NEAR = 30  # stay_for_star: a battle with less damage than this isn't stayed in for it...
+STAR_RISING = 10.0  # ...nor once the damage hasn't gone up for this many s (the army is stuck, or gone)...
+STAR_STAY = 40.0  # ...nor for longer than this in all (the bonus is worth about 55 s of farming, 25 Dec)
+STAR_JUMP = 30  # an Overall Damage reading this many points above the last one is a misread
+
+
+class StarStay:
+    """stay_for_star: whether a farming battle the loot rules would end is
+    about to earn its first star, by its Overall Damage, look by look."""
+
+    def __init__(self, font: Font | None) -> None:
+        self.font = font
+        self.damage = -1  # the highest read
+        self.starred = False
+        self._rose_at = 0.0
+        self._since: float | None = None  # when it was first stayed in for the star
+
+    def look(self, screen: np.ndarray, now: float) -> None:
+        """Takes in what the battle screen shows at ``now``."""
+        if self.starred:
+            return
+        damage = result.overall_damage(screen, self.font) if self.font is not None else None
+        if damage is not None and damage > self.damage and (self.damage < 0 or damage - self.damage <= STAR_JUMP):
+            self.damage, self._rose_at = damage, now
+        self.starred = bool(result.battle_stars(screen)) or self.damage >= STAR_DAMAGE  # (or the Town Hall's)
+
+    def stay(self, now: float) -> bool:
+        """Whether to stay in the battle for the star, asked when it would be ended."""
+        if self.starred or self.damage < STAR_NEAR or now - self._rose_at > STAR_RISING:
+            return False
+        if self._since is None:
+            self._since = now
+            log.info("Staying for the first star: %d%% damage and going up (the loot alone would end the battle here)",
+                     self.damage)
+        return now - self._since < STAR_STAY
+
+
 END_SETTINGS = "Attacking → When to end the battle"  # where the rules that end a battle are set, for the log
 
 

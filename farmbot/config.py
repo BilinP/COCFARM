@@ -259,6 +259,11 @@ class AttackConfig:
     # End once what's taken fills the storages (bot.stop_when_full's, or all of
     # them): the rest of the battle couldn't bring any more in.
     end_when_full: bool = True
+    # Farming: with no star yet, the loot rules above (no loot for a while, enough
+    # of it taken) don't end the battle while the Overall Damage is near 50% and
+    # still going up: a won battle pays a loot bonus on top, a lost one none
+    # (25 Dec, 51 battles at TH16: 0.47M gold and elixir, beside 0.7M taken).
+    stay_for_star: bool = False
     taps_per_batch: int = 6  # deploy taps between checks of the troop card
     max_batches_per_card: int = 12
     battle_timeout: float = 180.0
@@ -305,6 +310,11 @@ class AttackConfig:
     # in, each a little further in than the last, as they get there; not all
     # at once round the base (only when the army goes in from one side).
     rage_ahead: bool = False
+    # Farming, when the army goes in from one side (Earthquakes on its path, a hero
+    # walk): the other spells go on its way in, as in battles fought for stars (Rages one
+    # at a time once the troops are down; with rage_ahead, the first just before them),
+    # with no star_spell_delay. Off: a Heal or Rage lands anywhere round the base.
+    spells_follow: bool = False
     # The Grand Warden walks (ground) or flies (air), by the button on his card:
     # "auto" sets it to the army's kind (by its card pictures: an air army, he
     # flies with it), "ground"/"air" always that, "off": as the game has it.

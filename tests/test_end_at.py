@@ -107,6 +107,41 @@ def test_rising_damage_doesnt_hold_off_leaving_when_the_loot_stops(make_game, mo
     assert ended is not None and when < 15  # no loot for ~5 s (and a little spread), the damage still rising
 
 
+STAYING = [
+    # (stay_for_star, the damage by look, the stars by look, ended between)
+    (False, lambda look: min(30 + look, 90), None, (4, 15)),  # as before: no loot for ~5 s, whatever the damage
+    (True, lambda look: min(30 + look * 3 // 2, 90), None, (18, 34)),  # stayed in until 50%, then the loot rule
+    (True, lambda look: min(20 + look // 3, 25), None, (4, 15)),  # too far from a star
+    (True, lambda look: 45, None, (8, 17)),  # near, but the damage has stopped: ~10 s at most
+    (True, lambda look: min(30 + look, 90), lambda look: int(look > 1), (4, 15)),  # a star already (the Town Hall's)
+    (True, lambda look: min(30 + look // 3, 49), None, (40, 52)),  # near for ever: STAR_STAY at most
+]
+
+
+@pytest.mark.parametrize("on, damage, stars, between", STAYING)
+def test_a_farming_battle_near_its_first_star_is_stayed_in(make_game, monkeypatch, on, damage, stars, between):
+    cfg = Config()
+    cfg.attack.stay_for_star = on
+    ended, when = _home_battle(make_game, monkeypatch, cfg, damage=damage, stars=stars, no_loot=True)
+    assert ended is not None and between[0] <= when <= between[1]
+
+
+def test_a_damage_misread_high_isnt_a_star():
+    stay = attack.StarStay(None)
+    stay.font = object()
+    read = iter([38, 88, 40])
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(attack.result, "overall_damage", lambda screen, font: next(read))
+        patch.setattr(attack.result, "battle_stars", lambda screen: [])
+        for now in (0.0, 2.0, 4.0):
+            stay.look(None, now)
+    assert stay.damage == 40 and not stay.starred and stay.stay(5.0)
+
+
+def test_staying_for_a_star_is_off_unless_set():
+    assert Config().attack.stay_for_star is False
+
+
 def test_league_battles_leave_at_the_league_damage_only():
     cfg = Config()
     cfg.attack.end_at_damage, cfg.attack.end_at_stars = 0.5, 1
