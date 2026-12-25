@@ -32,6 +32,10 @@ LIKENESS = 0.8  # a building's picture against the base: lower, and other buildi
 # only the bases fought live had (dark green, blue-striped, grey, red): on 45 of
 # those none came from, 169 found, not 76. Walls and trees reach 0.6.
 AIR_DEFENSE_LIKENESS = 0.62
+# An Air Sweeper (m1-m8, averages too): its barrel turns, its drum stays the same. On 100 bases kept aside, marked by
+# eye: 157 of 172 found and nothing else; most of the rest stand partly behind something. The lowest levels'
+# (a dark drum, a blue barrel) are often missed. The likest other thing, a Dark Spell Factory, reached 0.66 once.
+AIR_SWEEPER_LIKENESS = 0.65
 APART = 0.6  # matches nearer than this share of the picture's size are the same building
 
 

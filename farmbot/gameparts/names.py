@@ -258,6 +258,7 @@ class T:
     UNIT_CARDS = "cards/units"  # each troop's and spell's card picture, by name: troops and spells by role
     LURE_CARDS = "cards/lure"  # a cheap troop's card picture: one goes in first to pull out the Clan Castle
     AIR_DEFENSE = "buildings/air_defense"  # an enemy Air Defense, battle view zoomed out (a few turns per level)
+    AIR_SWEEPER = "buildings/air_sweeper"  # an enemy Air Sweeper, battle view zoomed out (a few turns)
     CLAN_CASTLE = "buildings/clan_castle"  # an enemy Clan Castle, battle view zoomed out (one per level)
     DARK_DRILL = "buildings/dark_elixir_drill"  # enemy Dark Elixir Drills, battle view zoomed out (one per level)
     DARK_STORAGE = "buildings/dark_elixir_storage"  # enemy Dark Elixir Storages (one per level)

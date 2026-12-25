@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 
 from farmbot import commander, imagefile
-from farmbot.buildings import AIR_DEFENSE_LIKENESS, find
+from farmbot.buildings import AIR_DEFENSE_LIKENESS, AIR_SWEEPER_LIKENESS, find
+from farmbot.gameparts.names import T
 from farmbot.vision import TemplateLibrary, Vision
 
 
@@ -23,6 +24,19 @@ def test_an_air_defense_is_found_at_any_level(real_vision, cut):
     h, w = seen.shape[:2]
     screen[300:300 + h, 400:400 + w] = cv2.convertScaleAbs(seen, alpha=0.95, beta=8)
     found = find(real_vision, screen, "buildings/air_defense", AIR_DEFENSE_LIKENESS)
+    assert len(found) == 1 and abs(found[0][0] - 400 - w // 2) <= 3 and abs(found[0][1] - 300 - h // 2) <= 3
+
+
+@pytest.mark.parametrize("cut", ["left", "down", "right"])
+def test_an_air_sweeper_is_found_whichever_way_it_points(real_vision, cut):
+    # Here a little lighter and blurred; an Air Defense beside it isn't one.
+    seen = cv2.GaussianBlur(imagefile.read(str(CUTS / f"air_sweeper_{cut}.png")), (3, 3), 0.6)
+    screen = np.full((600, 800, 3), (60, 150, 140), np.uint8)
+    h, w = seen.shape[:2]
+    screen[300:300 + h, 400:400 + w] = cv2.convertScaleAbs(seen, alpha=0.95, beta=8)
+    other = imagefile.read(str(CUTS / "air_defense_b12.png"))
+    screen[300:300 + other.shape[0], 200:200 + other.shape[1]] = other
+    found = find(real_vision, screen, T.AIR_SWEEPER, AIR_SWEEPER_LIKENESS)
     assert len(found) == 1 and abs(found[0][0] - 400 - w // 2) <= 3 and abs(found[0][1] - 300 - h // 2) <= 3
 
 
