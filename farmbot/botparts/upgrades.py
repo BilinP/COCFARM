@@ -145,12 +145,14 @@ class UpgradesMixin:
         Hall is done, or TOWN_HALL_LOOK if that's sooner (then the round
         after looks again: a potion or a book ends the upgrade early, a
         laboratory that finished takes elixir). True if it rested.
-        ``dark_run``: there's a dark elixir run to make: that loot has room."""
+        ``dark_run``: there's a dark elixir run to make: that loot has room.
+        Nor while a Clan Games challenge is played at home."""
         cfg = self.config
         idle, walls = self._upgrade_idle, self._round_walls
         self._upgrade_idle, self._round_walls = False, 0
         alone = cfg.bot.mode != "auto" or "builder_base" in self.locked() or self._no_boat
         if not (cfg.upgrade.enabled and cfg.upgrade.wait_for_town_hall and alone and idle and not walls and not dark_run
+                and not self._games_at_home()
                 and {"gold", "elixir"} <= self.full_storages(loot=loot)):
             if self._town_hall_rested:
                 log.info("Town Hall: there's something to spend loot on again: farming again")

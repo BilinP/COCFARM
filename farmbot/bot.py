@@ -431,13 +431,14 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
 
     def checkpoint(self) -> None:
         """A safe point between actions (never mid-battle): while paused,
-        wait here. Stop still works, since ``game.wait`` raises it."""
+        wait here. Stop still works, since ``game.rest`` raises it (and only
+        it: your clicks, seen as Resume is pressed, don't end the wait)."""
         if not self.pause_event.is_set():
             return
         log.info("Paused")
         self.status("Paused by you: press Resume to carry on")
         while self.pause_event.is_set():
-            self.game.wait(PAUSE_POLL)
+            self.game.rest(PAUSE_POLL)
         if self._watcher is not None:
             self._watcher.clear()  # (you pressed Resume: your clicks before it don't hold it back)
         log.info("Resumed")

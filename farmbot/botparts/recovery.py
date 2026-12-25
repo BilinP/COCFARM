@@ -189,7 +189,9 @@ class RecoveryMixin:
             self.pause_event.set()  # (the window shows Resume: see its "status" event)
             self.status(PLAYING_ELSEWHERE)
             while self.pause_event.is_set():
-                self.game.wait(OTHER_DEVICE_POLL)
+                self.game.rest(OTHER_DEVICE_POLL)  # (only Stop ends it, not your clicks as Resume is pressed)
+            if self._watcher is not None:
+                self._watcher.clear()
             log.info("Resumed")
             self.status("Resuming")
         else:

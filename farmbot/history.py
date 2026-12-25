@@ -465,6 +465,8 @@ def _read_book(path: Path, since: date) -> Book:
         if row is not None and (rows or row.time.date() >= since):
             rows.append(row)  # (and all after it, whatever their day: the totals hold the log's start, unbroken)
             continue
+        if rows:
+            continue  # (a broken line among the recent ones: the totals still end before those)
         kept = end + at
         if row is not None:
             fresh.append(row)
