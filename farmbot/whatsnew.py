@@ -35,6 +35,12 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Fixed", "The clan war comes before closing for upgrades",
          "With Close COCFARM between upgrades on, war attacks, war donations and ranked attacks are now made before it "
          "closes."),
+        ("Improved", "No time lost on wars you're not in",
+         "An account that isn't in the clan war, or has no attacks left, looks at it once or twice and then leaves it "
+         "alone until the next one."),
+        ("Improved", "Flying and ground armies told apart better",
+         "It goes by how much of the army flies, not by how many cards do. The way in, the Grand Warden and Air "
+         "Defense targets follow from it."),
         ("Improved", "Heroes the game won't let down",
          "They are tried further out from the base, with the army behind them. If a side takes no hero at all, the attack "
          "moves to another side before the army and spells go in. Troops the game refuses are tried further out too, so "

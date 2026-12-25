@@ -501,11 +501,14 @@ def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
 def _all_grey(game: Game) -> bool:
     """Whether Attack! is grey on the base whose panel shows and on the one beside it: no attacks to make (one alone
     may be the base this account attacked already). If not, the view is back on the first."""
-    if not greyed_out(game):
+    def grey() -> bool:  # (one with all its stars taken doesn't say)
+        return greyed_out(game) and stars(game.screen) < 3
+
+    if not grey():
         return False
     for there, back in ((NEXT, PREVIOUS), (PREVIOUS, NEXT)):
         if step(game, there):
-            if greyed_out(game):
+            if grey():
                 log.info("War: no attacks left in this war")
                 return True
             if not step(game, back):
