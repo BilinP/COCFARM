@@ -267,6 +267,87 @@ def test_a_request_filled_by_others_meanwhile_is_left_after_one_more_try(real_vi
     assert "No more troops for this request" in caplog.text
 
 
+def _turned_down(window, clock, left, seconds=0.0):
+    """From now on others have filled ``window`` to ``left`` spaces: the next
+    tap gives nothing, and only then do the cards that don't fit go grey. For
+    ``seconds`` the window's title is hidden (the game's message over it)."""
+    plain_tap, plain_screen, state = window.tap, window.screen, {"down": False, "until": 0.0}
+
+    def tap(x, y):
+        if window.given and not state["down"]:
+            window.taps += 1
+            state.update(down=True, until=clock.now + seconds)
+            window.space = left
+            for screen in window.pages:
+                window._grey_out(screen)
+            return
+        plain_tap(x, y)
+
+    def screen(device):
+        shown = plain_screen(device)
+        if clock.now < state["until"]:
+            shown[150:225, 440:1140] = 60
+        return shown
+
+    return screen, tap
+
+
+def _open_with(real_vision, window, left, seconds):
+    clock = FakeClock()
+    screen, tap = _turned_down(window, clock, left, seconds)
+    device = FakeDevice(screen, tap)
+    device.swipe = window.swipe
+    return Game(device, real_vision, sleep=clock.sleep, clock=clock, reference_height=920)
+
+
+def test_a_request_others_filled_in_part_still_gets_what_fits(real_vision):
+    # Issue 25: a tap is turned down as others' donations came in, and the
+    # card goes grey: what still fits is given, not the request left.
+    window = _Window(space=40)
+    game = _open_with(real_vision, window, left=1, seconds=0)
+    cfg = ClanConfig(donate=True, donate_main=["Wizard", "Archer"], donate_fill=False)
+    assert D.donate_open_window(game, cfg) == 2
+    assert window.given == ["Wizard", "Archer"]
+
+
+def test_a_message_over_the_windows_title_isnt_the_window_closed(real_vision):
+    # The chat behind is still dimmed: the window is open under it.
+    window = _Window(space=40)
+    game = _open_with(real_vision, window, left=1, seconds=2.0)
+    cfg = ClanConfig(donate=True, donate_main=["Wizard", "Archer"], donate_fill=False)
+    D.donate_open_window(game, cfg)
+    assert window.given == ["Wizard", "Archer"]
+
+
+def test_a_window_that_moved_is_read_again_where_it_is_now(real_vision):
+    # A message in the chat can move the request, and its window with it.
+    window = _Window(space=8)
+    moved = [0]
+
+    def screen(device):
+        return np.roll(window.screen(device), moved[0], axis=0)
+
+    def tap(x, y):
+        window.tap(x, y - moved[0])
+        moved[0] = 40
+
+    game, device, _ = _game(real_vision, screen, tap)
+    device.swipe = window.swipe
+    cfg = ClanConfig(donate=True, donate_main=["Wizard"], donate_fill=False)
+    assert D.donate_open_window(game, cfg) == 2 and window.given == ["Wizard", "Wizard"]
+
+
+def test_a_picked_troop_further_along_is_paged_to_when_the_spells_are_full(real_vision):
+    # Issue 29: every troop in colour, every spell grey. Taken for a request
+    # naming its units, the rows weren't paged and the Bowler never given.
+    window = _Window(space=6)
+    window._colour("Super Archer")  # (the one grey card where the window opens)
+    window._grey_out = lambda screen: None
+    cfg = ClanConfig(donate=True, donate_main=["Bowler"], donate_fill=False)
+    assert D.donate_open_window(_open(real_vision, window), cfg) == 1
+    assert window.given == ["Bowler"]
+
+
 def test_the_rows_are_paged_through_to_a_main_troop_further_along(real_vision):
     window = _Window(space=6)
     cfg = ClanConfig(donate=True, donate_main=["Bowler"], donate_fill=False)
