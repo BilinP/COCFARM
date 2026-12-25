@@ -193,26 +193,29 @@ class HomeVillageMixin:
                     "Presses the 1x button as soon as it shows, while the army goes down.")
 
     def _army_tab(self, page: Page) -> Pieces:
+        from farmbot import army
+
         yours = page.add(Group("Your army"))
+        if army.ENABLED:
+            yield from self._army_list_cards(yours)
+        else:
+            yield from self._army_recipe_cards(yours)
+        yield from self._army_options(yours)
+
+    def _army_recipe_cards(self, yours) -> Pieces:
+        """The army by a saved recipe's name (until army.ENABLED), and a built-in setup's army while there is one."""
         self.text(yours, "attack.recipe", FIF.PEOPLE, "Army recipe",
                   "The name of a recipe saved in the game. Empty: uses the army you have now.", 200)
         yield
         self._explain("attack.recipe", "One of the game's saved recipes (Battle, Edit Army, Saved Recipes), by its "
                       "name: the bot makes it your army, and a setup keeps it. Empty: the army is left as it is.")
-        from farmbot import army
-
         clear_army = TransparentPushButton(FIF.DELETE, "Clear")
         clear_army.clicked.connect(self._clear_army)
-        if army.ENABLED:  # (off until the next release: the card shows only a built-in setup's army)
-            self.read_army_button = PushButton(FIF.SYNC, "Read my army from the game")
-            self.read_army_button.setToolTip("Reads your army from My Army (Battle, Edit Army), so a share code "
-                                             "carries it. Nothing is started: the game must already be open.")
-            self.read_army_button.clicked.connect(self._read_my_army)
-            self.army_card = self._card(yours, None, FIF.PEOPLE, "Army", "", self.read_army_button, clear_army)
-        else:
-            self.army_card = self._card(yours, None, FIF.PEOPLE, "Army", "", clear_army)
+        self.army_card = self._card(yours, None, FIF.PEOPLE, "Army", "", clear_army)
         self._show_army()
         yield
+
+    def _army_options(self, yours) -> Pieces:
         heroes = MoreCard(FIF.CERTIFICATE, "Hero options", "Abilities, hero walks, the Grand Warden and Revive Spells")
         self.switch(yours, "attack.super_troops", FIF.ASTERISK, "Activate super troops",
                     "Before a battle, boosts the super troops in your army for 25,000 dark elixir each. Never "

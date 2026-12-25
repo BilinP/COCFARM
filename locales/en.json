@@ -888,7 +888,6 @@
       "by_the_base": "By the base",
       "your_army": "Your army",
       "read_my_army_from_the": "Read my army from the game",
-      "reads_your_army_from_my": "Reads your army from My Army (Battle, Edit Army), so a share code carries it. Nothing is started: the game must already be open.",
       "queen": "Queen",
       "champion": "Champion",
       "like_the_army": "Like the army",
@@ -1262,7 +1261,26 @@
       "closed_until_until_windows_opens": "Closed until {until}: Windows opens COCFARM for the next upgrade",
       "gemma_qwen_llama_or_any_2": "Gemma, Qwen, Llama or any other you downloaded with Ollama (\"ollama pull qwen3.5:4b\"). Smaller ones answer sooner.",
       "no_model_yet_in_a_2": "✗ No model yet: in a terminal, \"ollama pull qwen3.5:4b\"",
-      "the_best_tested_one": "the best tested one"
+      "the_best_tested_one": "the best tested one",
+      "rename_this_army": "Rename this army",
+      "use_the_army_name": "Use the army \"{name}\"?",
+      "use_it": "Use it",
+      "count_saved_recipes_are_in": "{count} saved recipes are in the list now.",
+      "there_are_no_saved_recipes": "There are no saved recipes in the game.",
+      "unsaved_army": "Unsaved army",
+      "pick_an_army_first": "Pick an army first.",
+      "that_code_has_no_army": "That code has no army in it.",
+      "army_added": "Army added",
+      "the_bot_makes_name_your": "The bot makes \"{name}\" your army at its next visit home.",
+      "stop_the_farm_first_then": "Stop the farm first, then read your saved recipes",
+      "your_saved_recipes_couldn_t": "Your saved recipes couldn't be read: the log says why",
+      "built_for_you_picked": "Built for you: {picked}",
+      "army_list_not_saved": "Army list not saved",
+      "this_account_can_t_take": "This account can't take the whole army",
+      "its_troops_aren_t_known": "Its troops aren't known: press Read my saved recipes first.",
+      "paste_it_in_discord_whoever_2": "Paste it in Discord; whoever copies it can add the army with Paste army code.",
+      "couldn_t_read_the_saved": "Couldn't read the saved recipes: {exc}",
+      "the_troops_of_unread_couldn": "The troops of {unread} couldn't be read: the bot can still use them."
     },
     "farms_page": {
       "farms": "Farms",
@@ -1562,7 +1580,36 @@
       "use_this_army_too": "Use this army too",
       "these_settings_change_your_emulator": "These settings change. Your emulator, alerts and storages stay as they are. History (under Share codes) can put them back for 7 days.",
       "your_saved_recipe_recipe_isn": "Your saved recipe \"{recipe}\" isn't used while it's on.",
-      "this_account_can_t_take": "This account can't take the whole army:\n"
+      "this_account_can_t_take": "This account can't take the whole army:\n",
+      "your_army_picked_isn_t": "Your army \"{picked}\" isn't used while it's on."
+    },
+    "label_of": {
+      "none_leave_the_army_as": "None: leave the army as it is",
+      "the_army_you_had_before": "The army you had before",
+      "name_in_the_game": "{name} (in the game)",
+      "name_built_in": "{name} (built-in)",
+      "unsaved_army_name": "Unsaved army: {name}"
+    },
+    "about": {
+      "the_army_is_left_as": "The army is left as it is.",
+      "nothing_in_it": "Nothing in it",
+      "its_troops_couldn_t_be": "Its troops couldn't be read. The bot can still use it.",
+      "not_read_yet_press_read": "Not read yet: press Read my saved recipes to see its troops. The bot can use it already.",
+      "sized_to_your_camps_when": "Sized to your camps when the bot makes it. Heroes and siege machines stay as they are."
+    },
+    "army_list_mixin": {
+      "save_to_the_list": "Save to the list",
+      "keep_this_army_in_the": "Keep this army in the list, to pick it again later",
+      "the_bot_makes_the_army": "The bot makes the army you pick here at its next visit home. The one you had is kept in the list, to go back to.",
+      "adds_the_army_you_have": "Adds the army you have now in the game to the list",
+      "read_my_saved_recipes": "Read my saved recipes",
+      "lists_the_recipes_saved_in": "Lists the recipes saved in the game (Battle, Edit Army, Saved Recipes) with their troops. None of them is changed or used.",
+      "add_armies_from_the_game": "Add armies from the game",
+      "nothing_is_started_the_game": "Nothing is started: the game must already be open on this account.",
+      "copy_army_code": "Copy army code",
+      "paste_army_code": "Paste army code",
+      "share_an_army": "Share an army",
+      "the_army_picked_above_as": "The army picked above as one line of text. A pasted one is added to the list."
     }
   },
   "tour": {

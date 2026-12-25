@@ -78,6 +78,7 @@ fluent.speed_up()
 from farmbot.guiparts.bindings import (_busy_notes, _fade, _fade_in, _OffFader, _SegmentFader, _shown_value,
                                        _summarised, bind_choice, bind_combo, bind_line, bind_presets, bind_segments,
                                        bind_setup_choice, bind_switch, bind_toggles, Binding, FIGHT_FIXED, with_commas)
+from farmbot.guiparts.army_list import about as army_about, ArmyListMixin, label_of as army_label
 from farmbot.guiparts.browser import BrowserMixin
 from farmbot.guiparts.builder_base import BuilderBaseMixin
 from farmbot.guiparts.canvas import CropCanvas, RedactEditor
@@ -1180,7 +1181,7 @@ def _instance_name(choice: instances.Choice) -> str:
 
 
 class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, HistoryMixin, HomeVillageMixin,
-                    WarsRaidsMixin, BuilderBaseMixin, HowItPlaysMixin, PicturesMixin, SettingsPageMixin, BrowserMixin,
+                    ArmyListMixin, WarsRaidsMixin, BuilderBaseMixin, HowItPlaysMixin, PicturesMixin, SettingsPageMixin, BrowserMixin,
                     UpdatesMixin, ChecksMixin, FormStateMixin, FluentWindow):
     """A farm's window. Farm 1's is the hub, which keeps the others (made
     hidden, soon after COCFARM opens). One window at a time is COCFARM's main
@@ -1256,6 +1257,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         # Each army file as last looked at (its time, its army): a newer army in it goes in attack.army.
         self._army_seen: dict[Path, tuple[int | None, Any]] = {}
         self._army_asked: set[Path] = set()  # army files of reads asked of the running bot, not in yet
+        self._army_choices: list = []  # the armies in the Army tab's dropdown, in its order (armylist.Choice)
         self._army_reading = False  # a read of the army while the farm is stopped, going on (Start waits)
         self.thread: threading.Thread | None = None
         self.bindings: dict[str, Binding] = {}
@@ -1676,7 +1678,9 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self.loot_row.setContent(loot)
         recipe = str(form.get("attack.recipe") or "").strip()
         strategy = strategies.bringing(self.config.attack)
+        picked = self._picked_army()
         self.army_row.setContent(f"Built for you: {strategy.name}" if strategy is not None else
+                                 f"Built for you: {picked}" if picked else
                                  f"Your saved recipe: {recipe}" if recipe else "The army you have now in the game")
 
     def _mode_card(self, group) -> Card:
@@ -2786,6 +2790,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
             return
         label = f'Pasted code "{shared.name}"' if shared.name else "Pasted code"
         if self._review_and_apply("Load this share code?", label, shown):
+            self._list_code_army(shared)
             notice(InfoBarIcon.SUCCESS, "Code loaded", "The settings are now the code's. History undoes it.",
                    duration=4000, parent=self)
 
@@ -2825,10 +2830,12 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         if brings is not None:
             wanted = brings[1]
         kept, problems = self._army_fit(wanted)
+        picked = self._picked_army() if brings is not None else ""
         box = ReviewDialog(title, review_rows(changed, self.cards, self.config, new), wanted or None,
                            army.short_of(wanted, kept) if wanted else set(),
                            [_army_problem(line) for line in problems], self.library().root, self,
-                           brings=brings[1] if brings is not None else None, recipe=self.config.attack.recipe)
+                           brings=brings[1] if brings is not None else None, recipe=self.config.attack.recipe,
+                           **({"picked": picked} if picked else {}))
         if not box.exec():
             return False
         if brings is not None and box.use_army is not None and box.use_army.isChecked():
@@ -2886,32 +2893,325 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
 
     def _show_army(self) -> None:
         """The Army card: attack.army as a short list, or what an empty one
-        means (with army.ENABLED off, only there for a built-in setup's army)."""
+        means (with army.ENABLED off, only there for a built-in setup's army;
+        on, it's the list of armies: _show_army_list)."""
         from farmbot import army, strategies
 
         card = getattr(self, "army_card", None)
         if card is None:  # (the Attack tab isn't built yet: shown when it is)
+            return
+        if army.ENABLED:
+            self._show_army_list(card)
             return
         wanted = strategies.army_in_use(self.config.attack)
         summary = army.describe(wanted) if wanted else ""
         strategy = strategies.bringing(self.config.attack)
         if strategy is not None:
             summary = f"{strategy.name}: {summary}"
-        if not army.ENABLED:
-            card.setVisible(bool(wanted))
+        card.setVisible(bool(wanted))
         card.contentLabel.setText(f"{summary}\nThe Army recipe above isn't used while an army is set." if summary
                                   else "None: the army is left as it is (or the recipe above makes it)")
         if "attack.recipe" in self.bindings:  # (greyed: an army set wins over it)
             self.bindings["attack.recipe"].enable(not wanted)
         card._fit_soon()
 
-    def _take_army(self, read: list) -> None:
-        """An army read in the game: attack.army from now on (saved)."""
-        from farmbot.config import clean_army
+    # The list of armies (farmbot/armylist.py), while army.ENABLED.
+    def _armies(self) -> dict:
+        from farmbot import armylist
 
-        self.config.attack.army, self.config.attack.army_name = clean_army(read), ""
+        return armylist.load(armylist.path_for(self.config_path))
+
+    def _save_armies(self, data: dict) -> bool:
+        from farmbot import armylist
+
+        try:
+            armylist.save(armylist.path_for(self.config_path), data)
+        except OSError as exc:
+            log.warning("The army list wasn't saved: %s", exc)
+            notice(InfoBarIcon.WARNING, "Army list not saved", str(exc), duration=6000, parent=self)
+            return False
+        return True
+
+    def _picked_army(self) -> str:
+        """The army picked for this account that isn't a built-in setup's ("" if none)."""
+        from farmbot import strategies
+
+        attack = self.config.attack
+        if not strategies.army_in_use(attack) or strategies.bringing(attack) is not None:
+            return ""
+        return attack.army_name or tr("Unsaved army")
+
+    def _adopt_army(self) -> None:
+        """Settings from before the list: their recipe's name and army put in it (once)."""
+        from farmbot import army, armylist
+
+        attack = self.config.attack
+        if army.ENABLED and (attack.recipe or attack.army and not attack.army_name):
+            data = self._armies()
+            if armylist.adopt(data, self.config.profiles.active or "", attack):
+                self._save_armies(data)
+
+    def _built_in_armies(self) -> list[tuple[str, list]]:
+        """The built-in strategies' armies for this account's Town Hall (every one until it's known),
+        sized to its camps; not one whose main troop isn't unlocked."""
+        from farmbot import strategies
+
+        village, have = self.current_village(), self._army_have()
+        level = village.town_hall if village is not None else None
+        found = [(s.name, strategies.army_for(s, have)) for s in strategies.ordered(level)
+                 if not level or level in s.levels]
+        return [(name, entries) for name, entries in found if entries]
+
+    def _show_army_list(self, card) -> None:
+        """The dropdown filled in again, the army in the settings picked in it, and what's in it."""
+        from farmbot import armydata, armylist
+
+        profile = self.config.profiles.active or ""
+        attack = dataclasses.replace(self.config.attack, recipe=str(self._value("attack.recipe") or "").strip())
+        data = self._armies()
+        now = armylist.picked(data, profile, attack)
+        try:
+            had = armydata.own(self.army_file(profile or None))
+        except Exception:  # no farm folder yet
+            had = []
+        found = armylist.choices(data, profile, self._built_in_armies(), had)
+        at = next((i for i, c in enumerate(found) if (c.kind, c.name) == (now.kind, now.name)), None)
+        if at is None:
+            at = len(found)
+            found.append(now)
+        found[at] = now
+        self._army_choices = found
+        box = self.army_choice
+        box.blockSignals(True)
+        box.clear()
+        for choice in found:
+            box.addItem(army_label(choice))
+        box.setCurrentIndex(at)
+        box.blockSignals(False)
+        self.save_army_button.setVisible(now.kind == "unsaved")
+        for button in (self.rename_army_button, self.delete_army_button):
+            button.setVisible(now.kind == "army")
+        card.help_text = army_about(now)  # (what it goes back to after a mistake is put right)
+        card.setContent(card.help_text)
+        card._place_controls()  # (fewer or more buttons than for the army before)
+        card._fit_soon()
+
+    def _pick_army(self, *_) -> None:
+        """An army picked in the list: the bot makes it at its next visit home."""
+        from farmbot import army
+
+        at = self.army_choice.currentIndex()
+        if self._loading or not 0 <= at < len(self._army_choices):
+            return
+        choice = self._army_choices[at]
+        self._use_army(choice)
+        if choice.kind in ("army", "unsaved"):  # (the others are this account's own, or sized to it)
+            _, problems = self._army_fit(choice.army or [])
+            problems = [line for line in problems if line not in (army.NOT_READ, army.SPACE_NOT_SEEN)]
+            if problems:
+                notice(InfoBarIcon.WARNING, "This account can't take the whole army",
+                       "\n".join(_army_problem(line) for line in problems), duration=10000, parent=self)
+
+    def _use_army(self, choice) -> None:
+        from farmbot import armylist
+
+        armylist.apply(self.config.attack, choice)
+        self._set_value("attack.recipe", self.config.attack.recipe)
         self._show_army()
         self._changed()
+
+    def _add_army(self, name: str, entries: list) -> str:
+        """``entries`` in the list (once) and picked; the name they have there."""
+        from farmbot import armylist
+
+        data = self._armies()
+        name = armylist.keep(data, name, entries)
+        self._save_armies(data)
+        self._use_army(armylist.Choice("army", name, entries))
+        return name
+
+    def _save_army(self) -> None:
+        """The unsaved army picked now, kept in the list."""
+        from farmbot import armylist
+
+        attack = self.config.attack
+        if attack.army:
+            self._add_army(attack.army_name or armylist.DEFAULT_NAME, attack.army)
+
+    def _rename_army(self) -> None:
+        from farmbot import armylist
+
+        old = self.config.attack.army_name
+        box = NameDialog("Rename this army", old, self)
+        if not box.exec() or box.edit.text().strip() == old:
+            return
+        data = self._armies()
+        try:
+            new = armylist.rename(data, old, box.edit.text())
+        except ValueError as exc:
+            notice(InfoBarIcon.WARNING, "Not renamed", str(exc).capitalize(), duration=4000, parent=self)
+            return
+        if self._save_armies(data):
+            self.config.attack.army_name = new
+            self._show_army()
+            self._changed()
+
+    def _delete_army(self) -> None:
+        """The picked army off the list (Undo puts it back). It stays the account's army until another is picked."""
+        name = self.config.attack.army_name
+        data = self._armies()
+        entries = data["armies"].pop(name, None)
+        if entries is None or not self._save_armies(data):
+            return
+        self._show_army()
+
+        def back() -> None:
+            now = self._armies()
+            now["armies"].setdefault(name, entries)
+            self._save_armies(now)
+            self._show_army()
+
+        undo_notice(f'"{name}" deleted', back, self)
+
+    def _copy_army_code(self) -> None:
+        from farmbot import sharing
+
+        at = self.army_choice.currentIndex()
+        choice = self._army_choices[at] if 0 <= at < len(self._army_choices) else None
+        if choice is None or choice.kind == "none":
+            notice(InfoBarIcon.WARNING, "Not copied", "Pick an army first.", duration=4000, parent=self)
+        elif not choice.army:
+            notice(InfoBarIcon.WARNING, "Not copied", "Its troops aren't known: press Read my saved recipes first.",
+                   duration=5000, parent=self)
+        else:
+            theirs = copy.deepcopy(self.config)
+            theirs.attack.army, theirs.attack.army_name = copy.deepcopy(choice.army), choice.name
+            QApplication.clipboard().setText(sharing.make_code(theirs, "army", choice.name))
+            notice(InfoBarIcon.SUCCESS, "Code copied", "Paste it in Discord; whoever copies it can add the army with "
+                   "Paste army code.", duration=4000, parent=self)
+
+    def _paste_army_code(self) -> None:
+        """The army of a share code (of any kind): shown, then added to the list and picked. Nothing else of the code."""
+        from farmbot import army, sharing
+
+        try:
+            found = sharing.army_of(sharing.read_code(QApplication.clipboard().text()))
+        except ValueError as exc:
+            said = str(exc)
+            notice(InfoBarIcon.WARNING, "Can't load it", said[:1].upper() + said[1:], duration=6000, parent=self)
+            return
+        if found is None:
+            notice(InfoBarIcon.WARNING, "Can't load it", "That code has no army in it.", duration=5000, parent=self)
+            return
+        name, entries = found
+        said = army.describe(entries)
+        _, problems = self._army_fit(entries)
+        if problems:
+            said += "\n\n" + tr("This account can't take the whole army:\n") + "\n".join(
+                f"  • {_army_problem(line)}" for line in problems)
+        box = Confirm(f'Use the army "{name}"?', said, self)
+        box.yesButton.setText("Use it")
+        if box.exec():
+            name = self._add_army(name, entries)
+            notice(InfoBarIcon.SUCCESS, "Army added", f'The bot makes "{name}" your army at its next visit home.',
+                   duration=4000, parent=self)
+
+    def _list_code_army(self, shared) -> None:
+        """A share code loaded on the Attacking tab: the army or the recipe's name it carried, in the list too."""
+        from farmbot import army, armylist, sharing, strategies
+
+        if not army.ENABLED:
+            return
+        attack, data = self.config.attack, self._armies()
+        found = sharing.army_of(shared)
+        if found is not None and attack.army == found[1] and strategies.bringing(attack) is None:
+            attack.army_name = armylist.keep(data, found[0], found[1])
+        elif shared.settings.get("attack", {}).get("recipe"):
+            armylist.note_recipe(data, self.config.profiles.active or "", shared.settings["attack"]["recipe"])
+        else:
+            return
+        self._save_armies(data)
+        self._show_army()
+        self._changed()
+
+    def _read_my_recipes(self) -> None:
+        """The game's saved recipes read into the list, the farm stopped and
+        the game open on the village (nothing is started, used or changed)."""
+        if self._running():
+            notice(InfoBarIcon.WARNING, "Army", "Stop the farm first, then read your saved recipes", duration=5000,
+                   parent=self)
+            return
+        profile = self.config.profiles.active or ""
+        picture = self.profiles.mask(profile) if profile else None
+        self._army_busy(True)
+
+        def work() -> None:
+            read = None
+            try:
+                game = self._army_game()
+                read, said = ((None, "Start the game on this account first") if game is None
+                              else self._read_recipes_in(game, profile, picture))
+            except Exception as exc:  # noqa: BLE001 - said in the window
+                log.warning("Couldn't read the saved recipes: %s", diag.failure(exc))
+                diag.traceback_to_file(log, exc)
+                said = f"Couldn't read the saved recipes: {exc}"
+            self.events.put(("call", lambda: self._recipes_read(profile, read, said)))
+
+        self._spawn(work)
+
+    @staticmethod
+    def _read_recipes_in(game, profile: str = "", picture: np.ndarray | None = None) -> tuple[list | None, str]:
+        """The saved recipes (``recipes.read_recipes``), or why they weren't read."""
+        from farmbot.tasks import recipes
+
+        said = _not_on_account(game, profile, picture)
+        if said:
+            return None, said
+        read = recipes.read_recipes(game)
+        return read, "" if read is not None else "Your saved recipes couldn't be read: the log says why"
+
+    def _recipes_read(self, profile: str, read: list | None, said: str) -> None:
+        """The recipes read: listed for ``profile`` in place of the ones before; not read, nothing changes."""
+        from datetime import date
+
+        from farmbot import armylist
+
+        self._army_busy(False)
+        if read is None:
+            log.warning("Read my saved recipes (profile %s): %s", profile or "-", said)
+            notice(InfoBarIcon.WARNING, "Army", said, duration=6000, parent=self)
+            return
+        data = self._armies()
+        shown = (self.config.profiles.active or "") == profile
+        picked = str(self._value("attack.recipe") or "").strip() if shown else ""
+        # (another account shown since: a name its settings may use stays, as one not read)
+        waiting = [] if shown else [name for name, army_, unread in data["recipes"].get(profile, {}).get("list", [])
+                                    if army_ is None and not unread]
+        armylist.set_recipes(data, profile, read, [picked] if picked else waiting, date.today())
+        if not self._save_armies(data):
+            return
+        self._show_army()
+        count, unread = len(read), sum(1 for _, _, wrong in read if wrong)
+        text = f"{count} saved recipes are in the list now." if count else "There are no saved recipes in the game."
+        if unread:
+            text = tr(text) + " " + tr(f"The troops of {unread} couldn't be read: the bot can still use them.")
+        notice(InfoBarIcon.SUCCESS, "Army", text, duration=6000, parent=self)
+
+    def _army_busy(self, on: bool) -> None:
+        """While the game is read with the farm stopped: no other read, and Start waits."""
+        self._army_reading = on
+        for name in ("read_army_button", "read_recipes_button"):
+            if hasattr(self, name):
+                getattr(self, name).setEnabled(not on)
+
+    def _take_army(self, read: list) -> None:
+        """An army read in the game: in the list, and attack.army from now on (saved)."""
+        from farmbot import armylist
+        from farmbot.config import clean_army
+
+        entries = clean_army(read)
+        if entries:
+            self._add_army(armylist.DEFAULT_NAME, entries)
 
     def _clear_army(self) -> None:
         def give(army: list, name: str) -> None:
@@ -2974,8 +3274,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
             notice(InfoBarIcon.INFORMATION, "Army", "The bot reads it on its next visit home", duration=4000,
                    parent=self)
             return
-        self.read_army_button.setEnabled(False)
-        self._army_reading = True
+        self._army_busy(True)
         picture = self.profiles.mask(profile) if profile else None
 
         def work() -> None:
@@ -3052,15 +3351,12 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         (None), or what stopped it. Only the army window is tapped."""
         from datetime import date
 
-        from farmbot import armydata, screens
+        from farmbot import armydata
         from farmbot.tasks import army as army_reading, clan
 
-        if screens.identify(game) is not screens.Screen.HOME:
-            return "Start the game on this account first"
-        if picture is not None:
-            seen = accounts.name_mask(game.screen)
-            if seen is None or accounts.likeness(seen, picture) < accounts.SAME:
-                return f"The game is on another account: switch it to {profile} first"
+        said = _not_on_account(game, profile, picture)
+        if said:
+            return said
         if clan._open_army(game) is None:
             return "The army window didn't open: try again"
         try:
@@ -3077,8 +3373,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         (``unchecked``: the profile has no picture to tell its account by)."""
         from farmbot import armydata
 
-        self.read_army_button.setEnabled(True)
-        self._army_reading = False
+        self._army_busy(False)
         if said:
             log.warning("Read my army (profile %s): %s", profile or "-", said)  # (the notice goes in seconds)
             notice(InfoBarIcon.WARNING, "Army", said, duration=6000, parent=self)
@@ -3114,7 +3409,8 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         army_ = strategies.army_for(strategy, self._army_have())
         if self._review_and_apply(f"Load \"{strategy.name}\"?", f'Loaded setup "{strategy.name}"', new,
                                   brings=(strategy.name, army_) if army_ else None):
-            notice(InfoBarIcon.SUCCESS, f"\"{strategy.name}\" loaded", strategy.tip, duration=15000, parent=self)
+            notice(InfoBarIcon.SUCCESS, f"\"{strategy.name}\" loaded", strategy.tip if army_ else strategy.by_hand,
+                   duration=15000, parent=self)
 
     def _delete_setup(self) -> None:
         from farmbot import setups
@@ -4432,6 +4728,20 @@ def _history_kept(change: Callable[[Path], None], config_path: str | Path) -> No
         change(snapshots.path_for(config_path))
     except OSError:
         log.warning("Settings history not updated", exc_info=True)
+
+
+def _not_on_account(game, profile: str, picture: np.ndarray | None) -> str:
+    """Why the game can't be read for ``profile``: it isn't on the village, or (told by
+    the picture of the account's name) on another account; "" when it can."""
+    from farmbot import screens
+
+    if screens.identify(game) is not screens.Screen.HOME:
+        return "Start the game on this account first"
+    if picture is not None:
+        seen = accounts.name_mask(game.screen)
+        if seen is None or accounts.likeness(seen, picture) < accounts.SAME:
+            return f"The game is on another account: switch it to {profile} first"
+    return ""
 
 
 def _army_problem(line: str) -> str:

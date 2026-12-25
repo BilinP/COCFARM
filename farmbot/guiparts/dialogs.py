@@ -315,10 +315,11 @@ class ReviewDialog(BelowTitleBar, MessageBoxBase):
     or Cancel; nothing to change, only Close."""
 
     def __init__(self, title: str, rows: list[tuple[str, str, str, str]], army_: list | None, short: set,
-                 problems: list[str], root: Path, parent: QWidget, brings: list | None = None, recipe: str = ""):
+                 problems: list[str], root: Path, parent: QWidget, brings: list | None = None, recipe: str = "",
+                 picked: str = ""):
         """``brings``: the army a built-in setup brings, with a switch for
         using it (``use_army``), off at first when the account's own saved
-        ``recipe`` would no longer be used."""
+        ``recipe``, or the army ``picked`` for it, would no longer be used."""
         from farmbot import army
 
         super().__init__(parent)
@@ -368,7 +369,7 @@ class ReviewDialog(BelowTitleBar, MessageBoxBase):
                 scroll.deleteLater()
             if brings:
                 self.use_army = SwitchButton()
-                self.use_army.setChecked(not recipe)
+                self.use_army.setChecked(not recipe and not picked)
                 line = QHBoxLayout()
                 line.addWidget(StrongBodyLabel("Use this army too"), 1)
                 line.addWidget(self.use_army)
@@ -378,6 +379,8 @@ class ReviewDialog(BelowTitleBar, MessageBoxBase):
                            "stay as they are.")
                 if recipe:
                     about += " " + tr(f"Your saved recipe \"{recipe}\" isn't used while it's on.")
+                elif picked:
+                    about += " " + tr(f"Your army \"{picked}\" isn't used while it's on.")
                 self.viewLayout.addWidget(_wrapping(tint(CaptionLabel(about), MUTED)))
             if problems:
                 self.viewLayout.addWidget(_wrapping(tint(CaptionLabel(
