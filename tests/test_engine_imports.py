@@ -43,6 +43,8 @@ ENGINE = ["bot", "game", "screens", "vision", "text", "geometry", "redline", "de
           *[f"buildlistparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "buildlistparts").glob("*.py")) if p.stem != "__init__"],
           # the upgrades' parts (farmbot/upgradeparts)
           *[f"upgradeparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "upgradeparts").glob("*.py")) if p.stem != "__init__"],
+          # the game's screen parts (farmbot/gameparts)
+          *[f"gameparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "gameparts").glob("*.py")) if p.stem != "__init__"],
           *[f"tasks.{p.stem}" for p in sorted((ROOT / "farmbot" / "tasks").glob("*.py")) if p.stem != "__init__"]]
 
 PROBE = r"""

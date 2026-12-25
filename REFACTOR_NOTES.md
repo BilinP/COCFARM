@@ -729,3 +729,21 @@ Nothing. `bot.py` keeps importing the names that moved.
 
 ### Left in `upgrade.py`, and why
 - **All that opens the list, picks and buys**, for both villages: it spends loot, and nearly all of it reads a replaced name.
+
+## Second round, item 10: `game.py` split in part (2026-12-24, after item 9)
+
+### What changed
+- **`game.py`: 1,362 → 894 lines.** 28 of its 66 names moved, as written, into the new package `farmbot/gameparts/`: `names` (class `T`, the pictures' names), `scale` (the screen's size and the UI's scale), `views` (how far the view slid or zoomed between two screenshots). `farmbot.game` keeps every name.
+
+### How it was checked
+- AST, lines, global reads, defaults and bytecode the same; no name gone. Each part imports alone.
+- Only `Game` itself is replaced on the module (by a test), and it stays, so there's no list to guard.
+- Full suite, items 8 to 10 in: 3,813 passed, 333 skipped (nearly all the opt-in detection baseline), 6 failed, the same known ones as in item 2 (`test_splash_ask` passes alone).
+
+### What's risky
+- Setting a moved constant (`UI_SCALES`, `VIEW_NEAR`...) on `farmbot.game` no longer reaches the moved code: replace it in its part.
+- The Android app copies `farmbot/`: its next copy needs the new folders too.
+
+### Left in `game.py`, and why
+- **`Game`, whole**, with the constants only it reads, and its exceptions (`Stopped`, `TakenOver`, `GameNotInFront`).
+- `find_pool`, which sets a global of the module.
