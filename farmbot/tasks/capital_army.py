@@ -110,12 +110,17 @@ def choose(district: str, unlocked: set[str], history: dict | None = None) -> Pl
 
 # --- the account's raid history ---------------------------------------------
 
+RESULTS = "share_of_left"  # the file's part that's read: up to 1.15 it kept the points gained, which don't compare
+
+
 def load_history(path: Path | None) -> dict:
+    """The account's results: district -> army -> its last raids there."""
     if path is None:
         return {}
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
+        results = data.get(RESULTS) if isinstance(data, dict) else None
+        return results if isinstance(results, dict) else {}
     except (OSError, ValueError):
         return {}
 
@@ -139,7 +144,7 @@ def note_result(path: Path | None, district: str, plan: str, gained: int) -> Non
     gains.append(int(gained))
     del gains[:-5]
     try:
-        Path(path).write_text(json.dumps(history, indent=1), encoding="utf-8")
+        Path(path).write_text(json.dumps({RESULTS: history}, indent=1), encoding="utf-8")
     except OSError as e:
         log.warning("Clan Capital: couldn't keep the raid result (%s)", e)
 

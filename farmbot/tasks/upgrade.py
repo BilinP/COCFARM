@@ -628,7 +628,7 @@ def _picked(game: Game, money: list[str], budget: dict[str, int], builders: int,
     building, the dearest first). Returns how many were started."""
     found: list[tuple[int, Row, str]] = []
     for resource in money:
-        looked_for = (None, (resource,))
+        looked_for = ("builder base" if lst.builder_base else None, (resource,))
         if _none_picked_lately(game, looked_for, budget):
             continue
         if not set_filter(game, lst.resource_filter[resource], None, T.SORT_COST_MAX, lst):
@@ -751,7 +751,7 @@ def _picked_research(game: Game, money: list[str], budget: dict[str, int], read_
 
     found: list[tuple[int, Row, str]] = []
     for resource in money:
-        looked_for = ("research", (resource,))
+        looked_for = ("builder base research" if lst.builder_base else "research", (resource,))
         if _none_picked_lately(game, looked_for, budget):
             continue
         if not set_filter(game, button(resource), None, T.SORT_COST_MAX, lst):

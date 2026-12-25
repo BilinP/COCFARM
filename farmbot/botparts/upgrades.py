@@ -465,6 +465,7 @@ class UpgradesMixin:
                                "on_stopped", "info")
         self.status(f"Every builder busy: paused until the next upgrade at {back:%a %H:%M}")
         self._wait_offline(max((back - now).total_seconds(), 0))
+        self._upgrades_busy.clear()  # (what it waited for is done: the list is opened again)
         self.checkpoint()
         return True
 
