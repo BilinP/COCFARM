@@ -187,9 +187,13 @@ def test_one_no_base_meets_is_warned_of():
 
 
 def test_words_and_share_codes_know_it():
-    from farmbot import aicommand
+    from farmbot import aicommand, sharing
 
     assert aicommand.allowed("search.min_gold_elixir") and "search.min_gold_elixir" in aicommand.ABOUT
+    mine = Config()
+    mine.search.min_gold_elixir = 2_000_000
+    shared = sharing.read_code(sharing.make_code(mine, "all"))
+    assert sharing.applied(Config(), shared).search.min_gold_elixir == 2_000_000
 
 
 # -- bases whose loot can't be read --------------------------------------------------
