@@ -25,10 +25,18 @@ def test_pause_resume_while_it_waits_for_you(make_game, monkeypatch, caplog):
             game.wait(5)
         game.stop_event.set()
         return False
+
     monkeypatch.setattr(bot, "cycle", cycle)
     rested = []
     rest = game.rest
-    monkeypatch.setattr(game, "rest", lambda s: (rested.append(s), rest(s), bot.pause_event.set()))
+
+    def pause_pressed(seconds):
+        rest(seconds)
+        rested.append(seconds)
+        if len(rested) == 1:
+            bot.pause_event.set()
+
+    monkeypatch.setattr(game, "rest", pause_pressed)
     sleep = game._sleep
 
     def resume_in_sleep(s):
@@ -51,6 +59,7 @@ def test_resume_after_playing_during_a_pause(make_game, monkeypatch):
         rounds.append(game.clock())
         game.stop_event.set()
         return False
+
     monkeypatch.setattr(bot, "cycle", cycle)
     bot.pause_event.set()
     sleep = game._sleep
