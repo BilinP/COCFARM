@@ -256,8 +256,7 @@ def test_a_farming_strategy_brings_an_army_that_fills_the_camps():
                 have = army.Have(everything, {"troop": troop, "spell": spell, "siege": 1})
                 entries = strategies.army_for(strategy, have)
                 if strategy.kind == strategies.WAR:
-                    assert entries == []
-                    continue
+                    continue  # (theirs: test_a_war_strategys_army_fills_the_camps_with_what_it_names)
                 used = {"troop": 0, "spell": 0}
                 for e in entries:
                     used[army.kind_of(e["id"])] += army.housing(e["id"]) * e["count"]
@@ -307,9 +306,87 @@ def test_loading_a_farming_strategy_brings_its_army(tmp_path, monkeypatch, recip
             kept = load_config(tmp_path / "farmbot.toml").attack
             assert strategies.bringing(kept) is barch and kept.army == attack.army
             window.setup_name.setText("TH13-15 War: Queen walk and Yetis")
-            window._load_setup()  # brings none: the Barch army doesn't stay under it
+            window._load_setup()  # brings none while the army is off: the Barch army doesn't stay under it
             assert shown[1].use_army is None and window.config.attack.army == []
     finally:
         window.close()
         window.deleteLater()
         app.processEvents()
+
+
+DRAGON, EDRAG, BALLOON, YETI, HEALER, WITCH, RIDER = 4000008, 4000059, 4000005, 4000053, 4000007, 4000015, 4000110
+GIANT, BREAKER, WIZARD, QUAKE, UNSEEN = 4000003, 4000004, 4000006, 26000010, 26000035
+WAR_UNITS = {BARB, ARCH, GIANT, BREAKER, WIZARD, BALLOON, DRAGON, EDRAG, YETI, HEALER, WITCH, RIDER,
+             HEAL, RAGE, POISON, QUAKE, UNSEEN}
+# (made-up rooms, small to big: the armies are sized to whatever My Army shows)
+ROOMS = [(troop, spell) for troop in (150, 200, 240, 300, 340, 352) for spell in (2, 6, 11)]
+
+
+def _war():
+    return [s for s in strategies.STRATEGIES if s.kind == strategies.WAR]
+
+
+def _used(entries):
+    from farmbot import army
+
+    used = {"troop": 0, "spell": 0}
+    for e in entries:
+        used[army.kind_of(e["id"])] += army.housing(e["id"]) * e["count"]
+    return used
+
+
+@pytest.mark.parametrize("strategy", _war(), ids=lambda s: s.name)
+def test_a_war_strategys_army_fills_the_camps_with_what_it_names(strategy):
+    from farmbot import army
+    from farmbot.tasks.army import has_picture
+
+    for troop, spell in ROOMS:
+        have = army.Have(WAR_UNITS, {"troop": troop, "spell": spell, "siege": 3})
+        entries = strategies.army_for(strategy, have)
+        assert _used(entries) == {"troop": troop, "spell": spell}, (troop, spell)
+        assert army.fit(entries, have, has_picture) == (entries, [])  # (all of it unlocked, pictured and in the space)
+        assert len({e["id"] for e in entries}) == len(entries) and all(e["count"] > 0 for e in entries)
+        assert not any(e["id"] in army.UNCHECKABLE for e in entries)  # (never a super troop or a squad: costs, or can't be checked)
+
+
+def test_the_war_armies_are_the_ones_the_strategies_describe():
+    from farmbot import army
+
+    def of(name, troop=300, spell=11, units=WAR_UNITS):
+        return _counts(strategies.army_for(strategies.named(name), army.Have(units, {"troop": troop, "spell": spell})))
+
+    dragons = of("TH7-9 War: Mass Dragons", 200, 6)
+    assert dragons == {DRAGON: 10, RAGE: 3}
+    electro = of("TH10-12 War: Electro Dragon spam", 280)
+    assert electro == {EDRAG: 9, BALLOON: 2, RAGE: 5, POISON: 1}
+    assert of("TH10-12 War: Electro Dragon spam", 240, units=WAR_UNITS - {EDRAG})[DRAGON] == 12  # (not unlocked yet)
+    queen = of("TH13-15 War: Queen walk and Yetis")
+    assert queen[HEALER] in (4, 5) and queen[QUAKE] == 4 and queen[UNSEEN] == 2 and queen[YETI] > queen[WITCH]
+    champion = of("TH16-19 War: Champion charge Yetis", 320)
+    assert champion[QUAKE] == 4 and champion[YETI] and champion[RIDER] and HEALER not in champion
+    giants = of("TH3-6 War: Giants and Wall Breakers", 150, 2)
+    assert giants[GIANT] * 5 >= 60 and giants[BREAKER] <= 6 and giants[HEAL] == 1
+
+
+def test_a_war_strategy_whose_main_troop_isnt_unlocked_brings_no_army():
+    from farmbot import army
+
+    space = {"troop": 200, "spell": 6}
+    dragons = strategies.named("TH7-9 War: Mass Dragons")
+    assert strategies.army_for(dragons, army.Have(WAR_UNITS - {DRAGON}, space)) == []
+    # Spells not unlocked: that row is left as it is, the troops still come.
+    assert _counts(strategies.army_for(dragons, army.Have({DRAGON, BALLOON, ARCH}, space))) == {DRAGON: 10}
+    assert strategies.army_for(dragons, army.Have(None, None))  # nothing read yet: a usual size, to look at
+
+
+def test_war_strategies_bring_no_army_while_the_army_is_switched_off(monkeypatch):
+    from farmbot import army
+
+    dragons, barch = strategies.named("TH7-9 War: Mass Dragons"), strategies.named("TH7-9 Farming: Barch")
+    attack = AttackConfig(army=[{"id": DRAGON, "count": 10}], army_name=dragons.name)
+    assert dragons.brings and strategies.bringing(attack) is dragons
+    assert "recipe" not in dragons.tip and "saved in the game" in dragons.by_hand
+    monkeypatch.setattr(army, "ENABLED", False)
+    assert not dragons.brings and strategies.bringing(attack) is None and strategies.army_in_use(attack) == []
+    assert strategies.army_for(dragons, army.Have(WAR_UNITS, {"troop": 200, "spell": 6})) == []
+    assert "Army recipe" in dragons.tip and barch.brings  # (the farming ones: as released)
