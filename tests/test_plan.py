@@ -314,7 +314,7 @@ class HeroesOnTwoScreens(ScrollingBattle):
 
 
 def test_heroes_out_on_the_bars_first_screen_arent_tapped_out_again_on_its_next(make_game, caplog):
-    # 7 Dec: in 11 of 17 battles whose bar scrolled a hero out already, hurt or grey, was taken for one still to go:
+    # 7 Dec: in about half the battles whose bar scrolled a hero out already, hurt or grey, was taken for one still to go:
     # their ability went off, or they were tapped up to 12 times (about 30 s) while the spells waited.
     battle = HeroesOnTwoScreens([("troop", 2)] * 14 + [("single", 1)] * 3 + [("spell", 2)] * 8, 2000)
     game, device = make_game(lambda d: battle_on(base_screen(), battle), on_tap=battle.tap)
@@ -458,6 +458,35 @@ def test_troops_open_a_funnel_at_each_end_of_the_way_in_first(make_game, monkeyp
     assert all(math.dist(p, mid) > 60 for p in funnel)  # the ends, either side of the army
     at = [t for k, t in times if k == "troop"]
     assert at[2 * attack.FUNNEL_TROOPS] - at[2 * attack.FUNNEL_TROOPS - 1] >= attack.FUNNEL_WAIT - 0.01  # they get at it
+
+
+@pytest.mark.parametrize("read, waits", [(True, False), (False, True)])
+def test_a_funnel_the_game_refused_isnt_waited_for(make_game, monkeypatch, read, waits):
+    # 24 Dec: both ends inside the red line (6 of 35 funnels): none went down, and the battle stood still for 9 s.
+    battle = CountingBattle([("troop", 16)], Rect(0, 60, 100, 100))  # (the ends aren't in there)
+    monkeypatch.setattr(attack, "read_count", lambda game, card, cfg: battle.cards[0]["count"] if read else None)
+    game, _ = make_game(lambda d: battle_on(base_screen(), battle), on_tap=battle.tap)
+    cfg = Config()
+    cfg.human.enabled = False
+    card = attack._bar_cards(game, cfg)[0]
+    counts, began = {card: 16}, game.clock()
+    attack.open_funnel(game, cfg, ((600, 300), (900, 300)), [card], [], counts, iter([]), how="troops")
+    assert battle.deployed == []
+    assert (game.clock() - began >= attack.FUNNEL_WAIT) == waits  # (a count that can't be read: no telling)
+    assert counts[card] == (16 if read else 12)
+
+
+def test_a_funnel_that_went_down_is_waited_for_no_longer_than_before(make_game, monkeypatch):
+    battle = CountingBattle([("troop", 16)])
+    monkeypatch.setattr(attack, "read_count", lambda game, card, cfg: battle.cards[0]["count"])
+    game, _ = make_game(lambda d: battle_on(base_screen(), battle), on_tap=battle.tap)
+    cfg = Config()
+    cfg.human.enabled = False
+    card = attack._bar_cards(game, cfg)[0]
+    counts, began = {card: 16}, game.clock()
+    attack.open_funnel(game, cfg, ((600, 300), (900, 300)), [card], [], counts, iter([]), how="troops")
+    assert len(battle.deployed) == 4 and counts[card] == 12
+    assert attack.FUNNEL_WAIT <= game.clock() - began < attack.FUNNEL_WAIT + 1
 
 
 def test_heroes_open_the_funnel_and_the_troops_follow(make_game, monkeypatch):

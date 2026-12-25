@@ -324,6 +324,7 @@ def open_funnel(game: Game, cfg: Config, ends: tuple[Point, Point], troops: list
     Then ``wait`` s for them to get at it. Returns the heroes that went."""
     how = how or cfg.attack.funnel
     went: list[Card] = []
+    began = None  # when the troops went
     if how == "heroes":
         warden = warden_card(game, singles)
         heroes = [c for c in singles if c.kind == "single" and c is not warden]
@@ -335,12 +336,31 @@ def open_funnel(game: Game, cfg: Config, ends: tuple[Point, Point], troops: list
         card = troops[0]
         log.info("Funnel: %d troop(s) at each end of the way in, %s and %s", FUNNEL_TROOPS, ends[0], ends[1])
         deploy_taps(game, card, iter([ends[0]] * FUNNEL_TROOPS + [ends[1]] * FUNNEL_TROOPS), 2 * FUNNEL_TROOPS, cfg)
+        began = game.clock()
+        if _none_went(game, card, counts.get(card), cfg):
+            # (24 Dec: both ends inside the red line, in 6 of 35 funnels: 9 s waited for no one)
+            log.info("Funnel: the game took no troop at either end; going on")
+            return []
         if counts.get(card):
             counts[card] = max(counts[card] - 2 * FUNNEL_TROOPS, 0)
         went = [card]
     if went:
-        _wait(game, cfg, wait, SETTLE)
+        _wait(game, cfg, wait if began is None else max(0.0, wait - (game.clock() - began)), SETTLE)
     return [c for c in went if c.kind == "single"]
+
+
+def _none_went(game: Game, card: Card, had: int | None, cfg: Config) -> bool:
+    """After taps from ``card``, which held ``had``: its count still says so,
+    read twice the same (it can lag the taps). False when it can't be told."""
+    if not had:
+        return False
+    _wait(game, cfg, 0.3, SETTLE)
+    game.refresh()
+    left = read_count(game, card, cfg)
+    if left is None or left < had:
+        return False
+    left = _settled_count(game, card, cfg)
+    return left is not None and left >= had
 
 
 def quakes_ready(game: Game, cfg: Config, fits: bool | None = None) -> bool:
