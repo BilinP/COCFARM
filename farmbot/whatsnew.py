@@ -36,7 +36,8 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "With Close COCFARM between upgrades on, war attacks and donations are now made before it closes."),
         ("Improved", "Heroes the game won't let down",
          "They are tried further out from the base, with the army behind them. If a side takes no hero at all, the attack "
-         "moves to another side before the army and spells go in."),
+         "moves to another side before the army and spells go in. Troops the game refuses are tried further out too, so "
+         "the army stays with its heroes."),
         ("Improved", "A hero walk without its hero",
          "If the Archer Queen isn't in the army, the Royal Champion walks instead, and the other way round."),
         ("Improved", "Less time lost in battles",
