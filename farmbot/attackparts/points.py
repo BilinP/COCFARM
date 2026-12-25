@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 import logging
 import math
-from typing import Iterator, TYPE_CHECKING
+from typing import Callable, Iterator, TYPE_CHECKING
 
 import numpy as np
 
@@ -139,6 +139,8 @@ class DeployPoints:
         self.round_sides: list[str] = []  # the sides the last :meth:`round` batch went to
         self.center = base_center(edges)
         self.stepped: dict[int, Point] = {}  # hero/siege cards (by x) the game refused: where to try next
+        self.steps: dict[int, float] = {}  # ...and how far out from the base that is, px
+        self.points = {s: list(edges[s]) for s in self.streams}
 
     def __iter__(self) -> DeployPoints:
         return self
@@ -239,6 +241,25 @@ class DeployPoints:
             log.info("Deploy points: the %s side is refused; using %s", side, ", ".join(self.live))
         return True
 
+    def back(self, side: str, count: int) -> None:
+        """``count`` taps on ``side`` were refused: they don't count as troops gone there."""
+        self.dropped[side] = max(self.dropped.get(side, 0) - count, 0)
+
+    def move_out(self, px: float, on_map: Callable[[Point], bool]) -> None:
+        """The one side in use, ``px`` further out from the base: heroes were
+        refused on it and went down that far out, so its own points are
+        inside the red line too. (Else the army is refused there and goes in
+        from another side, away from them.) Not once troops have landed."""
+        if len(self.live) != 1 or self.seen_land:
+            return
+        side = self.live[0]
+        out = [p for p in (step_out(p, self.center, px) for p in self.points[side]) if on_map(p)]
+        if out:
+            self.points[side] = out
+            self.streams[side] = itertools.cycle(human.walk(self.rng, out, self.human_like))
+            log.info("Deploy points: heroes went down %.0f px further out on the %s side; the army goes in from there",
+                     px, side)
+
     def landed(self, side: str) -> None:
         """Troops landed on ``side``: its misses are forgotten."""
         self.misses[side] = 0
@@ -263,6 +284,7 @@ class DeployPoints:
                 points = on_open_ground(screen, points, cfg, rims=found.rims)
             if len(points) >= cfg.redline.min_side_points:
                 self.streams[s] = itertools.cycle(human.walk(self.rng, points, self.human_like))
+                self.points[s] = list(points)
                 self.redrawn.add(s)
                 self.misses[s] = 0
                 moved.append(s)

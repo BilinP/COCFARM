@@ -774,3 +774,157 @@ def test_heroes_that_lead_fire_on_their_own_clock(make_game, monkeypatch):
         after.append(next(t for x, y, t in taps
                           if left <= x <= left + CARD_W and CARD_TOP <= y <= CARD_BOTTOM and t > out) - out)
     assert after[1] == pytest.approx(after[0], abs=0.5)  # not a whole troop deploy late
+
+
+# -- units the game refuses ----------------------------------------------------
+class Beyond:
+    """The field, less the red area round the base: taps nearer its centre than ``reach`` are refused, on ``sides``
+    (every side: None)."""
+
+    def __init__(self, reach, sides=None):
+        self.reach, self.sides = reach, sides
+
+    def contains(self, point):
+        if point[1] > 700:
+            return False
+        return (self.sides is not None and side_of(point) not in self.sides) or diamond_distance(point) > self.reach
+
+
+def _heroes_first(monkeypatch, make_game, field, cards, **settings):
+    _quakes_are_the_spells(monkeypatch)
+    battle = CountingBattle(cards)
+    game, device = make_game(lambda d: battle_on(base_screen(), battle), on_tap=lambda x, y: tap(x, y))
+    everywhere, taps = battle.field, []
+
+    def tap(x, y):
+        # (Spells go anywhere; troops and heroes only beyond the red area.)
+        picked = battle.cards[battle.selected]["kind"] if battle.selected is not None else None
+        battle.field = everywhere if picked == "spell" else field
+        if y < CARD_TOP:
+            taps.append((picked, (x, y)))
+        battle.tap(x, y)
+
+    cfg = Config()
+    cfg.human.enabled = False
+    cfg.attack.star_focus, cfg.attack.spells, cfg.attack.quake_aim = "side", "earthquake", "path"
+    cfg.attack.push_lead, cfg.attack.hero_abilities = "heroes", False
+    for name, value in settings.items():
+        setattr(cfg.attack, name, value)
+    attack.attack(game, cfg, for_stars=True)
+    return battle, taps
+
+
+HERO_ARMY = [("troop", 16), ("single", 1), ("single", 1), ("spell", 4)]
+
+
+def test_funnel_heroes_refused_go_down_further_out_and_the_army_behind_them(make_game, monkeypatch):
+    # 24 Dec: the whole hero funnel refused in 6 of 350 battles, all four tries on the same front.
+    battle, _ = _heroes_first(monkeypatch, make_game, Beyond(1.12), HERO_ARMY)
+    heroes = [p for k, p in battle.deployed if k == "single"]
+    troops = [p for k, p in battle.deployed if k == "troop"]
+    quakes = [p for k, p in battle.deployed if k == "spell"]
+    side = side_of(heroes[0])
+    assert len(heroes) == 2 and all(side_of(p) == side for p in heroes)
+    assert battle.deployed[0][0] == "single"  # still before the Earthquakes
+    assert len(troops) == 16 and all(side_of(p) == side for p in troops + quakes)  # nothing goes in elsewhere
+
+
+def test_a_front_that_refuses_every_hero_is_left_before_the_earthquakes_and_the_army(make_game, monkeypatch, caplog):
+    line = redline.detect(battle_on(base_screen(), CountingBattle(HERO_ARMY)), Config().redline)
+    monkeypatch.setattr(attack.plan, "focus_sides", lambda edges, origins, sides, *a: ["ne"] if "ne" in sides
+                        else ["nw"])
+    caplog.set_level("INFO")
+    battle, taps = _heroes_first(monkeypatch, make_game, Beyond(9.0, ["ne"]), HERO_ARMY)
+    kinds = [k for k, _ in battle.deployed]
+    assert kinds.count("troop") == 16 and kinds.count("single") == 2 and kinds.count("spell") == 4
+    assert {side_of(p) for _, p in battle.deployed} == {"nw"}  # Earthquakes too: none wasted on the refused front
+    assert kinds[0] == "single" and line.sides["nw"]
+    middle = line.sides["ne"][6:-6]  # (its ends meet the next sides)
+    assert not any(k == "troop" and near(p, middle, 20) for k, p in taps)  # no troop is tapped there any more
+    assert caplog.text.count("refused every hero") == 1
+    troops = [p for k, p in battle.deployed if k == "troop"]
+    reach = attack.scaled(attack.TIGHT_REACH, 2000)  # (through the middle of the opening, as on the first front)
+    assert max(math.dist(a, b) for a in troops for b in troops) <= 2 * reach + 12
+
+
+@pytest.mark.parametrize("lead", ["heroes", "quakes"])
+def test_a_castle_card_that_never_goes_doesnt_move_the_push(make_game, monkeypatch, caplog, lead):
+    # 24 Dec: the Clan Castle's card went in none of 9 battles; that says nothing of the front.
+    real = attack._bar_cards
+    monkeypatch.setattr(attack, "_bar_cards", lambda game, cfg: [
+        attack.replace(c, kind="castle") if c.kind == "single" else c for c in real(game, cfg)])
+    monkeypatch.setattr(attack.armybar, "unit_on_field", lambda *a: False)
+    spent = attack.armybar.is_spent
+    monkeypatch.setattr(attack.armybar, "is_spent", lambda screen, card, bar: card.kind != "castle"
+                        and spent(screen, card, bar))
+    caplog.set_level("INFO")
+    battle, _ = _heroes_first(monkeypatch, make_game, Rect(0, 60, 2000, 650), [("troop", 16), ("single", 1),
+                                                                             ("spell", 4)], push_lead=lead)
+    assert "refused every hero" not in caplog.text
+    assert [k for k, _ in battle.deployed].count("troop") == 16
+
+
+def test_a_card_refused_twice_where_others_went_isnt_tried_a_third_time(make_game):
+    # 24 Dec: one card refused four rounds running, 9 s each, while the spells waited (the others went at once).
+    battle = SimulatedBattle([("troop", 2), ("single", 1), ("single", 1)])
+    battle.cards[2]["count"] = 1
+    stuck = []
+
+    def tap(x, y):
+        battle.tap(x, y)
+        if battle.selected == 2 and y < CARD_TOP:
+            stuck.append((x, y))
+            battle.cards[2]["count"] = 1  # (never goes)
+
+    game, _ = make_game(lambda d: battle_on(base_screen(), battle), on_tap=tap)
+    cfg = Config()
+    cfg.human.enabled = False
+    singles = [c for c in attack._bar_cards(game, cfg) if c.kind == "single"]
+    spots = lambda: attack.cycle_points({"ne": [(1300, 200), (1320, 215)]}, ["ne"])  # noqa: E731
+    out = attack.place_singles(game, singles, spots(), cfg, spots())
+    assert out == singles[:1] and len(stuck) == attack.SINGLE_TRIES
+    points = spots()
+    points.landed("ne")  # (troops went there: the points are good)
+    assert attack.place_singles(game, singles[1:], points, cfg, spots()) == []
+    assert len(stuck) == 2 * attack.SINGLE_TRIES
+    assert attack.place_singles(game, singles[1:], points, cfg, spots()) == []
+    assert len(stuck) == 2 * attack.SINGLE_TRIES
+
+
+def test_a_step_out_never_leaves_the_map(make_game):
+    # Out from the base can be onto the troop bar (a tap there picks a card) or off the screen.
+    battle = SimulatedBattle([("troop", 2), ("single", 1)], Rect(0, 0, 1, 1))
+    taps = []
+    game, _ = make_game(lambda d: battle_on(base_screen(), battle),
+                        on_tap=lambda x, y: (taps.append((x, y)), battle.tap(x, y)))
+    cfg = Config()
+    cfg.human.enabled = False
+    hero = next(c for c in attack._bar_cards(game, cfg) if c.kind == "single")
+    points = attack.cycle_points({"sw": [(CX - 20, CARD_TOP - 60)], "ne": [(CX, 100)]}, ["sw"])
+    attack.place_singles(game, [hero], points, cfg)
+    spots = [p for p in taps if p != hero.center]
+    assert len(spots) == attack.SINGLE_TRIES and all(y <= CARD_TOP - 40 for _, y in spots)
+
+
+def test_troops_a_side_refused_dont_count_as_gone_there(make_game):
+    battle = CountingBattle([("troop", 6)], Beyond(9.0, ["ne"]))
+    game, _ = make_game(lambda d: battle_on(base_screen(), battle), on_tap=battle.tap)
+    cfg = Config()
+    cfg.human.enabled = cfg.redline.enabled = False
+    line = redline.detect(battle_on(base_screen(), battle), Config().redline)
+    points = attack.cycle_points(line.sides, ["ne"], spare=["nw"])
+    attack.deploy_card(game, attack._bar_cards(game, cfg)[0], points, cfg)
+    assert len(battle.deployed) == 6
+    assert points.dropped["ne"] == 0 and points.dropped["nw"] >= 6
+
+
+def test_a_funnel_with_one_end_refused_counts_what_went(make_game, monkeypatch):
+    battle = CountingBattle([("troop", 16)], Rect(850, 60, 400, 600))  # (one end only)
+    monkeypatch.setattr(attack, "read_count", lambda game, card, cfg: battle.cards[0]["count"])
+    game, _ = make_game(lambda d: battle_on(base_screen(), battle), on_tap=battle.tap)
+    cfg = Config()
+    cfg.human.enabled = False
+    card = attack._bar_cards(game, cfg)[0]
+    counts = {card: 16}
+    attack.open_funnel(game, cfg, ((600, 300), (900, 300)), [card], [], counts, iter([]), how="troops")
+    assert len(battle.deployed) == 2 and counts[card] == 14
