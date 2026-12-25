@@ -31,6 +31,8 @@ ENGINE = ["bot", "game", "screens", "vision", "text", "geometry", "redline", "de
           *[f"botparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "botparts").glob("*.py")) if p.stem != "__init__"],
           # the battle's parts (farmbot/attackparts)
           *[f"attackparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "attackparts").glob("*.py")) if p.stem != "__init__"],
+          # the builder base round's parts (farmbot/builderparts)
+          *[f"builderparts.{p.stem}" for p in sorted((ROOT / "farmbot" / "builderparts").glob("*.py")) if p.stem != "__init__"],
           *[f"tasks.{p.stem}" for p in sorted((ROOT / "farmbot" / "tasks").glob("*.py")) if p.stem != "__init__"]]
 
 PROBE = r"""

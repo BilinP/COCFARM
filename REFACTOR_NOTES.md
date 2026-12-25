@@ -626,3 +626,20 @@ Nothing. `bot.py` keeps importing the names that moved.
 ### Left in `attack.py`, and why
 - **They read a replaced name, or need what does:** the drops (`deploy_edges`, `deploy_card`, `hold_out`, `place_single(s)`), the casts, the Warden's mode, reviving, the reward cards, the result's wait, `attack`, `finish_battle`. Moving these needs the tests, and the live scripts, to replace them in their new home first.
 - `ResultNotFound` (a traceback names an exception by its module), and the constants only the code above reads.
+
+## Second round, item 4: `tasks/builder.py` split (2026-12-24, from `04a2ccb`)
+
+### What changed
+- **`builder.py`: 1,768 → 972 lines.** 120 of its 181 names moved, as written, into the new package `farmbot/builderparts/`: `timings` (the waits), `view` (the builder base told, its map dragged), `collecting` (bubbles, red tags, the cart's tag), `walls`, `cards` (the battle's troop bar), `heroes`, `battle` (the opponent found, the stages, the ending). `farmbot.tasks.builder` keeps every name.
+
+### How it was checked
+- **35 names are replaced on `farmbot.tasks.builder`** (`tests/test_builder_parts.py` lists them, and fails if a part reads one). What reads one stayed, and so did what needs something that stayed.
+- Names AST-identical and there once, every line kept, every global read the same object, the same defaults and bytecode.
+- The tests naming the builder base or `Bot` (without the window's and the web's): 1,896 passed, 5 skipped, 1 known failure (`test_every_language_file_matches_english`). The full suite: see item 5.
+
+### What's risky
+- As for `attack.py`: an error's trail in the log names the file the code is in now, and setting a moved constant on `farmbot.tasks.builder` no longer reaches the moved code.
+
+### Left in `builder.py`, and why
+- **They read a replaced name, or need what does:** the boat both ways, the view put back, `Memory`, `collect_resources`, the elixir cart and the Clock Tower, `upgrade_walls`, the battle itself (`start_battle`, `deploy_stage`, `_finish`, `attack`).
+- `BuilderError` and `DeploymentCountError` (a traceback names an exception by its module), and what raises them.
