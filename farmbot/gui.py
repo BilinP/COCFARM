@@ -2352,7 +2352,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         except OSError as exc:
             log.warning("Couldn't save Tell accounts apart by name: %s", exc)
         if any(w._running() for w in self.farm_windows().values()):
-            notice(InfoBarIcon.INFO, "From the next start", "Farms playing now go on as they were till they're "
+            notice(InfoBarIcon.INFORMATION, "From the next start", "Farms playing now go on as they were till they're "
                    "stopped and started again.", duration=6000, parent=self)
         self.refresh_farm_pages()
 
