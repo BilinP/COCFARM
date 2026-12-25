@@ -338,14 +338,15 @@ def test_the_war_comes_before_closing_until_the_next_upgrade(make_game, monkeypa
     game, _ = make_game(lambda d: None)
     bot, did = Bot(game, Config()), []
     monkeypatch.setattr(screens, "settle", lambda g: screens.Screen.HOME)
-    for name in ("ensure_game_running", "_mend_pinch", "maintain_village", "war_donations", "war_attacks"):
+    for name in ("ensure_game_running", "_mend_pinch", "maintain_village", "war_donations", "war_attacks",
+                 "ranked_attacks"):
         monkeypatch.setattr(bot, name, lambda name=name: did.append(name))
         getattr(bot, name).__name__ = name
     for name in ("_check_account_first", "check_account", "_look_after_update"):
         monkeypatch.setattr(bot, name, lambda **k: False)
     monkeypatch.setattr(bot, "_leave_for_upgrades", lambda: did.append("closed") or True)
     assert bot.cycle() is False
-    assert did[-3:] == ["war_donations", "war_attacks", "closed"]
+    assert did[-4:] == ["war_donations", "war_attacks", "ranked_attacks", "closed"]
 
 
 def test_a_builder_base_farm_knows_its_town_hall_before_the_war(monkeypatch, tmp_path):
@@ -355,3 +356,38 @@ def test_a_builder_base_farm_knows_its_town_hall_before_the_war(monkeypatch, tmp
     monkeypatch.setattr(bot, "know_village", lambda: did.append("read"))
     bot._war_from_builder()
     assert did == ["sail home", "read", "war_donations", "war_attacks"]
+
+
+def test_a_failed_look_at_the_war_is_tried_again_soon_but_not_for_ever(make_game, monkeypatch):
+    from datetime import datetime, timedelta
+
+    from farmbot.bot import Bot
+    from farmbot.botparts import wars
+    from farmbot.config import Config
+
+    game, _ = make_game(lambda d: None)
+    bot, now, looks = Bot(game, Config()), datetime(2026, 12, 25, 9), []
+    bot.config.war.enabled = True
+    monkeypatch.setattr(bot, "_now", lambda: now)
+    monkeypatch.setattr(bot, "_war_config", Config)
+    monkeypatch.setattr(bot, "_army_to_make", lambda cfg: False)
+    monkeypatch.setattr(game, "zoom_out", lambda: None)
+    works = [False]
+
+    def attacks(*a):
+        looks.append(now)
+        if not works[0]:
+            raise wars.war.WarError("no map")
+        return 0
+
+    monkeypatch.setattr(wars.war, "attacks", attacks)
+    waits = []
+    for good in (False, False, False, False, True, False):
+        works[0] = good
+        try:
+            bot.war_attacks()
+        except wars.war.WarError:
+            assert not good
+        waits.append((bot._war_after - now) // timedelta(minutes=1))
+        now = bot._war_after
+    assert waits == [5, 5, 5, 30, 30, 5] and len(looks) == 6

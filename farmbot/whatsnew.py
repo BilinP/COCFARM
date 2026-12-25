@@ -33,7 +33,8 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "it plays, any base under 3 stars is attacked if there's no other, and stars are checked again just before "
          "Attack!."),
         ("Fixed", "The clan war comes before closing for upgrades",
-         "With Close COCFARM between upgrades on, war attacks and donations are now made before it closes."),
+         "With Close COCFARM between upgrades on, war attacks, war donations and ranked attacks are now made before it "
+         "closes."),
         ("Improved", "Heroes the game won't let down",
          "They are tried further out from the base, with the army behind them. If a side takes no hero at all, the attack "
          "moves to another side before the army and spells go in. Troops the game refuses are tried further out too, so "

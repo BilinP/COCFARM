@@ -14,6 +14,8 @@ from farmbot.tasks import builder, capital, ranked, recipes, war, war_donate
 log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in bot.py)
 
 WAR_LOOK = timedelta(minutes=30)  # between looks at the clan war (battle day may have started)
+WAR_AGAIN = timedelta(minutes=5)  # ...and after one that failed (the war may be nearly over)
+WAR_MISSES = 3  # failed looks in a row that are tried again that soon
 WAR_DONATE_LOOK = timedelta(hours=1)  # between looks at the clan's war bases on preparation day, and for a new war
 WAR_DONATE_IDLE = timedelta(hours=6)  # ...and on battle day, when the war's clock can't be read
 WAR_BATTLE_DAY = timedelta(hours=24)  # a battle day lasts
@@ -262,8 +264,9 @@ class WarsMixin:
 
     def war_attacks(self) -> None:
         """"Make your war attacks": each one left, as soon as battle day has
-        started, fought for stars. The war is looked at every half hour. A
-        failure doesn't fail the round: the farming goes on."""
+        started, fought for stars. The war is looked at every half hour, sooner
+        after a look that failed. A failure doesn't fail the round: the
+        farming goes on."""
         if not self._war_attacks_due():
             return
         now = self._now()
@@ -274,9 +277,16 @@ class WarsMixin:
         self.game.plays_for = lambda left: schedule.playing_time(self.config, self._now(), left)  # (of the war's end)
         self.game.ledger.begin("home", "battle")
         cfg = self._war_config()
-        if self._army_to_make(cfg) and war.attacks_to_make(self.game):
-            self._fight_army("War", cfg)
-        made = war.attacks(self.game, cfg)
+        try:
+            if self._army_to_make(cfg) and war.attacks_to_make(self.game):
+                self._fight_army("War", cfg)
+            made = war.attacks(self.game, cfg)
+        except Exception:
+            self._war_misses += 1
+            if self._war_misses <= WAR_MISSES:
+                self._war_after = now + WAR_AGAIN
+            raise
+        self._war_misses = 0
         self.session["war"] += made
         if made:
             log.info("War: %d attack(s) made", made)

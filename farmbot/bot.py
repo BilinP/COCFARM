@@ -335,6 +335,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._games_quiet = 0  # battles fought on since the last look, with no note of the challenge after them
         self._ranked_after: datetime | None = None  # ...and for ranked attacks
         self._war_after: datetime | None = None  # ...and at the clan war
+        self._war_misses = 0  # looks at the war that failed, one after another
         self._war_donate_after: dict[str | None, datetime] = {}  # ...and at the clan's war bases, by account
         # Upgrades, last before a battle, leave what they upgraded selected
         # (the battle drops it); if no battle came, it's dropped next round.
@@ -972,9 +973,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._mend_pinch()  # (the village's zoom-out after the last battle is where it shows)
         self._extra(self.war_donations)
         self._extra(self.war_attacks)  # before farming, or closing for hours: the clan's war comes first
+        self._extra(self.ranked_attacks)  # ...then the day's ranked attacks
         if self._leave_for_upgrades():
             return False
-        self._extra(self.ranked_attacks)  # ...then the day's ranked attacks
         before = self.read_resources()
         dark = self._next_is_dark_run()  # (then dark elixir's room counts, not gold's and elixir's)
         if self._rest_for_town_hall(before, dark_run=dark and self._dark_has_room(before)):
