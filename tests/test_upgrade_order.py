@@ -484,6 +484,51 @@ def test_the_walls_are_told_the_builders_the_upgrades_left_free(monkeypatch):
         assert handed["builders"] == still_free  # 0: the walls don't try (no free builder)
 
 
+def test_with_everything_busy_the_list_isnt_opened_every_round(monkeypatch):
+    """(25 Dec, live: ~7 s a round, for days of the same pet's upgrade.)"""
+    from types import SimpleNamespace
+
+    from farmbot.config import Config
+    from farmbot.tasks.search import Loot
+
+    now, opened, free, lab, pets = [0.0], [], [0], [0], [True]
+    game = SimpleNamespace(has=lambda name: True, zoom_out=lambda: None, clock=lambda: now[0])
+    monkeypatch.setattr(upgrade, "goblins", lambda g: ())
+    monkeypatch.setattr(upgrade, "free_builders", lambda g: free[0])
+    monkeypatch.setattr(upgrade, "_open_list", lambda g: opened.append(now[0]) or True)
+    monkeypatch.setattr(upgrade, "_list_open", lambda g, lst: True)
+    monkeypatch.setattr(upgrade, "close_all_windows", lambda g: None)
+    monkeypatch.setattr(upgrade, "deselect", lambda g: None)
+    monkeypatch.setattr(upgrade, "open_tab", lambda *a: None)
+    monkeypatch.setattr(upgrade, "busy", lambda g: False)
+    monkeypatch.setattr(upgrade, "rows", lambda *a: [])
+    monkeypatch.setattr(upgrade, "tab_free", lambda g, tab, *a: lab[0] if tab == "army" else 0 if pets[0] else 1)
+    monkeypatch.setattr(upgrade, "_buildings", lambda *a, **k: 0)
+    cfg = Config()
+    cfg.upgrade.enabled = cfg.upgrade.pets = cfg.upgrade.heroes = cfg.upgrade.lab = cfg.upgrade.buildings = True
+    cfg.upgrade.equipment = cfg.upgrade.new_buildings = cfg.upgrade.town_hall = False
+    cfg.upgrade.apprentice = cfg.upgrade.lab_assistant = False
+    kept: dict = {}
+
+    def a_round(full=("dark",)):
+        before, report, now[0] = len(opened), {}, now[0] + 120
+        upgrade.upgrade(game, cfg, lambda *a: Loot(9_000_000, 9_000_000, 300_000), set(full), report=report,
+                        busy_since=kept)
+        return len(opened) > before, report
+
+    looked, found = a_round()
+    assert looked and found["idle"] and found["lab_free"] == 0
+    assert a_round() == (False, found)  # the same said of it
+    assert a_round(("dark", "gold"))[0]  # something else to spend
+    free[0] = 2
+    assert a_round()[0]  # a builder came free
+    free[0] = 0
+    assert a_round()[0] and not a_round()[0]
+    now[0] += upgrade.BUSY_AGAIN
+    pets[0] = False
+    assert a_round()[0] and a_round()[0]  # the pet house is free: looked at every round
+
+
 def test_a_busy_laboratory_is_seen_without_opening_its_tab(real_vision, monkeypatch):
     # The researcher's count shows under the Army tab while Buildings is open.
     from farmbot.tasks.build_list import HOME, tab_free

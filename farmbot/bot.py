@@ -287,6 +287,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._town_hall_asked: datetime | None = None  # when the village data was last asked for, for its timer
         # Upgrades → "Close COCFARM between upgrades": sets Windows to open COCFARM at a time (True: set).
         self._schedule_wake = schedule_wake
+        self._upgrades_busy: dict[tuple, dict] = {}  # per account and kinds: when everything was last found busy
         self._upgrade_report: tuple[dict, int] | None = None  # this round's upgrades: what they found, started
         self.left_until: datetime | None = None  # closed until then (Windows opens COCFARM again)
         self._lab_looks = 0  # rounds in a row the free laboratory had nothing to start, the storages full

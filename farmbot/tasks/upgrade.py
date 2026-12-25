@@ -73,6 +73,7 @@ KIND_FILTER = {"hero": T.FILTER_HERO, "defense": T.FILTER_DEFENSE, "resource": T
                "army": T.FILTER_ARMY, "new": T.FILTER_NEW}
 MAX_FAILED_ROWS = 2  # rows a list may have that won't upgrade, before moving on (locked ones aside)
 TOWN_HALL_MONEY = ("gold",)  # what the Town Hall's upgrade costs
+BUSY_AGAIN = 600.0  # s the list stays closed once everything in it was found busy (a look takes ~7 s a round)
 SURVEY_AGAIN = 3600.0  # s before a list that couldn't be read through is tried again
 FREE_REST = 3600.0  # s before free new buildings are tried again after one wouldn't go down (no room for it)
 MAX_FREE_BUILDINGS = 5  # free new buildings (walls, mostly) put down in a round, a list trip each:
@@ -92,7 +93,7 @@ LIST_OPEN_WAIT = 1.2  # after it opens
 def upgrade(game: Game, cfg: Config, read_resources: Reader, full: set[str], last: bool = False,
             hand_over: dict | None = None, locked: dict[str, str] | None = None, total: int = 0,
             report: dict | None = None, survey: Survey | None = None, kinds: list[str] | None = None,
-            walls_after: bool | None = None) -> int:
+            walls_after: bool | None = None, busy_since: dict | None = None) -> int:
     """Spend the home village's ``full`` storages' resources on upgrades.
     ``kinds``: only these kinds of upgrade, of those on (the rest come
     before or after the walls; None: every one on). ``walls_after``: the
@@ -120,7 +121,10 @@ def upgrade(game: Game, cfg: Config, read_resources: Reader, full: set[str], las
     "lab_nothing": research was looked for with the laboratory free, and
     there was none the loot pays for. ``survey``: the lists due a read
     through for what's left to upgrade (``farmbot/upgradable.py``), done
-    first. Returns how many were started."""
+    first. ``busy_since``: kept by the caller for this account: with every
+    builder, the laboratory and the pet house found busy, the list isn't
+    opened again for BUSY_AGAIN, unless the village shows one free or there's
+    something else to spend. Returns how many were started."""
     ucfg = cfg.upgrade
     full = {k for k in full if k in HOME.resources}
     only_kinds = kinds
@@ -145,6 +149,15 @@ def upgrade(game: Game, cfg: Config, read_resources: Reader, full: set[str], las
         log.info("Upgrades: the laboratory is busy (only the Goblin Researcher, for gems)")
         kinds = [k for k in kinds if k != "research"]
     uses_builders, free, builders = _home_builders(game, cfg, kinds, hand_over is not None, total, walls_after)
+    no_builders = not uses_builders or (free is not None and builders <= 0)
+    asked = (tuple(kinds), tuple(sorted(budget)))
+    if busy_since and no_builders and busy_since["asked"] == asked and game.clock() - busy_since["at"] < BUSY_AGAIN:
+        log.info("Upgrades: everything is still busy", extra=FILE_ONLY)
+        if report is not None:
+            report.update(busy_since["report"])
+        return 0
+    if busy_since is not None:
+        busy_since.clear()
     done, handed = 0, False
     lst = HOME if ucfg.town_hall else leaving_town_hall(HOME)
     try:
@@ -178,6 +191,10 @@ def upgrade(game: Game, cfg: Config, read_resources: Reader, full: set[str], las
             no_builder = "building" in kinds and free is not None and builders <= 0
             report["idle"] = bool(not done and (seen.get("looked") or no_builder) and not seen.get("failed")
                                   and not seen.get("broken") and not _passed_over(game))
+            if (busy_since is not None and not done and no_builders and "equipment" not in kinds
+                    and ("research" not in kinds or report.get("lab_free") == 0)
+                    and ("pets" not in kinds or "dark" not in budget or seen.get("pets_busy"))):
+                busy_since.update(at=game.clock(), asked=asked, report=dict(report))
         _put_helpers_to_work(game, ucfg, lst, uses_builders, "research" in kinds, report)
         if hand_over is not None:
             # The walls need one free: what was free less what these upgrades just put to work.
@@ -347,7 +364,7 @@ def _in_order(game: Game, kinds: list[str], spend: dict[str, tuple[str, ...]], f
         if not money:
             continue
         if kind == "pets":
-            done += _pets(game, budget, read_resources)
+            done += _pets(game, budget, read_resources, **({} if seen is None else {"seen": seen}))
         elif kind == "research":
             started_ = _research(game, money, budget, read_resources, lst, research,
                                  **({} if seen is None else {"seen": seen}))
@@ -791,12 +808,14 @@ def _survey(game: Game, survey: Survey, wanted: dict[str, bool], lst: BuildList)
         survey.record(which, names)
 
 
-def _pets(game: Game, budget: dict[str, int], read_resources: Reader) -> int:
+def _pets(game: Game, budget: dict[str, int], read_resources: Reader, seen: dict | None = None) -> int:
     open_tab(game, "pets")
     # The tab's counter ("0/1") says so even when the pet's bar under way is
     # green rather than grey.
     if busy(game) or tab_free(game, "pets") == 0:
         log.info("Upgrades: the pet house is busy")
+        if seen is not None:
+            seen["pets_busy"] = True
         return 0
     # The pets tab has no filter, and only a few rows: the dearest that fits.
     affordable = [r for r in rows(game, ("dark",)) if r.price <= budget["dark"]]

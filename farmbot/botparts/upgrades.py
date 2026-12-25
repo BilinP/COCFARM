@@ -103,7 +103,8 @@ class UpgradesMixin:
                                   hand_over=handed if walls_after else None, locked=self.locked(),
                                   total=self.village.builders if self.village else 0, report=report,
                                   survey=self._upgrade_survey() if first else None, kinds=kinds,
-                                  walls_after=walls_after)
+                                  walls_after=walls_after,
+                                  busy_since=self._upgrades_busy.setdefault((self._account, tuple(kinds)), {}))
         self._count_started(started)
         if first or self._upgrade_report is None:
             self._upgrade_report = (report, started)

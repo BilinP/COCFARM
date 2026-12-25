@@ -25,6 +25,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Fixed", "Battles no longer hang behind a firewall",
          "When a firewall on the PC held back COCFARM's connection to the emulator, every tap waited 30 seconds. It "
          "now switches to a second way in after 3 seconds."),
+        ("Improved", "Quicker rounds while all upgrades are busy",
+         "With every builder, the laboratory and the pet house busy, the list of upgrades is opened every 10 minutes "
+         "or once a builder is free, not before every battle."),
         ("Improved", "Less time lost in battles",
          "With an army too big for one screen, heroes already sent are no longer tapped again and still use their "
          "abilities. An empty slot isn't taken for Clan Castle troops, and nothing is waited for that didn't go down."),
