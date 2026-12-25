@@ -416,6 +416,7 @@ def _late(game: Game) -> bool:
     game.refresh()
     button = war_button(game)
     left = None if button is None else time_left(game, button)
+    game.war_left = left  # (for the bot, if this look fails)
     if left is None:
         return False
     plays_for = getattr(game, "plays_for", None)
@@ -426,7 +427,7 @@ def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
     war = cfg.war
     done, attacked = 0, set()
     first = None  # the recommended target at the start: the game moves it on after an attack
-    game.war_next = None
+    game.war_next = game.war_left = None
     while done < MOST_ATTACKS:
         late = _late(game)
         opened = open_war(game)

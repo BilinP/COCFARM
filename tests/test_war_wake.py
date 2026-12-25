@@ -146,6 +146,34 @@ def test_a_look_that_failed_is_tried_again_first(tmp_path, monkeypatch):
     assert farm.scheduled == [NOW + 20 * HOUR + wakeup.AFTER]  # not for ever
 
 
+def test_after_failing_again_and_again_the_wars_last_hours_get_one_more_try(tmp_path, monkeypatch):
+    farm = Farm(tmp_path, monkeypatch, day=15)
+
+    def fails(game, cfg):
+        game.war_next, game.war_left = war.ATTACKS_LEFT, farm.ends - farm.now
+        raise RuntimeError("no enemy base's panel opened")
+
+    monkeypatch.setattr(war, "attacks", fails)
+    farm.bot._war_misses = wars.WAR_MISSES
+    assert farm.leave() and farm.bot.left_for == wars.LAST_HOURS
+    farm.now = farm.scheduled[0]
+    farm.bot._war_after = None
+    assert farm.leave() and farm.scheduled[-1] == NOW + 20 * HOUR + wakeup.AFTER
+
+
+def test_a_look_just_made_is_never_asked_for_again_at_once(tmp_path, monkeypatch):
+    # (playing hours in pieces: what's left to play is counted a little differently from each end)
+    farm = Farm(tmp_path, monkeypatch, left=war.ATTACKS_LEFT, upgrade=60)
+    sched = farm.bot.config.schedule
+    sched.enabled, sched.active_hours = True, [12, 14, 16, 18, 20]
+    for minutes in range(0, 60, 7):
+        farm.now, farm.ends = NOW + timedelta(minutes=minutes), NOW + timedelta(hours=6, minutes=30)
+        farm.bot._war_after = None
+        farm.bot.war_attacks()
+        wake = farm.bot._war_wake()
+        assert wake is None or wake >= farm.now + wars.WAR_LOOK
+
+
 def test_paused_it_carries_on_for_the_war_and_pauses_again(tmp_path, monkeypatch):
     farm = Farm(tmp_path, monkeypatch, closes=False)
     farm.bot._upgrades_busy["home"], farm.bot._bb_sent_home = {"at": 1}, True

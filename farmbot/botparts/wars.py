@@ -238,9 +238,15 @@ class WarsMixin:
             self._war_next[account] = end + WAR_BEGUN, BATTLE_DAY
             if self._wake_on() and self._war_begun(end):
                 del self._war_next[account]  # (it's battle day already, with no attack to make)
-        elif schedule.playing_time(self.config, looked, end - looked) > war.LATE:  # (else that look took any base)
-            self._war_next[account] = (schedule.last_hours_from(self.config, looked, end, war.LATE - WAR_INTO_LATE),
-                                       LAST_HOURS)
+        else:
+            self._note_last_hours(looked, end)
+
+    def _note_last_hours(self, looked: datetime, end: datetime) -> None:
+        """To be back for the last hours of the war ending at ``end``; not if the look at ``looked`` was in them
+        already (it took any base)."""
+        if schedule.playing_time(self.config, looked, end - looked) > war.LATE:
+            late = schedule.last_hours_from(self.config, looked, end, war.LATE - WAR_INTO_LATE)
+            self._war_next[getattr(self, "_account", None)] = max(late, looked + WAR_LOOK), LAST_HOURS
 
     def _war_begun(self, end: datetime) -> bool:
         """Whether the day of the war that ends at ``end`` is battle day: the war is opened to
@@ -376,7 +382,7 @@ class WarsMixin:
         self.game.plays_for = lambda left: schedule.playing_time(self.config, self._now(), left)  # (of the war's end)
         self.game.ledger.begin("home", "battle")
         cfg = self._war_config()
-        self.game.war_out = self.game.war_next = None
+        self.game.war_out = self.game.war_next = self.game.war_left = None
         try:
             if self._army_to_make(cfg) and war.attacks_to_make(self.game):
                 self._fight_army("War", cfg)
@@ -386,6 +392,8 @@ class WarsMixin:
             if self._war_misses <= WAR_MISSES:
                 self._war_after = now + WAR_AGAIN
                 self._war_next[getattr(self, "_account", None)] = self._war_after, RETRY
+            elif self.game.war_next == war.ATTACKS_LEFT and self.game.war_left:
+                self._note_last_hours(now, now + self.game.war_left)  # (once more before the war is over)
             raise
         self._war_misses = 0
         self.session["war"] += made
