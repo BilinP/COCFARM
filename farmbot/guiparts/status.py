@@ -125,7 +125,8 @@ class StatusMixin:
         card.setToolTip("Keep farming: it farms on. Close the game: until the first upgrade is done. Close "
                         "COCFARM: the game, the emulator and COCFARM close, and Windows opens them again when the "
                         f"first upgrade is done (task \"{wakeup.TASK}\"); it farms just until it can pay for the "
-                        "next one. Needs the village data.")
+                        "next one. Needs the village data. With war attacks on, both also come back when "
+                        "battle day begins, and for the war's last hours if you have attacks left.")
         self.cards["upgrade.pause_when_idle"] = card
 
     def _show_resume_button(self) -> None:

@@ -40,6 +40,17 @@ def playing_time(config, now: datetime, left: timedelta) -> timedelta:
     return plays
 
 
+def last_hours_from(config, now: datetime, end: datetime, hours: timedelta) -> datetime:
+    """From when on only ``hours`` are left to play before ``end`` (as
+    :func:`playing_time` counts them), ``now`` at the earliest."""
+    plays, at = timedelta(), end
+    while plays < hours and at > now:
+        at -= PLAYING_STEP
+        if closed_reason(config, at) is None:
+            plays += PLAYING_STEP
+    return max(at, now)
+
+
 class ScheduleMixin:
     """When it plays (a part of :class:`farmbot.bot.Bot`)."""
 

@@ -2619,6 +2619,25 @@ def test_the_bug_report_tab_and_its_check_fit_the_smallest_window(app, tmp_path)
         window.hide()
 
 
+@pytest.mark.parametrize("why, shown", [("", "the next upgrade"), ("battle day", "the clan war")])
+def test_closed_between_upgrades_it_says_until_when_and_for_what(app, tmp_path, monkeypatch, why, shown):
+    from datetime import datetime
+
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    closed = []
+    monkeypatch.setattr(window, "_close_for_wake", lambda: closed.append(1))
+    try:
+        window.events.put(("left", (datetime(2026, 12, 25, 18, 2), why)))
+        window.events.put(("finished", None))
+        window._poll()
+        assert "18:02" in window.big_headline.text() and window.big_headline.text().endswith(shown)
+        assert window._left_until is None
+    finally:
+        window.close()
+
+
 def test_closing_between_upgrades_opens_the_emulator_itself_too(app, tmp_path, monkeypatch):
     """Turned on with Settings not built yet: Open the emulator automatically goes on (kept for its page)."""
     from farmbot import wakeup

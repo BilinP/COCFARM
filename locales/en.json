@@ -713,7 +713,6 @@
       "saved": "✓ Saved",
       "when_every_builder_is_busy": "When every builder is busy",
       "farm_on_or_close_until": "Farm on, or close until the first upgrade is done. Needs the village data.",
-      "keep_farming_it_farms_on_2": "Keep farming: it farms on. Close the game: until the first upgrade is done. Close COCFARM: the game, the emulator and COCFARM close, and Windows opens them again when the first upgrade is done (task \"{TASK}\"); it farms just until it can pay for the next one. Needs the village data.",
       "resume": "Resume",
       "carry_on_farming_f5": "Carry on farming (F5)",
       "pause_once_the_current_action": "Pause once the current action is done (Esc)",
@@ -1282,7 +1281,8 @@
       "couldn_t_read_the_saved": "Couldn't read the saved recipes: {exc}",
       "the_troops_of_unread_couldn": "The troops of {unread} couldn't be read: the bot can still use them.",
       "one_of_these_is_enough_2": "One of these is enough: gold + elixir {together}, dark elixir {dark}",
-      "at_least_gold_elixir_together": "At least: gold + elixir {together}, dark elixir {dark}"
+      "at_least_gold_elixir_together": "At least: gold + elixir {together}, dark elixir {dark}",
+      "closed_until_until_windows_opens_2": "Closed until {until}: Windows opens COCFARM for the clan war"
     },
     "farms_page": {
       "farms": "Farms",
@@ -1637,7 +1637,8 @@
       "0_only_bases_nobody_took": "0: only bases nobody took a star from yet. 1 or 2: bases with that many stars or fewer may be attacked again. 3: any base. In the last 3 hours the bot plays before the war ends, any base with fewer than 3 stars is attacked if there's no other."
     },
     "status_mixin": {
-      "met_together_together": "{met}  together {together}"
+      "met_together_together": "{met}  together {together}",
+      "keep_farming_it_farms_on": "Keep farming: it farms on. Close the game: until the first upgrade is done. Close COCFARM: the game, the emulator and COCFARM close, and Windows opens them again when the first upgrade is done (task \"{TASK}\"); it farms just until it can pay for the next one. Needs the village data. With war attacks on, both also come back when battle day begins, and for the war's last hours if you have attacks left."
     }
   },
   "tour": {

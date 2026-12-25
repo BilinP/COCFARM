@@ -145,6 +145,7 @@ def _war_bot(tmp_path, strategy: str, war_on: bool) -> Bot:
     bot = Bot.__new__(Bot)
     bot.config = cfg
     bot.village = SimpleNamespace(town_hall=16)
+    bot._war_next = {}
     bot._war_after, bot._now = None, lambda: datetime(2026, 11, 29, 20)
     bot.session = {"war": 0}
     bot._recipe_done = "Farm army"
