@@ -22,9 +22,9 @@ from farmbot.attackparts import zapspot
 from farmbot.attackparts.bar import (_bar_before, _bar_cards, _bar_on, _bar_strip, _card_came_in, _cards_like,
                                      _keep_look, _out_already, _placed_on_show, _raw_bar, _shifted, BAR_DIMMED,
                                      bar_fits, BAR_GAP, BAR_LOOKS, BAR_LOOKS_AGE, BAR_ROOM, BAR_ROWS_ABOVE, BAR_SAME,
-                                     bar_scrolled, came_in, CARD_MOVED, NOTHING_LEFT, PLACED_HEALTH, read_count,
-                                     SAME_PLACE, scroll_bar)
-from farmbot.attackparts.ending import (_gone, _not_more, _steady_result, _still_on, DAMAGE_FONT, damage_font,
+                                     bar_scrolled, came_in, CARD_MOVED, keep_hero_art, nothing_to_send, NOTHING_LEFT,
+                                     PLACED_HEALTH, read_count, SAME_PLACE, scroll_bar)
+from farmbot.attackparts.ending import (_gone, _not_more, _steady_result, _still_on, battle_over, DAMAGE_FONT, damage_font,
                                         DARK_NO_LOOT, dark_only, DarkReadings, end_reason, END_SETTINGS, GONE_LOOKS,
                                         league_settings, LEAGUE_TAPS, look_at_result, loot_left, read_result,
                                         RESULT_READS, STILL_ON_LOOKS, storages_filled, taken_share)
@@ -796,6 +796,9 @@ def deploy_card(game: Game, card: Card, points: Iterator[Point], cfg: Config,
             continue  # before stays: nothing changed
         else:
             stalled += 1
+        if stalled and battle_over(game, cfg):
+            log.info("The battle is over: card at x=%d keeps its units", card.left)
+            return None
         if stalled >= 2:
             # Heroes go down with single taps, troops and spells with fast
             # bursts; on emulators where the bursts don't get through,
@@ -907,6 +910,9 @@ def place_single(game: Game, card: Card, points: Iterator[Point], cfg: Config,
             after = game.refresh()  # (the pick leaves no screen held: place_reward_troops clears it)
         if armybar.unit_on_field(before, after, card) or armybar.is_spent(after, card, cfg.bar):
             return True
+        if battle_over(game, cfg):
+            log.info("The battle is over: hero/siege/Clan Castle card at x=%d stays", card.left)
+            return False
     log.warning("Hero/siege/Clan Castle card at x=%d was not placed after %d tries", card.left, SINGLE_TRIES)
     return False
 
@@ -971,6 +977,9 @@ def place_singles(game: Game, cards: list[Card], points: Iterator[Point], cfg: C
         out = [c for c in waiting if armybar.unit_on_field(before, after, c) or armybar.is_spent(after, c, cfg.bar)]
         placed += out
         waiting = [c for c in waiting if c not in out]
+        if waiting and battle_over(game, cfg):
+            log.info("The battle is over: %d hero/siege/Clan Castle card(s) stay", len(waiting))
+            return placed
         if stepped is not None:
             # Refused: inside the red line. Out from the base along the same line, not off round the sides.
             for card in waiting:
@@ -1523,6 +1532,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     game.recharging = []  # (heroes whose ability may come back: ability_again)
     game.frozen_at = -roles.FROZEN_GAP  # (a new battle: nothing frozen yet)
     game.bar_page = 0  # (the bar at its start)
+    game.hero_art = []  # (the heroes out from the bar's earlier screenfuls: keep_hero_art)
     by_role = acfg.unit_roles and not league  # (league: the whole army at once, biggest card first)
     # Spells told apart: by role, or with "Spells to cast" on auto (the troops then keep the bar's order).
     spells_by_role = (by_role or acfg.spells == "auto") and not league
@@ -1754,11 +1764,17 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     singles_seen = placed_total = 0
     troops_seen = 0
     troops_out = False  # a troop card's units went (some or all)
+    over = False  # the battle ended meanwhile
     for page in range(BAR_PAGES):
         cards = _bar_cards(game, cfg)
         if not cards and page == 0:
             raise RuntimeError("the game lost its connection before the army went in" if lost_connection(game)
                                else "no cards found in the troop bar")
+        if page and not cards and battle_over(game, cfg):
+            # (7 Dec: the bar was swiped on 5 times more over the result, 12 s)
+            log.info("The battle is over: the rest of the troop bar stays")
+            over = True
+            break
         told = cards if by_role else [c for c in cards if c.kind == "spell"]  # (auto spells: not the troops)
         found = roles.identify(game.screen, told, known) if known else {}  # (one screen, before any tap)
         counts = {card: read_count(game, card, cfg) for card in cards
@@ -1770,11 +1786,12 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         # The commander holds troops back in waves only with the whole bar on show, from one side.
         commanding = (head is not None and focus == [head.plan.side] and mode != commander.FARMING and page == 0
                       and not scrolls)
-        troops = [c for c in cards if c.kind == "troop"]
+        sent = [c for c in cards if nothing_to_send(game, game.screen, c)]  # (heroes out on an earlier screenful)
+        troops = [c for c in cards if c.kind == "troop" and c not in sent]
         if found and by_role:
             troops = roles.troop_order(troops, found)  # tanks, up close, Wall Breakers, ranged
         singles = [c for c in cards if c.kind == "castle"
-                   or (c.kind in ("single", "siege") and not _out_already(game.screen, c))]
+                   or (c.kind in ("single", "siege") and c not in sent)]
         note_heroes(game, singles)
         spells = [c for c in cards if c.kind == "spell"]
         if keep_lightning and spells:
@@ -2048,6 +2065,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         # Abilities are fired from the cards on show at the end: earlier
         # screens' cards have scrolled away.
         placed = here if scrolls else placed + here
+        if scrolls and here:
+            keep_hero_art(game, game.refresh(), here)
         if not scrolls or not scroll_bar(game, cfg):
             break
     if singles_seen:
@@ -2060,7 +2079,9 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         game.deploy_failed = (f"No troop or hero went down: {troops_seen} troop card(s) and {singles_seen} "
                               "hero/siege/Clan Castle card(s) were refused after every retry")
         log.warning("%s", game.deploy_failed)
-    if scrolls and len(placed) < placed_total:
+    if over:
+        placed = []
+    elif scrolls and len(placed) < placed_total:
         # Abilities need the cards on show: the bar's end may hold only some
         # of them (or none), so look one screenful back too.
         placed = _placed_on_show(game, cfg)

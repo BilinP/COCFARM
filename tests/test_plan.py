@@ -13,11 +13,16 @@ from farmbot.config import Config, load_config
 from farmbot.geometry import Rect
 from farmbot.tasks import attack
 
-from conftest import CARD_BOTTOM, CARD_TOP, CARD_W, SimulatedBattle, fixture
+from conftest import CARD_BOTTOM, CARD_TOP, CARD_W, SimulatedBattle, draw_button, fixture
 from test_redline import CX, CY, base_screen, battle_on, diamond_distance
 
 ALL = ["nw", "ne", "sw", "se"]
 RED = {s: "red line" for s in ALL}
+
+
+def result_button(screen) -> None:
+    """The result screen's Return Home."""
+    draw_button(screen, "buttons/return_home", 1400, 300)
 
 
 def side_of(point, center=(CX, CY)) -> str:
@@ -265,6 +270,117 @@ class ScrollingBattle(CountingBattle):
             super().draw(screen)
         finally:
             self.cards = sorted(on_show + off, key=lambda c: c["at"])
+
+
+class HeroesOnTwoScreens(ScrollingBattle):
+    """Heroes on the bar's first screenful who are still on show, hurt, on its next: once out a hero's card shows
+    another picture and a health bar, and a tap on the field with it picked does nothing."""
+
+    def __init__(self, cards, width: int):
+        self.hurt = False
+        self.picked: list[int] = []  # each tap on a hero's card
+        super().__init__(cards, width)
+        for i, card in enumerate(self.cards):
+            card["art"] = np.random.default_rng(i).integers(0, 200, (60, 60, 3), np.uint8)
+            card["out"] = np.random.default_rng(100 + i).integers(0, 200, (60, 60, 3), np.uint8)
+
+    def swipe(self, *args):
+        super().swipe(*args)
+        self.hurt = any(c["count"] == 0 for c in self.cards)
+
+    def tap(self, x, y):
+        super().tap(x, y)
+        if CARD_TOP <= y <= CARD_BOTTOM and self.cards[self.selected]["kind"] == "single":
+            self.picked.append(self.selected)
+
+    def draw(self, screen):
+        counts = [c["count"] for c in self.cards]
+        out = [c["kind"] == "single" and c["count"] == 0 for c in self.cards]
+        for card, gone in zip(self.cards, out):
+            card["count"] = 1 if gone else card["count"]  # (lit, not grey)
+        super().draw(screen)
+        for card, count, gone in zip(self.cards, counts, out):
+            card["count"] = count
+            left = card["left"]
+            if card["kind"] != "single" or left < 0:
+                continue
+            art = card["out" if gone else "art"]
+            screen[CARD_TOP + 32:CARD_TOP + 92, left + 16:left + 76] = art[:min(60, CARD_BOTTOM - CARD_TOP - 32)]
+            if gone:
+                cv2.rectangle(screen, (left + 8, CARD_TOP - 16), (left + CARD_W - 8, CARD_TOP - 7), (20, 20, 20), -1)
+                full = CARD_W - 18
+                cv2.rectangle(screen, (left + 9, CARD_TOP - 15),
+                              (left + 9 + (full * 3 // 10 if self.hurt else full), CARD_TOP - 8), (40, 220, 40), -1)
+
+
+def test_heroes_out_on_the_bars_first_screen_arent_tapped_out_again_on_its_next(make_game, caplog):
+    # 7 Dec: in 11 of 17 battles whose bar scrolled a hero out already, hurt or grey, was taken for one still to go:
+    # their ability went off, or they were tapped up to 12 times (about 30 s) while the spells waited.
+    battle = HeroesOnTwoScreens([("troop", 2)] * 14 + [("single", 1)] * 3 + [("spell", 2)] * 8, 2000)
+    game, device = make_game(lambda d: battle_on(base_screen(), battle), on_tap=battle.tap)
+    device.swipe = battle.swipe
+    cfg = Config()
+    cfg.attack.spells = "all"
+    cfg.attack.hero_abilities = False
+    caplog.set_level("INFO")
+    attack.attack(game, cfg)
+    assert sorted(battle.picked) == [14, 15, 16]  # each once, to go out
+    assert "Placed 3 of 3 hero" in caplog.text
+    assert len([1 for k, _ in battle.deployed if k == "spell"]) == 16
+
+
+def test_heroes_hurt_by_the_bars_last_screen_still_use_their_ability(make_game, caplog):
+    # (Only those with half their health left were found again: "Placed 6 of 6", then "Activated 1", 7 Dec.)
+    battle = HeroesOnTwoScreens([("troop", 2)] * 14 + [("single", 1)] * 3 + [("spell", 2)] * 8, 2000)
+    game, device = make_game(lambda d: battle_on(base_screen(), battle), on_tap=battle.tap)
+    device.swipe = battle.swipe
+    cfg = Config()
+    cfg.attack.spells = "all"
+    caplog.set_level("INFO")
+    attack.attack(game, cfg)
+    assert "Activated 3 hero ability(s)" in caplog.text
+    assert set(battle.picked) == {14, 15, 16}
+
+
+def test_the_bar_isnt_swiped_on_once_the_battle_is_over(make_game, monkeypatch, caplog):
+    # 7 Dec: the army fell while the last cards went out; the bar was swiped on 5 times more over the result, 12 s.
+    battle = ScrollingBattle([("troop", 2)] * 19 + [("spell", 8)], 2000)
+    over = []
+
+    def screen(d):
+        if not over:
+            return battle_on(base_screen(), battle)
+        shot = np.full((920, 2000, 3), (90, 60, 40), np.uint8)
+        shot[:, (over[0] * 97) % 1500:(over[0] * 97) % 1500 + 300] = (10, 200, 240)  # (its light moves about)
+        result_button(shot)
+        return shot
+
+    def swipe(*args):
+        battle.swipe(*args)
+        if battle.deployed:
+            over[:] = [len(over) and over[0] + 1 or 1]
+
+    game, device = make_game(screen, on_tap=battle.tap)
+    device.swipe = swipe
+    monkeypatch.setattr(attack, "bar_scrolled", lambda before, after: True)
+    monkeypatch.setattr("farmbot.attackparts.bar.bar_scrolled", lambda before, after: True)
+    caplog.set_level("INFO")
+    attack.attack(game, Config())
+    assert over == [1]  # the swipe that showed it, and no more
+    assert "still has units" not in caplog.text
+
+
+def test_a_hero_isnt_tried_again_once_the_battle_is_over(make_game):
+    shot = np.full((920, 2000, 3), (90, 60, 40), np.uint8)
+    result_button(shot)
+    game, device = make_game(lambda d: shot)
+    hero = attack.Card(400, 494, 790, 900, "single", 130.0)
+    cfg = Config()
+    assert attack.place_singles(game, [hero], iter([(300, 300)] * 20), cfg) == []
+    assert len(device.taps) == 2  # its card and one spot: nothing more on the result
+    device.taps.clear()
+    assert attack.place_single(game, hero, iter([(300, 300)] * 20), cfg) is False
+    assert len(device.taps) == 2
 
 
 def test_earthquakes_on_the_last_screen_of_a_bar_that_scrolls_still_go_first(make_game, monkeypatch):

@@ -838,6 +838,26 @@ def test_heroes_are_told_apart_by_their_card_pictures_lit_and_fallen(real_vision
             assert attack.hero_likeness(screen, card, pictures[hero]) - others >= attack.HERO_MARGIN, (name, hero)
 
 
+def test_heroes_out_are_known_again_by_their_cards_hurt_or_fallen_and_no_one_else():
+    # The bar scrolled on, and the heroes out from its first screenful still show: lit, greyed or fallen.
+    lit = fixture("revive_heroes_lit_bob.webp")
+    heroes = [c for c in armybar.find_cards(lit, _bar()) if c.kind == "single"]
+    game = SimpleNamespace()
+    attack.keep_hero_art(game, lit, heroes)
+    assert len(game.hero_art) == 4
+    for name in ("revive_king_down_bob.webp", "revive_king_back_bob.webp", "revive_refused_bob.webp"):
+        screen = fixture(name)
+        assert all(attack.nothing_to_send(game, screen, c) for c in heroes), name
+        [siege] = [c for c in armybar.find_cards(screen, _bar()) if c.kind == "siege"]
+        assert not attack.nothing_to_send(game, screen, siege), name  # (not out yet)
+    for name in ("walk_champion_before_bob.webp", "walk_champion_before2_bob.webp", "bar_queen_bob.webp"):
+        waiting = [c for c in armybar.find_cards(fixture(name), _bar()) if c.kind != "spell"]
+        assert waiting and not any(attack.nothing_to_send(game, fixture(name), c) for c in waiting), name
+    # (a grey card is known without a picture: no lit one is that pale)
+    grey = armybar.Card(641, 730, 790, 900, "single", 10.0)
+    assert attack.nothing_to_send(SimpleNamespace(), fixture("revive_king_down_bob.webp"), grey)
+
+
 @pytest.mark.parametrize("name, selected", [
     ("revive_selected_bob.webp", True),  # tapped with the King down: raised, in a white frame
     ("revive_king_down_bob.webp", False),  # not tapped yet

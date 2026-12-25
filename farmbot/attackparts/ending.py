@@ -6,7 +6,7 @@ import logging
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from farmbot import human, result
+from farmbot import armybar, human, result
 from farmbot.config import Config
 from farmbot.game import Game, Stopped, T
 from farmbot.tasks.search import Loot, loot_value, read_loot
@@ -203,6 +203,13 @@ def _still_on(game: Game) -> bool:
         except Exception as e:  # noqa: BLE001 (looked at again)
             log.debug("Couldn't look at the battle: %s", e)
     return False
+
+
+def battle_over(game: Game, cfg: Config) -> bool:
+    """The battle ended while the army was still going out: the screen last
+    looked at shows Return Home, and no card to send from."""
+    return bool(game.has(T.RETURN_HOME) and game.find(T.RETURN_HOME)
+                and not armybar.find_cards(game._current(), cfg.bar))
 
 
 def _gone(game: Game) -> bool:
