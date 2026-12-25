@@ -121,6 +121,7 @@ EXTRA_HARD = (Stopped, screens.NotLoggedIn, screens.MaintenanceBreak, SameAccoun
 
 class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin, VillageMixin, UpgradesMixin,
           AccountsMixin, RecoveryMixin, RestsMixin, ReportsMixin):
+    _army_waits: tuple | None = None  # the strategy's army said to wait for the village to be read
     _was_paused = False  # the schedule paused the last round (set again in __init__)
     _bonus_before: "starbonus.Stars | None" = None  # the Star Bonus strip before the last home battle (None: unread)
 
@@ -617,6 +618,14 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
             self._army_done, self._army_tries = key, 0
             return
         have = armydata.have(village, kept_file) if village is not None else army.Have(None, None)
+        if strategy is not None and strategy.recipe and have.units is None:
+            # (Barch is had by every account; what these need may not be unlocked, and would leave the camps part empty)
+            if self._army_waits != key:
+                log.warning("Army: \"%s\"'s army waits until the bot has read this village (what's unlocked): your "
+                            "army is left as it is till then", strategy.name, extra=links)
+                self._army_waits = key
+            self._army_done = None
+            return
         if strategy is not None:
             wanted = strategies.army_for(strategy, have)
         root = army_reading.library_root(self.game)
@@ -649,8 +658,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
                 # doesn't try it again. A window that wouldn't open or a read that broke may pass later: tried after a restart)
                 armydata.save(kept_file, given_up=given_up, today=self._now().date())
 
+        notes = {} if kept_file is None else {  # (the player's own army is kept, to go back to)
+            "changing": lambda old: armydata.about_to_change(kept_file, old, self._now().date()),
+            "changed": lambda now, made: armydata.changed(kept_file, now, made, self._now().date())}
         try:
-            result, space = army_task.build_army(self.game, kept, fit=refit,
+            result, space = army_task.build_army(self.game, kept, fit=refit, **notes,
                                                  **({} if strategy is None else {"keep_rest": True}))
         except EXTRA_HARD:
             raise

@@ -8,7 +8,7 @@ import os
 from datetime import date
 from pathlib import Path
 
-from farmbot.army import Entry, Have
+from farmbot.army import Entry, Have, kind_of
 
 _KINDS = ("units", "spells", "siege_machines", "heroes")
 
@@ -20,6 +20,36 @@ def load(path: Path) -> dict:
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
+
+
+def _rows(entries: list | None) -> set[tuple[int, int]]:
+    """An army's troops, spells and siege machines, to compare (heroes aren't always read)."""
+    return {(e["id"], e["count"]) for e in entries or [] if kind_of(e["id"]) != "hero"}
+
+
+def about_to_change(path: Path, old: list[Entry], today: date) -> None:
+    """The bot is about to change My Army, which is ``old``: kept as the
+    player's own ("own", to go back to) unless the bot made it itself, or
+    left it half built (the game closed on it, say)."""
+    kept = load(path)
+    if not kept.get("changing") and _rows(old) != _rows(kept.get("made")):
+        _write(path, {**kept, "own": old, "changing": True}, today)
+    else:
+        _write(path, {**kept, "changing": True}, today)
+
+
+def changed(path: Path, now: list[Entry], made: bool, today: date) -> None:
+    """My Army is ``now``: the bot's (``made``), or the old one, put back."""
+    kept = load(path)
+    kept.pop("changing", None)
+    _write(path, {**kept, "made": now} if made else kept, today)
+
+
+def own(path: Path) -> list[Entry]:
+    """The player's army from before the bot changed it; [] if none is kept."""
+    from farmbot.config import clean_army
+
+    return clean_army(load(path).get("own") or [])
 
 
 def save(path: Path, *, army: list[Entry] | None = None, space: dict[str, int] | None = None,
@@ -37,6 +67,11 @@ def save(path: Path, *, army: list[Entry] | None = None, space: dict[str, int] |
         kept["given_up"] = given_up
     elif given_up is not None:
         kept.pop("given_up", None)
+    _write(path, kept, today)
+
+
+def _write(path: Path, kept: dict, today: date) -> None:
+    path = Path(path)
     kept["read_on"] = today.isoformat()
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(path.name + ".tmp")
