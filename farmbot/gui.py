@@ -1199,6 +1199,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self.farm, self.hub = farm, hub
         self.children: dict[int, FarmbotWindow] = {}  # the hub's: the other farms' windows
         self._closing = False
+        self._copies_said: set[str] = set()  # profiles whose likely copies were named
         self._names_read_again: set[str] = set()  # "Account 1" profiles whose name was read again
         self.full_accounts: set[str] = set()  # Switch accounts when full: the accounts found full this run
         self.separate = False  # opened in a window of its own, beside the main one
@@ -2542,11 +2543,12 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         (self.hub or self).refresh_farm_pages()
 
     def _account_from_bot(self, mask: np.ndarray | None, picture: np.ndarray | None = None,
-                          card: tuple[str | None, str, str] | None = None, create: bool = True) -> str | None:
+                          card: tuple | None = None, create: bool = True) -> str | None:
         """Bot thread: the profile for the account with this name (switched
         to on the window's thread, which owns the settings). ``card``: just
         switched to with a Switch ID card (the profile its Supercell ID loaded
-        before, its name, its Supercell ID's key); ``create`` off: only a profile the name plainly is."""
+        before, its name, its Supercell ID's key, the other cards' keys);
+        ``create`` off: only a profile the name plainly is."""
         box: dict[str, str | None] = {}
         done = threading.Event()
         self.events.put(("account", (mask, box, done, picture, card, create)))
@@ -2583,14 +2585,14 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         return new
 
     def _account_seen(self, mask: np.ndarray | None, picture: np.ndarray | None = None,
-                      card: tuple[str | None, str, str] | None = None, create: bool = True) -> str | None:
+                      card: tuple | None = None, create: bool = True) -> str | None:
         if self.save_timer.isActive():
             self.save_timer.stop()
             self._autosave()
         try:
             namer = accounts.namer_for(picture)
             if card is not None:
-                name, made = accounts.for_card(self.profiles, self.config, mask, card[0], card[1], namer, card[2])
+                name, made = accounts.for_card(self.profiles, self.config, mask, card[0], card[1], namer, *card[2:])
             elif mask is None:
                 return None
             else:
@@ -2618,7 +2620,22 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
             self._use_profile(name)
         else:
             self._show_profiles()
+        self._say_copies(name)
         return name
+
+    def _say_copies(self, name: str) -> None:
+        """Once a session: other profiles that look made for the same account
+        (up to 1.15 one could get several). Said, never deleted here: only
+        the player knows whether they're one account."""
+        if name in self._copies_said:
+            return
+        self._copies_said.add(name)
+        copies = self.profiles.copies(name)
+        if copies:
+            log.info("Profile %s is the one in use; these look like copies of it: %s", name, ", ".join(copies))
+            notice(InfoBarIcon.INFORMATION, "Profiles for one account?", f"{', '.join(copies)} may be the same account as "
+                   f"{name}, which this farm uses. If so, you can delete the others on the Farms page.",
+                   duration=12000, parent=self)
 
     def _open_history_file(self) -> None:
         import os

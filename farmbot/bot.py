@@ -98,6 +98,11 @@ class SameAccount(RuntimeError):
     two farms on one account log each other out, so this one stops."""
 
 
+class UnknownAccount(SameAccount):
+    """It can't be told whose village shows: farming on would use another
+    account's settings on it, so the farm stops (restarting won't help)."""
+
+
 def targets_reached(cfg: BotConfig, held: Loot | None) -> list[str]:
     """bot.stop_at_*: the resources with a target, once every one of them
     is reached (else, or with none set or nothing read, empty)."""
@@ -202,6 +207,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._on_switch_list = on_switch_list
         # The profile each Supercell ID (a card's first line) loaded before: accounts.SupercellIds, or None.
         self._supercell_ids = supercell_ids
+        self._said_no_name = False
+        self._account_unsure = False  # just switched, and it couldn't be told to which account
         self.reread_switch_list = reread_switch_list or threading.Event()  # set: read the list again (Farms page)
         # The account asked for by hand (Start on the browser page; none, or one), shared with the window:
         # switched to at the next round, and ``on_play_next`` told whether that worked.

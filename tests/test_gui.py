@@ -3919,6 +3919,34 @@ def test_closing_the_window_stops_its_bot_rather_than_pausing_it(app, tmp_path):
         release.set()
 
 
+def test_likely_copies_of_a_profile_are_named_once_and_kept(app, tmp_path, monkeypatch):
+    # Discord, 24 Dec: up to four profiles for one account. The one in use goes on; the others are
+    # named, once, and nothing is deleted.
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_accounts import village
+
+    from farmbot import accounts, gui
+    from farmbot.config import Config
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        mask, said = accounts.name_mask(village("Ava")), []
+        for name in ("Ava", "Ava 2", "Kit"):
+            window.profiles.create(name, Config(), mask if name != "Kit" else accounts.name_mask(village("Kit")))
+        window._use_profile("Ava 2")
+        monkeypatch.setattr(gui, "notice", lambda kind, title, text, **kw: said.append(text))
+        for _ in range(2):
+            assert window._account_seen(mask, None) == "Ava 2"
+        assert len(said) == 1 and said[0].startswith("Ava may be the same account as Ava 2")
+        assert window.profiles.names() == ["Ava", "Ava 2", "Kit"]
+        assert window._account_seen(mask, None, card=("Ava", "Ava", "avaid", ("kitid",))) == "Ava"
+    finally:
+        window.close()
+
+
 def test_the_window_picks_an_account_by_its_switch_id_card(app, tmp_path):
     # Names with emoji (Discord ticket, Dec): the bot switched with a card and couldn't read
     # the name in the village. The window picks the profile by the card, makes one once, and a
