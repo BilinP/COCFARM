@@ -1806,7 +1806,9 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         # The commander holds troops back in waves only with the whole bar on show, from one side.
         commanding = (head is not None and focus == [head.plan.side] and mode != commander.FARMING and page == 0
                       and not scrolls)
-        sent = [c for c in cards if nothing_to_send(game, game.screen, c)]  # (heroes out on an earlier screenful)
+        # (Heroes out on an earlier screenful. On the first, a card without colour is one to try.)
+        sent = [c for c in cards if (nothing_to_send(game, game.screen, c) if page else
+                                     c.kind in ("single", "siege") and _out_already(game.screen, c))]
         troops = [c for c in cards if c.kind == "troop" and c not in sent]
         if found and by_role:
             troops = roles.troop_order(troops, found)  # tanks, up close, Wall Breakers, ranged
