@@ -3,6 +3,7 @@ going in tanks first and Wall Breakers in groups, a Jump on the way in,
 Rage with the troops, and a Freeze, Heal or Poison a while later."""
 
 import math
+import sys
 from types import SimpleNamespace
 
 import cv2
@@ -233,6 +234,37 @@ def test_auto_spells_play_each_spell_its_way_and_leave_the_troops_be(make_game, 
     (poison_t,) = [t for card, _, t in drops if card == 5]
     assert heal_t - rage_t == pytest.approx(roles.LATER[roles.HEAL], abs=2.5)  # the spells by what they are
     assert poison_t - rage_t == pytest.approx(roles.LATER[roles.POISON], abs=2.5)
+
+
+PUSH_ARMY = [("troop", 12), ("spell", 4), ("spell", 2), ("spell", 1)]
+PUSH_NAMES = ["giant", "earthquake_spell", "rage_spell", "healing_spell"]
+
+
+@pytest.mark.parametrize("follow, ahead", [(False, False), (True, False), (True, True)])
+def test_farming_from_one_side_the_spells_can_follow_the_troops(make_game, monkeypatch, follow, ahead):
+    """25 Dec: behind the Earthquakes the army went in from one side, but the
+    Heal and the Rages went anywhere round the base."""
+    made = Config
+
+    def settings():
+        cfg = made()
+        cfg.attack.quake_aim, cfg.attack.spells_follow, cfg.attack.rage_ahead = "path", follow, ahead
+        return cfg
+
+    monkeypatch.setattr(sys.modules[__name__], "Config", settings)
+    monkeypatch.setattr(attack, "quakes_ready", lambda game, cfg, fits=None: setattr(game, "quake_screen", 0) or True)
+    monkeypatch.setattr(attack, "quake_cards", lambda game, spells: sorted(spells, key=lambda c: c.left)[:1])
+    drops, line = battle(make_game, monkeypatch, PUSH_ARMY, PUSH_NAMES, on=False, spells="auto")
+    side = one_side([p for card, p, _ in drops if card == 0], line)
+    assert side  # the army, from one side
+    rages, heals = ([(p, t) for card, p, t in drops if card == n] for n in (2, 3))
+    assert len(rages) == 2 and len(heals) == 1
+    if not follow:
+        assert len({facing(p, line) for p, _ in rages}) == 2  # either end of the base, as before
+        return
+    assert all(facing(p, line) == side for p, _ in rages + heals)
+    first_troop = min(t for card, _, t in drops if card == 0)
+    assert sum(t < first_troop for _, t in rages) == (1 if ahead else 0)
 
 
 def test_auto_casts_every_spell_but_invisibility(monkeypatch):
