@@ -1,0 +1,110 @@
+"""Lightning at a defense the user picks (24 Dec): toward its corner, so what stands beside it is caught too."""
+import math
+
+import numpy as np
+import pytest
+
+from farmbot.attackparts import zapspot
+from farmbot.config import Config
+
+W = 1177  # px wide, the size bases are kept at
+MIDDLE = (590, 440)
+
+
+def test_a_tile_is_measured_along_the_grid():
+    assert zapspot._apart((500, 400), (511, 408), W) == pytest.approx(1, abs=0.05)
+    assert zapspot._apart((500, 400), (522, 400), W) == pytest.approx(math.sqrt(2), abs=0.05)
+
+
+@pytest.mark.parametrize("beside, way", [((566, 400), (1, 0)), ((434, 400), (-1, 0)), ((500, 450), (0, 1)),
+                                         ((500, 350), (0, -1))])
+def test_it_lands_toward_the_corner_the_neighbour_stands_at(beside, way):
+    spot, caught = zapspot.corner((500, 400), [beside], MIDDLE, W)
+    dx, dy = spot[0] - 500, spot[1] - 400
+    assert caught == 1 and (dx > 5) - (dx < -5) == way[0] and (dy > 5) - (dy < -5) == way[1]
+
+
+def test_the_picked_defense_is_always_well_inside_the_spell():
+    for beside in ((566, 400), (434, 400), (500, 450), (500, 350), (900, 700)):
+        spot, _ = zapspot.corner((500, 400), [beside], MIDDLE, W)
+        assert zapspot._apart(spot, (500, 400), W) < zapspot.RADIUS
+
+
+def test_with_nothing_beside_it_it_lands_toward_the_middle_of_the_base():
+    spot, caught = zapspot.corner((400, 440), [], MIDDLE, W)
+    assert caught == 0 and spot[0] > 400 and spot[1] == 440
+
+
+def test_of_several_the_one_with_most_beside_it_then_the_nearest_to_the_push():
+    alone, crowded, near = (400, 300), (700, 500), (450, 600)
+    found = [("monolith", (745, 500)), ("air_defense", alone), ("air_defense", crowded), ("air_defense", near)]
+    kind, spot, caught = zapspot.choose(found, "air_defense", MIDDLE, (400, 650), W)
+    assert kind == "air_defense" and caught == 1 and math.dist(spot, crowded) < 30
+    _, spot, caught = zapspot.choose(found[1:2] + found[3:], "air_defense", MIDDLE, (400, 650), W)
+    assert caught == 0 and math.dist(spot, near) < 30
+
+
+def test_none_of_the_kind_picked_goes_for_the_most_dangerous_found():
+    found = [("inferno_tower", (500, 400)), ("air_defense", (800, 300))]
+    assert zapspot.choose(found, "monolith", MIDDLE, None, W)[0] == "inferno_tower"
+    assert zapspot.choose(found, zapspot.STRONGEST, MIDDLE, None, W)[0] == "inferno_tower"
+    assert zapspot.choose([], "monolith", MIDDLE, None, W) is None
+
+
+def _found(monkeypatch, *targets):
+    from types import SimpleNamespace
+
+    from farmbot import buildings, commander
+    from farmbot.tasks import darkrun
+
+    monkeypatch.setattr(buildings, "find", lambda *a: [])
+    monkeypatch.setattr(commander, "find_targets", lambda *a: [SimpleNamespace(name=n, at=at) for n, at in targets])
+    monkeypatch.setattr(darkrun, "aimable", lambda at, game, cfg: at[1] < 700)
+    return SimpleNamespace(vision=None, refresh=lambda: np.zeros((920, W, 3), np.uint8))
+
+
+def test_the_bots_own_choice_doesnt_even_look():
+    assert zapspot.aim(None, Config(), {}, MIDDLE, None) is None
+
+
+def test_the_aim_is_where_the_defense_stands_not_its_top(monkeypatch):
+    game, cfg = _found(monkeypatch, ("monolith", (590, 300))), Config()
+    cfg.attack.lightning_target = "monolith"
+    assert zapspot.aim(game, cfg, {}, MIDDLE, None) == (590, 300 + zapspot.FEET["monolith"] + 16)
+
+
+def test_one_under_a_button_isnt_picked(monkeypatch):
+    game, cfg = _found(monkeypatch, ("monolith", (590, 800)), ("air_defense", (400, 300))), Config()
+    cfg.attack.lightning_target = "monolith"
+    assert math.dist(zapspot.aim(game, cfg, {}, MIDDLE, None), (400, 313)) < 30
+    assert zapspot.aim(_found(monkeypatch), cfg, {}, MIDDLE, None) is None
+
+
+@pytest.mark.parametrize("wanted, spells, hit", [("monolith", "auto", True), ("auto", "auto", False),
+                                                 ("monolith", "bat", False)])
+def test_in_a_battle_every_lightning_goes_to_the_spot(make_game, monkeypatch, wanted, spells, hit):
+    from test_plan import CountingBattle, base_screen, battle_on
+
+    from farmbot import roles
+    from farmbot.tasks import airzap, attack
+
+    battle = CountingBattle([("troop", 8), ("spell", 4)])
+    game, _ = make_game(lambda d: battle_on(base_screen(), battle), on_tap=battle.tap)
+    cfg = Config()
+    cfg.attack.lightning_target, cfg.attack.spells = wanted, spells
+    spot, cast = (480, 300), []
+    monkeypatch.setattr(attack, "read_army_and_base", lambda *a: attack.BaseRead("air", air_defenses=[(300, 300)]))
+    monkeypatch.setattr(airzap, "zap", lambda *a: airzap.Struck())
+    monkeypatch.setattr(zapspot, "aim", lambda game, cfg, *a: spot)
+    monkeypatch.setattr(roles, "spell_role", lambda card, found: roles.ZAP)
+    monkeypatch.setattr(attack, "cast_together", lambda game, card, at, *a: cast.append(at))
+    attack.attack(game, cfg, for_stars=True)
+    assert (spot in cast) == hit and (not hit or set(cast) == {spot})
+
+
+def test_the_setting_takes_only_what_it_knows():
+    from farmbot import commander
+    from farmbot.configparts.choices import LIGHTNING_TARGETS
+
+    assert set(LIGHTNING_TARGETS) == {zapspot.AUTO, zapspot.STRONGEST, *commander.TARGET_TEXT}
+    assert Config().attack.lightning_target == zapspot.AUTO

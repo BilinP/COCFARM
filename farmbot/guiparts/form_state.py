@@ -244,7 +244,7 @@ class FormStateMixin:
         "bases": {"dark": ("search.min_dark",)},
         "army": {"spells": ("attack.spells", "attack.unit_roles", "attack.spell_placement", "attack.spell_spot", "attack.quakes_per_spot",
                              "attack.quake_aim", "attack.funnel", "attack.push_lead", "attack.rage_ahead",
-                             "attack.zap_air_defenses",
+                             "attack.zap_air_defenses", "attack.lightning_target",
                              "attack.totem_reach"),
                       "heroes": ("attack.hero_abilities", "attack.hero_ability_delay", "attack.ability_health",
                                  "attack.ability_max_wait", "attack.hero_walk", "attack.walk_time",

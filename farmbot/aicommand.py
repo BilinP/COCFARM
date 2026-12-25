@@ -84,6 +84,7 @@ ABOUT = {
     "attack.push_lead": "In an attack for stars, who goes in first",
     "attack.super_troops": "Activate (boost) super troops",
     "attack.zap_air_defenses": "Drop Lightning Spells on the Air Defenses",
+    "attack.lightning_target": "Which kind of defense the Lightning Spells go for",
     "bot.collect_resources": "Empty the collectors and mines",
     "bot.collect_gold": "Collect from the gold mines", "bot.collect_elixir": "Collect from the elixir collectors",
     "bot.collect_dark": "Collect from the dark elixir drills", "bot.collect_ice": "Collect from the ice collectors",

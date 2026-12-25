@@ -22,7 +22,8 @@ from farmbot.geometry import Rect
 # (What farmbot/configparts holds, and what's imported here only for it, stays farmbot.config.<name>)
 from farmbot.configparts.choices import (BREAK_BY, BUILDER_CORNERS, BUILDER_HEROES, BUILDER_UPGRADE_ORDER, COMMANDER_BY,
                                          COMMANDERS, DISTRICT_ORDERS, EMULATORS, FUNNELS, HERO_SIDES, HERO_WALKS,
-                                         HEROES, MODES, OBSTACLE_KINDS, OTHER_DEVICE, PACKAGE_RE, PUSH_LEADS,
+                                         HEROES, LIGHTNING_TARGETS, MODES, OBSTACLE_KINDS, OTHER_DEVICE, PACKAGE_RE,
+                                         PUSH_LEADS,
                                          QUAKE_AIMS, QUAKE_SPELLS, RANGES, REPO_RE, RESOURCES, REWARD_PICKS, SERIAL_RE,
                                          SETUP_NAME_MOST, SIDES, SPELL_CHOICES, SPELL_PLACEMENTS, SPELL_SPOTS,
                                          STAR_FOCUS, TELEGRAM_TOKEN_RE, THEMES, TOTEM_TIMINGS, TROOP_PLACEMENTS,
@@ -236,6 +237,11 @@ class AttackConfig:
     # stay in the bar. War and ranked battles with an air army always do it. A
     # dark elixir run keeps its Lightning for the drills.
     zap_air_defenses: bool = False
+    # What the Lightning Spells go for: "auto" (the bot's own choice), "strongest"
+    # (whichever strong defense found hurts most) or one kind of defense. They land
+    # toward its corner, so that what stands beside it is hit too
+    # (farmbot/attackparts/zapspot.py). None of that kind found: the strongest that was.
+    lightning_target: str = "auto"
     # Earn the day's Star Bonus: while the strip above Battle still has stars to
     # light, home battles are fought for stars (never left early over loot; see
     # star_focus), then farming goes on as usual once all five are earned.
@@ -1091,6 +1097,8 @@ class Config:
             raise ValueError(f"attack.placement must be one of {TROOP_PLACEMENTS}")
         if self.attack.spell_placement not in SPELL_PLACEMENTS:
             raise ValueError(f"attack.spell_placement must be one of {SPELL_PLACEMENTS}")
+        if self.attack.lightning_target not in LIGHTNING_TARGETS:
+            raise ValueError(f"attack.lightning_target must be one of {LIGHTNING_TARGETS}")
         if self.attack.spells not in SPELL_CHOICES:
             raise ValueError(f"attack.spells must be one of {SPELL_CHOICES}")
         if not 1 <= self.attack.quakes_per_spot <= 20:

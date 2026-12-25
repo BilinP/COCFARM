@@ -45,6 +45,7 @@ FIELDS = [
     Field("attack.placement", "text"),
     Field("attack.dark_run", "bool"),
     Field("attack.zap_air_defenses", "bool"),
+    Field("attack.lightning_target", "text"),
     Field("attack.waves", "int", 1, 3),
     Field("attack.troop_speed", "int", 1, 9),
     Field("attack.wave_speed", "int", 1, 9),

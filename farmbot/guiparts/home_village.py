@@ -12,10 +12,11 @@ from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, Editabl
                             StrongBodyLabel, SwitchButton, TogglePushButton, TransparentPushButton)
 
 from farmbot import icons, upgradable
+from farmbot.commander import TARGET_TEXT
 from farmbot.config import Config
 from farmbot.form import form_values
 from farmbot.glyphs import Glyph
-from farmbot.guiparts.bindings import (_OffFader, _shown_value, _summarised, bind_line, bind_switch, bind_toggles,
+from farmbot.guiparts.bindings import (_OffFader, _shown_value, _summarised, bind_choice, bind_line, bind_switch, bind_toggles,
                                        Binding, with_commas)
 from farmbot.guiparts.cards import _add_expanding, _fold_of, _refit, _show_card, Card, FoldCard, MoreCard, Wrapping
 from farmbot.guiparts.looks import _muted, _wrapping, ICON_TOOLS
@@ -321,6 +322,16 @@ class HomeVillageMixin:
         self._explain("attack.totem_reach", "From the base's middle (0%) to the red line (100%), a little more or "
                       "less each time. Troops from every side: all round the base. From fewer: along those sides. "
                       "Ring Earthquakes too.")
+        targets = ComboBox()
+        self._bind("attack.lightning_target", bind_choice(targets, {
+            "auto": "Automatic", "strongest": "The strongest one", **TARGET_TEXT}))
+        targets.setMinimumWidth(190)
+        self._card(spells, "attack.lightning_target", Glyph.BOLT, "Lightning goes for",
+                   "The defense your Lightning Spells hit. They land at its corner, to hit what's beside it too.",
+                   targets)
+        yield
+        self._explain("attack.lightning_target", "Automatic: COCFARM picks the spot. If the defense you pick isn't "
+                      "found on a base, the strongest one found is hit instead.")
         self.switch(spells, "attack.zap_air_defenses", Glyph.BOLT, "Lightning on the Air Defenses",
                     "When farming: Lightning Spells destroy the Air Defenses before your army goes in, for an army "
                     "that flies. War and ranked attacks with an air army always do this.")

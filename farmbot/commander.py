@@ -98,9 +98,11 @@ SPELL_TEXT = {
 SIDE_TEXT = {"nw": "north-west", "ne": "north-east", "sw": "south-west", "se": "south-east"}
 
 ENTRY, AHEAD, CORE, CASTLE, AIR_DEFENSE, TARGET = "entry", "ahead", "core", "castle", "air defense", "target"
+PICKED = "picked"
 ZONE_TEXT = {ENTRY: "at the entry", AHEAD: "ahead of the push (estimated)", CORE: "on the core",
              CASTLE: "on the Clan Castle", AIR_DEFENSE: "on the nearest Air Defense",
-             TARGET: "on the most dangerous defense by the push"}
+             TARGET: "on the most dangerous defense by the push",
+             PICKED: "at the corner of the defense the player picked"}
 # Each kind of spell: where it may go, best first; s after the troops are down; s between two of a card.
 SPELLS: dict[str | None, tuple[tuple[str, ...], float, float]] = {
     roles.PUSH: ((AHEAD, ENTRY, CORE), 5.0, 9.0),
@@ -841,6 +843,7 @@ class Field:
     out: list[Card] = field(default_factory=list)  # heroes out already, their ability still to use
     castle: Point | None = None
     air_defense: Point | None = None
+    zap_at: Callable[[], Point | None] = lambda: None  # where Lightning goes, when a target is picked for it
     first: Callable[[], None] = lambda: None  # straight after the first wave (Totems, Earthquakes)
     rescue: Callable | None = None
 
@@ -1106,6 +1109,8 @@ class Commander:
                      and now - self.frozen.get(t.at, -math.inf) >= FROZEN_FOR and standing(screen, t)), None)
 
     def _zones(self, card: Card) -> list[str]:
+        if self._role(card) == roles.ZAP and self.f.zap_at():
+            return [PICKED]
         have = {ENTRY, AHEAD, CORE} | ({CASTLE} if self.f.castle else set()) | (
             {AIR_DEFENSE} if self.f.air_defense else set()) | ({TARGET} if self._target() else set())
         return [z for z in SPELLS.get(self._role(card), SPELLS[None])[0] if z in have] or [CORE]
@@ -1397,6 +1402,8 @@ class Commander:
     def spot(self, zone: str, role: str | None) -> Point:
         """Where ``zone`` is on this base now (the only place a point is made)."""
         _, troop_edges, center, _, _ = self.f.view()
+        if zone == PICKED and (picked := self.f.zap_at()):
+            return picked
         if zone == CASTLE and self.f.castle:
             return self.f.castle
         if zone == TARGET:
@@ -1654,7 +1661,7 @@ def write(cfg: Config, line: dict) -> None:
 
 
 FOUGHT_WITH = ("placement", "waves", "sides", "star_focus", "hero_walk", "funnel", "push_lead", "quake_aim", "spells",
-               "spell_placement", "star_spell_delay", "star_spell_depth", "rage_ahead", "unit_roles", "hero_side",
+               "spell_placement", "lightning_target", "star_spell_delay", "star_spell_depth", "rage_ahead", "unit_roles", "hero_side",
                "hero_ability_delay", "ability_health")
 
 

@@ -19,6 +19,13 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("New", "Pick what your Lightning Spells hit",
+         "Home village → Army → Lightning goes for: an Air Defense, the Monolith, the strongest one and more. They land "
+         "at its corner, so the buildings beside it are hit too."),
+        ("Improved", "Faster Revive Spells",
+         "The next fallen hero is brought back right after the first, instead of after a long wait with the spell selected."),
+        ("Fixed", "A lost connection before or during a battle",
+         "COCFARM taps Try Again at once and attacks again, instead of waiting for the battle to end with no troops sent."),
         ("Improved", "Change settings in words, understood better",
          "Break times, playing hours and plain orders like \"stop attacking\" are now read by COCFARM itself. A number "
          "you didn't give is never set, and turning attacks off is no longer shown as turning them on."),

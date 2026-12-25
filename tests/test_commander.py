@@ -887,9 +887,14 @@ def test_a_model_can_only_answer_with_numbers_on_its_lists(monkeypatch):
 def test_lightning_goes_on_the_core_not_on_an_air_defense():
     """Live (24 Dec, 150 battles with an air army): on the nearest Air Defense it did 7 points less damage."""
     head = object.__new__(commander.Commander)
-    head.f = SimpleNamespace(castle=None, air_defense=(500, 300))
+    head.f = SimpleNamespace(castle=None, air_defense=(500, 300), zap_at=lambda: None)
     head._target = lambda: None
     head._role = lambda card: roles.ZAP
     assert head._zones(None)[0] == commander.CORE
     head.f.castle = (600, 350)  # (the castle's troops first, as before)
     assert head._zones(None)[0] == commander.CASTLE
+    head.f.zap_at = lambda: (420, 280)  # (what the player picked before all of it)
+    head.f.view = lambda: ({}, {}, (600, 400), None, None)
+    assert head._zones(None) == [commander.PICKED] and head.spot(commander.PICKED, roles.ZAP) == (420, 280)
+    head._role = lambda card: roles.POISON
+    assert commander.PICKED not in head._zones(None)  # Lightning only

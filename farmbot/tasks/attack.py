@@ -18,6 +18,7 @@ from farmbot import (armybar, buildings, commander, deployzone, diag, human, loo
 from farmbot.armybar import Card
 # (What farmbot/attackparts holds, and what's imported here only for it, stays farmbot.tasks.attack.<name>: tests,
 # the commander and other tasks reach it there)
+from farmbot.attackparts import zapspot
 from farmbot.attackparts.bar import (_bar_before, _bar_cards, _bar_on, _bar_strip, _card_came_in, _cards_like,
                                      _keep_look, _out_already, _placed_on_show, _raw_bar, _shifted, BAR_DIMMED,
                                      bar_fits, BAR_GAP, BAR_LOOKS, BAR_LOOKS_AGE, BAR_ROOM, BAR_ROWS_ABOVE, BAR_SAME,
@@ -1609,7 +1610,17 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             log.info("This battle goes in from the %s side%s", " and ".join(sides), "" if len(sides) == 1 else "s")
     zapped, fits = None, None
     keep_lightning = dark  # what's left of it stays in the bar for the next battle
-    may_zap = acfg.spells in ("auto", "all") and not dark and head is None  # (a commander's orders are its own)
+    picks = acfg.lightning_target != zapspot.AUTO and acfg.spells in ("auto", "all") and not (dark or league)
+
+    def pick_lightning() -> Point | None:
+        """The spot for the Lightnings, when the player picked what they go for."""
+        near = [p for s in sides for p in troop_edges.get(s, [])]
+        return zapspot.aim(game, cfg, edges, center, plan.middle(near) if near else None) if picks else None
+
+    lightning_at = pick_lightning()
+    # (a commander's orders are its own; in battles for stars, what the player picked goes before the Air Defenses)
+    may_zap = (acfg.spells in ("auto", "all") and not dark and head is None
+               and not (for_stars and lightning_at))
     air_defenses = read.air_defenses if may_zap else []
     if may_zap and acfg.zap_air_defenses and not for_stars:
         air_defenses = buildings.find(game.vision, game.refresh(), T.AIR_DEFENSE, buildings.AIR_DEFENSE_LIKENESS)
@@ -1682,7 +1693,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         (the points were measured on it, and sat inside the base): the
         deploy points are found again on the zoomed-out one."""
         nonlocal edges, center, edge_points, fixed_points, over_base, spot, rescued, troop_edges, sides, spare, quake_at
-        nonlocal storage
+        nonlocal storage, lightning_at
         if rescued or edge_points.seen_land or fixed_points.seen_land:
             return None
         rescued = True
@@ -1715,6 +1726,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         spot = aim()
         quake_at = path_spots(troop_edges, center, sides, game.size[0]) if quakes_first else quake_spots(spot, edges, center,
                                                                                          game.rng)
+        lightning_at = pick_lightning()
         return edge_points, fixed_points
 
     if head is not None and (quakes_first or walking or (focus and read.lure is not None)):
@@ -1883,6 +1895,9 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                     cast_round_rim(game, card, edges, center, counts.get(card), cfg, acfg.totem_reach, along)
                 elif card in quakes:
                     cast_quakes(game, card, quake_at, counts.get(card), cfg)
+                elif role == roles.ZAP and lightning_at:
+                    log.info("Lightning Spells at the corner of the defense picked, %s", lightning_at)
+                    cast_together(game, card, lightning_at, counts.get(card), cfg)
                 elif air_defense is not None:
                     log.info("Lightning Spell on the Air Defense nearest the push, %s", air_defense)
                     cast_together(game, card, air_defense, counts.get(card), cfg)
@@ -1949,7 +1964,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             left = head.command(commander.Field(
                 troops, singles, list(spells), counts, found, first=after_first_wave, rescue=rescue,
                 view=lambda: (edges, troop_edges, center, edge_points, fixed_points), out=list(out),
-                castle=read.castle, air_defense=nearest_air_defense(read, troop_edges, sides)))
+                castle=read.castle, air_defense=nearest_air_defense(read, troop_edges, sides),
+                zap_at=lambda: lightning_at))
             # What it left (all of it, had it given up at once) goes in the usual way, from here on.
             troops, singles, here, walked = left.troops, left.singles, left.out, []
             spells = [] if left.ended else early + left.spells
