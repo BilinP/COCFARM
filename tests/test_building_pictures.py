@@ -8,9 +8,10 @@ import pytest
 
 from farmbot import commander, imagefile
 from farmbot.buildings import AIR_DEFENSE_LIKENESS, find
+from farmbot.vision import TemplateLibrary, Vision
 
 
-CUTS = Path(__file__).parent / "building_cuts"  # single Air Defenses cut from bases: none of them ships
+CUTS = Path(__file__).parent / "building_cuts"  # single buildings cut from bases: none of them ships
 
 
 @pytest.mark.parametrize("cut", ["13_2", "b12", "c18", "e2", "e5", "e7"])
@@ -23,6 +24,20 @@ def test_an_air_defense_is_found_at_any_level(real_vision, cut):
     screen[300:300 + h, 400:400 + w] = cv2.convertScaleAbs(seen, alpha=0.95, beta=8)
     found = find(real_vision, screen, "buildings/air_defense", AIR_DEFENSE_LIKENESS)
     assert len(found) == 1 and abs(found[0][0] - 400 - w // 2) <= 3 and abs(found[0][1] - 300 - h // 2) <= 3
+
+
+@pytest.mark.parametrize("name, cut", [("inferno_tower", "brown"), ("inferno_tower", "red"), ("inferno_tower", "black")])
+def test_a_strong_defense_is_found_at_any_level(name, cut):
+    # (brown, the lowest levels: no picture knew it before 25 Dec.) Among noise, a little lighter and blurred.
+    seen = cv2.GaussianBlur(imagefile.read(str(CUTS / f"{name}_{cut}.png")), (3, 3), 0.6)
+    screen = np.random.default_rng(3).integers(90, 130, (920, 1177, 3), np.uint8)
+    h, w = seen.shape[:2]
+    screen[400:400 + h, 500:500 + w] = cv2.convertScaleAbs(seen, alpha=0.95, beta=8)
+    edges = {"nw": [(120, 420), (590, 90)], "se": [(1060, 420), (590, 770)]}
+    army = commander.Army(units={"yeti": 12})
+    found = commander.find_targets(Vision(TemplateLibrary("templates")), screen, edges, (590, 420), army, [])
+    assert [t.name for t in found] == [name]
+    assert abs(found[0].at[0] - 500 - w // 2) <= 3 and abs(found[0].at[1] - 400 - h // 2) <= 3
 
 
 @pytest.mark.parametrize("level", ["d1", "d2", "d3", "d5"])

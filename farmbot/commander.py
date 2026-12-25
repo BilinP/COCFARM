@@ -124,6 +124,8 @@ SPELLS: dict[str | None, tuple[tuple[str, ...], float, float]] = {
 # league's Town Hall lists (21 Dec; the game named each building), tried on eight others. A Scattershot and a
 # Multi-Gear Tower turn: the high-level ones are known from few sides, and often missed. scattershot_average: each
 # picture the average of many that look alike (as the Air Defense's, buildings.py), for the turns no single cut fits.
+# The Inferno Towers' (m1-m11) are such averages too, the lowest levels' and the red one's among them: 273 of 280 on
+# 100 bases kept aside, marked by eye, nothing else (12 single cuts: 245).
 TARGETS = {
     "monolith": (("monolith", 0.53), ("monolith_th16", 0.66)),
     "eagle_artillery": (("eagle_artillery", 0.55),),

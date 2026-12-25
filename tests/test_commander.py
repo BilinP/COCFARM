@@ -433,7 +433,7 @@ def seen(screen, army):
 @pytest.mark.parametrize("army, first", [(BIG, "monolith"), (SMALL, "scattershot")])
 def test_the_strong_defenses_are_ranked_by_the_army(army, first):
     screen = base_with(("monolith", "15a", (700, 420)), ("scattershot", "14a", (500, 420)),
-                       ("inferno_tower", "14a", (590, 300)), ("eagle_artillery", "14a", (590, 520)),
+                       ("inferno_tower", "m1", (590, 300)), ("eagle_artillery", "14a", (590, 520)),
                        ("monolith", "15a", (60, 860)))  # (the last one off the base)
     found = seen(screen, army)
     assert sorted(t.name for t in found) == ["eagle_artillery", "inferno_tower", "monolith", "scattershot"]
