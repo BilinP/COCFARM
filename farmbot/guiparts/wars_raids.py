@@ -172,8 +172,8 @@ class WarsRaidsMixin:
                    "The stars already taken from a base. 0: only untouched bases. 3: any base.")
         yield
         self._explain("war.max_stars", "0: only bases nobody took a star from yet. 1 or 2: bases with that many stars "
-                      "or fewer may be attacked again. 3: any base. In the war's last 3 hours, a base with more is "
-                      "attacked if there's no other and stars can still be won there.")
+                      "or fewer may be attacked again. 3: any base. In the last 3 hours the bot plays before the "
+                      "war ends, any base with fewer than 3 stars is attacked if there's no other.")
         # Usable with the attacks off: another mode fights them all the same.
         self.fight_choice(war, "war.strategy", FIF.ROBOT, "Army and attack to use",
                           "This mode's, or always another mode's, whatever mode you're in.")
