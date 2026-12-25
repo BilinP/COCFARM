@@ -125,6 +125,27 @@ def test_a_second_storage_doesnt_come_back_as_a_drill(vision, tmp_path):
     assert [(f.kind, f.at) for f in darkelixir.find(vision, screen)] == [("storage", (650, 300))]
 
 
+def test_a_thing_shaped_like_a_storage_but_of_another_colour_is_none(tmp_path):
+    """24 Dec: a white-roofed building, and at Christmas a snowy tree, scored as much as a storage seen in part."""
+    dull = cv2.addWeighted(STORAGE_PICTURE, 0.3, STORAGE_PICTURE, 0, 20)  # (room to be made brighter)
+    save(tmp_path, T.DARK_STORAGE, "1", dull)
+    vision, screen = Vision(TemplateLibrary(tmp_path)), screen_with()
+    paste(screen, dull + 120, (650, 300))  # the same shape, so the likeness is the same
+    assert darkelixir.find(vision, screen) == []
+    screen = screen_with()
+    paste(screen, dull, (480, 420))
+    assert [f.at for f in darkelixir.find(vision, screen)] == [(480, 420)]
+
+
+def test_a_storage_half_hidden_is_found_by_its_colour(vision):
+    """24 Dec: storages behind a hero's flag or a higher building scored 0.56-0.65 and were left out."""
+    screen = screen_with(storage=(650, 300))
+    screen[280:297, 630:670] = screen[312:320, 630:670] = 128
+    found = darkelixir.find(vision, screen)
+    assert [(f.kind, f.at) for f in found] == [("storage", (650, 300))]
+    assert found[0].score < darkelixir.LIKENESS["storage"]  # (its likeness alone wouldn't do)
+
+
 def test_no_screen_or_no_pictures_finds_nothing(vision, tmp_path):
     screen = screen_with(drill=(500, 400))
     assert darkelixir.find(Vision(TemplateLibrary(tmp_path / "none")), screen) == []

@@ -4,6 +4,8 @@ As with the strong defenses (``commander.find_targets``), each building is a
 folder of pictures (``buildings/dark_elixir_drill/<name>.png``), one look
 each. A picture is named for where it was cut from (``s`` a scouted base,
 ``v`` a visited one), then that base's Town Hall and a number: ``s14_1``.
+``m1`` is the middle of 20 cuts of one look (their median): the ground round
+it differs from base to base, and is blurred away.
 With no picture of a building, it's simply never found.
 
 They're looked for in one fixed diamond of the screen: the zoomed-out battle
@@ -26,10 +28,10 @@ import numpy as np
 from farmbot.config import BarConfig
 from farmbot.game import T
 from farmbot.geometry import Point, Rect
-from farmbot.vision import match_template
+from farmbot.vision import _half, match_template, picture_pool
 
 if TYPE_CHECKING:
-    from farmbot.vision import Vision
+    from farmbot.vision import Match, Vision
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +43,14 @@ MOST = {STORAGE: 1, DRILL: 3}  # how many a base has at most, at any Town Hall
 # each base scored without its own pictures. Lower, storages are taken for much else.
 # (Set when only the inside of the bot's outline of the base was searched, not area().)
 LIKENESS = {DRILL: 0.50, STORAGE: 0.66}
+# A storage half hidden is less like its picture, but its dark body still has the picture's colour; a snowy
+# tree, a white roof or an archer tower of the same shape hasn't. So the likeness asked for goes by how far
+# the body's mean colour is from the picture's: LOW_LIKENESS up to NEAR_COLOUR off, COLOUR_COST more for each
+# step past it, LIKENESS at most, and none past FAR_COLOUR. (Set on 230 bases, 24-25 Dec: 206 of the 217
+# storages seen on them and nothing else, 192 and 2 others by likeness alone. On 196 other bases: 180 of 183 and
+# nothing else, 171 and 1 other by likeness alone.)
+LOW_LIKENESS, NEAR_COLOUR, COLOUR_COST, FAR_COLOUR = 0.56, 15.0, 0.006, 45.0
+BODY = (0.45, 0.75, 0.25, 0.75)  # top, bottom, left, right of a storage's body, as shares of its picture
 LOOK_FOR = 3.0  # seconds at most: it's one look a battle, before anything is dropped, and a slow PC should finish it
 SAME_SPOT = 20  # px: matches nearer than this are one building, whichever kind they took it for
 # Where a building can stand, as shares of the screen so other widths work: the map's
@@ -81,15 +91,41 @@ def find(vision: Vision, screen: np.ndarray, clock=time.monotonic) -> list[Found
              for kind, folder in FOLDERS.items() if vision.library.has(folder)]
     box = _around(inside, [picture for of_kind in kinds for _, _, picture in of_kind])
     # In turns: out of time, neither kind is the one that's never looked for.
-    for kind, name, picture in filter(None, itertools.chain(*itertools.zip_longest(*kinds))):
+    looks = list(filter(None, itertools.chain(*itertools.zip_longest(*kinds))))
+
+    def look(one: tuple[str, str, np.ndarray]) -> list | None:
+        kind, name, picture = one
         if clock() > until:
-            log.info("Dark elixir: no time to look for every picture (%s and on)", name)
-            break
-        matches += [(m.score, kind, m.point) for m in match_template(screen, picture, LIKENESS[kind], box, name)]
+            return None
+        near = match_template(screen, picture, LOW_LIKENESS if kind == STORAGE else LIKENESS[kind], box, name)
+        return [(m.score, kind, m.point) for m in near if kind != STORAGE or _storage_coloured(screen, picture, m)]
+
+    if looks:
+        _half(screen[box.y:box.y + box.h, box.x:box.x + box.w])  # (once, for all of them)
+    late = None
+    for (_, name, _), near in zip(looks, picture_pool().map(look, looks)):  # side by side, begun in this order
+        if near is None:
+            late = late or name
+        else:
+            matches += near
+    if late:
+        log.info("Dark elixir: no time to look for every picture (%s and on)", late)
     found = surest(matches, inside)
     if found:
         log.info("Dark elixir: %s", ", ".join(f"{f.kind} at {f.at} ({f.score:.2f})" for f in found))
     return found
+
+
+def _storage_coloured(screen: np.ndarray, picture: np.ndarray, match: Match) -> bool:
+    """Whether what's at ``match`` has a storage's colour as well as enough of
+    its picture's shape (see LOW_LIKENESS)."""
+    h, w = picture.shape[:2]
+    left, top = match.x - w // 2, match.y - h // 2
+    y0, y1, x0, x1 = (round(share * side) for share, side in zip(BODY, (h, h, w, w)))
+    seen = screen[top + y0:top + y1, left + x0:left + x1].reshape(-1, 3).mean(axis=0)
+    off = float(np.linalg.norm(seen - picture[y0:y1, x0:x1].reshape(-1, 3).mean(axis=0)))
+    return off <= FAR_COLOUR and match.score >= min(LOW_LIKENESS + max(0.0, off - NEAR_COLOUR) * COLOUR_COST,
+                                                    LIKENESS[STORAGE])
 
 
 def _around(inside: np.ndarray, pictures: list[np.ndarray]) -> Rect:
