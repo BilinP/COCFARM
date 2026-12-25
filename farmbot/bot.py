@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from farmbot import (accounts, army, armydata, diag, display, gamedata, history, human, imagefile, instances, language, screens,
-                     starbonus, strategies, townhall, tracker, tuner, upgradable, wakeup)  # noqa: F401
+                     searchlog, starbonus, strategies, townhall, tracker, tuner, upgradable, wakeup)  # noqa: F401
 from farmbot.timings import Timings
 from farmbot.notify import Notifier
 from farmbot.config import BotConfig, Config, search_minimums_for, unreachable_minimums, unreachable_note
@@ -133,6 +133,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
           AccountsMixin, RecoveryMixin, RestsMixin, ReportsMixin):
     _army_waits: tuple | None = None  # the strategy's army said to wait for the village to be read
     _was_paused = False  # the schedule paused the last round (set again in __init__)
+    _search_kept: searchlog.Search | None = None  # the search going, as it's kept (farmbot/searchlog.py)
     _bonus_before: "starbonus.Stars | None" = None  # the Star Bonus strip before the last home battle (None: unread)
 
     _watching = False  # bot.manual_pause: your clicks in the emulator are looked for...
@@ -410,6 +411,8 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
 
     def _base_seen(self, loot: Loot, accepted: bool) -> None:
         self.searched += 1
+        if self._search_kept is not None:
+            self._search_kept.base(loot)
         if self._on_base:
             self._on_base(loot, accepted)
 
@@ -1069,11 +1072,20 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
             wants = self._wants_with_room(wants, before)
         wants = self._games_wants(wants)
         seen = self.searched
-        target = search.search(self.game, wants, cfg.regions, self._base_seen, zoom_out=self._left_zoomed_in,
-                               look=self.game.uses("look_at_bases"),
-                               # (A dark elixir run takes no base under its minimum, near or not.)
-                               near=self.game.uses("near_misses") and not dark,
-                               judge=self._loot_reach)
+        games = bool(cfg.clan_games.enabled and self._games_going)
+        kept = self._search_kept = searchlog.Search(
+            searchlog.path_for(self._village_path(self._account)) if cfg.bot.history else None, self.game.clock,
+            self._now(), wants, searchlog.kind_of(cfg, for_stars, dark, games),
+            self.full_storages(loot=before) if before is not None else None)
+        try:
+            target = search.search(self.game, wants, cfg.regions, self._base_seen, zoom_out=self._left_zoomed_in,
+                                   look=self.game.uses("look_at_bases"),
+                                   # (A dark elixir run takes no base under its minimum, near or not.)
+                                   near=self.game.uses("near_misses") and not dark,
+                                   judge=self._loot_reach)
+        except Exception:
+            kept.done()  # (what it was offered counts, found or not)
+            raise
         self._left_zoomed_in = False
         self.game.ledger.begin("home", "battle")
         self.status("Attacking")
@@ -1085,9 +1097,9 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         room = self._room(before, counted)
         # ("Learn from my battles": fought with a copy of the settings, a change being tried over them)
         learning = tuner.begin(self.game, cfg, tuner.path_for(self._village_path(self._account)),
-                               tuner.kind_of(cfg, bonus is not None, dark,
-                                             games=bool(cfg.clan_games.enabled and self._games_going)),
+                               tuner.kind_of(cfg, bonus is not None, dark, games=games),
                                self.village.town_hall if self.village else None, target, room)
+        kept.battle(fills=tuner.fills_storages(target, room))
         self._pending.taken = attack.attack(self.game, learning.cfg, target, room=room,
                                             for_stars=for_stars,
                                             push=False,  # (fought to its end; the sides stay the army's)
@@ -1096,6 +1108,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         if fought is not None:
             self._pending.stars, self._pending.damage = fought.stars, fought.damage
         learning.done(self._pending.taken)
+        kept.done(self._pending.taken, fought)
         self._left_selected = False  # the battle dropped it
         self.attacks += 1
         self.attacks_today += 1
