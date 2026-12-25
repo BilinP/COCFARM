@@ -87,8 +87,9 @@ def _own_log_and_screens(tmp_path, monkeypatch):
     import logging
 
     from farmbot import cli
-    from farmbot.tasks import attack, build_list, donate, village
+    from farmbot.tasks import attack, build_list, donate, search, village
 
+    monkeypatch.setattr(search, "UNREAD_SCREENS", tmp_path / "own_screens" / "loot_unread")
     monkeypatch.setattr(build_list, "LIST_SCREENS", tmp_path / "own_screens" / "upgrade_list")
     monkeypatch.setattr(cli, "LOG_FILE", str(tmp_path / "own_logs" / "farmbot.log"))
     monkeypatch.setattr(attack, "RESULT_SCREENS", tmp_path / "own_screens" / "results")

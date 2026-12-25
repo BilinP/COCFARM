@@ -67,6 +67,7 @@ ABOUT = {
     "search.min_gold": "Attack only bases with at least this much gold",
     "search.min_elixir": "Attack only bases with at least this much elixir",
     "search.min_dark": "Attack only bases with at least this much dark elixir",
+    "search.min_gold_elixir": "Attack only bases with at least this much gold and elixir added together (one total)",
     "search.match_any": "One of the minimums (gold, elixir or dark) is enough, not all of them",
     "search.max_searches": "Give up a search after this many bases",
     "search.lower_after": "Lower the minimums after this many bases searched",
@@ -289,6 +290,7 @@ _ENGLISH = re.compile(r"\b(the|my|when|and|with|if|only|after|every|until|for|tu
 
 # What must be said for a setting a small model picks for anything near it.
 _ONLY_SAID = {
+    "search.min_gold_elixir": r"\b(together|total|combined|sum|added|altogether|in all)\b|gold ?\+ ?elixir",
     "search.match_any": r"\b(either|any|one of|just one|all|both|or(?! (?:more|higher|better|above|over|less)))\b",
     "upgrade.wait_for_town_hall": r"\bwait",
 }

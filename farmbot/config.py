@@ -29,9 +29,10 @@ from farmbot.configparts.choices import (BREAK_BY, BUILDER_CORNERS, BUILDER_HERO
                                          STAR_FOCUS, TELEGRAM_TOKEN_RE, THEMES, TOTEM_TIMINGS, TROOP_PLACEMENTS,
                                          UPGRADE_FIRST, UPGRADE_ORDER, WALK_FOXES, WALL_RESOURCES, WAR_STRATEGIES,
                                          WAR_TARGETS, WARDEN_MODES, web_address, WEBHOOK_RE)
-from farmbot.configparts.minimums import (_from_storage, _OLD_BY_TOWN_HALL, _storage_minimum, MAX_TOWN_HALL, MOST_LOOT,
-                                          SEARCH_BY_TOWN_HALL, SEARCH_DEFAULTS, search_minimums_for, SEARCH_SHARES,
-                                          SEARCH_STEPS, SEARCH_TOP, SMALL_STORAGE_SHARE, town_hall_minimums,
+from farmbot.configparts.minimums import (_from_storage, _OLD_BY_TOWN_HALL, _storage_minimum, MAX_TOWN_HALL,
+                                          minimums_in_use, MOST_LOOT, SEARCH_BY_TOWN_HALL, SEARCH_DEFAULTS,
+                                          search_minimums_for, SEARCH_SHARES, SEARCH_STEPS, SEARCH_TOP,
+                                          SMALL_STORAGE_SHARE, town_hall_minimums,
                                           unreachable_minimums, unreachable_note)
 from farmbot.configparts.older import (_closer_offsets, _presets_for_new_levels, _siege_out_of_main, _two_spell_choices,
                                        _upgrade_orders, _widen_own_regions, DONATE_MOVED, NEW_OWN_REGIONS, OLD_OFFSETS,
@@ -100,7 +101,11 @@ class SearchConfig:
     min_gold: int = SEARCH_DEFAULTS["gold"]
     min_elixir: int = SEARCH_DEFAULTS["elixir"]
     min_dark: int = SEARCH_DEFAULTS["dark"]
-    # Typed in by you: the three above stay as they are. Off, they're your
+    # Gold and elixir added up: takes the place of min_gold and min_elixir
+    # (min_dark still counts). With one of the two storages full, the other
+    # alone must offer half of it (search.without_full). 0: off.
+    min_gold_elixir: int = 0
+    # Typed in by you: the first three above stay as they are. Off, they're your
     # Town Hall's (search_minimums_for), and follow it up.
     minimums_by_hand: bool = False
     match_any: bool = False  # accept a base if any one minimum is met
@@ -125,10 +130,15 @@ class SearchConfig:
     min_own_gold_share: float = 0.01
     maintain_only: bool = False  # never search; just look after the village
 
+    def minimums(self) -> dict[str, int]:
+        """The minimums a base is judged on, by kind ("gold_elixir": the two added up)."""
+        return minimums_in_use({k: getattr(self, f"min_{k}") for k in ("gold", "elixir", "dark", "gold_elixir")})
+
     def scaled(self, share: float) -> "SearchConfig":
         """The minimums (loot and loot reach) times ``share``: 0 takes any base."""
         return replace(self, min_gold=int(self.min_gold * share), min_elixir=int(self.min_elixir * share),
-                       min_dark=int(self.min_dark * share), min_loot_reach=self.min_loot_reach * share)
+                       min_dark=int(self.min_dark * share), min_gold_elixir=int(self.min_gold_elixir * share),
+                       min_loot_reach=self.min_loot_reach * share)
 
 
 RECIPE_NAME_MAX = 40  # characters in attack.recipe (the game's names are shorter)
