@@ -678,3 +678,22 @@ Nothing. `bot.py` keeps importing the names that moved.
 ### Left in `clan_games.py`, and why
 - **They read a replaced name, or need what does:** `play` and what it runs, `read_board`, a challenge's window read, started or trashed (`read_popup`, `tell`, `start`), the score and the note, `collect_rewards`.
 - `stuck_after`, `goal_of`, `_at_goal`, `_over`, `cant_do`: small, and only the playing uses them.
+
+## Second round, item 7: `config.py` split in part (2026-12-24, after item 6)
+
+### What changed
+- **`config.py`: 1,708 → 1,343 lines.** 79 of its 116 names moved, as written, into the new package `farmbot/configparts/`: `choices` (what a setting may be, the form of addresses), `minimums` (the search minimums by Town Hall or storages), `older` (settings removed or carried over from older versions), `tomltext` (TOML written, a file edited line by line, its daily copies). `farmbot.config` keeps every name.
+
+### How it was checked
+- No test or script replaces a name on `farmbot.config`, so there's no list to guard.
+- As for the other splits: AST, lines, global reads, defaults and bytecode the same; no name gone.
+- **Old and new code compared byte for byte** in a temporary folder: every dataclass (module, field order, types, defaults, resolved hints) and every constant; then 86 settings texts (the example, the starting profile, the defaults, those written in the tests, one for each older setting carried over), each as it is and with CRLF and a byte-order mark. 134 loaded, 38 were refused with the same message; each loaded one was dumped, saved new, saved over itself and saved with changes, its daily copy included. No difference.
+- Full suite, both splits in: 3,792 passed, 333 skipped (nearly all the opt-in detection baseline), 6 failed, the same known ones as in item 2 (`test_splash_ask` passes alone).
+
+### What's risky
+- Setting a moved constant on `farmbot.config` no longer reaches the moved code: replace it in its part.
+
+### Left in `config.py`, and why
+- **Every dataclass:** `sharing.py` and `snapshots.py` look their types up by name in the module that defines them (`typing.get_type_hints`), and their comments document each setting. They are most of what's left.
+- **Loading and saving** (`load_config`, `save_config`, `dump_config`, `_merge`, `_updated_toml`), the core of the file; `_count_font`, which reads `BarConfig`.
+- `ensure_config` and `PROFILE` (found from this file's own folder), and `clean_army` (its import is relative to `farmbot`): moved as written, they'd break.
