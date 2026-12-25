@@ -332,6 +332,33 @@ def test_a_request_naming_a_spell_gets_it_too(real_vision):
     dy = real_vision.find(low, T.DONATE_WINDOW).y - D.TITLE_Y
     assert not D.names_units(D.read_cards(low, D.TROOP_ROWS, pictures, dy), D.read_cards(low, D.SPELL_ROWS, pictures, dy))
 
+
+def test_a_request_with_its_spells_full_doesnt_name_its_units(real_vision):
+    """A plain request, 0/45 troops and 3/3 spells: every troop in colour,
+    every spell grey. It read as naming its units, so the rows weren't paged
+    to a troop picked further along (issue 29)."""
+    screen, pictures = fixture("donate_icehound.webp"), _pictures()
+    dy = real_vision.find(screen, T.DONATE_WINDOW).y - D.TITLE_Y
+    troops, spells = D.read_cards(screen, D.TROOP_ROWS, pictures, dy), D.read_cards(screen, D.SPELL_ROWS, pictures, dy)
+    assert all(c.available for c in troops) and not any(c.available for c in spells)
+    assert not D.names_units(troops, spells)
+
+
+def test_a_kind_all_in_colour_or_all_grey_names_nothing():
+    lit, grey = [_card("Archer"), _card("Giant", x=100)], [_card("Archer", available=False)]
+    assert not D.names_units(lit, grey) and not D.names_units(grey, lit)
+    assert D.names_units([lit[0], _card("Giant", available=False, x=100)], grey)
+
+
+def test_spells_nobody_picked_arent_given_when_the_troops_are_full(monkeypatch):
+    """Troops full, room for spells: that isn't a request naming its spells,
+    and filling gives no spell that isn't picked."""
+    cfg = ClanConfig(donate=True, donate_main=["Dragon"], donate_fill=True)
+    grey = [_card("Archer", available=False), _card("Dragon", available=False, x=100)]
+    spells = [_card("Rage Spell"), _card("Healing Spell", x=100)]
+    assert "spells" not in [kind for kind, _ in _steps(monkeypatch, cfg, grey, spells)]
+
+
 def test_a_request_full_of_troops_still_gets_its_siege_machine(real_vision, monkeypatch):
     """Discord, 4 Dec: siege machines weren't always given. A tap the game
     turned down (the troops' room full) ended the whole request, so the
