@@ -112,7 +112,8 @@ SPELLS: dict[str | None, tuple[tuple[str, ...], float, float]] = {
     roles.FREEZE: ((TARGET, CORE, AHEAD, CASTLE), 20.0, 6.0),  # (never at the entry: the army stands there)
     roles.ICE: ((TARGET, CORE, AHEAD, CASTLE), 26.0, 8.0),
     roles.POISON: ((CASTLE, CORE, AHEAD), 15.0, 4.0),
-    roles.ZAP: ((AIR_DEFENSE, CASTLE, CORE), 1.0, 3.0),
+    # (An Air Defense last: 150 battles live, 24 Dec: 7 points less damage there than on the core.)
+    roles.ZAP: ((CASTLE, CORE, AIR_DEFENSE), 1.0, 3.0),
     None: ((AHEAD, CORE), 12.0, 6.0),
 }
 

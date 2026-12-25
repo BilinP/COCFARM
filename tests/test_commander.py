@@ -7,6 +7,7 @@ import json
 import threading
 from dataclasses import asdict, replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -881,3 +882,14 @@ def test_a_model_can_only_answer_with_numbers_on_its_lists(monkeypatch):
     by = commander.Ollama([], "", "m")
     by._ask("", "", {"strategy": 3, "side": 2}, 5)
     assert asked[1]["properties"]["strategy"]["enum"] == [1, 2, 3] and asked[1]["required"] == ["strategy", "side", "why"]
+
+
+def test_lightning_goes_on_the_core_not_on_an_air_defense():
+    """Live (24 Dec, 150 battles with an air army): on the nearest Air Defense it did 7 points less damage."""
+    head = object.__new__(commander.Commander)
+    head.f = SimpleNamespace(castle=None, air_defense=(500, 300))
+    head._target = lambda: None
+    head._role = lambda card: roles.ZAP
+    assert head._zones(None)[0] == commander.CORE
+    head.f.castle = (600, 350)  # (the castle's troops first, as before)
+    assert head._zones(None)[0] == commander.CASTLE
