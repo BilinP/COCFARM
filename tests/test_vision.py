@@ -61,6 +61,28 @@ def test_a_drift_nearly_the_rows_height_is_outvoted_by_the_digits(vision):
     assert vision.read_number(screen, region, "fonts/loot", SCENERY) == 903168
 
 
+def test_loot_joined_by_snow_is_read_by_its_whiter_digits(make_game):
+    """24 Dec: a snow patch behind the dark elixir joined its digits, and a base with 2 752 counted as having none."""
+    from farmbot.config import RegionsConfig
+    from farmbot.tasks import search
+
+    game, _ = make_game(lambda _: blank_screen())
+    game.refresh()
+    regions = RegionsConfig()
+    at = game.region(regions.rect("loot_dark"))
+    screen = blank_screen()
+    draw_number(screen, 2752, at.x + 40, at.y + 6)
+    snow = (screen[at.y:at.y + at.h, at.x:at.x + at.w] < 128).all(axis=2)
+    screen[at.y:at.y + at.h, at.x:at.x + at.w][snow] = (208, 204, 200)  # (greyish: not the blue SNOW leaves out)
+    game.screen = screen
+    assert search._loot_number(game, regions, "loot_dark") == 2752
+    small = blank_screen()
+    draw_number(small, 27, at.x + 40, at.y + 6)
+    small[at.y:at.y + at.h, at.x:at.x + at.w][(small[at.y:at.y + at.h, at.x:at.x + at.w] < 128).all(axis=2)] = 204
+    game.screen = small
+    assert search._loot_number(game, regions, "loot_dark") is None  # (scenery passes for so small a number)
+
+
 def test_digit_groups_catch_a_dropped_digit():
     from farmbot.text import digit_groups
 

@@ -48,6 +48,10 @@ class TextStyle:
 SNOW = TextStyle(skip_hue=(85, 125))  # tried when a number can't be read: snow behind it
 # Tried last on loot: scenery taller than the digits beside them (a snow drift).
 SCENERY = TextStyle(most_alike=True)
+# When all else fails on loot: only the digits' own white, whiter than the snow that joins them. Scenery
+# passes for a digit or two this way, so a number under WHITER_LEAST isn't taken.
+WHITER = TextStyle(max_saturation=30, min_value=215)
+WHITER_LEAST = 100
 # Pale yellow digits: a base's loot while "Loot Available 2x" is on (16 Nov
 # 2026): paler over a light base, deeper over a dark one; the light
 # background and the cupcake's white frosting left out.

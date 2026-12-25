@@ -13,7 +13,7 @@ from farmbot import human
 from farmbot.config import RegionsConfig, SearchConfig
 from farmbot.game import Game, T
 from farmbot.geometry import Rect
-from farmbot.text import SCENERY, SNOW, YELLOW, TextStyle
+from farmbot.text import SCENERY, SNOW, WHITER, WHITER_LEAST, YELLOW, TextStyle
 
 if TYPE_CHECKING:
     import random
@@ -200,6 +200,10 @@ def _loot_number(game: Game, regions: RegionsConfig, name: str) -> int | None:
     yellow = read(YELLOW)
     if yellow is not None and (found is None or len(str(yellow)) > len(str(found))):
         return yellow
+    if found is None:
+        # (24 Dec: a snow patch behind the digits, or a flake touching the last: 2 of 426 bases' dark elixir read as 0)
+        whiter = read(WHITER)
+        found = whiter if whiter is not None and whiter >= WHITER_LEAST else None
     return found
 
 
