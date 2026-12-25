@@ -12,7 +12,7 @@ from qfluentwidgets import InfoBadge, InfoBadgePosition
 
 from farmbot import accounts, diag, gamedata, instances, skeleton, townhall, upgradable
 from farmbot.config import unreachable_minimums, unreachable_note
-from farmbot.form import apply_form, BY_PATH, form_values, validate
+from farmbot.form import apply_form, BY_PATH, form_values, used_minimums, validate
 from farmbot.guiparts.bindings import _busy_notes, Binding
 from farmbot.guiparts.cards import (_fold_of, _folded_in, _hide_locked_folds, _show_card, Card, card_title, FoldCard,
                                     ListCard, MoreCard)
@@ -92,11 +92,11 @@ class FormStateMixin:
                                      else "")
             self.hours_error.setVisible("schedule.active_hours" in errors)
         values = validate(form)[0]
-        minimums = {k: values.get(f"search.min_{k}", 0) for k in ("gold", "elixir", "dark")}
+        minimums = used_minimums(values)
         for k, v in unreachable_minimums(minimums).items():
             path = f"search.min_{k}"
             if path not in errors:
-                note = unreachable_note(k, v, values.get("search.match_any", False))
+                note = unreachable_note(k, v, values.get("search.match_any", False) and len(minimums) > 1)
                 for card in [self.cards.get(path), *self.mirror_cards.get(path, [])]:
                     if card is not None:
                         card.show_warning(note)

@@ -588,13 +588,17 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         what a base holds of that would be lost. Said when it changes."""
         full = set() if before is None or self._games_loot() else self.full_storages(loot=before)
         left = search.without_full(wants, full) if full else wants
-        out = [k for k in ("gold", "elixir", "dark") if k in full and getattr(wants, f"min_{k}")] if left != wants else []
+        total = wants.min_gold_elixir
+        out = [k for k in ("gold", "elixir", "dark") if k in full and (
+            getattr(wants, f"min_{k}") if k == "dark" or not total else total)] if left != wants else []
         if out != self._full_left_out:
             self._full_left_out = out
             if out:
                 names = " and ".join("dark elixir" if k == "dark" else k for k in out)
                 log.info("Search: your %s %s full, so a base isn't judged on %s", names,
                          "storage is" if len(out) == 1 else "storages are", "that" if len(out) == 1 else "those")
+                if total and not left.min_gold_elixir and (left.min_gold or left.min_elixir):
+                    log.info("Search: half the gold + elixir minimum (%s) is asked of the other alone", f"{total // 2:,}")
         return left
 
     def _room(self, before: Loot | None, wanted: list[str]) -> dict[str, int] | None:
@@ -1048,10 +1052,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         if boosted and before is not None:
             # What the boosts cost isn't the battle's: it's counted from after them.
             before = replace(before, dark=before.dark - boosted * super_troops.BOOST_PRICE)
-        too_high = unreachable_minimums({k: getattr(cfg.search, f"min_{k}") for k in ("gold", "elixir", "dark")})
+        too_high = unreachable_minimums(cfg.search.minimums())
         if too_high and too_high != self._warned_minimums:
             for k, v in too_high.items():
-                log.warning("Search minimums: %s", unreachable_note(k, v, cfg.search.match_any))
+                log.warning("Search minimums: %s", unreachable_note(
+                    k, v, cfg.search.match_any and len(cfg.search.minimums()) > 1))
         self._warned_minimums = too_high
         wants = cfg.search
         if wants.min_dark and self._not_yet("dark", "the dark elixir minimum (no base offers any yet)"):
@@ -1213,7 +1218,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
             busy = (min(v.builders, advice.builders_busy(v, now.timestamp())), v.builders)
         s = cfg.search
         settings = {
-            "search minimums": f"gold {s.min_gold:,}, elixir {s.min_elixir:,}, dark {s.min_dark:,}",
+            "search minimums": search.asked(s),
             "searches at most": s.max_searches,
             "upgrades": "on" if cfg.upgrade.enabled else "off",
             "walls": "on" if cfg.walls.enabled else "off",
@@ -1223,7 +1228,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         }
         storage = cfg.storage.of("home")
         sensible = aiadvice.steps(self.resources, storage, busy, recent, self.attacks_today, self._daily_limit,
-                                  self._since_break, cfg.schedule.breaks, bool(s.min_gold or s.min_elixir or s.min_dark))
+                                  self._since_break, cfg.schedule.breaks, any(s.minimums().values()))
         return aiadvice.describe(now, self.resources, storage, busy, free_in, recent, self.attacks,
                                  self.attacks_today, self._daily_limit, self._since_break, settings), sensible
 

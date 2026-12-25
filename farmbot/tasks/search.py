@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 import cv2
@@ -28,6 +29,8 @@ SEARCH_POLL = 0.5  # between looks while a match is looked for, or a base waited
 RETURN_HOME_WAIT = 1.0  # after Return Home
 NEXT_RETRY_WAIT = 1.0  # Next not found: looked for once more after this
 LOOT_SETTLE = 0.5  # let the loot counters finish animating
+
+UNREAD_SCREENS = Path("screens/loot_unread")  # the last few bases whose loot couldn't be read, to learn it from
 
 
 class SearchError(RuntimeError):
@@ -76,14 +79,16 @@ def loot_value(loot: Loot, criteria: SearchConfig | None = None) -> int:
     return loot.gold + loot.elixir + loot.dark * DARK_WORTH
 
 
+def _held(loot: Loot, kind: str) -> int:
+    """What ``loot`` has of a minimum's ``kind`` ("gold_elixir": the two added up)."""
+    return loot.gold + loot.elixir if kind == "gold_elixir" else getattr(loot, kind)
+
+
 def is_worth_attacking(loot: Loot, criteria: SearchConfig) -> bool:
     """Whether ``loot`` meets the minimums: every one, or any one with
-    ``match_any``."""
-    checks = [
-        loot.gold >= criteria.min_gold,
-        loot.elixir >= criteria.min_elixir,
-        loot.dark >= criteria.min_dark,
-    ]
+    ``match_any``. One on gold and elixir added up (``min_gold_elixir``)
+    takes the place of the two separate ones."""
+    checks = [_held(loot, kind) >= least for kind, least in criteria.minimums().items()]
     enough = any(checks) if criteria.match_any else all(checks)
     return enough
 
@@ -94,11 +99,29 @@ NEVER = 10**12  # a minimum no base meets
 def without_full(criteria: SearchConfig, full: set[str]) -> SearchConfig:
     """The minimums without those of the ``full`` storages: that loot would
     be lost, so it neither rules a base out nor (with ``match_any``) makes it
-    worth attacking. As they are if none would be left for the others."""
+    worth attacking. As they are if none would be left for the others. Of one
+    on gold and elixir added up, half is asked of the one with room."""
     kinds = ("gold", "elixir", "dark")
+    if criteria.min_gold_elixir:
+        return _total_without_full(criteria, full)
     if not any(getattr(criteria, f"min_{k}") for k in kinds if k not in full):
         return criteria
     return replace(criteria, **{f"min_{k}": NEVER if criteria.match_any else 0 for k in kinds if k in full})
+
+
+def _total_without_full(criteria: SearchConfig, full: set[str]) -> SearchConfig:
+    """:func:`without_full` with ``min_gold_elixir`` set: with one of the two
+    full it becomes a separate minimum on the other, half as high."""
+    room = [k for k in ("gold", "elixir") if k not in full]
+    dark = 0 if "dark" in full else criteria.min_dark
+    if not (room or dark):
+        return criteria
+    any_one = criteria.match_any and bool(room and dark)  # (with one left, that one decides)
+    if len(room) == 2:
+        return replace(criteria, min_dark=dark, match_any=any_one)
+    left = {f"min_{k}": criteria.min_gold_elixir // 2 if k in room else NEVER if any_one else 0
+            for k in ("gold", "elixir")}
+    return replace(criteria, min_gold_elixir=0, min_dark=dark, match_any=any_one, **left)
 
 
 LOWEST_SHARE = 0.5  # a long search lowers the minimums to half of them at most
@@ -139,7 +162,7 @@ def near_miss(rng: random.Random, loot: Loot, criteria: SearchConfig, accepted: 
     minimums after all, False to pass over one up to NEAR over them, None
     to leave the choice as it is (nearly always)."""
     scaled = criteria.scaled
-    if not (criteria.min_gold or criteria.min_elixir or criteria.min_dark):
+    if not any(criteria.minimums().values()):
         return None  # no minimums: every base is taken
     if accepted:
         just = not is_worth_attacking(loot, scaled(1 + human.NEAR))
@@ -148,11 +171,17 @@ def near_miss(rng: random.Random, loot: Loot, criteria: SearchConfig, accepted: 
     return True if just and rng.random() < human.TAKE_UNDER else None
 
 
+def asked(criteria: SearchConfig) -> str:
+    """The minimums in words, for the log: "gold 400,000, elixir 320,000, dark 0"."""
+    if criteria.min_gold_elixir:
+        return f"gold + elixir {criteria.min_gold_elixir:,}, dark {criteria.min_dark:,}"
+    return f"gold {criteria.min_gold:,}, elixir {criteria.min_elixir:,}, dark {criteria.min_dark:,}"
+
+
 def closeness(loot: Loot, criteria: SearchConfig) -> float:
     """How near ``loot`` comes to the minimums (1: it meets them): what a
     person weighs when deciding how long to look at a base."""
-    shares = [have / least for have, least in ((loot.gold, criteria.min_gold), (loot.elixir, criteria.min_elixir),
-                                                (loot.dark, criteria.min_dark)) if least > 0]
+    shares = [_held(loot, kind) / least for kind, least in criteria.minimums().items() if least > 0]
     if not shares:
         return 1.0
     return max(shares) if criteria.match_any else min(shares)
@@ -689,9 +718,8 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
     wanted = criteria
     for count in range(1, criteria.max_searches + 1):
         lowered = eased(criteria, count)
-        if lowered != wanted and (criteria.min_gold or criteria.min_elixir or criteria.min_dark):
-            log.info("%d bases without a match: now taking gold %s, elixir %s, dark %s", count - 1,
-                     f"{lowered.min_gold:,}", f"{lowered.min_elixir:,}", f"{lowered.min_dark:,}")
+        if lowered != wanted and any(criteria.minimums().values()):
+            log.info("%d bases without a match: now taking %s", count - 1, asked(lowered))
         wanted = lowered
         if not _wait_for_base(game):
             raise NextNotFound(f"next button never appeared in {NEXT_TIMEOUT}s; search screen not loaded")
@@ -702,6 +730,7 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
         loot, zoomed = _read_loot(game, regions, zoomed, criteria.settle_reads)
         if loot is None:
             unreadable += 1
+            _keep_unread(game)
             if unreadable >= MAX_UNREADABLE:
                 raise LootUnreadable(f"could not read available loot on {unreadable} bases in a row (UI scale "
                                      f"{game.ui_scale or 1.0:.2f}); check regions and the loot font")
@@ -732,6 +761,13 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
         last, last_view = loot, view
         _press_next(game, criteria.next_delay)
     raise SearchError(f"no base matched after {criteria.max_searches} searches")
+
+
+def _keep_unread(game: Game) -> None:
+    """Keep the screen of a base whose loot couldn't be read (the last few), so the reading can be improved."""
+    from farmbot.tasks.village import _keep_screen
+
+    _keep_screen(UNREAD_SCREENS, game.screen)
 
 
 def _read_loot(game: Game, regions: RegionsConfig, zoomed: bool,

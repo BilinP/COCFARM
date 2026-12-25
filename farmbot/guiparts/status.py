@@ -273,11 +273,14 @@ class StatusMixin:
     def _show_base(self, loot, accepted: bool, screen: np.ndarray | None = None) -> None:
         self.stats["bases"] += 1
         search = self.config.search
+        together = search.min_gold_elixir  # (one minimum on both, in place of theirs)
         for key, value, minimum in (("gold", loot.gold, search.min_gold), ("elixir", loot.elixir, search.min_elixir),
                                     ("dark", loot.dark, search.min_dark)):
             self.loot_value[key].setText(f"{value:,}")
-            met = value >= minimum
-            self.loot_note[key].setText(f"{'✓' if met else '✗'}  minimum {minimum:,}")
+            both = together and key != "dark"
+            met = loot.gold + loot.elixir >= together if both else value >= minimum
+            self.loot_note[key].setText(f"{'✓' if met else '✗'}  together {together:,}" if both else
+                                        f"{'✓' if met else '✗'}  minimum {minimum:,}")
             tint(self.loot_note[key], GOOD if met else MUTED)
         from farmbot.tasks.search import loot_value
 
