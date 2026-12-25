@@ -36,6 +36,9 @@ village.json
 clan_games.json
 *.clan_games.json
 *.village.json
+# What was learned from an account's battles (farmbot/tuner.py): kept locally
+tuner.json
+*.tuner.json
 
 # The browsers signed in to the dashboard page: kept locally
 web-devices.json
