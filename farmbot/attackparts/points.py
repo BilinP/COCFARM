@@ -105,6 +105,9 @@ def fixed_lines(width: int, cfg: Config) -> dict[str, list[Point]]:
     return lines
 
 
+ARMY_OUTS = 2  # times the push's side is tried further out before the others are brought in
+
+
 class DeployPoints:
     """Endless deploy points that alternate between sides and walk along
     each side, so troops spread around the base. A batch can be taken from
@@ -141,6 +144,7 @@ class DeployPoints:
         self.stepped: dict[int, Point] = {}  # hero/siege cards (by x) the game refused: where to try next
         self.steps: dict[int, float] = {}  # ...and how far out from the base that is, px
         self.points = {s: list(edges[s]) for s in self.streams}
+        self.outs = 0  # times the push's one side was moved out for the troops (:meth:`further`)
 
     def __iter__(self) -> DeployPoints:
         return self
@@ -244,6 +248,23 @@ class DeployPoints:
     def back(self, side: str, count: int) -> None:
         """``count`` taps on ``side`` were refused: they don't count as troops gone there."""
         self.dropped[side] = max(self.dropped.get(side, 0) - count, 0)
+
+    def further(self, px: float, on_map: Callable[[Point], bool]) -> bool:
+        """The push's one side took none of the troops: before the other
+        sides are brought in, it's tried ``px`` further out, then twice as
+        far again (live, 25 Dec: the heroes and Earthquakes went in on a side
+        whose red line hadn't been found, and the army on another: 0 stars)."""
+        if len(self.live) != 1 or not self.reserve or self.seen_land or self.outs >= ARMY_OUTS or px <= 0:
+            return False
+        self.outs += 1
+        side = self.live[0]
+        out = [p for p in (step_out(p, self.center, px * self.outs) for p in self.points[side]) if on_map(p)]
+        if not out:
+            return False
+        self.points[side] = out
+        self.streams[side] = itertools.cycle(human.walk(self.rng, out, self.human_like))
+        log.info("Deploy points: the %s side is refused; trying it %.0f px further out", side, px * self.outs)
+        return True
 
     def move_out(self, px: float, on_map: Callable[[Point], bool]) -> None:
         """The one side in use, ``px`` further out from the base: heroes were

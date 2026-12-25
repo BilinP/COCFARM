@@ -2696,6 +2696,23 @@ def test_fewer_sides_that_are_refused_bring_the_other_sides_in(make_game, caplog
     assert "bringing in nw, ne, se" in caplog.text and all(y < 100 for _, (x, y) in battle.deployed)
 
 
+def test_a_refused_side_is_tried_further_out_before_the_army_goes_elsewhere(make_game, monkeypatch, caplog):
+    # (Live, 25 Dec: the heroes and Earthquakes on the ne side, the army refused there and gone in on the nw.)
+    battle = SimulatedBattle([("troop", 30)], field=Rect(0, 60, 440, 700))
+    game, _ = make_game(lambda d: scout_screen((1, 1), battle), on_tap=battle.tap)
+    monkeypatch.setattr(attack, "read_count", lambda *a: battle.cards[0]["count"])
+    cfg = Config()
+    cfg.human.enabled = False
+    edges = {"nw": [(300, 120), (320, 110)], "ne": [(1300, 80), (1500, 80)],
+             "sw": [(500, 500), (510, 505)], "se": [(1300, 600), (1500, 650)]}
+    points = attack.cycle_points(edges, ["sw"], spare=["nw", "ne", "se"])
+    cards = attack.armybar.find_cards(game.refresh(), cfg.bar)
+    with caplog.at_level("INFO"):
+        assert attack.deploy_card(game, cards[0], points, cfg, count=30)
+    assert "further out" in caplog.text and "bringing in" not in caplog.text
+    assert battle.cards[0]["count"] == 0 and all(y > 400 for _, (x, y) in battle.deployed)
+
+
 def test_a_card_on_refused_points_keeps_the_fast_taps_once_bursts_have_landed(make_game):
     # 30 Nov: a base whose sides were all refused switched the fast taps off
     # ("not reaching the game") though the bursts had landed that battle, and

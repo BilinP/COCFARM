@@ -821,7 +821,9 @@ def deploy_card(game: Game, card: Card, points: Iterator[Point], cfg: Config,
                 points.went(side, batch, (left - now) if now and left else len(batch))
             # Unread, it's at most the taps fewer (some may have been refused).
             left = now or (max(left - taps, 1) if left else None)
-        elif side is not None and (points.redraw(side, after, cfg) or points.refused(side)):
+        elif side is not None and (points.redraw(side, after, cfg)
+                                   or points.further(acfg.hero_step_out, _map_check(game, cfg))
+                                   or points.refused(side)):
             continue  # before stays: nothing changed
         else:
             stalled += 1
