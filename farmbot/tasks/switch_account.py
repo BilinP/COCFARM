@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 import cv2
@@ -62,14 +62,15 @@ class Card:
     # Where each line sits on the card (its middle, as a share of the card's
     # height), or nothing (a card made without them: its lines in the usual order).
     rows: tuple[float, ...] = ()
+    beside: tuple[str, ...] = field(default=(), compare=False)  # the keys of the other cards on that screen
 
     @property
     def key(self) -> str:
         """What tells it apart across looks: its Supercell ID name (the top
         line, plain letters), letters OCR mixes up made one (:func:`same_key`).
         "" if the top line wasn't read."""
-        if self.rows and self.rows[0] >= TOP_ROW:
-            return ""
+        if self.rows:  # (every piece of it, as OCR may split it)
+            return same_key("".join(line for line, row in zip(self.lines, self.rows) if row < TOP_ROW))
         return same_key(self.lines[0])
 
     @property
@@ -137,9 +138,9 @@ def cards_in(boxes: list[tuple[int, int, int, int]], lines: list[tuple[int, int,
     for x, y, w, h in boxes:
         inside = [((ly + lh / 2 - y) / h, lx, text) for lx, ly, lw, lh, text in lines
                   if x <= lx + lw / 2 <= x + w and y <= ly + lh / 2 <= y + h]
-        # By row, then left to right in a row (a name OCR split at an emoji, in order).
-        inside.sort(key=lambda r: (0 if r[0] < TOP_ROW else 2 if r[0] > BOTTOM_ROW else 1, r[1] if
-                                   TOP_ROW <= r[0] <= BOTTOM_ROW else r[0]))
+        # By row, then left to right in a row (a name OCR split, in order).
+        inside.sort(key=lambda r: (0 if r[0] < TOP_ROW else 2 if r[0] > BOTTOM_ROW else 1,
+                                   r[1] if r[0] <= BOTTOM_ROW else r[0]))
         if len(inside) >= 2:
             cards.append(Card(x, y, w, h, tuple(text for _, _, text in inside),
                               tuple(round(row, 3) for row, _, _ in inside)))
@@ -189,7 +190,7 @@ def read_cards(game: Game) -> list[Card]:
         again = {(c.x, c.y): c for c in read(screen)}
         # Only a card already found (two lines or more) is completed: never "Log in" made one.
         cards = [_better(c, again.get((c.x, c.y))) for c in cards]
-    return cards
+    return [replace(c, beside=tuple(o.key for o in cards if o is not c and o.key)) for c in cards]
 
 
 def _better(card: Card, again: Card | None) -> Card:

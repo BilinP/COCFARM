@@ -1262,7 +1262,9 @@
       "closed_until_until_windows_opens": "Closed until {until}: Windows opens COCFARM for the next upgrade",
       "gemma_qwen_llama_or_any_2": "Gemma, Qwen, Llama or any other you downloaded with Ollama (\"ollama pull qwen3.5:4b\"). Smaller ones answer sooner.",
       "no_model_yet_in_a_2": "✗ No model yet: in a terminal, \"ollama pull qwen3.5:4b\"",
-      "the_best_tested_one": "the best tested one"
+      "the_best_tested_one": "the best tested one",
+      "profiles_for_one_account": "Profiles for one account?",
+      "join_may_be_the_same": "{join} may be the same account as {name}, which this farm uses. If so, you can delete the others on the Farms page."
     },
     "farms_page": {
       "farms": "Farms",

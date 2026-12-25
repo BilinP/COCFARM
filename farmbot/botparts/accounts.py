@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from typing import Callable
+from typing import Callable, NoReturn
+
+import numpy as np
 
 from farmbot import accounts, instances, screens, wakeup
 from farmbot.tasks import builder, clan_games, switch_account
@@ -13,6 +15,9 @@ log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in b
 
 # Waits in seconds, for the steps below.
 NAME_REREAD_WAIT = 1  # before reading the account's name again
+NAME_LOOKS = 5  # looks at a name just switched to, at most, for two running that agree
+UNSURE_LOOKS = 4  # looks at a village whose account can't be told, before the farm stops
+UNSURE_WAIT = 5  # between them
 SWITCH_LOAD_WAIT = 6  # after picking another account: the game loading it
 SWITCH_TRIES = 4  # accounts tried in a row when switching (one may lead back to a full one)
 # Every account full (resting, with bot.keep_on_when_full): the list is looked at again after this
@@ -32,53 +37,104 @@ class AccountsMixin:
 
     def check_account(self) -> bool:
         """With profiles on, after ``screens.settle``: if another account
-        is in the game, switch to its profile. True if the settings changed."""
+        is in the game, switch to its profile. True if the settings changed.
+        Whose village it is can't be told: looked at a few times more, then
+        :class:`farmbot.bot.UnknownAccount` (never farmed with another
+        account's settings)."""
         if self._on_account is None:
             return False
+        for look in range(UNSURE_LOOKS):
+            if look:
+                self.status("Looking again at whose village this is")
+                self.game.wait(UNSURE_WAIT)
+                self.game.refresh()
+            changed = self._look_at_account(again=look > 0)
+            if changed is not None:
+                return changed
+        self._cant_tell()
+
+    def _look_at_account(self, again: bool) -> bool | None:
+        """One look for :meth:`check_account`: whether the settings changed,
+        or None when it can't be told whose village shows (``again``: it
+        couldn't a moment ago, so a name out of sight says nothing)."""
+        unsure = self._account_unsure
         mask = accounts.name_mask(self.game.screen)
         if mask is None:
-            return False
+            if self._account is None and not self._said_no_name:
+                self._said_no_name = True
+                log.info("No account name to read at the top left of the village: playing with the settings in use "
+                         "(an account's name of emoji is told by its Supercell ID, once switched to)")
+            return None if unsure or again else False
         if self._account_mask is not None and accounts.likeness(mask, self._account_mask) >= accounts.SAME:
+            self._account_unsure = False
             return False  # the same account as before
         self.game.wait(NAME_REREAD_WAIT)  # a name half drawn, or a window opening over it, reads differently a second later
-        again = accounts.name_mask(self.game.refresh())
-        if again is None or accounts.likeness(mask, again) < accounts.SAME:
-            return False
+        seen = accounts.name_mask(self.game.refresh())
+        if seen is None or accounts.likeness(mask, seen) < accounts.SAME:
+            return None if unsure or again else False
         picture = accounts.name_picture(self.game.screen)
-        if self._account_by_card:  # (only another profile's name plainly: no new profile)
+        if self._account_by_card or unsure:  # (only another profile's name plainly: no new profile)
             name = self._on_account(mask, picture, create=False)
-            if name is None:  # (no other profile's: still the one the card picked; not read again until it changes)
+            if name is None and not unsure:
+                # No other profile's: still the one the card picked; not read again until it changes.
                 self._account_mask = mask
                 return False
         else:
             name = self._on_account(mask, picture)
         if name is None:
-            return False
+            return None
         self._account_mask = mask
-        self._account_by_card = False
+        self._account_by_card = self._account_unsure = False
         return self._became(name)
+
+    def _cant_tell(self) -> NoReturn:
+        from farmbot.bot import UnknownAccount
+
+        raise UnknownAccount("can't tell which account's village this is, so it isn't farmed with another one's "
+                             "settings (the log's \"Account name read as\" lines say what was read). Make a profile "
+                             "with the account's exact name on the Farms page, then start again")
+
+    def _name_at_rest(self, linked: bool) -> tuple[np.ndarray | None, np.ndarray | None]:
+        """The name in the village just loaded, and its picture, once two
+        looks running agree: a profile made from a name still fading in isn't
+        found by it again. None, None if it shows none, or none that holds."""
+        last = accounts.name_mask(self.game.screen)
+        if last is None and linked:
+            return None, None
+        for _ in range(NAME_LOOKS):
+            self.game.wait(NAME_REREAD_WAIT)
+            mask = accounts.name_mask(self.game.refresh())
+            if mask is not None and last is not None and accounts.likeness(mask, last) >= accounts.SAME:
+                return mask, accounts.name_picture(self.game.screen)
+            if mask is None and last is None:
+                break
+            last = mask
+        return None, None
 
     def _identify(self, card: switch_account.Card) -> str | None:
         """Just switched with ``card``: which profile is playing now. The
         profile its Supercell ID loaded before, unless the village's name
         plainly is another profile's; for a card not known yet, the name's
         profile, or one made and named after the card (its name in the
-        village unreadable: emoji). The card is linked to it. None if it
-        can't be told (nothing changed)."""
+        village unreadable: emoji). The card is linked to it. None if it's
+        the same account as before, or can't be told (``_account_unsure``):
+        nothing changed."""
         if self._on_account is None:
             return None
+        self._account_unsure = False
         linked = self._linked(card.key) if card.key else None
-        mask = accounts.name_mask(self.game.screen)
-        if mask is None and not linked:
-            self.game.wait(NAME_REREAD_WAIT)  # (a name still being drawn)
-            mask = accounts.name_mask(self.game.refresh())
-        if (mask is not None and self._account_mask is not None and
-                accounts.likeness(mask, self._account_mask) >= accounts.SAME):
+        mask, picture = self._name_at_rest(bool(linked))
+        same = (mask is not None and self._account_mask is not None and
+                accounts.likeness(mask, self._account_mask) >= accounts.SAME)
+        # (Two accounts can have one name: their Supercell IDs tell them apart.)
+        if same and not self._apart(self._account, card):
             return None  # the same account as before (the card led back to it)
-        picture = accounts.name_picture(self.game.screen) if mask is not None else None
-        name = self._on_account(mask, picture, card=(linked, card.name, card.key))
+        name = self._on_account(mask, picture, card=(linked, card.name, card.key, card.beside))
         if name is None:
+            self._account_unsure = True
             return None
+        if same and name == self._account:
+            return None  # (the game didn't switch: nothing learnt about the card)
         self._account_mask = mask
         self._account_by_card = True
         if card.key and self._supercell_ids is not None:
@@ -88,6 +144,31 @@ class AccountsMixin:
                 log.debug("Switch account: couldn't keep %s's Supercell ID", name)
         self._became(name)
         return name
+
+    def _apart(self, name: str | None, card: switch_account.Card) -> bool:
+        """Profile ``name`` is known to be loaded by another Supercell ID than ``card``'s."""
+        try:
+            return bool(name and card.key and self._supercell_ids is not None
+                        and self._supercell_ids.apart(name, card.key, card.beside))
+        except OSError:
+            return False
+
+    def _led(self, card: switch_account.Card) -> str | None:
+        """The profile ``card`` is known to load, this run or before."""
+        return (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
+
+    def _passed_over(self, card: switch_account.Card, out: set[str]) -> bool:
+        """``card`` isn't one to switch to: it led nowhere this run, or its
+        account is one of ``out`` or another farm's. Told by the profile it
+        loads, and by its names (not when that name's profile is known to be
+        another Supercell ID's: two accounts can have one name)."""
+        if card.key and card.key in self._switch_dead:
+            return True
+        led = self._led(card)
+        if led is not None and (led in out or instances.account_taken(led)):
+            return True
+        return (any(card.names(name) and not self._apart(name, card) for name in out)
+                or any(instances.account_taken(line) and not self._apart(line, card) for line in card.lines))
 
     def _became(self, name: str) -> bool:
         """Profile ``name`` is the account playing: unless it already was,
@@ -235,14 +316,7 @@ class AccountsMixin:
         out = self._full_accounts | self._busy_now() | ({self._account} if self._account else set())
 
         def avoid(card: switch_account.Card) -> bool:
-            if card.key in self._switch_dead:
-                return True
-            led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
-            if led is not None and (led in out or instances.account_taken(led)):
-                return True
-            if any(card.names(name) for name in out):
-                return True
-            return any(instances.account_taken(line) for line in card.lines)
+            return self._passed_over(card, out)
 
         first = was = self._account
         for _ in range(SWITCH_TRIES):
@@ -255,23 +329,23 @@ class AccountsMixin:
                 self._on_switch_list([self._card_name(c) for c in read], whole, set(self._full_accounts))
             if card is None:
                 break
-            self.game.wait(SWITCH_LOAD_WAIT)
-            self._home_fresh = True  # (the game loaded again)
-            screens.settle(self.game)
-            self.game.refresh()  # (the village as it is now: its name)
-            who = self._identify(card)
-            if who is not None and card.key:
-                self._switch_led[card.key] = who
+            self._load_card(card)
             if self._account != was and self._account not in out:
                 log.info("Account %s%s: now farming %s", first, logged, self._account)
                 self.notifier.send("Switching accounts", f"{first}{told}. Now farming {self._account}.",
                                    "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
                 return True
+            if self._account_unsure:  # (not known full, only not told: on to the next, and never farmed as this one)
+                if card.key:
+                    self._switch_dead.add(card.key)
+                continue
             # The same account again, or a full one: that card isn't tapped again. A busy one's
             # card is passed over by where it led (``_switch_led``), only till it's free.
             if (self._account == was or self._account in self._full_accounts) and card.key:
                 self._switch_dead.add(card.key)
             was = self._account
+        if self._account_unsure:
+            self._go_back()
         log.info("Switch accounts: no other account to farm (every one is full, busy or another farm's)")
         free = self._first_free(float("inf"))
         if reason == "full" and free != float("inf"):
@@ -319,35 +393,29 @@ class AccountsMixin:
         skip = self._full_accounts | self._busy_now()
 
         def avoid_for(had: set[str]) -> Callable[[switch_account.Card], bool]:
-            out = skip | had | {was}
-
-            def avoid(card: switch_account.Card) -> bool:
-                if card.key and card.key in self._switch_dead:
-                    return True
-                led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
-                if led is not None and (led in out or instances.account_taken(led)):
-                    return True
-                return any(card.names(name) for name in out) or any(instances.account_taken(line)
-                                                                    for line in card.lines)
-            return avoid
+            return lambda card: self._passed_over(card, skip | had | {was})
 
         log.info("Switch accounts: %d attacks on %s: on to the next account", done, was)
         self.status(f"{done} attacks on {was}: switching accounts")
-        card = switch_account.switch(self.game, avoid_for(self._turns_had))
-        if card is None and len(self._turns_had) > 1:  # every account had its turn: a new round of turns
-            self._turns_had = {was}
+        for _ in range(SWITCH_TRIES):
             card = switch_account.switch(self.game, avoid_for(self._turns_had))
+            if card is None and len(self._turns_had) > 1:  # every account had its turn: a new round of turns
+                self._turns_had = {was}
+                card = switch_account.switch(self.game, avoid_for(self._turns_had))
+            if card is None:
+                break
+            self._load_card(card)  # (by the card tapped: a name with emoji can't be read)
+            if not self._account_unsure:
+                break
+            if card.key:  # (not told which account it is: on to the next)
+                self._switch_dead.add(card.key)
+        if self._account_unsure:
+            self._go_back()
+            card = None
         if card is None:
             log.info("Switch accounts: no other account to farm now: farming on with %s", was)
             self._start_turn()  # (asked again after another N)
             return False
-        self.game.wait(SWITCH_LOAD_WAIT)
-        self._home_fresh = True
-        screens.settle(self.game)
-        self.game.refresh()
-        who = self._identify(card)  # (by the card tapped: a name with emoji can't be read)
-        if who is not None and card.key:
-            self._switch_led[card.key] = who
         if self._account == was:
             if card.key:
                 self._switch_dead.add(card.key)
@@ -358,26 +426,49 @@ class AccountsMixin:
                            "on_storage_full", "info", attacks=self.attacks, loot=self.gained)
         return True
 
-    def _switch_to(self, want: str, status: str) -> bool:
-        """Sign the game in to account ``want`` (the village showing). True if it now plays another account."""
-
-        def avoid(card: switch_account.Card) -> bool:
-            led = (self._switch_led.get(card.key) or self._linked(card.key)) if card.key else None
-            return not (led == want or card.names(want))
-
-        self.status(status)
-        card = switch_account.switch(self.game, avoid)
-        if card is None:
-            log.info("Switch accounts: %s's card wasn't found in the list: farming on with %s", want, self._account)
-            return False
-        was = self._account
+    def _load_card(self, card: switch_account.Card) -> str | None:
+        """``card`` was tapped: the game loads its account. Which profile it is (:meth:`_identify`)."""
         self.game.wait(SWITCH_LOAD_WAIT)
-        self._home_fresh = True
+        self._home_fresh = True  # (the game loaded again)
         screens.settle(self.game)
-        self.game.refresh()
+        self.game.refresh()  # (the village as it is now: its name)
         who = self._identify(card)
         if who is not None and card.key:
             self._switch_led[card.key] = who
+        return who
+
+    def _sign_in(self, want: str) -> bool:
+        """The card of account ``want`` tapped, and its account loaded. False if the list has none."""
+
+        def avoid(card: switch_account.Card) -> bool:
+            return not (self._led(card) == want or card.names(want) and not self._apart(want, card))
+
+        card = switch_account.switch(self.game, avoid)
+        if card is None:
+            log.info("Switch accounts: %s's card wasn't found in the list", want)
+            return False
+        self._load_card(card)
+        return True
+
+    def _go_back(self) -> None:
+        """Switched to an account that can't be told: the game is signed in
+        to the one whose settings are in use again. That failing, the farm stops."""
+        if self._account:
+            log.info("Switch accounts: couldn't tell which account that is: going back to %s", self._account)
+            self.status(f"Going back to {self._account}")
+            self._sign_in(self._account)
+        if self._account_unsure or not self._account:
+            self._cant_tell()
+
+    def _switch_to(self, want: str, status: str) -> bool:
+        """Sign the game in to account ``want`` (the village showing). True if it now plays another account."""
+        self.status(status)
+        was = self._account
+        if not self._sign_in(want):
+            log.info("Switch accounts: farming on with %s", was)
+            return False
+        if self._account_unsure:
+            self._go_back()
         return self._account != was
 
     def _play_asked(self) -> bool:
