@@ -12,7 +12,7 @@ from farmbot.guiparts.pages import Pieces
 from farmbot.i18n import tr
 
 
-def label_of(choice: Choice) -> str:
+def army_label(choice: Choice) -> str:
     """An army as the dropdown names it."""
     name = choice.name
     if choice.kind == "none":
@@ -28,7 +28,7 @@ def label_of(choice: Choice) -> str:
     return name
 
 
-def about(choice: Choice) -> str:
+def army_about(choice: Choice) -> str:
     """What the picked army is, under the dropdown."""
     if choice.kind == "none":
         return tr("The army is left as it is.")

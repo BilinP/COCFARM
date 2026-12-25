@@ -249,6 +249,20 @@ def check(folder: Path = ROOT / "locales", code: bool = True) -> list[str]:
     return problems
 
 
+def kept(folder: Path) -> dict:
+    """en.json as it is, whose keys are reused. One that can't be read (a merge
+    left its marks in it) stops here: from nothing, every text gets a new key
+    and loses its translations (Dec 2026: 947 in each language)."""
+    path = folder / "en.json"
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise SystemExit(f"{path} can't be read ({exc}): take one side of it first (git checkout --ours or "
+                         f"--theirs), then run this again.") from None
+
+
 def main() -> int:
     folder = ROOT / "locales"
     if "--check" in sys.argv:
@@ -256,7 +270,7 @@ def main() -> int:
         print("\n".join(problems) or "The language files are fine")
         return 1 if problems else 0
     folder.mkdir(exist_ok=True)
-    tree = build(i18n.read("en", folder))
+    tree = build(kept(folder))
     (folder / "en.json").write_text(json.dumps(tree, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"locales/en.json: {len(i18n.flatten(tree))} texts")
     return 0

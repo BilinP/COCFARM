@@ -78,7 +78,7 @@ fluent.speed_up()
 from farmbot.guiparts.bindings import (_busy_notes, _fade, _fade_in, _OffFader, _SegmentFader, _shown_value,
                                        _summarised, bind_choice, bind_combo, bind_line, bind_presets, bind_segments,
                                        bind_setup_choice, bind_switch, bind_toggles, Binding, FIGHT_FIXED, with_commas)
-from farmbot.guiparts.army_list import about as army_about, ArmyListMixin, label_of as army_label
+from farmbot.guiparts.army_list import army_about, army_label, ArmyListMixin
 from farmbot.guiparts.browser import BrowserMixin
 from farmbot.guiparts.builder_base import BuilderBaseMixin
 from farmbot.guiparts.canvas import CropCanvas, RedactEditor

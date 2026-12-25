@@ -377,3 +377,11 @@ def test_a_text_can_be_told_in_a_language_not_in_use_and_is_kept_so(tmp_path):
     assert i18n.tr("Start") == "Start"
     i18n.use("xx", folder)  # a language put in use again: nothing kept
     assert i18n.tr("Start") == "Démarrer"
+
+
+def test_an_english_file_left_in_a_merge_stops_the_rebuild(tmp_path):
+    # Rebuilt from nothing, every text gets a new key and loses its translations.
+    assert locale_tool.kept(tmp_path) == {}  # (no file yet: a first one)
+    (tmp_path / "en.json").write_text('<<<<<<< HEAD\n{"gui": {}}\n', encoding="utf-8")
+    with pytest.raises(SystemExit, match="can't be read"):
+        locale_tool.kept(tmp_path)
