@@ -19,6 +19,9 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("Fixed", "One account, one profile",
+         "An account whose name reads a little differently no longer gets a second or third profile. Copies you already "
+         "have are kept, and COCFARM tells you which they are."),
         ("New", "Pick what your Lightning Spells hit",
          "Home village → Army → Lightning goes for: an Air Defense, the Monolith, the strongest one and more. They land "
          "at its corner, so the buildings beside it are hit too."),
