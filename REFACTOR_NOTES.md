@@ -643,3 +643,21 @@ Nothing. `bot.py` keeps importing the names that moved.
 ### Left in `builder.py`, and why
 - **They read a replaced name, or need what does:** the boat both ways, the view put back, `Memory`, `collect_resources`, the elixir cart and the Clock Tower, `upgrade_walls`, the battle itself (`start_battle`, `deploy_stage`, `_finish`, `attack`).
 - `BuilderError` and `DeploymentCountError` (a traceback names an exception by its module), and what raises them.
+
+## Second round, item 5: `tasks/village.py` split (2026-12-24, after item 4)
+
+### What changed
+- **`village.py`: 1,675 → 695 lines.** 151 of its 186 names moved, as written, into the new package `farmbot/villageparts/`: `timings` (the waits), `popups` (the chest room told, a lost connection, ads, a battle left, windows closed), `rewards` (the reward cards found), `collecting` (collectors, the loot cart, where the Clan Castle is), `walls` (found, their price read, more selected), `obstacles` (found on the map, their panel read). `farmbot.tasks.village` keeps every name.
+
+### How it was checked
+- **31 names are replaced on `farmbot.tasks.village`** (`tests/test_village_parts.py` lists them, and fails if a part reads one).
+- As for `builder.py`: AST, lines, global reads, defaults and bytecode the same; no name gone.
+- Full suite, both splits in: 3,771 passed, 333 skipped (nearly all the opt-in detection baseline), 6 failed, the same known ones as in item 2 (`test_splash_ask` passes alone).
+- Not checked: a live round, and a built exe.
+
+### What's risky
+- As for `builder.py`. Obstacle, wall and collector thresholds are now read in their part: replace them there.
+
+### Left in `village.py`, and why
+- **They read a replaced name, or need what does:** `clear_popups`, `open_event_chests`, `pick_reward`, `upgrade_walls` and its buying, `remove_home_obstacle`, `clear_gravestones`, `collect_treasury`.
+- `OtherDevice` (a traceback names an exception by its module), and `_keep_screen` with the folders it writes to (tests move those).
