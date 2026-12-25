@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from farmbot.armybar import Card
-from farmbot.game import Game, T
+from farmbot.game import Game, Stopped, T
 from farmbot.geometry import Point, Rect
 
 if TYPE_CHECKING:
@@ -44,6 +44,7 @@ class LootFront:
 
 
 CONFIRM = Rect(280, 250, 620, 410)  # the "Confirm Attack" question (war and ranked alike)
+USED_WAIT = 120  # s more for the base once Confirm Attack is answered, and after a lost connection from then on
 
 
 def into_battle(game: Game, timeout: float, who: str) -> bool:
@@ -51,15 +52,37 @@ def into_battle(game: Game, timeout: float, who: str) -> bool:
     screen, as both go: the army's window (its own Attack!), then "Confirm
     Attack" (this is where one of the day's or the war's attacks is spent),
     and an obstructed layout's question if the game asks. True once the
-    battle's End Battle shows. ``who``: "War" or "Ranked", for the log."""
+    battle's End Battle shows. ``who``: "War" or "Ranked", for the log.
+
+    From Confirm Attack on, the attack is used: a base that's slow to come,
+    a "Connection lost" or a failed look is waited out (``USED_WAIT``),
+    since whatever tidies up after giving up ends a battle that shows later."""
+    from farmbot.tasks import attack
+
     deadline = game.clock() + timeout
+    used, lost = False, 0
     while game.clock() < deadline:
         game.wait(1.0, exact=True)
-        game.refresh()
+        try:
+            game.refresh()
+        except Stopped:
+            raise
+        except Exception as exc:  # noqa: BLE001 (looked at again, while there's time)
+            if not used or game.clock() >= deadline:
+                raise
+            log.info("%s: a look at the screen failed (%s): still waiting for the base", who, exc)
+            continue
+        if lost < attack.TRY_AGAIN_TAPS and attack.reconnect(game, look=False):
+            lost += 1
+            if used:
+                deadline = game.clock() + USED_WAIT
+            continue
         if game.find(T.WAR_CONFIRM_TITLE):
             # Only its own green Attack!: a tap beside the question closes it.
             if game.click(T.WAR_CONFIRM_ATTACK, region=game.region(CONFIRM)):
                 log.debug("%s: confirmed the attack", who)
+                if not used:
+                    used, deadline = True, game.clock() + USED_WAIT
             continue
         if game.click(T.WAR_ARMY_ATTACK) or (game.has(T.ARMY_ATTACK) and game.click(T.ARMY_ATTACK)):
             log.debug("%s: the army's Attack!", who)
@@ -71,6 +94,9 @@ def into_battle(game: Game, timeout: float, who: str) -> bool:
             continue
         if game.find(T.END_BATTLE):
             return True
+        if lost and game.find(T.BATTLE):  # (last: the village shows behind a ranked battle's windows)
+            log.info("%s: the game came back in the village after the lost connection", who)
+            return False
     return False
 
 

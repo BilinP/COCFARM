@@ -409,3 +409,123 @@ def test_a_war_bases_red_line_is_used_though_no_grass_lies_beyond_it(make_game):
     fixed = attack.fixed_lines(screen.shape[1], cfg)
     assert center is not None
     assert all(edges[s] != fixed[s] and len(edges[s]) >= cfg.redline.min_side_points for s in cfg.attack.sides)
+
+
+# -- between Attack! and the first troop -------------------------------------
+def _on_the_way(monkeypatch, load, then=None, fails=0):
+    """A war attack whose base takes ``load`` s to show once Confirm Attack is answered (``then``: the
+    screen until then), and ``fails`` screenshots that fail meanwhile; what was fought, and the taps
+    that came with the battle on screen."""
+    fake = FakeWar([3, 0, 3], at=2)
+    army, question, base = fixture("war_army.png"), fixture("war_confirm.png"), fixture("war_base.png")
+    waiting = fixture(then) if then else army * 0
+    state = {"since": None, "fails": fails, "again": then is None}
+    fought, ending = [], []
+
+    def at():
+        if fake.where == "loading" and state["again"] and clock() - state["since"] >= load:
+            fake.where = "base"
+        return fake.where
+
+    def screen(device):
+        if at() == "loading" and state["fails"]:
+            state["fails"] -= 1
+            raise RuntimeError("no screenshot")
+        return {"battle": army, "confirm": question, "loading": waiting, "base": base}.get(fake.where) \
+            if fake.where in ("battle", "confirm", "loading", "base") else fake.screen(device)
+
+    def tap(x, y):
+        where = at()
+        if where == "battle" and 900 < x < 1095 and 670 < y < 715:
+            fake.where = "confirm"
+        elif where == "confirm" and 606 < x < 826 and 532 < y < 628:
+            fake.where, state["since"] = "loading", clock()
+        elif where == "loading":
+            state["again"], state["since"] = True, clock()  # Try Again
+        elif where == "base":
+            ending.append((x, y))
+            fake.where = "map"  # (surrendered)
+        elif where not in ("battle", "confirm"):
+            fake.tap(x, y)
+
+    def battle(g, cfg, **how):
+        fought.append(fake.at)
+        fake.greyed.update((1, 2, 3))
+        fake.where = "map"
+
+    game, _ = _game(screen, on_tap=tap)
+    clock = game.clock
+    monkeypatch.setattr(war.attack, "attack", battle)
+    return game, fought, ending
+
+
+@pytest.mark.parametrize("how", [{"load": 5}, {"load": 70}, {"load": 20, "then": "connection_error.webp"},
+                                 {"load": 10, "fails": 2}])
+def test_an_attack_thats_been_used_is_fought_however_long_its_base_takes(monkeypatch, how):
+    # Confirm Attack uses up the attack: giving up on the base then ended the battle once it showed.
+    game, fought, ending = _on_the_way(monkeypatch, **how)
+    assert war.attacks(game, Config()) == 1
+    assert fought == [2] and ending == []
+
+
+def test_a_base_that_never_comes_is_given_up(monkeypatch):
+    game, fought, _ = _on_the_way(monkeypatch, load=10_000)
+    monkeypatch.setattr(war, "leave", lambda g: None)
+    with pytest.raises(war.WarError, match="led to no battle"):
+        war.attacks(game, Config())
+    assert fought == [] and game.clock() < 400
+
+
+def test_a_lost_connection_that_ends_in_the_village_isnt_waited_out():
+    shots = {"lost": fixture("connection_error.webp"), "home": fixture("home_war_button.png")}
+    state = {"at": "lost"}
+    game, device = _game(lambda d: shots[state["at"]], on_tap=lambda x, y: state.update(at="home"))
+    assert not war.to_battle(game) and len(device.taps) == 1 and game.clock() < 10
+
+
+def test_a_base_a_clanmate_took_meanwhile_isnt_attacked(monkeypatch, caplog):
+    fake = FakeWar([3, 0, 0, 0, 0], at=3)
+    game, _ = _war(monkeypatch, fake, attacks_left=1)
+    walked = war.survey
+
+    def survey(g):
+        found = walked(g)
+        fake.stars[2] = 3  # (while the rest of the map was walked)
+        return found
+
+    monkeypatch.setattr(war, "survey", survey)
+    with caplog.at_level("INFO"):
+        assert war.attacks(game, Config()) == 1
+    assert fake.attacked == [4] and "base 3 has 3 stars now" in caplog.text
+
+
+@pytest.mark.parametrize("late, dropped", [((3,), ()), ((), (3,)), ((8, 12), ()), ((), (1, 6, 12))])
+def test_a_slow_or_missed_arrow_doesnt_shift_the_bases(monkeypatch, late, dropped):
+    # An arrow answered late looked like the end of the map, and every base after it was numbered one off.
+    fake = FakeWar([3, 3, 3, 0, 3, 3, 3], at=4)
+    game, device = _game(fake.screen)
+    arrows, due = [0], []
+
+    def tap(x, y):
+        if fake.where != "panel" or not (235 < x < 300 or 880 < x < 945):
+            return fake.tap(x, y)
+        arrows[0] += 1
+        if arrows[0] in dropped:
+            return None
+        if arrows[0] in late:
+            return due.append((game.clock() + 1.5, x, y))
+        return fake.tap(x, y)
+
+    def screen(d):
+        while due and game.clock() >= due[0][0]:
+            fake.tap(*due.pop(0)[1:])
+        return fake.screen(d)
+
+    device.on_tap, device.screens = tap, screen
+    fake.where = "map"
+    game.refresh()
+    war.open_panel(game)
+    bases, at = war.survey(game)
+    assert [b.stars for b in bases] == fake.stars and at == 4
+    war.go_to(game, len(bases), 4)
+    assert fake.at == 4

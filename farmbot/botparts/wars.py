@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta
 
 from farmbot import diag, instances, playmodes, screens, setups, strategies
+from farmbot.botparts import schedule
 from farmbot.config import Config
 from farmbot.tasks import builder, capital, ranked, recipes, war, war_donate
 
@@ -268,6 +269,7 @@ class WarsMixin:
         self.status("Clan war")
         self._war_after = now + WAR_LOOK
         self.game.town_hall = self.village.town_hall if self.village is not None else None  # (for the commander)
+        self.game.plays_for = lambda left: schedule.playing_time(self.config, self._now(), left)  # (of the war's end)
         self.game.ledger.begin("home", "battle")
         cfg = self._war_config()
         if self._army_to_make(cfg) and war.attacks_to_make(self.game):

@@ -99,9 +99,11 @@ def pick_target(bases: list[Base], mine: int, target: str = "mirror", max_stars:
     one below before the one above (a little easier); "bottom" takes the
     lowest on the map; "gain" takes the base with the most stars likely
     still to win (``star_gain``; ``max_stars`` doesn't apply), the nearest
-    to ``mine`` among equals."""
-    if target == "gain":
-        open_ = [b for b in bases if b.number not in attacked and star_gain(b, mine) > 0]
+    to ``mine`` among equals; "last" does too, but settles for one where
+    none is likely (any base with fewer than 3 stars)."""
+    if target in ("gain", "last"):
+        open_ = [b for b in bases if b.number not in attacked and b.stars < 3
+                 and (target == "last" or star_gain(b, mine) > 0)]
         if not open_:
             return None
         return min(open_, key=lambda b: (-star_gain(b, mine), abs(b.number - mine), -b.number))
@@ -281,15 +283,20 @@ def _title(game: Game) -> np.ndarray:
 
 def step(game: Game, to: tuple[int, int]) -> bool:
     """One base up or down with a panel arrow. False at the end of the map
-    (the panel still shows the same base)."""
+    (the panel still shows the same base, looked at again and the arrow
+    tapped once more: a slow game would number every base wrong)."""
     before = _title(game)
-    game.tap(*to)
-    game.wait(STEP_WAIT, exact=True)
-    after = _title(game)
-    if not panel_open(game):
-        raise WarError("the base's panel closed while stepping through the bases")
-    change = np.abs(after - before)
-    return float(change.mean()) > 4.0 or int((change.max(axis=2) > 80).sum()) >= 12  # (or just its number)
+    for tap in (True, False, True):
+        if tap:
+            game.tap(*to)
+        game.wait(STEP_WAIT, exact=True)
+        after = _title(game)
+        if not panel_open(game):
+            raise WarError("the base's panel closed while stepping through the bases")
+        change = np.abs(after - before)
+        if float(change.mean()) > 4.0 or int((change.max(axis=2) > 80).sum()) >= 12:  # (or just its number)
+            return True
+    return False
 
 
 def stars(screen: np.ndarray) -> int:
@@ -346,7 +353,7 @@ def to_battle(game: Game) -> bool:
     return attack.into_battle(game, BATTLE_WAIT, "War")
 
 
-LATE = timedelta(hours=3)  # of the war left: any base an attack can add a star to will do
+LATE = timedelta(hours=3)  # of the war left to play: any base an attack can add a star to will do
 
 
 def attacks(game: Game, cfg: Config, dry_run: bool = False) -> int:
@@ -366,11 +373,15 @@ def attacks(game: Game, cfg: Config, dry_run: bool = False) -> int:
 
 def _late(game: Game) -> bool:
     """Whether the war is in its last hours, by the war button's clock on the
-    home village (False if it can't be read)."""
+    home village (False if it can't be read). Those the farm sleeps through
+    (``game.plays_for``, set by the bot) don't count."""
     game.refresh()
     button = war_button(game)
     left = None if button is None else time_left(game, button)
-    return left is not None and left <= LATE
+    if left is None:
+        return False
+    plays_for = getattr(game, "plays_for", None)
+    return (plays_for(left) if plays_for else left) <= LATE
 
 
 def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
@@ -399,19 +410,27 @@ def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
                  f"the recommended target is {first}" if first else "no recommended target was on screen"
                  + ("" if war.target == "bottom" else ": taking the lowest base that qualifies instead"))
         fought = tried = False
+        at = len(bases)  # the base whose panel shows
         while not fought:
             pick = pick_target(bases, first or len(bases), target, war.max_stars, attacked)
-            if pick is None and late and target != "gain":
-                # An attack not made is worth nothing: better on a base with stars taken already.
-                pick = pick_target(bases, first or len(bases), "gain", attacked=attacked)
+            if pick is None and late:
+                # An attack not made is worth nothing: better on a base with stars taken already, or a hard one.
+                pick = pick_target(bases, first or len(bases), "last", attacked=attacked)
                 if pick is not None:
-                    log.info("War: under %d hours left and no base with %d star%s or fewer: taking one where "
-                             "stars can still be won", LATE // timedelta(hours=1), war.max_stars,
-                             "" if war.max_stars == 1 else "s")
+                    _log_none_left(target, war.max_stars)
+                    log.info("War: under %d hours left to play in it: taking one where stars can still be won",
+                             LATE // timedelta(hours=1))
             if pick is None:
                 _log_none_left(target, war.max_stars)
                 return done
-            go_to(game, len(bases), pick.number)
+            go_to(game, at, pick.number)
+            at = pick.number
+            now = stars(game.screen)
+            if now != pick.stars:
+                log.info("War: base %d has %d star%s now, not %d: picking again", pick.number, now,
+                         "" if now == 1 else "s", pick.stars)
+                bases[pick.number - 1] = Base(pick.number, now)
+                continue
             button = attack_button(game)
             if button is None:
                 if not tried:  # the first grey one this time: most likely no attacks are left at all
@@ -420,7 +439,6 @@ def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
                         return done
                 log.info("War: base %d can't be attacked (already attacked by this account)", pick.number)
                 attacked.add(pick.number)
-                go_to(game, pick.number, len(bases))
                 continue
             log.info("War attack %d: base %d (%d star%s so far), for stars", done + 1, pick.number,
                      pick.stars, "" if pick.stars == 1 else "s")

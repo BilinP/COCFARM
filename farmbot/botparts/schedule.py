@@ -4,7 +4,7 @@ offline and the tired hand."""
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from farmbot import human, instances
 from farmbot.device import DeviceError
@@ -23,6 +23,21 @@ def closed_reason(config, now: datetime) -> str | None:
         return None
     upcoming = next(((now.hour + i) % 24 for i in range(1, 25) if (now.hour + i) % 24 in sched.active_hours), None)
     return "outside active hours" + (f" (resumes {upcoming:02d}:00)" if upcoming is not None else "")
+
+
+PLAYING_STEP = timedelta(minutes=15)  # playing_time looks at the schedule this often
+
+
+def playing_time(config, now: datetime, left: timedelta) -> timedelta:
+    """How much of the time ``left`` from ``now`` on the schedule lets a farm
+    play (playing hours and days off; not the daily limit)."""
+    plays = at = timedelta()
+    while at < left:
+        step = min(PLAYING_STEP, left - at)
+        if closed_reason(config, now + at) is None:
+            plays += step
+        at += step
+    return plays
 
 
 class ScheduleMixin:

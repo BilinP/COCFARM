@@ -179,7 +179,7 @@ def test_in_the_wars_last_hours_any_base_with_stars_left_will_do(monkeypatch, ho
     from farmbot.config import Config
     from farmbot.tasks import war
 
-    game = SimpleNamespace(refresh=lambda: None)
+    game = SimpleNamespace(refresh=lambda: None, screen=None)
     monkeypatch.setattr(war, "war_button", lambda g: "button")
     monkeypatch.setattr(war, "time_left", lambda g, b: None if hours is None else timedelta(hours=hours))
     for name, value in {"open_war": True, "battle_day": True, "show_enemy_map": None, "open_panel": "recommended",
@@ -187,6 +187,7 @@ def test_in_the_wars_last_hours_any_base_with_stars_left_will_do(monkeypatch, ho
         monkeypatch.setattr(war, name, lambda *a, value=value: value)
     went = []
     monkeypatch.setattr(war, "go_to", lambda g, at, number: went.append(number))
+    monkeypatch.setattr(war, "stars", lambda screen: (3, 3, 1, 2, 3)[went[-1] - 1])
     assert war.attacks(game, Config(), dry_run=True) == 0  # (mirror, and only bases without a star: none left)
     assert went == ([taken] if taken else [])
 
@@ -209,7 +210,7 @@ def _builder_farm(monkeypatch, tmp_path, on=True, donate=False, sails=True, afte
     bot._account, bot._war_after, bot._war_donate_after = "Ava", after and now[0] + after, {}
     bot._extra_paused, bot._extra_fails = {}, {"war_attacks": 0, "war_donations": 0}
     bot.game, did, at = SimpleNamespace(), [], [screens.Screen.BUILDER]
-    bot.status = lambda *a: None
+    bot.status, bot.village = lambda *a: None, "known"
     bot.check_account = lambda: False
     monkeypatch.setattr(screens, "settle", lambda g: at[0])
 
@@ -267,3 +268,62 @@ def test_failed_war_attacks_are_tried_again_at_the_next_look(monkeypatch, tmp_pa
         bot._extra_failed("war_attacks", RuntimeError("lost"))
         bot._extra_failed("war_donations", RuntimeError("lost"))
     assert not bot._extra_off("war_attacks") and bot._extra_off("war_donations")  # (attacks are lost for good)
+
+
+def _last_hours(monkeypatch, stars, left, target="mirror", opened="recommended", plays_for=None):
+    """The base a look at the war with ``left`` hours to go goes for, if any."""
+    from datetime import timedelta
+    from types import SimpleNamespace
+
+    from farmbot.config import Config
+    from farmbot.tasks import war
+
+    game = SimpleNamespace(refresh=lambda: None, screen=None)
+    if plays_for is not None:
+        game.plays_for = plays_for
+    monkeypatch.setattr(war, "war_button", lambda g: "button")
+    monkeypatch.setattr(war, "time_left", lambda g, b: timedelta(hours=left))
+    went = []
+    for name, value in {"open_war": True, "battle_day": True, "show_enemy_map": None, "open_panel": opened,
+                        "survey": (bases(*stars), 5), "attack_button": "Attack!", "leave": None}.items():
+        monkeypatch.setattr(war, name, lambda *a, value=value: value)
+    monkeypatch.setattr(war, "go_to", lambda g, at, number: went.append(number))
+    monkeypatch.setattr(war, "stars", lambda screen: stars[went[-1] - 1])
+    cfg = Config()
+    cfg.war.target = target
+    war.attacks(game, cfg, dry_run=True)
+    return went[-1] if went else None
+
+
+@pytest.mark.parametrize("target", ["mirror", "bottom", "gain"])
+@pytest.mark.parametrize("opened", ["recommended", "any"])
+def test_the_last_hours_leave_no_attack_unused_while_a_star_can_be_won(monkeypatch, target, opened):
+    # Only hard ones are left: one star taken well above the recommended target, two near it.
+    odd = [3, 1, 3, 3, 2, 3, 3, 3]
+    assert _last_hours(monkeypatch, odd, 2, target, opened) in (2, 5)
+    assert _last_hours(monkeypatch, [3] * 8, 2, target, opened) is None  # nothing to win anywhere
+
+
+def test_a_war_that_ends_while_the_farm_sleeps_has_its_last_hours_before(monkeypatch):
+    from datetime import timedelta
+
+    stars = [3, 3, 3, 3, 1, 3, 3, 3]
+    plays = lambda hours: lambda left: min(left, timedelta(hours=hours))  # noqa: E731
+    assert _last_hours(monkeypatch, stars, 9) is None
+    assert _last_hours(monkeypatch, stars, 9, plays_for=plays(8)) is None
+    assert _last_hours(monkeypatch, stars, 9, plays_for=plays(2)) == 5
+
+
+def test_how_much_of_the_wars_time_the_farm_plays(monkeypatch, tmp_path):
+    from datetime import datetime, timedelta
+
+    from farmbot.config import Config
+    from farmbot.botparts.schedule import playing_time
+
+    cfg = Config()
+    now, hours = datetime(2026, 12, 24, 21), lambda h: timedelta(hours=h)  # noqa: E731
+    assert playing_time(cfg, now, hours(9)) == hours(9)  # no playing hours set
+    cfg.schedule.enabled, cfg.schedule.active_hours = True, list(range(8, 23))
+    assert playing_time(cfg, now, hours(9)) == hours(2)
+    assert playing_time(cfg, now, hours(13)) == hours(4)  # this evening's, and tomorrow's first
+    assert playing_time(cfg, now, timedelta(minutes=40)) == timedelta(minutes=40)
