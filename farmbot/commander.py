@@ -852,6 +852,7 @@ class Field:
     zap_at: Callable[[], Point | None] = lambda: None  # where Lightning goes, when a target is picked for it
     first: Callable[[], None] = lambda: None  # straight after the first wave (Totems, Earthquakes)
     rescue: Callable | None = None
+    other_front: Callable[[], bool] = lambda: False  # every hero refused first: the push from another side
 
 
 @dataclass
@@ -1400,6 +1401,11 @@ class Commander:
         if out and self.heroes_at is None:
             self.heroes_at = now
         self.heroes_left = [c for c in self.heroes_left if c not in out]
+        if not out and order["side"] == self.plan.side and self.troops_at is None and not self.f.out \
+                and self.f.other_front():
+            if self.plan.side != order["side"]:
+                self.refused.add(order["side"])
+            return False  # (sent again from the new side, before the troops and the Rage)
         self.hero_tries += 1
         if self.heroes_left and self.hero_tries >= 2:
             self.tries = 2  # (refused every way: the normal code has a last go at them)

@@ -29,6 +29,7 @@ from farmbot.game import Game, T
 from farmbot.geometry import Point
 
 if TYPE_CHECKING:
+    from farmbot.attackparts.points import DeployPoints
     from farmbot.townhall import Village
 
 log = logging.getLogger(__name__)
@@ -423,14 +424,16 @@ def spear_early(level: int | None) -> bool:
 
 def walk(game: Game, cfg: Config, singles: list[Card], troops: list[Card], spells: list[Card],
          counts: dict[Card, int | None], edges: dict[str, list[Point]], sides: list[str],
-         fallback: Iterator[Point] | None = None, spear: int | None = None) -> Walk | None:
+         fallback: Iterator[Point] | None = None, spear: int | None = None,
+         home: DeployPoints | None = None) -> Walk | None:
     """The walk: the hero down (her Healers on her heels), then her health
     watched till she falls (``walk_time`` seconds at most). Once it drops to
     ``walk_invisibility_health`` an Invisibility Spell goes on her, and
     another each time one wears off, keeping her hidden while they last
     (the Spirit Fox's own invisibility first, if she has it). Returns what went out,
     for the rest of the battle to leave alone; None if she didn't go.
-    ``spear``: the Rocket Spear's level, if known (:func:`spear_level`)."""
+    ``spear``: the Rocket Spear's level, if known (:func:`spear_level`).
+    ``home``: the army's deploy points (see ``attack.place_singles``)."""
     from farmbot.tasks import attack as atk
 
     acfg = cfg.attack
@@ -446,7 +449,7 @@ def walk(game: Game, cfg: Config, singles: list[Card], troops: list[Card], spell
     before = game.refresh()
     tapped: dict[int, float] = {}
     went = atk.place_singles(game, [hero], itertools.chain([start], itertools.cycle(edges[side])), cfg, fallback,
-                             tapped=tapped)
+                             tapped=tapped, home=home)
     if not went:
         log.warning("%s walk: she wasn't placed; the army goes in as usual", name)
         return None

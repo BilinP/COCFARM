@@ -16,12 +16,14 @@ import pytest
 from farmbot import ai, armybar, commander, redline, roles, starlog, strategies
 from farmbot.config import Config
 from farmbot.game import T
+from farmbot.geometry import Rect
 from farmbot.result import Result
 from farmbot.tasks import attack
 from farmbot.vision import TemplateLibrary, Vision
 
 from conftest import draw_button, fixture
 from test_plan import AIR_TROOPS, GROUND_TROOPS, CountingBattle, _bar_860, facing, one_side
+from test_redline import base_screen, battle_on
 from test_roles import screen_with
 
 BAR = [("troop", 8), ("troop", 6), ("troop", 10), ("single", 1), ("single", 1), ("spell", 2), ("spell", 1)]
@@ -929,3 +931,29 @@ def test_a_missing_walker_is_said_once(caplog):
     cfg.attack.hero_walk = "off"
     commander.say_walk(cfg.attack, plan, m)
     assert not caplog.records
+
+
+def test_heroes_refused_all_along_the_front_move_the_push_before_the_troops(make_game):
+    """A ground army's heroes lead: with every one refused, the plan's side changes, once, before the first wave."""
+    battle = CountingBattle([("troop", 8), ("single", 1)], Rect(0, 0, 1, 1))  # (every spot refused)
+    game, _ = make_game(lambda d: battle_on(base_screen(), battle), on_tap=battle.tap)
+    head = commander.Commander(game, Config(), commander.WAR, commander.Scorer([]), live=True)
+    head.plan = commander.Plan(strategy="", side="ne", waves="all", hero_walk="off", funnel="off", spells="with_push")
+    hero = next(c for c in attack._bar_cards(game, Config()) if c.kind == "single")
+    edges = {s: [(600, 300), (640, 320)] for s in ("ne", "nw", "se", "sw")}
+    asked = []
+
+    def other_front():
+        asked.append(1)
+        head.plan = replace(head.plan, side="nw")
+        return True
+
+    points = attack.cycle_points(edges, ["ne"])
+    head.f = commander.Field([], [hero], [], {}, {}, view=lambda: (edges, edges, (700, 450), points, points),
+                             other_front=other_front)
+    head.heroes_left, head.hero_tries, head.placed, head.tries = [hero], 0, 0, 0
+    head.troops_at = head.heroes_at = None
+    head.refused, head.placed_at = set(), {}
+    assert head._heroes({"side": "ne"}) is False
+    assert asked == [1] and head.plan.side == "nw" and head.refused == {"ne"}
+    assert head.heroes_left == [hero] and head.hero_tries == 0 and head.tries == 0  # sent again, from there
