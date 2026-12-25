@@ -23,14 +23,15 @@ class ControlsMixin:
     """The settings' controls (a part of :class:`farmbot.gui.FarmbotWindow`)."""
 
     def _value(self, path: str) -> Any:
-        """A setting as the window shows it (kept, if its page isn't built yet)."""
-        return self.bindings[path].get() if path in self.bindings else self._pending.get(path)
+        """A setting as the window shows it (kept, if its page isn't built yet, or only half)."""
+        return self._pending[path] if path in self._pending else (
+            self.bindings[path].get() if path in self.bindings else None)
 
     def _set_value(self, path: str, value: Any) -> None:
-        """Show ``value`` for the setting ``path`` (kept for its page, if that isn't built yet)."""
+        """Show ``value`` for the setting ``path`` (kept for its page, if that isn't built yet, or only half)."""
         if path in self.bindings:
             self.bindings[path].set(value)
-        elif path in self._pending:
+        if path in self._pending:
             self._pending[path] = value
             if self._wired:  # (as a box's change would be: not while the window is still being made)
                 self._changed()

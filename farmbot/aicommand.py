@@ -103,7 +103,7 @@ ABOUT = {
     "upgrade.pets": "Upgrade pets", "upgrade.heroes": "Upgrade heroes", "upgrade.lab": "Upgrade troops in the lab",
     "upgrade.equipment": "Upgrade hero equipment", "upgrade.buildings": "Upgrade buildings",
     "upgrade.first": "Which kind of building is upgraded first",
-    "upgrade.builders": "How many builders upgrades may use (0: all but one, -1: every one)",
+    "upgrade.builders": "How many builders upgrades may use (0: all but one, -1: none, else that many: as many as there are for every one)",
     "upgrade.pause_when_idle": "Close the game while every builder is busy",
     "upgrade.wake_up": "Start again once an upgrade is done",
     "upgrade.start_gold": "Start upgrading once there is this much gold",
@@ -607,6 +607,11 @@ def complete(out: Proposal, settings: list[Setting], sentence: str = "") -> None
         kind = by_path.get(chooser)
         if path in out.values and kind is not None and chooser not in out.values and kind.current != wanted:
             out.changes[chooser] = wanted
+    total = by_path.get("search.min_gold_elixir")
+    if total is not None and total.path not in out.values and any(
+            out.values.get(p) not in (None, 0, "0", "") for p in ("search.min_gold", "search.min_elixir")):
+        if _same(total) != (none := _value(total, 0)):
+            out.changes[total.path] = none  # (it stands in for the two: they'd do nothing beside it)
     for path, value in list(out.changes.items()):
         needs, seen = by_path[path].needs if path in by_path else "", set()
         while needs and needs in by_path and needs not in seen and value is not False:

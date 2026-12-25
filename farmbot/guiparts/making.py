@@ -109,8 +109,9 @@ class MakingMixin:
             page.shown(key)
 
         def failed(exc: Exception) -> None:
+            now = {path: self.bindings[path].get() for path in kept if path in self.bindings}  # (changed since, perhaps)
             self._undo_tab(body, there, making.added)
-            self._pending.update(kept)
+            self._pending.update({**kept, **now})
             if (cover := getattr(body, "cover", None)) is not None:
                 cover.fail(self._try_again(page, key, exc))
 

@@ -114,10 +114,10 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "Load a built-in Barch setup on the Attacking tab and COCFARM builds its army too, sized to your camps. Heroes "
          "and siege machines stay as they are. Turn off \"Use this army too\" to keep your own."),
         ("New", "Play in the emulator yourself",
-         "How it plays → When to play → Pause while you play in the emulator: click in its window and the farm stops "
+         "How it plays → Hours & breaks → Pause while you play in the emulator: click in its window and the farm stops "
          "tapping at once, then carries on once you've left it alone for 3 minutes (or as long as you set)."),
         ("New", "Close the emulator outside your hours",
-         "How it plays → When to play: the emulator is closed while COCFARM may not play, and opened again when it "
+         "How it plays → Hours & breaks: the emulator is closed while COCFARM may not play, and opened again when it "
          "may."),
         ("New", "Control your farms from the browser page",
          "Settings → App → Dashboard in a browser → Allow control: start, pause and stop each farm from a browser, "
@@ -136,7 +136,7 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("New", "Find a setting",
          "Type a word in the box at the top of the side bar (or press Ctrl+F) and pick the setting: the window opens it."),
         ("Improved", "Some pages have new names",
-         "When to play and Like a person are now tabs of How it plays, Advanced is now Settings, the Village tabs are "
+         "When to play and Like a person are now part of How it plays, Advanced is now Settings, the Village tabs are "
          "now Collecting, and Farms has its own place in the side bar."),
         ("Improved", "A History you can read at a glance",
          "Pick today, 7 days, 30 days or all time. Gold, elixir and dark elixir each have their own bars, and the "

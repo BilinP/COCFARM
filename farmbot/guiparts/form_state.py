@@ -50,7 +50,9 @@ class FormStateMixin:
         for path, value in form_values(self.config).items():
             if path in self.bindings:
                 self.bindings[path].set(value)
-            elif self._lazy or self._unbuilt_tabs():  # on a page or tab not built yet: kept as its box would give it back
+            # On a page or tab not built yet, or only half: kept as its box would give it back (the kept one is
+            # saved until the tab is done: an account's or mode's old one went into the next one's settings).
+            if path in self._pending or path not in self.bindings and (self._lazy or self._unbuilt_tabs()):
                 kind = BY_PATH[path].kind if path in BY_PATH else ""
                 self._pending[path] = str(value) if kind in ("int", "instance") and isinstance(value, int) else value
         self._loading = False

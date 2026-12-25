@@ -293,3 +293,26 @@ def test_a_small_model_only_sets_it_when_a_total_is_asked_for():
     import re
     assert not re.search(said, "i want 500k gold and 500k elixir per base")
     assert re.search(said, "at least 2m gold and elixir together") and re.search(said, "2m gold + elixir")
+
+
+def test_an_older_share_codes_two_amounts_arent_stood_in_for():
+    from farmbot import sharing
+
+    config = Config()
+    config.search.min_gold_elixir = 2_000_000
+    code = sharing.Shared("all", "", {"search": {"min_gold": 800_000, "min_elixir": 700_000}})
+    assert sharing.applied(config, code).search.minimums() == {"gold": 800_000, "elixir": 700_000}
+    code.settings["search"]["min_gold_elixir"] = 1_000_000
+    assert sharing.applied(config, code).search.min_gold_elixir == 1_000_000
+
+
+def test_a_gold_minimum_said_in_words_ends_the_one_that_stands_in_for_it():
+    from farmbot import aicommand
+
+    settings = [aicommand.Setting("search.min_gold", "Gold", "amount", 500_000),
+                aicommand.Setting("search.min_elixir", "Elixir", "amount", 500_000),
+                aicommand.Setting("search.min_gold_elixir", "Together", "amount", 2_000_000)]
+    out = aicommand.Proposal()
+    out.values["search.min_gold"] = out.changes["search.min_gold"] = 600_000
+    aicommand.complete(out, settings, "only bases with at least 600k gold")
+    assert out.changes["search.min_gold_elixir"] == aicommand._value(settings[2], 0)
