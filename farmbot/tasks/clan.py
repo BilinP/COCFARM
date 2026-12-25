@@ -140,14 +140,15 @@ def request_troops(game: Game, cfg: ClanConfig, close: bool = True) -> tuple[boo
     button's cooldown timer; ``None`` if unknown). A Request button with a
     gem price is on cooldown and is never pressed. (With the Clan Castle
     emptied first, the request goes from the army window instead:
-    ``request_from_army``.)"""
+    ``request_from_army``.) A request that couldn't be tried (the chat or
+    the request window didn't open) gives 0 s: due again the next round."""
     missing = _missing(game, (T.OPEN_CHAT, T.CLOSE_CHAT, T.REQUEST, T.REQUEST_SEND))
     if missing:
         log.warning("Cannot request troops; missing pictures: %s", ", ".join(missing))
         return False, None
     if not _open_chat(game):
         log.info("Couldn't open the clan chat")
-        return False, None
+        return False, 0.0
     if game.has(T.NO_CLAN) and game.find(T.NO_CLAN):
         log.info("Not in a clan: can't request troops")
         _close_chat(game)
@@ -176,7 +177,8 @@ def request_troops(game: Game, cfg: ClanConfig, close: bool = True) -> tuple[boo
             last = wait
         log.info("The next request in %s", f"{wait / 60:.0f} min at most" if wait else "an unknown time")
     elif _request_free(game):
-        log.info("The request didn't go out, though its button is free")
+        log.info("The request didn't go out, though its button is free: trying again next round")
+        wait = 0.0
     else:
         log.info("Request is on cooldown%s", f" for {wait / 60:.0f} more min" if wait else "")
     if close:

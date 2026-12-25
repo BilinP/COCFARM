@@ -650,3 +650,38 @@ def test_a_chat_still_loading_is_waited_for(real_vision):
     game, _, clock = _game(real_vision, lambda d: blank.copy() if clock.now < 1.5 else chat.screen(d), chat.tap)
     clan.donate(game, ClanConfig(donate=True, donate_main=["Wizard"], donate_fill=True), close=False)
     assert chat.requests[0][1] == 0
+
+
+# -- a request that couldn't be tried ------------------------------------------
+
+def test_a_request_the_chat_didnt_open_for_is_tried_the_next_round(real_vision):
+    # Issue 25: it waited the whole interval (10 minutes) more.
+    game, _, _ = _game(real_vision, lambda d: np.zeros((920, 1177, 3), np.uint8))
+    assert clan.request_troops(game, ClanConfig(request_troops=True), close=False) == (False, 0.0)
+
+
+def test_a_failed_request_isnt_put_off_by_the_interval(visiting, monkeypatch):
+    bot, clock, done = visiting
+    monkeypatch.setattr(clan, "request_troops",
+                        lambda game, cfg, close=True: done.append(("request", clock[0])) or (False, 0.0))
+    bot._request_troops()
+    clock[0] += 60
+    bot._request_troops()
+    assert len(done) == 2
+    # A timer that couldn't be read: the interval, as before.
+    monkeypatch.setattr(clan, "request_troops",
+                        lambda game, cfg, close=True: done.append(("request", clock[0])) or (False, None))
+    bot._request_troops()
+    clock[0] += 60
+    bot._request_troops()
+    assert len(done) == 3
+
+
+def test_the_army_windows_request_that_failed_is_tried_the_next_round(visiting, monkeypatch):
+    bot, clock, done = visiting
+    bot.config.clan.empty_castle = True
+    monkeypatch.setattr(clan, "request_from_army", lambda game, cfg: done.append(("army", clock[0])))
+    bot._request_troops()
+    clock[0] += 60
+    bot._request_troops()
+    assert len(done) == 2

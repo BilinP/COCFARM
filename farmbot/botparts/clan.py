@@ -62,15 +62,16 @@ class ClanMixin:
         if army:
             # From the army window: the Clan Castle emptied and the request sent in one
             # trip, the chat not opened for it (its timer isn't read there).
-            if clan.request_from_army(self.game, self.config.clan) is False:
-                self._next_request = None  # still on cooldown: looked at again next round
+            if not clan.request_from_army(self.game, self.config.clan):
+                self._next_request = None  # still on cooldown, or it couldn't be done: again next round
                 return
             wait = None
         else:
             _, wait = clan.request_troops(self.game, self.config.clan, close=False)
         # Back when the game's cooldown (read off the button) may be over, or
-        # after the configured interval when it couldn't be read.
-        self._next_request = self.game.clock() + (clan.soonest(wait) if wait
+        # after the configured interval when it couldn't be read. (0: it couldn't
+        # be tried, the chat didn't open: due again the next round.)
+        self._next_request = self.game.clock() + (clan.soonest(wait) if wait is not None
                                                   else self.config.clan.request_every_minutes * 60)
 
     def _donate_due(self) -> bool:
