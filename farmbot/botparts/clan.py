@@ -10,6 +10,8 @@ from farmbot.tasks import browse, clan, village
 
 log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in bot.py)
 
+CHAT_UP_EVERY = 600.0  # s between two looks further up the clan chat for requests
+
 
 class ClanMixin:
     """The clan round (a part of :class:`farmbot.bot.Bot`)."""
@@ -91,7 +93,13 @@ class ClanMixin:
         if cfg.donate_every_max:  # (set before: a failed look waits its turn too)
             self._donate_at = self.game.clock() + self.game.rng.randint(
                 max(1, cfg.donate_every_min), max(1, cfg.donate_every_max)) * 60.0
-        clan.donate(self.game, cfg, close=False)
+        # (Looking further up takes 13 s, live 25 Dec, and the chat is visited
+        # every round: new requests come in at its end, so now and then does.)
+        now = self.game.clock()
+        further = self._chat_up_at is None or now >= self._chat_up_at
+        if further:
+            self._chat_up_at = now + CHAT_UP_EVERY
+        clan.donate(self.game, cfg, close=False, further=further)
 
     def _browse(self) -> None:
         """"Look around the game": every few rounds, something besides farming."""

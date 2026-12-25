@@ -191,7 +191,7 @@ class AccountsMixin:
             self._storage_max_reads = {}
             self._storages_checked = {}
             self._bb_collected_at = self._since_home_collect = None
-            self._collect_at = self._donate_at = None
+            self._collect_at = self._donate_at = self._chat_up_at = None
             self._in_clan = self._next_request = self._treasury_after = self._capital_after = self._ranked_after = self._war_after = None
             self._games_after, self._games_memory, self._games_choose = None, clan_games.Memory(), False
             self._games_going, self._games_quiet, self._games_kept = None, 0, False

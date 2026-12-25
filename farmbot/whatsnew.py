@@ -22,6 +22,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Fixed", "One account, one profile",
          "An account whose name reads a little differently no longer gets a second or third profile. Copies you already "
          "have are kept, and COCFARM tells you which they are."),
+        ("Improved", "Donations reach every request",
+         "Requests further up the clan chat are filled too. When others fill a Clan Castle meanwhile, COCFARM gives what "
+         "still fits and goes on, and a troop request that couldn't be sent is tried again the next round."),
         ("New", "Learn from my battles",
          "Home village → Attacking: COCFARM tries small attack changes, one at a time, and keeps what does better for your "
          "army. Off until you turn it on; your own settings are never changed."),

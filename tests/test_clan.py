@@ -106,7 +106,7 @@ def visiting(real_vision, monkeypatch):
         done.append(("request", clock[0]))
         return True, 600.0
 
-    def donate(game, cfg, close=True):
+    def donate(game, cfg, close=True, further=True):
         done.append(("donate", clock[0]))
         raise RuntimeError("the game crashed while donating")
 
@@ -605,6 +605,24 @@ def test_requests_further_up_the_chat_are_filled_too(real_vision):
     assert chat.opened == [2, 1, 0]  # the newest first
     assert chat.at == chat.end  # back at the newest message
     assert clock.now < 40
+
+
+def test_only_whats_on_show_is_looked_at_when_told_so(real_vision):
+    chat = _LongChat(tops=[300, 1700])
+    game, clock = _long(real_vision, chat)
+    clan.donate(game, ClanConfig(donate=True, donate_main=["Wizard"], donate_fill=True), close=False, further=False)
+    assert chat.opened == [1] and chat.at == chat.end
+
+
+def test_further_up_the_chat_is_looked_at_now_and_then_not_every_round(visiting, monkeypatch):
+    # 13 s a visit, and by default the chat is visited every round.
+    bot, clock, _ = visiting
+    looked = []
+    monkeypatch.setattr(clan, "donate", lambda game, cfg, close=True, further=True: looked.append(further) or 0)
+    for minutes in (0, 3, 6, 9, 12, 15, 24):
+        clock[0] = 1000.0 + minutes * 60
+        bot._donate()
+    assert looked == [True, False, False, False, True, False, True]
 
 
 def test_a_request_cut_by_the_chats_top_edge_is_opened_once_its_all_on_show(real_vision):

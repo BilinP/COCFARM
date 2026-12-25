@@ -355,6 +355,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._break_at: float | None = None  # breaks by minutes of play: the clock when the next is due
         self._played_from: float | None = None  # ...and when this stretch of play began
         self._donate_at: float | None = None  # the clock when the clan chat is next looked at for requests
+        self._chat_up_at: float | None = None  # ...and further up than what it opens on (None: the next time)
         self._collect_at: float | None = None  # the clock when the collectors are next emptied by time
         self._collect_back = False  # back from a break or a pause: the next round collects (collect_after_break)
         self._was_paused = False  # the schedule paused the last round

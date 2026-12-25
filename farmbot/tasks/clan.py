@@ -484,11 +484,11 @@ def _chat_shown(game: Game) -> bool:
     return True
 
 
-def donate(game: Game, cfg: ClanConfig, close: bool = True) -> int:
+def donate(game: Game, cfg: ClanConfig, close: bool = True, further: bool = True) -> int:
     """Fill every open request in clan chat: the ones on show, then those up
     to CHAT_PAGES further up, then the ones that came in meanwhile. The main
     units first, then the biggest that fit (see farmbot/tasks/donate.py).
-    Returns units given."""
+    ``further``: off, only the ones on show. Returns units given."""
     from farmbot.tasks.donate import donate_open_window
 
     missing = _missing(game, (T.OPEN_CHAT, T.CLOSE_CHAT, T.DONATE, T.DONATE_WINDOW))
@@ -512,7 +512,7 @@ def donate(game: Game, cfg: ClanConfig, close: bool = True) -> int:
         chat = game.screen  # the requests' bubbles, before a window covers them
         requests = [m for m in sorted(game.find_all(T.DONATE), key=lambda m: m.y)
                     if not any(same_bubble(bubble(chat, m.point), b) for b in handled)]
-        more = not (top or back or pages >= CHAT_PAGES)
+        more = further and not (top or back or pages >= CHAT_PAGES)
         if more:
             # One cut by the chat's top edge waits for the next page: the
             # units it names are read off its bubble.
