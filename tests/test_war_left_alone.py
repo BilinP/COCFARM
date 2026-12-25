@@ -51,7 +51,33 @@ def test_one_grey_button_doesnt(monkeypatch, at):
     fake = FakeWar([3, 0, 0, 0], at=at, greyed={at})
     game, _ = _war(monkeypatch, fake, attacks_left=1)
     assert war.attacks(game, Config()) == 1
-    assert fake.attacked == [3] and getattr(game, "war_out", None) is None
+    assert fake.attacked == [3]
+
+
+def test_no_button_seen_is_no_grey_one(monkeypatch):
+    # (a panel read before it was drawn, or a map that isn't the enemy's: looked at again as ever)
+    fake = FakeWar([0, 0, 0, 0], at=2)
+    shown = fake.screen
+
+    def without(device):
+        screen = shown(device)
+        if fake.where == "panel":
+            screen[700:790, 560:860] = 60
+        return screen
+
+    fake.screen = without
+    game, _ = _war(monkeypatch, fake)
+    game.war_out = None
+    assert war.attacks(game, Config()) == 0 and fake.attacked == []
+    assert game.war_out is None
+
+
+def test_the_real_grey_button_is_seen_as_one():
+    for name, grey in (("war_panel_no_attacks.png", True), ("war_panel_new.png", False), ("war_panel_3stars.png", False),
+                       ("war_donate_spectator.png", False), ("war_enemy_map.png", False)):
+        game, _ = _game(lambda d, screen=fixture(name): screen)
+        game.refresh()
+        assert war.greyed_out(game) is grey, name
 
 
 def test_both_attacks_made_says_it_too(monkeypatch):

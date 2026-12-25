@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+import cv2
 import numpy as np
 
 from farmbot import commander, screens, starlog
@@ -68,6 +69,8 @@ STARS = ((360, 792), (408, 792), (456, 792))  # "Clan best attack": the three st
 STAR_HALF = 7
 EARNED, UNEARNED = 150, 50  # a star's brightness: earned above, not earned below; between: no stars shown
 ORANGE = (160, 60)  # Attack! is orange (its white letters included): red at least, and red over blue by at least
+GREYED = 0.9  # a grey Attack!'s likeness to its picture, both in grey (0.98 on a real one, 0.57 at most without one)
+GREY_SATURATION = 30  # of its colours at most (0 on a real one, 131 on an orange one)
 LABEL_TO_BASE = 70  # px from "Recommended target" up to the base it's under
 # Tried for any base when nothing is recommended: the map above the panel, the middle first
 # (a tap on the bare map does nothing).
@@ -346,6 +349,20 @@ def attack_button(game: Game) -> Match | None:
     return match if red >= ORANGE[0] and red - blue >= ORANGE[1] else None
 
 
+def greyed_out(game: Game) -> bool:
+    """Whether the panel's Attack! is seen, and grey (``attack_button`` finds none either where there's none)."""
+    r = PANEL
+    panel = game.screen[r.y:r.y + r.h, r.x:r.x + r.w]
+    grey = cv2.cvtColor(panel, cv2.COLOR_BGR2GRAY)
+    for _, picture in game.vision.library.get(T.WAR_ATTACK):
+        h, w = picture.shape[:2]
+        likeness = cv2.matchTemplate(grey, cv2.cvtColor(picture, cv2.COLOR_BGR2GRAY), cv2.TM_CCOEFF_NORMED)
+        _, best, _, (x, y) = cv2.minMaxLoc(likeness)
+        if best >= GREYED:
+            return float(cv2.cvtColor(panel[y:y + h, x:x + w], cv2.COLOR_BGR2HSV)[..., 1].mean()) <= GREY_SATURATION
+    return False
+
+
 def go_to(game: Game, at: int, number: int) -> None:
     """Step from base ``at`` to base ``number``."""
     for _ in range(abs(number - at)):
@@ -452,8 +469,10 @@ def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
             if button is None:
                 if not tried:  # the first grey one this time: most likely no attacks are left at all
                     tried = True
+                    grey = greyed_out(game)
                     if _no_attacks_left(game, bases, pick):
-                        game.war_out = ALL_GREY
+                        if grey and greyed_out(game):
+                            game.war_out = ALL_GREY
                         return done
                 log.info("War: base %d can't be attacked (already attacked by this account)", pick.number)
                 attacked.add(pick.number)
@@ -482,11 +501,11 @@ def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
 def _all_grey(game: Game) -> bool:
     """Whether Attack! is grey on the base whose panel shows and on the one beside it: no attacks to make (one alone
     may be the base this account attacked already). If not, the view is back on the first."""
-    if attack_button(game) is not None:
+    if not greyed_out(game):
         return False
     for there, back in ((NEXT, PREVIOUS), (PREVIOUS, NEXT)):
         if step(game, there):
-            if attack_button(game) is None:
+            if greyed_out(game):
                 log.info("War: no attacks left in this war")
                 return True
             if not step(game, back):

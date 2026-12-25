@@ -182,7 +182,8 @@ def test_in_the_wars_last_hours_any_base_with_stars_left_will_do(monkeypatch, ho
     game = SimpleNamespace(refresh=lambda: None, screen=None)
     monkeypatch.setattr(war, "war_button", lambda g: "button")
     monkeypatch.setattr(war, "time_left", lambda g, b: None if hours is None else timedelta(hours=hours))
-    for name, value in {"open_war": True, "battle_day": True, "spectating": False, "show_enemy_map": None, "open_panel": "recommended",
+    for name, value in {"open_war": True, "battle_day": True, "spectating": False, "greyed_out": False,
+                        "show_enemy_map": None, "open_panel": "recommended",
                         "survey": (bases(3, 3, 1, 2, 3), 3), "attack_button": "Attack!", "leave": None}.items():
         monkeypatch.setattr(war, name, lambda *a, value=value: value)
     went = []
@@ -284,7 +285,8 @@ def _last_hours(monkeypatch, stars, left, target="mirror", opened="recommended",
     monkeypatch.setattr(war, "war_button", lambda g: "button")
     monkeypatch.setattr(war, "time_left", lambda g, b: timedelta(hours=left))
     went = []
-    for name, value in {"open_war": True, "battle_day": True, "spectating": False, "show_enemy_map": None, "open_panel": opened,
+    for name, value in {"open_war": True, "battle_day": True, "spectating": False, "greyed_out": False,
+                        "show_enemy_map": None, "open_panel": opened,
                         "survey": (bases(*stars), 5), "attack_button": "Attack!", "leave": None}.items():
         monkeypatch.setattr(war, name, lambda *a, value=value: value)
     monkeypatch.setattr(war, "go_to", lambda g, at, number: went.append(number))
