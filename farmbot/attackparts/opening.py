@@ -57,7 +57,7 @@ def into_battle(game: Game, timeout: float, who: str) -> bool:
     From Confirm Attack on, the attack is used: a base that's slow to come,
     a "Connection lost" or a failed look is waited out (``USED_WAIT``),
     since whatever tidies up after giving up ends a battle that shows later."""
-    from farmbot.tasks import attack
+    from farmbot.tasks import attack as battle
 
     deadline = game.clock() + timeout
     used, lost = False, 0
@@ -72,7 +72,7 @@ def into_battle(game: Game, timeout: float, who: str) -> bool:
                 raise
             log.info("%s: a look at the screen failed (%s): still waiting for the base", who, exc)
             continue
-        if lost < attack.TRY_AGAIN_TAPS and attack.reconnect(game, look=False):
+        if lost < battle.TRY_AGAIN_TAPS and battle.reconnect(game, look=False):
             lost += 1
             if used:
                 deadline = game.clock() + USED_WAIT
