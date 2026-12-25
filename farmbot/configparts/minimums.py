@@ -87,10 +87,10 @@ MOST_LOOT = {"gold": 5_000_000, "elixir": 5_000_000, "dark": 50_000, "gold_elixi
 def minimums_in_use(minimums: dict[str, int]) -> dict[str, int]:
     """Of all the search ``minimums``, those a base is judged on: the one on
     gold and elixir added up ("gold_elixir"), when set, takes the place of the
-    two separate ones (a dark elixir one of 0 is then none at all)."""
-    if minimums.get("gold_elixir"):
-        return {k: minimums[k] for k in ("gold_elixir", "dark") if minimums.get(k)}
-    return {k: minimums.get(k, 0) for k in ("gold", "elixir", "dark")}
+    two separate ones. One of 0 is none at all (counted as met, "any one is
+    enough" would take every base)."""
+    kinds = ("gold_elixir", "dark") if minimums.get("gold_elixir") else ("gold", "elixir", "dark")
+    return {k: minimums[k] for k in kinds if minimums.get(k)}
 
 
 def unreachable_minimums(minimums: dict[str, int]) -> dict[str, int]:

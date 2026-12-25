@@ -51,6 +51,15 @@ def test_search_detects_stuck_screen(make_game):
         search.search(game, Config().search, Config().regions)
 
 
+def test_with_any_one_enough_a_minimum_of_0_isnt_one():
+    # "0 ignores it": counted as met, the dark elixir one's 0 took every base.
+    criteria = search.SearchConfig(min_gold=500_000, min_elixir=500_000, min_dark=0, match_any=True)
+    assert not search.is_worth_attacking(search.Loot(100_000, 100_000, 9_000), criteria)
+    assert search.is_worth_attacking(search.Loot(100_000, 600_000, 0), criteria)
+    assert search.is_worth_attacking(search.Loot(0, 0, 0),
+                                     search.SearchConfig(min_gold=0, min_elixir=0, min_dark=0, match_any=True))
+
+
 def test_match_any():
     criteria = Config().search
     loot = search.Loot(500_000, 0, 0)

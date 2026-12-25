@@ -89,7 +89,7 @@ def is_worth_attacking(loot: Loot, criteria: SearchConfig) -> bool:
     ``match_any``. One on gold and elixir added up (``min_gold_elixir``)
     takes the place of the two separate ones."""
     checks = [_held(loot, kind) >= least for kind, least in criteria.minimums().items()]
-    enough = any(checks) if criteria.match_any else all(checks)
+    enough = any(checks) if criteria.match_any and checks else all(checks)  # (none set: any base)
     return enough
 
 

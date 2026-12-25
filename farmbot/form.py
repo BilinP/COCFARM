@@ -537,8 +537,7 @@ def plan_warning(values: dict[str, Any]) -> str:
         return ""
     wanted = used_minimums(values)
     too_high = unreachable_minimums(wanted)
-    # With any one enough, only when none can be met are they all skipped
-    # (a minimum of 0 is always met).
+    # With any one enough, only when none can be met are they all skipped.
     if not too_high or (values.get("search.match_any") and len(too_high) < len(wanted)):
         return ""
     k, v = next(iter(too_high.items()))
