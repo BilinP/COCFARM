@@ -9,7 +9,8 @@ home village is kept, with its battle:
 - ``bases``: gold, elixir and dark elixir of each base shown, in order (the
   last one was attacked, if there was a battle), a loot boost taken off;
 - ``first_s``, ``looking_s``, ``battle_s``: seconds until the first base
-  showed, from it to the last one, and the battle's (with Return Home);
+  showed, from it to the last one, and the battle's, up to Return Home (what's
+  done at home between two battles shows in the next line's ``time``);
 - ``taken``: the share taken of the loot offered, and ``stars``;
 - ``kind``: what it was for ("farm": plain farming; see :func:`kind_of`),
   ``wanted``/``any``: the minimums it went by, ``full``: the storages that
