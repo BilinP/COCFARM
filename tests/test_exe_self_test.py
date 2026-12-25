@@ -31,15 +31,26 @@ def test_a_tab_that_cant_be_made_fails_it(exe, monkeypatch):
     """One no page opens on: only its cover said so, in the player's window."""
     from farmbot.guiparts.pages import TabbedPage
 
-    add, names = TabbedPage.build_tab, []
+    broken = []
 
-    def build(page, key):
-        if not names and key != page.current and key in page.unbuilt:
-            names.append(key)
-            page.unbuilt[key] = lambda body: 1 / 0
-        return add(page, key)
+    class Unbuilt(dict):
+        """The tabs still to make, the first page's second one broken (made ahead or not: that hangs on the PC's speed)."""
 
-    monkeypatch.setattr(TabbedPage, "build_tab", build)
+        def __setitem__(self, key, build):
+            if len(self) == 1 and not broken:
+                broken.append(key)
+
+                def build(body):
+                    raise ZeroDivisionError
+            super().__setitem__(key, build)
+
+    init = TabbedPage.__init__
+
+    def begun(page, *args, **kwargs):
+        init(page, *args, **kwargs)
+        page.unbuilt = Unbuilt(page.unbuilt)
+
+    monkeypatch.setattr(TabbedPage, "__init__", begun)
     with pytest.raises((AssertionError, ZeroDivisionError)):
         exe.self_test()
-    assert names
+    assert broken
