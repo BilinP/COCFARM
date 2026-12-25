@@ -411,7 +411,7 @@ def test_the_air_defenses_are_looked_for_once_the_army_is_known_to_fly(monkeypat
     commander.told_by_name(game, None, read, air)  # known already: not looked for again
     walkers, read = commander.Army(units={"valkyrie": 37}), attack.BaseRead(None)
     commander.told_by_name(game, None, read, walkers)
-    assert (read.kind, walkers.kind, len(looked)) == (None, None, 1)
+    assert (read.kind, walkers.kind, len(looked)) == ("ground", "ground", 1)
 
 
 BIG, SMALL = commander.Army(units={"yeti": 12, "healer": 5}), commander.Army(units={"valkyrie": 37})

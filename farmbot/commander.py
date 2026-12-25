@@ -179,32 +179,25 @@ def troop_size(army: Army) -> str:
     return "big" if big * 2 >= sum(taken.values()) and big else "small"
 
 
-# The troops that fly (their Super ones too). The Healer flies, but goes where the troops she heals go.
-FLYERS = {"balloon", "dragon", "baby_dragon", "electro_dragon", "dragon_rider", "minion", "lava_hound", "ice_hound",
-          "rocket_balloon", "super_dragon", "inferno_dragon", "super_minion"}
-
-
 def flies(army: Army) -> bool:
-    """Most of the army's housing space flies, going by the troops told by
-    name. Its cards alone don't say: eleven Electro Dragons are one card,
-    as two Wizards are. An unread count is taken for one."""
-    from farmbot import units
-
-    space = {units.slug(u.name): u.housing for u in units.TROOPS}
-    taken = {n: space.get(n, 0) * (c or 1) for n, c in army.units.items() if n != "healer"}
-    return army.unknown <= len(army.units) and 2 * sum(v for n, v in taken.items() if n in FLYERS) > sum(taken.values())
+    """Most of the housing space of the troops told by name flies (at least half the cards told)."""
+    air, ground = sides_plan.spaces(army.units)
+    return army.unknown <= len(army.units) and air > ground
 
 
 def told_by_name(game, screen, read, army: Army) -> None:
-    """``army`` found to fly though its cards didn't say so: noted, and the
-    base's Air Defenses looked for."""
+    """``army`` found to fly, or to walk, though its cards didn't say so:
+    noted, and for one that flies the base's Air Defenses looked for."""
     from farmbot import buildings
     from farmbot.game import T
 
-    if read is None or read.kind == "air" or not flies(army):
+    # (not told for sure: one that looks to fly is still taken to, a miss there being the dearer one)
+    kind = sides_plan.kind_by_space(army.units, army.unknown) or ("air" if flies(army) else None)
+    if read is None or kind is None or kind == read.kind:
         return
-    read.kind = army.kind = "air"
-    read.air_defenses = buildings.find(game.vision, screen, T.AIR_DEFENSE, buildings.AIR_DEFENSE_LIKENESS)
+    read.kind = army.kind = kind
+    read.air_defenses = buildings.find(game.vision, screen, T.AIR_DEFENSE,
+                                       buildings.AIR_DEFENSE_LIKENESS) if kind == "air" else []
 
 
 def dangers(army: Army) -> dict[str, float]:
@@ -1542,13 +1535,13 @@ def _begin(game, cfg, mode, how, edges, center, started) -> Commander | None:
         head.read = attack.read_army_and_base(game, cfg)
     cards = attack._bar_cards(game, cfg)
     screen = game.screen
+    counts = {c: attack.read_count(game, c, cfg) for c in cards if c.kind in ("troop", "spell")}
     if head.read is not None and head.read.kind is None:
         # (told by the troops alone: two kinds of troop beside five heroes and siege machines weren't "most cards")
-        head.read.kind = attack.army_kind(game, cards)
+        head.read.kind = attack.army_kind(game, cards, counts)
         if head.read.kind == "air":
             head.read.air_defenses = buildings.find(game.vision, screen, T.AIR_DEFENSE,
                                                     buildings.AIR_DEFENSE_LIKENESS)
-    counts = {c: attack.read_count(game, c, cfg) for c in cards if c.kind in ("troop", "spell")}
     army = read_army(game, screen, cards, counts, cfg, head.read.kind if head.read else None)
     told_by_name(game, screen, head.read, army)
     defenses = head.read.air_defenses if head.read else []

@@ -29,7 +29,7 @@ from farmbot.attackparts.ending import (_gone, _not_more, _steady_result, _still
                                         league_settings, LEAGUE_TAPS, look_at_result, loot_left, read_result,
                                         RESULT_READS, STILL_ON_LOOKS, storages_filled, taken_share)
 from farmbot.attackparts.heroes import (abilities_to_fire, ability_again, ABILITY_USES, Again, AGAIN_GAP, army_kind,
-                                        hero_likeness, hero_pictures, warden_card, warden_pick, WARDEN_PICK_LIKENESS,
+                                        hero_likeness, hero_pictures, kind_told, warden_card, warden_pick, WARDEN_PICK_LIKENESS,
                                         WARDEN_PICK_UP, WARDEN_PICKS, watch_ability)
 from farmbot.attackparts.opening import (BaseRead, BATTLE_REFOCUS_SETTLE, CONFIRM, into_battle, is_dark_run, LootFront,
                                          mend_slid_pinch)
@@ -289,7 +289,9 @@ def set_warden_mode(game: Game, cfg: Config, cards: list[Card], singles: list[Ca
     how = cfg.attack.warden_mode
     if how == "off" or not singles:
         return
-    want = army_kind(game, cards) if how == "auto" else how
+    want = how
+    if how == "auto":
+        want = army_kind(game, cards, {c: read_count(game, c, cfg) for c in cards if c.kind == "troop"})
     if want is None:
         return
     warden = warden_card(game, singles)
@@ -1473,7 +1475,7 @@ LOOT_SCREENS = Path("screens/loot_bases")  # the last few bases troops went towa
 
 
 def read_army_and_base(game: Game, cfg: Config) -> BaseRead:
-    """The army's kind and lure troop (by their card pictures) and where the
+    """The army's kind (by its housing space, else its cards) and lure troop (by their pictures) and where the
     Clan Castle and Air Defenses stand (by their building pictures). Only
     what the user taught pictures of is ever found; the rest stays unknown."""
     from farmbot.tasks.village import _keep_screen
@@ -1487,7 +1489,8 @@ def read_army_and_base(game: Game, cfg: Config) -> BaseRead:
 
     cards = _bar_cards(game, cfg)
     units = [c for c in cards if c.kind != "spell"]
-    kind = plan.army_kind(screen, units, pictures(T.AIR_CARDS), pictures(T.GROUND_CARDS), armybar.card_is)
+    kind = (kind_told(game, screen, cards, {c: read_count(game, c, cfg) for c in units if c.kind == "troop"})
+            or plan.army_kind(screen, units, pictures(T.AIR_CARDS), pictures(T.GROUND_CARDS), armybar.card_is))
     lures = pictures(T.LURE_CARDS)
     lure = next((c for c in cards if c.kind == "troop" and any(armybar.card_is(screen, c, p) for p in lures)), None)
     castle = next(iter(buildings.find(game.vision, screen, T.CLAN_CASTLE)), None) if lure else None

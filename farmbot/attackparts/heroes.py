@@ -52,9 +52,23 @@ def warden_pick(game: Game, screen: np.ndarray, card: Card, want: str) -> Point 
     return at
 
 
-def army_kind(game: Game, cards: list[Card]) -> str | None:
-    """"air" or "ground": what most of the troop cards are, by the pictures
-    the user has of each kind's cards; None if not known."""
+def kind_told(game: Game, screen: np.ndarray, cards: list[Card], counts: dict[Card, int | None]) -> str | None:
+    """"air" or "ground" by the housing space of the troops on ``cards``, told
+    by their pictures' names (``plan.kind_by_space``); None if they don't say."""
+    from farmbot import commander  # (it reads the attack module)
+
+    troops = [c for c in cards if c.kind == "troop"]
+    told = commander.tell_troops(game.vision.library, screen, troops)
+    return plan.kind_by_space({name: counts.get(c) for c, name in told.items()}, len(troops) - len(told))
+
+
+def army_kind(game: Game, cards: list[Card], counts: dict[Card, int | None]) -> str | None:
+    """"air" or "ground": what most of the army's housing space is; where that
+    isn't known, what most of the troop cards are, by the pictures the user
+    has of each kind's cards; None if not known."""
+    kind = kind_told(game, game.screen, cards, counts)
+    if kind is not None:
+        return kind
     library = game.vision.library
 
     def pictures(name: str) -> list:
