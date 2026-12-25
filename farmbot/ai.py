@@ -107,7 +107,7 @@ def pick_model(base: str, wanted: str, in_battle: bool = False) -> str:
         return wanted.strip()
     found = models(base)
     if not found:
-        raise AIError("Ollama has no model yet: download one first, e.g. \"ollama pull gemma3\"")
+        raise AIError("Ollama has no model yet: download one first, e.g. \"ollama pull qwen3.5:4b\"")
     best = [m for b in BEST_MODELS for m in found if m == b or m.startswith(b + "-")]  # ("qwen3.5:4b-q4_K_M")
     return best[0] if best and not in_battle else found[0]
 

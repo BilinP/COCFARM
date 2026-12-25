@@ -743,10 +743,8 @@
       "a_free_ai_on_this": "A free AI on this PC (Ollama) explains errors and changes settings from a sentence.",
       "ollama_address": "Ollama address",
       "where_ollama_answers_this_pc": "Where Ollama answers: this PC unless you run it elsewhere.",
-      "the_first_it_has": "the first it has",
       "list_models": "List models",
       "model": "Model",
-      "gemma_qwen_llama_or_any": "Gemma, Qwen, Llama or any other you downloaded with Ollama (\"ollama pull gemma3\"). Smaller ones answer sooner.",
       "explain": "Explain",
       "what_went_wrong": "What went wrong?",
       "sends_the_same_report_as": "Sends the same report as Copy the log to your Ollama, and shows its answer below.",
@@ -1188,7 +1186,6 @@
       "n_errorn2": "{n} error{n2}",
       "an_ai_can_be_wrong": "\nAn AI can be wrong: check before applying.",
       "len_modellen2": "✓ {len} model{len2}",
-      "no_model_yet_in_a": "✗ No model yet: in a terminal, \"ollama pull gemma3\"",
       "couldn_t_read_the_log": "Couldn't read the log: {exc}",
       "couldn_t_copy_the_log": "Couldn't copy the log",
       "your_settings_are_safe_try": "Your settings are safe. Try again; if it keeps happening, restart COCFARM.",
@@ -1262,7 +1259,10 @@
       "builder_base": "builder base",
       "you_have_gold_gold_elixir": "You have  gold {gold}  ·  elixir {elixir}  ·  dark {dark}",
       "couldn_t_switch_to_name": "Couldn't switch to {name}: it wasn't found in the game's list of accounts, or another farm plays it.",
-      "closed_until_until_windows_opens": "Closed until {until}: Windows opens COCFARM for the next upgrade"
+      "closed_until_until_windows_opens": "Closed until {until}: Windows opens COCFARM for the next upgrade",
+      "gemma_qwen_llama_or_any_2": "Gemma, Qwen, Llama or any other you downloaded with Ollama (\"ollama pull qwen3.5:4b\"). Smaller ones answer sooner.",
+      "no_model_yet_in_a_2": "✗ No model yet: in a terminal, \"ollama pull qwen3.5:4b\"",
+      "the_best_tested_one": "the best tested one"
     },
     "farms_page": {
       "farms": "Farms",

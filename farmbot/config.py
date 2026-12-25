@@ -764,7 +764,7 @@ class AIConfig:
 
     enabled: bool = False
     ollama_url: str = "http://localhost:11434"
-    model: str = ""  # e.g. "gemma3", "qwen3", "llama3.2"; empty: the first Ollama has
+    model: str = ""  # e.g. "qwen3.5:4b", "gemma3:4b"; empty: the best tested one Ollama has
     # Every this many attacks, the model suggests what to do next (in the log
     # and the window; nothing is done by it): ``farmbot/aiadvice.py``. 0: never.
     suggest_every: int = 0

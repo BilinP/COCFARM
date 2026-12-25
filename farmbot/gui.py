@@ -4032,12 +4032,12 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                   "Where Ollama answers: this PC unless you run it elsewhere.", width=220)
         self.ai_model = EditableComboBox()
         self.ai_model.setFixedWidth(200)
-        self.ai_model.setPlaceholderText("the first it has")
+        self.ai_model.setPlaceholderText("the best tested one")
         self._bind("ai.model", bind_line(self.ai_model))
         refresh = PushButton(FIF.SYNC, "List models")
         refresh.clicked.connect(self._list_ai_models)
         self._card(ai, "ai.model", FIF.TILES, "Model",
-                   "Gemma, Qwen, Llama or any other you downloaded with Ollama (\"ollama pull gemma3\"). "
+                   "Gemma, Qwen, Llama or any other you downloaded with Ollama (\"ollama pull qwen3.5:4b\"). "
                    "Smaller ones answer sooner.", self.ai_model, refresh)
         self.ai_button = PushButton(FIF.QUESTION, "Explain")
         self.ai_button.clicked.connect(self._ask_ai)
@@ -4293,7 +4293,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
             self.ai_status.setText(f"✗ {error}")
         else:
             self.ai_status.setText(f"✓ {len(names)} model{'' if len(names) == 1 else 's'}" if names else
-                                   "✗ No model yet: in a terminal, \"ollama pull gemma3\"")
+                                   "✗ No model yet: in a terminal, \"ollama pull qwen3.5:4b\"")
         tint(self.ai_status, GOOD if names and not error else BAD)
 
     def _ask_ai(self) -> None:
