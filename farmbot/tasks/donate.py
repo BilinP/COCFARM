@@ -219,9 +219,11 @@ def choose(cards: list[DonateCard], main: list[str], fill: bool) -> DonateCard |
 def names_units(*groups: list[DonateCard]) -> bool:
     """True if the open request names the units it wants: those lead the
     troops' and spells' cards in colour (column by column), the rest grey.
-    A request that doesn't has every card you can give in colour."""
+    A request that doesn't has every card you can give in colour. (A kind
+    all in colour beside one all grey tells nothing: that kind's room is
+    full, as with 0/45 troops and 3/3 spells.)"""
     shown = [[c.available for c in sorted(cards, key=lambda c: (c.x, c.y))] for cards in groups]
-    return (any(any(s) for s in shown) and not all(all(s) for s in shown)
+    return (any(any(s) and not all(s) for s in shown)
             and all(s == sorted(s, reverse=True) for s in shown))
 
 
