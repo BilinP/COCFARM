@@ -183,22 +183,36 @@ def walker(game: Game, cfg: Config, singles: list[Card]) -> Card | None:
     return found[0] if found else None
 
 
-def ready(game: Game, cfg: Config) -> bool:
-    """A walk opens this battle: chosen, and the hero's card is on show (by its picture)."""
+def stand_in(how: str, champion: bool, queen: bool) -> str | None:
+    """Who walks in the place of the missing ``how`` (``queen``: the Queen is
+    there with Healers, without whom she doesn't last), or None."""
+    return "champion" if how == "queen" and champion else "queen" if how == "champion" and queen else None
+
+
+def ready(game: Game, cfg: Config) -> str | None:
+    """Who opens this battle with a walk: the hero chosen, her card on show
+    (by its picture), or the other who can walk when hers isn't
+    (:func:`stand_in`). None: no walk."""
     how = cfg.attack.hero_walk
     if how not in PICTURES:
-        return False
+        return None
     if not _pictures(game, PICTURES[how]):
         log.warning("%s walk: no %s card picture (%s.png): the army goes in as usual",
                     NAMES[how], NAMES[how], PICTURES[how])
-        return False
+        return None
     from farmbot.tasks.attack import _bar_cards
 
-    if walker(game, cfg, [c for c in _bar_cards(game, cfg) if c.kind == "single"]) is None:
-        log.info("%s walk: her card isn't on the bar (not brought, or down): the army goes in as usual",
-                 NAMES[how])
-        return False
-    return True
+    cards = _bar_cards(game, cfg)
+    singles = [c for c in cards if c.kind == "single"]
+    if walker(game, cfg, singles) is not None:
+        return how
+    troops = [c for c in cards if c.kind == "troop"]
+    # (25 Dec: a Queen walk with no Queen in the army; the Champion was there, and the walk's spells stayed in the bar)
+    other = stand_in(how, bool(_like(game, singles, PICTURES["champion"])),
+                     bool(_like(game, singles, PICTURES["queen"]) and _like(game, troops, T.HEALER_CARD)))
+    log.info("%s walk: her card isn't on the bar (not brought, or down): %s", NAMES[how],
+             f"the {NAMES[other]} walks instead" if other else "no walk, the army goes in as usual")
+    return other
 
 
 def _bars(screen: np.ndarray, health: float, sats: tuple[int, ...] = ()) -> list[tuple[int, int, int]]:

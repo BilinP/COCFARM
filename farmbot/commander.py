@@ -678,7 +678,10 @@ def score_plan(state: dict, menus: dict[str, list[Choice]], known: list[dict], a
         out[part] = max(range(len(menus[part])), key=lambda i, p=part, f=score: f(menus[p][i]))
     chosen = menus["strategy"][out["strategy"]].key
     settings = strategies.BY_NAME[chosen].settings if chosen in strategies.BY_NAME else vars(attack) if attack else {}
-    for part, wanted in (("hero_walk", settings.get("hero_walk", "off")), ("funnel", settings.get("funnel", "off"))):
+    walk, walks = settings.get("hero_walk", "off"), [c.key for c in menus["hero_walk"]]
+    if walk not in walks:  # (her card isn't there: the other one who can walk, if she's offered)
+        walk = next((k for k in walks if k != "off"), "off")
+    for part, wanted in (("hero_walk", walk), ("funnel", settings.get("funnel", "off"))):
         out[part] = next((i for i, c in enumerate(menus[part]) if c.key == wanted), 0)
     if entry:
         why.append(f"{entry['name']}: {entry['entry'].rstrip('.')}")
@@ -1568,9 +1571,24 @@ def _begin(game, cfg, mode, how, edges, center, started) -> Commander | None:
         if mode == FARMING:
             game.farm_plan = {"key": key, "plan": head.plan, "left": FARM_REUSE - 1}
     log.info("Commander (%s): %s", head.plan.by, head.plan.line())
+    say_walk(cfg.attack, head.plan, menus)
     head.cfg = planned(cfg, head.plan, mode)
     game.commanding = True  # (a walking Queen's Healers are known by the commander's picture too: tasks/walk.py)
     return head
+
+
+def say_walk(attack, plan: Plan, menus: dict[str, list[Choice]]) -> None:
+    """In the log when the walk set can't be done: its hero isn't in the army (or the Queen has no Healers)."""
+    from farmbot.tasks.walk import NAMES
+
+    chosen = strategies.named(plan.strategy)
+    wanted = chosen.settings.get("hero_walk", "off") if chosen else attack.hero_walk
+    if wanted == "off" or wanted in [c.key for c in menus["hero_walk"]]:
+        return
+    log.info("Commander: %s walk: %s: %s", NAMES[wanted],
+             "she and her Healers aren't both on the bar" if wanted == "queen" else "her card isn't on the bar",
+             "no walk, the army goes in as usual" if plan.hero_walk == "off" else
+             f"the {NAMES[plan.hero_walk]} walks instead")
 
 
 def _suggest(head: Commander, state: dict, menus: dict, known: list[dict]) -> None:
@@ -1597,6 +1615,8 @@ def planned(cfg: Config, plan: Plan, mode: str) -> Config:
     chosen = strategies.named(plan.strategy)
     attack = strategies.applied(cfg.attack, chosen) if chosen else replace(
         cfg.attack, sides=list(cfg.attack.sides), deploy_lines={k: list(v) for k, v in cfg.attack.deploy_lines.items()})
+    if attack.hero_walk not in ("off", plan.hero_walk):
+        attack.walk_fox = "off"  # (the fox set is the other hero's)
     attack.hero_walk, attack.funnel = plan.hero_walk, plan.funnel
     if plan.hero_walk != "off":
         # (live, 21 Dec: with the heroes leading, the Queen went out beside them and never walked)

@@ -898,3 +898,34 @@ def test_lightning_goes_on_the_core_not_on_an_air_defense():
     assert head._zones(None) == [commander.PICKED] and head.spot(commander.PICKED, roles.ZAP) == (420, 280)
     head._role = lambda card: roles.POISON
     assert commander.PICKED not in head._zones(None)  # Lightning only
+
+
+@pytest.mark.parametrize("heroes, units, walks", [
+    (["royal_champion"], {"yeti": 8, "healer": 4}, "champion"),
+    (["archer_queen"], {"yeti": 8, "healer": 4}, "queen"),
+    (["barbarian_king"], {"yeti": 8, "healer": 4}, "off"),
+])
+def test_a_walk_whose_hero_is_missing_goes_to_the_other_one(heroes, units, walks):
+    state, m = menus(units, heroes, town_hall=None)
+    cfg = Config()
+    cfg.attack.hero_walk = "queen"
+    m["strategy"] = m["strategy"][:1]  # (as set: a Queen walk)
+    plan = commander.read_plan(commander.score_plan(state, m, commander.knowledge(), cfg.attack), m, "scorer")
+    assert plan.hero_walk == walks
+
+
+def test_a_missing_walker_is_said_once(caplog):
+    _, m = menus({"yeti": 8, "healer": 4}, ["barbarian_king"])
+    cfg = Config()
+    cfg.attack.hero_walk = "queen"
+    caplog.set_level("INFO")
+    plan = commander.Plan(strategy="", side="ne", waves="all", hero_walk="off", funnel="off", spells="with_push")
+    commander.say_walk(cfg.attack, plan, m)
+    assert len(caplog.records) == 1 and "Archer Queen walk" in caplog.text and "no walk" in caplog.text
+    caplog.clear()
+    commander.say_walk(cfg.attack, replace(plan, hero_walk="champion"), m)
+    assert "the Royal Champion walks instead" in caplog.text
+    caplog.clear()
+    cfg.attack.hero_walk = "off"
+    commander.say_walk(cfg.attack, plan, m)
+    assert not caplog.records

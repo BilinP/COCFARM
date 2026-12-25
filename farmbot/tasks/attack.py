@@ -1682,12 +1682,15 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     from farmbot.tasks import walk as hero_walk
 
     walking = hero_walk.ready(game, cfg)  # a Queen or Champion walk opens the battle: the army follows her in
+    if walking and walking != acfg.hero_walk:  # (the other one, in her place: the fox set isn't hers)
+        cfg = replace(cfg, attack=replace(acfg, hero_walk=walking, walk_fox="off"))
+        acfg = cfg.attack
     if walking and not quakes_first:
         sides, troop_edges = quake_front(edges, troop_edges, center, sides, focus, game.deploy_origins,
                                          game.rng, game.size[0])
     if walking:
         log.info("%s walk from the %s side; the army follows her in", hero_walk.NAMES[acfg.hero_walk], sides[0])
-    heroes_lead = quakes_first and acfg.push_lead == "heroes"
+    heroes_lead = quakes_first and acfg.push_lead == "heroes" and not walking  # (a walker goes alone, not with them)
     ends = (funnel_ends(edges, sides, plan.push_spot(troop_edges, center, sides, 0.0), game.size[0],
                         HERO_LEAD_REACH if heroes_lead else FUNNEL_REACH)
             if quakes_first and (acfg.funnel != "off" or heroes_lead) else None)  # (where the funnel opens the way in)
@@ -1862,7 +1865,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
             set_warden_mode(game, cfg, cards, singles)
 
         led_first: list[Card] = []
-        if quakes_first and (quakes or far) and page == 0 and acfg.push_lead == "heroes" and singles:
+        if heroes_lead and (quakes or far) and page == 0 and singles:
             # The heroes and siege first, where the troops go in: they clear the outside of the
             # way, then the Earthquakes open its walls, then the troops follow.
             log.info("Heroes first, either side of the way in; the Earthquakes after them")

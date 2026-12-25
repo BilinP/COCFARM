@@ -909,3 +909,76 @@ def test_a_revive_brings_back_a_fallen_hero_by_her_card(monkeypatch, real_vision
     wanted = revived and (not picked or "champion" in picked)
     assert (taps == [revive.center, game.hero_cards[0]["champion"].center]) == wanted
     assert (game.later_spells == []) == wanted  # (her card lit again after it: the one Revive spent)
+
+
+# -- a walk whose hero isn't there ---------------------------------------------
+class _Bar:
+    """A bar told by names: ``ready`` looks at nothing else."""
+
+    def __init__(self, monkeypatch, *names):
+        kinds = {"healer": "troop"}
+        self.cards = {n: armybar.Card(100 * i, 100 * i + 90, 790, 900, kinds.get(n, "single"), 130.0)
+                      for i, n in enumerate(names)}
+        named = {walk.PICTURES["queen"]: "queen", walk.PICTURES["champion"]: "champion",
+                 attack.T.HEALER_CARD: "healer"}
+        monkeypatch.setattr(walk, "_pictures", lambda game, name: [None])
+        monkeypatch.setattr(walk, "_like", lambda game, cards, name: [c for c in cards
+                                                                      if c is self.cards.get(named.get(name))])
+        monkeypatch.setattr(attack, "_bar_cards", lambda game, cfg: list(self.cards.values()))
+
+
+@pytest.mark.parametrize("wanted, names, goes", [
+    ("queen", ["queen", "champion", "healer"], "queen"),
+    ("queen", ["king", "champion", "healer"], "champion"),  # (25 Dec: the Champion was there, the Queen wasn't)
+    ("champion", ["king", "queen", "healer"], "queen"),
+    ("champion", ["king", "queen"], None),  # (no Healers: the Queen alone doesn't last)
+    ("queen", ["king", "healer"], None),
+    ("off", ["queen", "champion", "healer"], None),
+])
+def test_the_other_walking_hero_takes_the_walk_when_hers_is_missing(monkeypatch, caplog, wanted, names, goes):
+    _Bar(monkeypatch, *names)
+    cfg = Config()
+    cfg.attack.hero_walk = wanted
+    caplog.set_level("INFO")
+    assert walk.ready(SimpleNamespace(), cfg) == goes
+    assert len(caplog.records) == (0 if wanted in (goes, "off") else 1)  # said once, plainly
+    if goes and goes != wanted:
+        assert f"the {walk.NAMES[goes]} walks instead" in caplog.text
+
+
+def test_the_champion_walks_in_the_missing_queens_place(make_game, monkeypatch):
+    _champion_walk(monkeypatch, lambda t: 1.0 if t < 4 else 0.5)
+    original = Config.__init__
+
+    def walking(self, *a, **k):
+        original(self, *a, **k)
+        if not k:  # (a copy keeps its own)
+            self.attack.hero_walk, self.attack.walk_time, self.attack.hero_abilities = "queen", 12.0, False
+
+    monkeypatch.setattr(Config, "__init__", walking)
+    battle, times, _ = run(make_game, [("troop", 8), ("troop", 12), ("single", 1), ("spell", 2)], for_stars=True,
+                           spells="bat")
+    assert [k for k, _ in battle.deployed][0] == "single"
+    assert min(t for k, t in times if k == "troop") - times[0][1] >= 11  # the army waits for her
+    assert any(k == "spell" for k, _ in battle.deployed)  # the walk's Invisibility isn't left in the bar
+
+
+def test_the_walker_isnt_sent_out_with_the_heroes_who_lead(make_game, monkeypatch):
+    # Behind Earthquakes with push_lead "heroes" she went out beside the others: the walk's tap set off her ability.
+    _champion_walk(monkeypatch, lambda t: 1.0)
+    monkeypatch.setattr(attack, "quake_cards", lambda game, spells: list(spells))
+    monkeypatch.setattr(attack, "_cards_like", lambda game, spells, name: [])
+    original = Config.__init__
+
+    def leading(self, *a, **k):
+        original(self, *a, **k)
+        self.attack.hero_walk, self.attack.walk_time, self.attack.hero_abilities = "champion", 12.0, False
+        self.attack.push_lead = "heroes"
+
+    monkeypatch.setattr(Config, "__init__", leading)
+    battle, times, _ = run(make_game, [("troop", 16), ("single", 1), ("spell", 8)], for_stars=True,
+                           spells="earthquake", delay=0)
+    kinds = [k for k, _ in battle.deployed]
+    assert kinds.index("single") > max(i for i, k in enumerate(kinds) if k == "spell")  # the walls open first
+    out = next(t for k, t in times if k == "single")
+    assert min(t for k, t in times if k == "troop") - out >= 11  # and the army waits for her walk
