@@ -113,9 +113,11 @@ def aim(game: Game, cfg: Config, edges: dict[str, list[Point]], center: Point | 
     air = [("air_defense", at) for at in air]
     known = air + known if flies else known + air
     if wanted in ONLY_PICKED:
-        hull = commander.outline(edges, center)
-        known += [(wanted, at) for at in buildings.find(game.vision, screen, *ONLY_PICKED[wanted])
-                  if hull is None or commander.within(hull, at)]
+        seen = buildings.find(game.vision, screen, *ONLY_PICKED[wanted])
+        if wanted == "wizard_tower":  # (off the base, a snowy tree or a rock can pass for one)
+            hull = commander.outline(edges, center)
+            seen = [at for at in seen if hull is not None and commander.within(hull, at)]
+        known += [(wanted, at) for at in seen]
     width = screen.shape[1]
     found = [(n, stands_at(n, at, width)) for n, at in known]
     # (one under a button can't be hit: another is picked)

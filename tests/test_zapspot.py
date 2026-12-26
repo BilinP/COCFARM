@@ -90,9 +90,11 @@ def test_the_strongest_is_an_air_defense_only_for_an_army_that_flies(monkeypatch
 
 @pytest.mark.parametrize("name", ["air_sweeper", "wizard_tower"])
 def test_a_common_defense_is_hit_only_when_picked(monkeypatch, name):
+    edges = {"nw": [(120, 420), (590, 90)], "se": [(1060, 420), (590, 770)]}
     game, cfg = _found(monkeypatch, (name, (700, 300)), ("air_defense", (400, 300))), Config()
     cfg.attack.lightning_target = name
-    assert math.dist(zapspot.aim(game, cfg, {}, MIDDLE, None, flies=True), zapspot.stands_at(name, (700, 300), W)) < 30
+    at = zapspot.stands_at(name, (700, 300), W)
+    assert math.dist(zapspot.aim(game, cfg, edges, MIDDLE, None, flies=True), at) < 30
     cfg.attack.lightning_target = "strongest"
     assert math.dist(zapspot.aim(game, cfg, {}, MIDDLE, None, flies=True), (400, 313)) < 30
     only = _found(monkeypatch, (name, (700, 300)))  # (nothing strong found: not this one instead)
@@ -106,6 +108,7 @@ def test_what_looks_like_the_picked_defense_off_the_base_isnt_hit(monkeypatch):
     cfg.attack.lightning_target = "wizard_tower"
     at = zapspot.stands_at("wizard_tower", (700, 300), W)
     assert math.dist(zapspot.aim(game, cfg, edges, MIDDLE, (150, 150)), at) < 30
+    assert zapspot.aim(game, cfg, {}, MIDDLE, None) is None  # (where the base ends isn't known: none is trusted)
 
 
 def test_one_under_a_button_isnt_picked(monkeypatch):

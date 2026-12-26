@@ -124,12 +124,14 @@ SPELLS: dict[str | None, tuple[tuple[str, ...], float, float]] = {
 # The defenses worth going for: their pictures (``templates/buildings/<folder>``) and how alike a match must be.
 # Each picture (m1, m2...) is the average of many of the building that look alike (as the Air Defense's, buildings.py),
 # cut from some 650 bases. On 100 bases kept aside, marked by eye: Inferno Towers 273 of 280 (12 single cuts found
-# 245), Scattershots 138 of 156 (45 pictures: 102; it turns, so it takes the most), Monoliths 45 of 46 (41), Eagles
-# 71 of 73 (70), nothing else. scattershot: what nothing else resembles; scattershot_average: what other buildings
+# 245), Scattershots 136 of 156 (45 pictures: 102; it turns, so it takes the most), Monoliths 45 of 46 (41), Eagles
+# 70 of 73 (70), nothing else. scattershot: what nothing else resembles; scattershot_average: what other buildings
 # come nearer to; scattershot_th16: the red and dark blue ones, and the newest (m8-m13: striped barrels, light blue).
 # On 50 newer bases (25 Dec): Monoliths 36 of 37, Eagles 40 of 40, Inferno Towers 144 of 148 (and once some other
-# thing), Scattershots 81 of 99 (70 without m8-m13). The newest kinds stand on ten of them: Firespitters 19 of 20,
-# Revenge Towers 5 of 6 (averages since 25 Dec; single cuts found 9 and 0), Super Wizard Towers 13 of 14, nothing else.
+# thing), Scattershots 81 of 99 (70 before m8-m13; all the gain on bases whose misses began the search for more).
+# The newest kinds stand on ten of those: Firespitters 19 of 20, Revenge Towers 5 of 6 (averages since 25 Dec; single
+# cuts found 9 and 0; on a third of the bases kept out of a first cut, 129 of 135 and 20 of 21), Super Wizard Towers
+# 13 of 14, nothing else.
 # A Multi-Gear Tower is still three single cuts (21 Dec), and none of the four there was found: its two ways to fight
 # look different, it turns, and the kept bases show only five to average. (Numbers missing from a folder: pictures that
 # found one thing more than the others at most on 420 bases, dropped to keep the look as quick.)
