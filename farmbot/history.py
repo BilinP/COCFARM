@@ -458,8 +458,6 @@ def _add_to(book: Book, was: _Start, data: bytes) -> tuple[Book, _Start] | None:
     if _digest(old) != was.digest.hexdigest():
         return None
     added = [row for _, row in _parse(was.header, data[was.size:]) if row is not None]
-    if any(row.time.date() < book.since for row in added):
-        return None  # (the PC's clock was off, or lines were pasted in: read as a whole)
     digest = was.digest.copy()
     digest.update(memoryview(data)[was.size:])
     return replace(book, rows=sorted(book.rows + added, key=lambda r: r.time)), _Start(was.header, len(data), digest)
