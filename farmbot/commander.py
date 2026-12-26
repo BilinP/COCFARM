@@ -127,6 +127,9 @@ SPELLS: dict[str | None, tuple[tuple[str, ...], float, float]] = {
 # 245), Scattershots 136 of 156 (45 pictures: 102; it turns, so it takes the most), Monoliths 45 of 46 (41), Eagles
 # 70 of 73 (70), nothing else. scattershot: what nothing else resembles; scattershot_average: what other buildings
 # come nearer to; scattershot_th16: the red and dark blue ones, and the newest (m8-m13: striped barrels, light blue).
+# monolith_low: the lowest level (silver trim, no gold): on 185 bases kept aside 15 of 16, not 13 (and the later levels
+# 90 of 90). A Wizard Tower reaches 0.63 against it, other towers 0.5. inferno_tower's m12: the lowest level (small, a
+# pool of fire at its foot), 4 of 5 there, not 1; inferno_tower_dark: a low one with no fire in it (a Wizard Tower: 0.61).
 # On 50 newer bases (25 Dec): Monoliths 36 of 37, Eagles 40 of 40, Inferno Towers 144 of 148 (and once some other
 # thing), Scattershots 81 of 99 (70 before m8-m13; all the gain on bases whose misses began the search for more).
 # The newest kinds stand on ten of those: Firespitters 19 of 20, Revenge Towers 5 of 6 (averages since 25 Dec; single
@@ -136,9 +139,9 @@ SPELLS: dict[str | None, tuple[tuple[str, ...], float, float]] = {
 # look different, it turns, and the kept bases show only five to average. (Numbers missing from a folder: pictures that
 # found one thing more than the others at most on 420 bases, dropped to keep the look as quick.)
 TARGETS = {
-    "monolith": (("monolith", 0.61),),
+    "monolith": (("monolith", 0.61), ("monolith_low", 0.65)),
     "eagle_artillery": (("eagle_artillery", 0.53),),
-    "inferno_tower": (("inferno_tower", 0.55),),
+    "inferno_tower": (("inferno_tower", 0.55), ("inferno_tower_dark", 0.65)),
     "scattershot": (("scattershot", 0.56), ("scattershot_average", 0.62), ("scattershot_th16", 0.6)),
     "revenge_tower": (("revenge_tower", 0.66),),
     "super_wizard_tower": (("super_wizard_tower", 0.65),),

@@ -60,10 +60,11 @@ def test_a_wizard_tower_is_found_at_any_level(real_vision, cut):
                                        ("scattershot", "barrel"), ("scattershot", "purple_barrel"),
                                        ("firespitter", "left"), ("firespitter", "right"), ("firespitter", "dark"),
                                        ("revenge_tower", "light"), ("revenge_tower", "dark"),
-                                       ("revenge_tower", "gold")])
+                                       ("revenge_tower", "gold"), ("monolith", "silver"),
+                                       ("inferno_tower", "small"), ("inferno_tower", "empty")])
 def test_a_strong_defense_is_found_at_any_level(name, cut):
-    # (brown, the lowest levels: no picture knew it before 25 Dec. d: the purple and orange
-    # Scattershot.) Among noise, a little lighter and blurred.
+    # (brown, small, empty and silver: the lowest levels, which no picture knew before 25 Dec. d: the
+    # purple and orange Scattershot.) Among noise, a little lighter and blurred.
     seen = cv2.GaussianBlur(imagefile.read(str(CUTS / f"{name}_{cut}.png")), (3, 3), 0.6)
     screen = np.random.default_rng(3).integers(90, 130, (920, 1177, 3), np.uint8)
     h, w = seen.shape[:2]
