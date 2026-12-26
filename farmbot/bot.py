@@ -22,7 +22,7 @@ from farmbot.game import Game, Stopped, T, TakenOver, off_centre, view_shift
 from farmbot.history import AttackRecord
 # (What's imported in this block and used only in farmbot/botparts now is kept, as are the names that
 # moved there: farmbot.bot.<name> is how tests and older code reach them)
-from farmbot.tasks import army_build as army_task, attack, browse, builder, capital, clan, clan_games, craft, export, ranked, recipes, search, snacks, super_troops, switch_account, upgrade, village, war  # noqa: F401
+from farmbot.tasks import army_build as army_task, attack, browse, builder, capital, clan, clan_games, craft, export, ranked, ready, recipes, search, snacks, super_troops, switch_account, upgrade, village, war  # noqa: F401
 from farmbot.tasks import army as army_reading
 from farmbot.tasks.search import Loot
 from farmbot.botparts.builder_base import BuilderBaseMixin

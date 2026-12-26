@@ -324,6 +324,16 @@ def test_the_rest_follows_the_troops_when_the_game_refuses_their_side(make_game,
     assert spots and planned[0] not in spots
 
 
+@pytest.mark.parametrize("again", ["nw", "ne", "sw", "se"])
+def test_a_battle_taken_up_again_keeps_the_side_the_army_went_in_from(make_game, monkeypatch, tmp_path, again):
+    real, line = attack.attack, redline.detect(screen_with(CountingBattle(BAR)), Config().redline)
+    monkeypatch.setattr(attack, "attack", lambda *a, **k: real(*a, **k, again=[again]))
+    b = Fought(make_game, monkeypatch, settings(by="scorer"))
+    assert b.all_out() and log_lines(tmp_path, "result")[0]["commander"]["side"] == again
+    spots = [facing(p, line) for c, p, _ in b.drops if c == 0]  # the troops
+    assert max(set(spots), key=spots.count) == again
+
+
 def test_a_walking_hero_isnt_sent_out_with_the_others():
     """Live (21 Dec): "heroes" leading, the Queen went out beside them and her walk never came."""
     cfg = Config()

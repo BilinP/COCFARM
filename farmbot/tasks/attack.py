@@ -1306,6 +1306,7 @@ def attack_for_keeps(game: Game, cfg: Config, **how) -> float | None:
     it gets its Try Again, and isn't one of the goes. What's left follows
     the units out already in from their side."""
     game.castle_awaited = False  # (this is what the Clan Castle's troops were kept for)
+    game.star_plan = {}  # (the last battle's: its side says nothing about this one)
     deadline = game.clock() + STAR_BATTLE
     failed = lost = 0
     while True:

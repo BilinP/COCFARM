@@ -166,6 +166,11 @@ def test_an_army_changed_since_it_was_made_is_made_again_once(make_game, monkeyp
     assert farm.visit(60) and farm.made == ["Ava's dragons"] * 2
 
 
+def test_a_look_that_read_nothing_is_nothing_to_go_by(make_game, monkeypatch):
+    farm = Farm(make_game, monkeypatch, [Look()], recipe="Ava's dragons")
+    assert farm.visit() and farm.bot._armies_seen == {}
+
+
 def test_a_recipe_smaller_than_the_camps_isnt_made_again_and_again(make_game, monkeypatch):
     small = Look({**FULL, "troop": (200, 300)}, ((4000059, 6),), castle=True)
     farm = Farm(make_game, monkeypatch, [small], recipe="Ava's dragons")
@@ -327,6 +332,23 @@ def test_whats_left_of_a_war_army_goes_in_where_the_rest_did(make_game, monkeypa
     monkeypatch.setattr(attack, "reconnect", lambda g, look=True: False)
     attack.attack_for_keeps(game, Config(), war_map=True)
     assert how == [None, ["ne"]]
+
+
+def test_the_battle_befores_side_is_not_kept(make_game, monkeypatch):
+    game, _ = make_game(lambda d: np.zeros((920, 1177, 3), np.uint8))
+    game.star_plan = {"push": ["sw"]}
+    how = []
+
+    def fight(g, cfg, **k):
+        how.append(k.get("again"))
+        if len(how) == 1:
+            raise RuntimeError("before anything was planned")
+
+    monkeypatch.setattr(attack, "attack", fight)
+    monkeypatch.setattr(attack, "_still_on", lambda g: True)
+    monkeypatch.setattr(attack, "reconnect", lambda g, look=True: False)
+    attack.attack_for_keeps(game, Config(), war_map=True)
+    assert how == [None, None]
 
 
 def test_an_attack_taken_up_again_keeps_its_side(make_game, monkeypatch):

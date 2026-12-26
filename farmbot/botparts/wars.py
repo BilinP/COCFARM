@@ -254,8 +254,8 @@ class WarsMixin:
             unmade = self._army_to_make(cfg)
             if unmade:
                 found = replace(found or ready.Look(), unmade=unmade)
-            elif found is not None and fresh:
-                seen[key] = found
+            elif found is not None and fresh and (found.units is not None or "troop" in found.rows):
+                seen[key] = found  # (one that couldn't be read is nothing to go by)
             if found is not None:
                 lacks = found.missing() + found.left_out(cfg.attack)
                 log.info("%s: the army: %s%s", who, found, f". Mind: {'; '.join(lacks)}" if lacks else "")
