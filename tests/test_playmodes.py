@@ -178,6 +178,39 @@ def test_war_battles_switch_to_a_mode_even_with_war_attacks_off(monkeypatch, tmp
     assert made == ["War army"] and bot.config.attack.recipe == "Farm army"  # (farming's own left alone)
 
 
+@pytest.mark.parametrize("builds", ["yes", "breaks"])
+def test_a_modes_army_from_the_list_is_built_before_war_battles_and_farmings_after(monkeypatch, tmp_path, builds):
+    """Its army picked in the list (not a recipe) was left unbuilt: the war was fought with farming's."""
+    from farmbot import screens
+    from farmbot.tasks import army_build
+
+    war_army, farm_army = [{"id": 4000008, "count": 5}], [{"id": 4000001, "count": 60}]
+    war_mode = Config()
+    war_mode.attack.army, war_mode.attack.army_name = war_army, "Ava's dragons"
+    playmodes.save_as(tmp_path / "Ava.modes.json", "Clan war", war_mode)
+    bot = _war_bot(tmp_path, "Clan war", war_on=False)
+    bot.config.attack.recipe, bot.config.attack.army = "", farm_army
+    bot._recipe_done, bot._army_done, bot._army_tries = None, ((4000001, 60),), 0
+    bot.read_army = {"Ava"}  # (asked for meanwhile: it waits for the next visit home)
+    done = []
+
+    def build_army(game, wanted, **k):
+        done.append(wanted)
+        if builds == "breaks" and wanted == war_army:
+            raise RuntimeError("a card's edge off the screen")
+        return True, None
+
+    monkeypatch.setattr(army_build, "build_army", build_army)
+    monkeypatch.setattr(screens, "settle", lambda game: done.append("settled"))
+    monkeypatch.setattr(botmodule.war, "attacks_to_make", lambda game: True)
+    monkeypatch.setattr(botmodule.war, "attacks", lambda game, cfg: done.append("war") or 1)
+    bot.war_attacks()
+    assert done == ([war_army, "war"] if builds == "yes" else [war_army, "settled", "war"])
+    bot.read_army.clear()
+    bot._army()  # (the next visit home)
+    assert done[-1] == farm_army
+
+
 def test_war_attacks_off_and_no_mode_picked_makes_none(monkeypatch, tmp_path):
     bot = _war_bot(tmp_path, "Gone", war_on=False)
     monkeypatch.setattr(botmodule.war, "attacks", lambda game, cfg: pytest.fail("no war attacks"))

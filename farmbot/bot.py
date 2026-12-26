@@ -16,7 +16,7 @@ from farmbot import (accounts, army, armydata, diag, display, gamedata, history,
                      searchlog, starbonus, strategies, townhall, tracker, tuner, upgradable, wakeup)  # noqa: F401
 from farmbot.timings import Timings
 from farmbot.notify import Notifier
-from farmbot.config import BotConfig, Config, search_minimums_for, unreachable_minimums, unreachable_note
+from farmbot.config import AttackConfig, BotConfig, Config, search_minimums_for, unreachable_minimums, unreachable_note
 from farmbot.device import Device, DeviceError, GameNotInstalled, GaveUp
 from farmbot.game import Game, Stopped, T, TakenOver, off_centre, view_shift
 from farmbot.history import AttackRecord
@@ -621,16 +621,17 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         kinds = [k for k in (wanted or maxes) if k in maxes]
         return {k: max(round(maxes[k] * search.FULL_AMOUNT) - getattr(before, k), 0) for k in kinds} or None
 
-    def _army(self) -> None:
-        """attack.army: My Army made it, once each time the setting changes
+    def _army(self, attack: AttackConfig | None = None) -> None:
+        """attack.army (or ``attack``'s, war battles' say): My Army made it, once each time the setting changes
         (fitted to what this account has unlocked and its army space). With
         none set the recipe (attack.recipe) is used, as before. A built-in
         strategy's army is sized to the space My Army shows, and the rows it
         doesn't name (siege machines) are left as they are."""
-        if (self._account or "") in self.read_army:
+        if attack is None and (self._account or "") in self.read_army:
             self._read_my_army()
             return  # (the army read goes to the setting through the window: nothing built this visit)
-        wanted, strategy = strategies.army_in_use(self.config.attack), strategies.bringing(self.config.attack)
+        attack = attack or self.config.attack
+        wanted, strategy = strategies.army_in_use(attack), strategies.bringing(attack)
         if not wanted:
             self._army_recipe()
             return

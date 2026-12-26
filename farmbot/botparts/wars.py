@@ -169,16 +169,35 @@ class WarsMixin:
         return replace(self.config, attack=attack)
 
     def _army_to_make(self, cfg: Config) -> str:
-        """``cfg``'s army recipe, if the army isn't made with it now ("" if not)."""
+        """``cfg``'s army (or army recipe) by its name, if the army there
+        isn't made with it now ("" if it is, or none is set)."""
+        wanted = strategies.army_in_use(cfg.attack)
+        if wanted:
+            key = tuple((e["id"], e["count"]) for e in wanted)
+            made = key == getattr(self, "_army_done", None) and self._recipe_done is None
+            return "" if made else cfg.attack.army_name or "unsaved army"
         name = " ".join(cfg.attack.recipe.split())
         return "" if name == self._recipe_done else name
 
     def _fight_army(self, who: str, cfg: Config) -> None:
         """Before war or ranked battles (``who``) fought with ``cfg``: its army
-        recipe made the army, when it has one the army isn't made with now.
-        Farming's own recipe is made again at the next visit home."""
+        (or army recipe) made the army, when it has one the army isn't made
+        with now. Farming's own is made again at the next visit home."""
         name = self._army_to_make(cfg)
         if not name:
+            return
+        if strategies.army_in_use(cfg.attack):
+            from farmbot.bot import EXTRA_HARD  # (the failures that end the round, whatever runs)
+
+            try:
+                self._army(cfg.attack)
+            except EXTRA_HARD:
+                raise
+            except Exception as exc:  # noqa: BLE001 - the battles are fought all the same
+                log.warning("%s: making its army failed (%s)", who, exc)
+                screens.settle(self.game)
+            if self._army_to_make(cfg):
+                log.warning("%s: its army \"%s\" isn't made: fought with the army there is", who, name)
             return
         done = recipes.use_recipe(self.game, name)
         if done is None:
