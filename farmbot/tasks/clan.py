@@ -337,18 +337,16 @@ def _drop_open_request(game: Game) -> Rect | None:
 
 
 def _close_army(game: Game) -> None:
-    """The army window's X, then the battle menu under it (Back closes it,
-    as ``screens.settle`` does): each as soon as it shows, not after a set
-    wait. Anything else left open goes to ``screens.settle``."""
+    """The army window's X, then the battle menu under it (a tap beside it,
+    ``screens.close_battle_menu``; never Android's Back): each as soon as it
+    shows, not after a set wait. Anything else left open goes to
+    ``screens.settle``."""
     from farmbot import screens
 
     game.refresh()
     if game.find(T.REMOVE_TROOPS) is None and game.find(T.CASTLE_ROW) is not None and game.click(T.CLOSE):
         game.wait_for(T.FIND_MATCH, timeout=SHORT_CLOSE_TIMEOUT, interval=CLOSE_POLL)
-    back = getattr(game.device, "back", None)
-    if back and game.find(T.FIND_MATCH) is not None:
-        back()
-        game.screen = None
+    if game.find(T.FIND_MATCH) is not None and screens.close_battle_menu(game):
         if game.wait_for(T.BATTLE, timeout=WINDOW_CLOSE_TIMEOUT, interval=CLOSE_POLL) is not None:
             return
     screens.settle(game)

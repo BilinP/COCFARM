@@ -20,7 +20,8 @@ SCREENS = {name: cv2.imread(str(SHOTS / f"{name}.png"))
 # Where each tap leads, by screen: (x, y) of the button → the next screen.
 MOVES = {
     "village": [((85, 880), "menu")],
-    "menu": [((123, 876), None)],  # Edit Army: the army window, full or empty
+    "menu": [((814, 80), "village"),  # (beside the menu: it closes)
+             ((123, 876), None)],  # Edit Army: the army window, full or empty
     "army_full": [((869, 605), "remove"), ((1064, 633), "request_window"), ((1083, 213), "menu")],
     "remove": [((731, 567), "army_empty")],
     "army_empty": [((1064, 633), "request_window"), ((1083, 213), "menu")],
@@ -44,10 +45,7 @@ def _castle(make_game, full=True, army=None):
 
     game, device = make_game(lambda d: SCREENS[state["screen"]], on_tap)
 
-    def back():
-        if state["screen"] == "menu":
-            state["screen"] = "village"
-    device.back = back
+    device.back = lambda: pytest.fail("Android's Back was pressed")
     return game, state
 
 
@@ -170,10 +168,7 @@ def test_an_open_request_is_deleted_in_the_chat_then_the_castle_emptied(real_vis
 
     game, device = _make(real_vision)(lambda d: SCREENS[state["screen"]], on_tap)
 
-    def back():
-        if state["screen"] == "menu":
-            state["screen"] = "village"
-    device.back = back
+    device.back = lambda: pytest.fail("Android's Back was pressed")
     assert clan.request_from_army(game, ClanConfig(request_troops=True, empty_castle=True)) is True
     taps = state["taps"]
     assert "chat_own_request" in taps  # the bubble's bin
