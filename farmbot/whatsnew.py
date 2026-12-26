@@ -78,10 +78,11 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "Home village → Attacking: COCFARM tries small attack changes, one at a time, and keeps what does better for your "
          "army. Off until you turn it on; your own settings are never changed."),
         ("New", "Pick what your Lightning Spells hit",
-         "Home village → Army → Lightning goes for: an Air Defense, an Air Sweeper, the Monolith and more. They "
+         "Home village → Army → Lightning goes for: an Air Defense, a Wizard Tower, the Monolith and more. They "
          "land at its corner, so the buildings beside it are hit too."),
         ("Improved", "Strong defenses are found more often",
-         "Inferno Towers of every level, and far more Scattershots, are seen on enemy bases when an attack is planned."),
+         "Inferno Towers of every level, far more Scattershots, and the newest Firespitters, Revenge Towers and Air "
+         "Defenses are seen on enemy bases when an attack is planned."),
         ("Improved", "Faster Revive Spells",
          "The next fallen hero is brought back right after the first, instead of after a long wait with the spell selected."),
         ("Fixed", "A lost connection before or during a battle",

@@ -27,8 +27,9 @@ RANGES = ("schedule.break_every", "schedule.break_minutes", "schedule.break_play
 BUILDER_CORNERS = ("auto", "left", "top", "right")
 BUILDER_HEROES = ("any", "machine", "copter")
 SPELL_PLACEMENTS = ("together", "spread")
-LIGHTNING_TARGETS = ("auto", "strongest", "air_defense", "air_sweeper", "monolith", "eagle_artillery",
-                     "inferno_tower", "scattershot", "revenge_tower", "super_wizard_tower", "multi_gear_tower", "firespitter")
+LIGHTNING_TARGETS = ("auto", "strongest", "air_defense", "air_sweeper", "wizard_tower", "monolith", "eagle_artillery",
+                     "inferno_tower", "scattershot", "revenge_tower", "super_wizard_tower", "multi_gear_tower",
+                     "firespitter")
 TROOP_PLACEMENTS = ("spread", "loot", "layout")
 SPELL_CHOICES = ("auto", "bat", "earthquake", "all")
 QUAKE_SPELLS = ("auto", "earthquake", "all")  # the choices that cast Earthquakes

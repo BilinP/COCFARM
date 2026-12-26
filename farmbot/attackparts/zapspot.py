@@ -33,8 +33,12 @@ CORNER = 1.0  # tiles toward the corner along both ways of the grid: a corner it
 # How far below where its picture matches a defense stands, in px of 1177 across: the picture is mostly its top
 # (24 Dec: read off the average of each on 120 bases). Aimed at the top, a Lightning toward the far corner missed.
 FEET = {"monolith": 17, "eagle_artillery": 10, "inferno_tower": 14, "scattershot": 5, "super_wizard_tower": 24,
-        "firespitter": 15, "air_defense": 13, "air_sweeper": 4}
+        "firespitter": 15, "revenge_tower": 14, "air_defense": 13, "air_sweeper": 4, "wizard_tower": 11}
 FEET_ELSE = 12
+# Looked for only when picked, and never "the strongest": a sweeper hurts nothing, and every base has several Wizard
+# Towers, each worth less than what stands further in.
+ONLY_PICKED = {"air_sweeper": (T.AIR_SWEEPER, buildings.AIR_SWEEPER_LIKENESS),
+               "wizard_tower": (T.WIZARD_TOWER, buildings.WIZARD_TOWER_LIKENESS)}
 CORNERS = ((-1, -1), (1, -1), (1, 1), (-1, 1))  # top, right, bottom, left, in steps of the grid
 
 
@@ -108,9 +112,12 @@ def aim(game: Game, cfg: Config, edges: dict[str, list[Point]], center: Point | 
     known = [(n, at) for n, at in known if n != "air_defense"]
     air = [("air_defense", at) for at in air]
     known = air + known if flies else known + air
-    if wanted == "air_sweeper":  # (looked for only when picked: it hurts nothing, so it's never "the strongest")
-        known += [(wanted, at) for at in buildings.find(game.vision, screen, T.AIR_SWEEPER,
-                                                        buildings.AIR_SWEEPER_LIKENESS)]
+    if wanted in ONLY_PICKED:
+        seen = buildings.find(game.vision, screen, *ONLY_PICKED[wanted])
+        if wanted == "wizard_tower":  # (off the base, a snowy tree or a rock can pass for one)
+            hull = commander.outline(edges, center)
+            seen = [at for at in seen if hull is not None and commander.within(hull, at)]
+        known += [(wanted, at) for at in seen]
     width = screen.shape[1]
     found = [(n, stands_at(n, at, width)) for n, at in known]
     # (one under a button can't be hit: another is picked)
