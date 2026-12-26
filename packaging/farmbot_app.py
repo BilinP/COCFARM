@@ -15,7 +15,10 @@ def main() -> int:
     if getattr(sys, "frozen", False):
         os.chdir(os.path.dirname(sys.executable))
     if sys.stdout is None or sys.stderr is None:  # windowed exe: no console
-        log = open("farmbot.log", "a", encoding="utf-8", buffering=1)
+        try:
+            log = open("farmbot.log", "a", encoding="utf-8", buffering=1)
+        except OSError:  # (a folder COCFARM can't write in: said on the loading screen, see recovery.locked_folder)
+            log = open(os.devnull, "a", encoding="utf-8")
         sys.stdout = sys.stdout or log
         sys.stderr = sys.stderr or log
     args = sys.argv[1:]

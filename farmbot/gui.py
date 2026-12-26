@@ -1297,7 +1297,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self.navigationInterface.setMinimumExpandWidth(900)
         self.side_bar = SideBarMotion(self.navigationInterface.panel)
         self.resize(1160, 780)
-        self.setMinimumSize(980, 640)
+        self.setMinimumSize(*splash.SMALLEST)
         # Theme first: set once every widget exists, it would restyle them all again (seconds).
         self._theme = None
         self._applying_theme = False

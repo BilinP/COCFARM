@@ -196,6 +196,8 @@ def cmd_gui(args: argparse.Namespace) -> int:
     from farmbot import recovery, splash  # Qt is only needed here
 
     splash.show()  # while the rest loads
+    if recovery.locked_folder(Path(args.config or "farmbot.toml").resolve().parent):
+        return 1
     if recovery.begin():  # this version's last start never reached the window (a crash or a hang)
         code = recovery.offer("COCFARM didn't finish starting last time.", stale=True)
         if code is not None:

@@ -183,6 +183,34 @@ def relaunch() -> None:
     subprocess.Popen([sys.executable], cwd=Path(sys.executable).parent, close_fds=True)
 
 
+def writable(folder: Path) -> bool:
+    """COCFARM can write in ``folder`` (made, if it isn't there)."""
+    probe = folder / f".cocfarm-write-test{os.getpid()}"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        probe.write_bytes(b"")
+        probe.unlink()
+    except OSError as exc:
+        log.warning("COCFARM can't write in %s: %s", folder, exc)
+        return False
+    return True
+
+
+def locked_folder(folder: Path, ask: Callable[[str, list[str], str], int | None] | None = None) -> bool:
+    """COCFARM's own folder can't be written in (Program Files, say, or one
+    Windows' ransomware protection guards): said on the loading card, with
+    what to do. Nothing could be saved there, the settings included, so it
+    doesn't start. False: it can be written in."""
+    global _asked
+    if writable(folder):
+        return False
+    _asked = True  # (going back a version wouldn't help: not offered)
+    (ask or _ask)("COCFARM can't save anything in the folder it's in.", ["Close"],
+                  "Windows doesn't let it write there. Close this, move the whole COCFARM folder to your Desktop or "
+                  f"Downloads folder, and open COCFARM there. It's in {folder} now.")
+    return True
+
+
 def settled() -> bool:
     """Nothing left to ask: the window showed, or the card asked already."""
     return _up or _asked

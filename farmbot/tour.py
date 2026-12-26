@@ -868,7 +868,8 @@ def lock_window(window: FarmbotWindow, locked: bool) -> None:
         screen = (window.screen() or QGuiApplication.primaryScreen()).availableGeometry()
         size = TOUR_SIZE.boundedTo(screen.size()).expandedTo(window.minimumSize())  # a small screen: all of it
         window.resize(size)
-        window.move(screen.center() - QPoint(size.width() // 2, size.height() // 2))
+        corner = screen.center() - QPoint(size.width() // 2, size.height() // 2)
+        window.move(max(corner.x(), screen.left()), max(corner.y(), screen.top()))  # (too big for it: its top left)
     elif hasattr(window, "_before_tour"):
         geometry, maximised = window.__dict__.pop("_before_tour")
         window.setGeometry(geometry)
