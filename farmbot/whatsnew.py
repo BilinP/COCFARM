@@ -26,6 +26,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
          "A game in another language, a missing emulator instance, an emulator run as administrator, or a folder "
          "COCFARM can't save in: each is named, with the way out. The tour's check says what keeps your village from "
          "loading, and a farm waiting to start again shows what went wrong."),
+        ("Improved", "Builder Base troops all go in and fight",
+         "Troops the game didn't take at first are sent again, from another spot if needed. Hurt troops still use their "
+         "ability."),
         ("Fixed", "One account, one profile",
          "An account whose name reads a little differently no longer gets a second or third profile. Copies you already "
          "have are kept, and COCFARM tells you which they are."),

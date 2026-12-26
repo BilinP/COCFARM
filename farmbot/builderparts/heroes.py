@@ -76,6 +76,7 @@ CHARGE_ROW = -69  # a row across all three
 CHARGE_BARS = ((-34, -18), (-10, 4), (12, 33))  # x spans, inside each bar's border
 CHARGES_TO_FIRE = 3  # full bars: the ability is ready once all three are
 CHARGE_FULL = 0.6  # share of a bar's row that's purple when it's full
+CHARGE_THIRD = 14.0  # s two bars stay full before the third is taken for full too (it fills in 9-12 s)
 
 
 def hero_charges(screen: np.ndarray, cfg: BuilderConfig) -> int:

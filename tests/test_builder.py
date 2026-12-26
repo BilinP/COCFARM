@@ -1,6 +1,8 @@
 """Builder base: reading the troop bar and picking where to go in, on real
 860 x 672 battle screens."""
 
+import cv2
+import numpy as np
 import pytest
 
 from farmbot.config import BuilderConfig, Config, load_config, PROFILE
@@ -225,6 +227,55 @@ def test_the_builder_hero_fires_its_ability_each_time_all_three_bars_are_full(ma
 def test_without_the_charge_bars_the_builder_hero_fires_once_by_the_timer(make_game, monkeypatch):
     taps = _hero_battle(make_game, monkeypatch, lambda t: 0)
     assert len(taps) == 1 and 15 <= taps[0] < 16
+
+
+def test_the_builder_hero_fires_though_its_flashing_third_bar_is_never_seen_full(make_game, monkeypatch):
+    # Two full at 18 s, the third full from 28 s but dark at every look; used, they fill again.
+    def charges(t):
+        return 2 if 18 <= t < 34 or 52 <= t < 58 else 1
+    taps = _hero_battle(make_game, monkeypatch, charges)
+    assert len(taps) == 1 and 32 <= taps[0] < 33
+
+
+def test_a_hero_that_falls_before_two_bars_are_full_isnt_tapped(make_game, monkeypatch, caplog):
+    caplog.set_level("INFO")
+    assert _hero_battle(make_game, monkeypatch, lambda t: 1 if t < 20 else 0) == []
+    assert "at most 1 of its 3 bars" in caplog.text
+
+
+def test_what_a_builder_battle_came_to_is_kept_and_logged(real_vision, make_game, monkeypatch, caplog):
+    # (The battle screen's own stars and Overall Damage: three stars, one of them of the second base, 124%.)
+    from farmbot import result
+    from farmbot.game import T
+
+    caplog.set_level("INFO")
+    shown = fixture("bb_copter.webp")
+    game, _ = make_game(lambda d: shown)
+    monkeypatch.setattr(builder, "start_battle", lambda g: None)
+    start = game.clock()
+    monkeypatch.setattr(builder, "deploy_stage", lambda g, c, first=False: (start, []))
+    monkeypatch.setattr(builder, "stage_reset", lambda g: False)
+    monkeypatch.setattr(builder, "_finish", lambda g, stages: builder.BattleResult(stages))
+    monkeypatch.setattr(game, "find", lambda name, *a, **k: name == T.BB_RETURN_HOME and game.clock() - start > 5)
+    monkeypatch.setattr(result, "overall_damage", lambda s, f, most=100: 124)
+    monkeypatch.setattr("farmbot.tasks.attack.damage_font", lambda g: object())
+    got = builder.attack(game, BuilderConfig(use_hero=False, speed_up=False, troop_abilities=False))
+    assert (got.stages, got.stars, got.damage) == (1, 4, 124)
+    assert "Builder battle: 4 star(s), 124% damage" in caplog.text
+
+
+@pytest.mark.parametrize("hue", [45, 25, 15, 2])
+@pytest.mark.parametrize("left", [0.8, 0.45, 0.15])
+def test_a_hurt_troop_is_still_on_the_field_and_uses_its_ability(hue, left):
+    # A troop's card in the battle, its health bar shortened on its own dark track, green to red.
+    screen = np.zeros((920, 1177, 3), np.uint8)
+    screen[640:920, 0:420] = fixture("bb_hero_charge_3.png")
+    x0, x1, y0, y1 = 142, 228, 795, 815  # card 1's bar
+    bar = cv2.cvtColor(screen[y0:y1, 150:151], cv2.COLOR_BGR2HSV)
+    bar[..., 0] = hue
+    screen[y0:y1, x0:x1] = screen[y0:y1, 220:221].copy()
+    screen[y0:y1, x0:x0 + round(left * (x1 - x0))] = cv2.cvtColor(bar, cv2.COLOR_HSV2BGR)
+    assert builder.card_state(screen, builder.slot_x(1, BuilderConfig()), BuilderConfig()) == "out"
 
 
 CLOCK_STEPS = ("bb_clock_ready.png", "bb_clock_selected.png", "bb_free_boost_window.png",

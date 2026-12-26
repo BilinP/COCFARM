@@ -81,6 +81,8 @@ def stage_reset(game: Game) -> bool:
 class BattleResult:
     stages: int  # bases attacked (2 = the first fell and the second was played)
     screen: np.ndarray | None = None  # the result screen (damage, stars, rewards)
+    stars: int | None = None  # the stars (0-6) and Overall Damage (%, both bases together: up to 200) as last
+    damage: int | None = None  # seen in the battle, a second or so before its end (None: not read)
 
 
 def end_battle(game: Game) -> bool:
