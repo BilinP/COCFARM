@@ -662,7 +662,7 @@ def _give(game: Game, rows, main: list[str], fill: bool, pictures, limit: int,
             seen.update(wanted())
             screen = _flick_along(game, rows, dy, back=True, win=win)
             continue
-        if card is None or (card.name not in main and unseen):
+        if card is None or (card.name not in wanted() and unseen):
             # A main unit wanted may be further along the row: page on to
             # it (filling waits until every one has shown, or the row ends).
             if not unseen:
@@ -732,6 +732,8 @@ def _give(game: Game, rows, main: list[str], fill: bool, pictures, limit: int,
             card = next((c for c in here if c.name == name and c.available and abs(c.x - card.x) < 20), None)
             if card is None or choose(here, wanted(), fill) != card:
                 break  # greyed out, given enough, or something better is on show now
+            if name not in wanted() and not asked and any(n not in seen for n in wanted()):
+                break  # its number given: more of it only fills, once the others wanted were looked for
     if given < limit and _title_on(game, game.screen if game.screen is not None else game.refresh(), win) is not None:
         if why == "any":
             if not any(gave.values()):

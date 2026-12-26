@@ -200,4 +200,8 @@ class Adviser:
             if self.on_suggestion is not None:
                 self.on_suggestion(found)
 
-        self.start(work)
+        try:
+            self.start(work)
+        except BaseException:
+            self.busy = False
+            raise

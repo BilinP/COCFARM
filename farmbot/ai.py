@@ -126,7 +126,7 @@ def thinks(base: str, model: str) -> bool:
             shown = _call(base, "/api/show", {"model": model}, LIST_TIMEOUT)
             _THINKERS[key] = "thinking" in (shown.get("capabilities") or [])
         except AIError:
-            _THINKERS[key] = False
+            return False  # (not known: asked again next time)
     return _THINKERS[key]
 
 

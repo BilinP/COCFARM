@@ -317,6 +317,10 @@ class Profiles:
         """What was learned from the account's battles (``farmbot/tuner.py``)."""
         return self.folder / f"{name}.tuner.json"
 
+    def modes_path(self, name: str) -> Path:
+        """The account's saved modes (``farmbot/playmodes.py``)."""
+        return self.folder / f"{name}.modes.json"
+
     def searches_path(self, name: str) -> Path:
         """The bases the account's searches offered (``farmbot/searchlog.py``)."""
         return self.folder / f"{name}.searches.jsonl"
@@ -478,6 +482,7 @@ class Profiles:
                               (self.army_path(old), self.army_path(new)),
                               (self.learned_path(old), self.learned_path(new)),
                               (self.searches_path(old), self.searches_path(new)),
+                              (self.modes_path(old), self.modes_path(new)),
                               *zip(self.more_pictures(old), self.more_pictures(new))):
             if path.exists():
                 path.rename(renamed)
@@ -488,7 +493,7 @@ class Profiles:
     def delete(self, name: str) -> None:
         """Deletes the profile, its picture, village export and army."""
         for path in (self.path(name), self.picture_path(name), self.village_path(name),
-                     self.army_path(name), self.learned_path(name), self.searches_path(name),
+                     self.army_path(name), self.learned_path(name), self.searches_path(name), self.modes_path(name),
                      *self.more_pictures(name)):
             path.unlink(missing_ok=True)
         self._renamed(name, None)
@@ -593,7 +598,7 @@ class SupercellIds:
 
     def _save(self, links: dict[str, str]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        temp = self.path.with_suffix(".tmp")
+        temp = self.path.with_suffix(f".{os.getpid()}.tmp")  # (another COCFARM may be writing its own)
         temp.write_text(json.dumps(links, indent=1, ensure_ascii=False, sort_keys=True), encoding="utf-8")
         os.replace(temp, self.path)
 

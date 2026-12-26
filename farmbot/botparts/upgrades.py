@@ -145,9 +145,12 @@ class UpgradesMixin:
         more loot has nowhere to go. The game is closed until the Town
         Hall is done, or TOWN_HALL_LOOK if that's sooner (then the round
         after looks again: a potion or a book ends the upgrade early, a
-        laboratory that finished takes elixir). True if it rested.
+        laboratory that finished takes elixir), or another builder's job is.
+        True if it rested.
         ``dark_run``: there's a dark elixir run to make: that loot has room.
         Nor while a Clan Games challenge is played at home."""
+        from farmbot import advice
+
         cfg = self.config
         idle, walls = self._upgrade_idle, self._round_walls
         self._upgrade_idle, self._round_walls = False, 0
@@ -175,7 +178,10 @@ class UpgradesMixin:
             return False
         if self._idle_rounds < TOWN_HALL_ROUNDS:
             return False
-        back = min(done + timedelta(minutes=1), now + TOWN_HALL_LOOK)
+        # (Another builder done sooner: what it upgraded can go further, or new things can be started.)
+        other = advice.builder_free_in(self.village, now.timestamp())
+        back = min(done + timedelta(minutes=1), now + TOWN_HALL_LOOK,
+                   *(() if other is None else (now + timedelta(seconds=other, minutes=1),)))
         if not self._town_hall_rested:
             log.info("Town Hall: it's being upgraded until %s, gold and elixir are full and there's nothing left "
                      "to upgrade: resting until then (looking in every %g hours)", f"{done:%a %H:%M}",

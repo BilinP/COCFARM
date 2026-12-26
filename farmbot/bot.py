@@ -374,7 +374,6 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._collect_at: float | None = None  # the clock when the collectors are next emptied by time
         self._collect_back = False  # back from a break or a pause: the next round collects (collect_after_break)
         self._was_paused = False  # the schedule paused the last round
-        self._look_at: float | None = None  # when idle, the next look round the village
         self._updated_from: tuple[str, str] | None = None  # the game's update (old, new) not yet checked
         self._version_folder = None  # where the game's version is kept (farmbot/compat.py)
         self._plan_said = None  # the Town Hall plan last said in the log

@@ -379,8 +379,8 @@ class HomeVillageMixin:
         yield
         self.shown_when("attack.spells", "attack.quakes_per_spot", "attack.quake_aim", "attack.funnel",
                         "attack.push_lead", when=("auto",))
-        self.shown_when("attack.quake_aim", "attack.quakes_per_spot", "attack.funnel", "attack.push_lead",
-                        when=("path", "spots"))
+        self.shown_when("attack.quake_aim", "attack.quakes_per_spot", when=("path", "spots"))
+        self.shown_when("attack.quake_aim", "attack.funnel", "attack.push_lead", when="path")
         self.number(spells, "attack.totem_reach", Glyph.SPREAD, "Totem Spell distance",
                     "How far out they land, from the base's middle (0%) to the red line (100%).", "% out")
         yield

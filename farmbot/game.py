@@ -288,7 +288,7 @@ class Game:
                 cols = np.where(cols >= start, cols + by, cols)
             shifted = self.screen.copy()
             band = np.zeros_like(shifted[self.bar_top:])
-            inside = cols < w
+            inside = (cols >= 0) & (cols < w)
             band[:, inside] = self.screen[self.bar_top:, cols[inside]]
             shifted[self.bar_top:] = band
             self.screen = shifted

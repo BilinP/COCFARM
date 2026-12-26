@@ -26,6 +26,7 @@ import copy
 import json
 import logging
 import os
+import threading
 from dataclasses import asdict, fields, replace
 from pathlib import Path
 
@@ -94,7 +95,7 @@ class Store:
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        temp = self.path.with_suffix(".tmp")
+        temp = self.path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")  # (the farm and the window both save)
         temp.write_text(json.dumps({"active": self.active, "modes": self.modes, "given": self.given}, indent=1,
                                    ensure_ascii=False), encoding="utf-8")
         os.replace(temp, self.path)

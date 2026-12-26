@@ -205,6 +205,8 @@ class AccountsMixin:
             self.game.free_rest_until = 0.0  # (the other village's room, and what it couldn't upgrade)
             self.game.unupgradable = {}
             self.game.none_picked = {}
+            self.game.empty_filters = {}  # (the lists that had nothing, and the Blacksmith's rests)
+            self.game.equipment_next, self.game.equipment_passed = 0.0, {}
         return True
 
     def _check_account_first(self) -> bool:
