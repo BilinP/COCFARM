@@ -751,7 +751,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         name = " ".join(self.config.attack.recipe.split())
         if not name or name == self._recipe_done:
             return
-        done = recipes.use_recipe(self.game, name)
+        village = self._village_path(self._account) if army.ENABLED else None
+        # (the player's own army is kept, to pick again on the Army tab. "changed" isn't told: what a recipe
+        # made isn't read, and it's never taken for the player's own while it's not known)
+        done = recipes.use_recipe(self.game, name, **({} if village is None else {
+            "using": lambda old: armydata.about_to_change(_army_file(village), old, self._now().date())}))
         if done is None:
             self._recipe_tries += 1
             if self._recipe_tries < RECIPE_TRIES:

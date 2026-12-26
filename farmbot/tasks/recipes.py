@@ -32,6 +32,8 @@ import numpy as np
 from farmbot.geometry import Rect
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from farmbot.game import Game
 
 log = logging.getLogger(__name__)
@@ -168,10 +170,11 @@ def _tap(game: Game, rect: Rect) -> None:
     game.screen = None
 
 
-def use_recipe(game: Game, name: str) -> bool | None:
+def use_recipe(game: Game, name: str, using: Callable[[list], None] | None = None) -> bool | None:
     """Make the saved recipe ``name`` the army (Battle, Edit Army, Saved
-    Recipes, its Use), the army window closed again after. True once Use
-    was pressed; False if no recipe of that name shows (none is used);
+    Recipes, its Use), the army window closed again after. ``using``: called
+    with My Army as it is, right before Use replaces it (not if it can't be
+    read: the recipe is used all the same). True once Use was pressed; False if no recipe of that name shows (none is used);
     None if it couldn't be done (the window didn't open, no OCR)."""
     from farmbot.tasks import clan
 
@@ -179,6 +182,7 @@ def use_recipe(game: Game, name: str) -> bool | None:
     if band is None:
         return None
     try:
+        old = _army_now(game) if using is not None else None
         if not _open_tab(game):
             return None
         last = None
@@ -188,6 +192,8 @@ def use_recipe(game: Game, name: str) -> bool | None:
             edit = _edit_for(lines, spot) if spot is not None else None
             use = _green_above(game.screen, edit, spot) if edit is not None else None
             if use is not None:
+                if old:
+                    using(old)
                 _tap(game, use)
                 game.wait(USE_WAIT)
                 log.info("Army: the saved recipe \"%s\" is the army now", name)
@@ -202,6 +208,19 @@ def use_recipe(game: Game, name: str) -> bool | None:
         return False
     finally:
         clan._close_army(game)
+
+
+def _army_now(game: Game) -> list | None:
+    """My Army, the army window just opened on it; None if it can't be read
+    (without its heroes if only they can't)."""
+    from farmbot.tasks import army as A
+
+    for heroes in (True, False):
+        try:
+            return A.read_army(game, heroes=heroes)[0]
+        except A.ArmyReadError as exc:
+            log.info("Army recipe: the army there is now can't be read%s (%s)", " with its heroes" if heroes else "", exc)
+    return None
 
 
 def _open_tab(game: Game) -> bool:

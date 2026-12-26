@@ -131,7 +131,7 @@ def _army_bot(tmp_path, monkeypatch, results, export_ids=(4000008, 4000058)):
         return result
 
     monkeypatch.setattr(army_build, "build_army", build_army)
-    monkeypatch.setattr(recipes, "use_recipe", lambda game, name: used.append(name) or True)
+    monkeypatch.setattr(recipes, "use_recipe", lambda game, name, **k: used.append(name) or True)
     village = tmp_path / "Ava.village.json"
     village.write_text(json.dumps({"read_on": "2026-12-07", "export": {
         "units": [{"data": i, "lvl": 1} for i in export_ids], "spells": [], "siege_machines": [], "heroes": []}}),
@@ -435,6 +435,36 @@ def test_the_army_you_had_is_kept_before_the_bot_first_changes_it(tmp_path, monk
     b.config.attack.army = first
     b._army()
     assert armydata.load(file)["own"] == [{"id": 4000012, "count": 9}]
+
+
+def test_the_army_you_had_is_kept_before_a_recipe_replaces_it(tmp_path, monkeypatch):
+    from farmbot.tasks import recipes
+
+    mine, first = [{"id": 4000001, "count": 60}], [{"id": 4000008, "count": 5}]
+    in_game = list(mine)
+    b, _ = _own_army_bot(tmp_path, monkeypatch, in_game)
+
+    def use(game, name, using=None):
+        if using:
+            using(list(in_game))
+        in_game[:] = [{"id": 4000012, "count": 9}]
+        return True
+
+    monkeypatch.setattr(recipes, "use_recipe", use)
+    file = tmp_path / "Ava.army.json"
+    b.config.attack.recipe = "Army 1"
+    b._army()
+    assert armydata.load(file)["own"] == mine
+    b.config.attack.recipe = "Army 2"
+    b._army()
+    b.config.attack.recipe, b.config.attack.army = "", first
+    b._army()
+    assert in_game == first and armydata.load(file)["own"] == mine  # (never a recipe's army the bot put there)
+    monkeypatch.setattr("farmbot.army.ENABLED", False)  # (as released: nothing is kept, there's nowhere to pick it)
+    file.unlink()
+    b.config.attack.recipe, b.config.attack.army = "Army 3", []
+    b._army()
+    assert not file.exists()
 
 
 def test_an_army_left_half_built_is_never_kept_as_yours(tmp_path, monkeypatch):

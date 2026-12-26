@@ -116,6 +116,26 @@ def test_use_is_pressed_on_the_recipe_named_scrolling_to_it(game_window):
     assert closed == [True]
 
 
+@pytest.mark.parametrize("readable", ["all", "no heroes", "nothing"])
+def test_the_army_there_is_told_right_before_use_and_a_read_that_fails_stops_nothing(game_window, monkeypatch, readable):
+    from farmbot.tasks import army as A
+
+    mine = [{"id": 4000001, "count": 60}]
+
+    def read(game, heroes=True):
+        if readable == "nothing" or heroes and readable == "no heroes":
+            raise A.ArmyReadError("a hero the bot has no picture for")
+        return mine, {}
+
+    monkeypatch.setattr(A, "read_army", read)
+    make, _ = game_window
+    game, told = make([[("Army 1", 273), ("Army 2", 473)]]), []
+    assert R.use_recipe(game, "Lavaloon", using=told.append) is False and told == []  # (nothing changes)
+    game = make([[("Army 1", 273), ("Army 2", 473)]])
+    assert R.use_recipe(game, "Army 2", using=lambda old: told.append((old, len(game.taps)))) is True
+    assert told == ([] if readable == "nothing" else [(mine, 1)]) and len(game.taps) == 2  # (after the tab, before Use)
+
+
 def test_a_recipe_not_there_is_looked_for_to_the_end_of_the_list_and_nothing_pressed(game_window):
     make, closed = game_window
     game = make([[("Army 1", 273), ("Army 2", 473)], [("Army 3", 283)]])
@@ -129,9 +149,10 @@ def test_the_bot_uses_the_recipe_once_each_time_it_changes(monkeypatch):
 
     used = []
     results = iter([True, None, None, None, False])
-    monkeypatch.setattr(R, "use_recipe", lambda game, name: used.append(name) or next(results))
+    monkeypatch.setattr(R, "use_recipe", lambda game, name, **k: used.append(name) or next(results))
     b = B.Bot.__new__(B.Bot)
     b.config, b.game, b._recipe_done, b._recipe_tries = Config(), None, None, 0
+    b._account, b._village_path = "Ava", lambda name: None
     b._army_recipe()
     assert used == []  # none set: the army is left as it is
     b.config.attack.recipe = " Army  2 "
