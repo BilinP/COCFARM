@@ -55,7 +55,8 @@ class ClanMixin:
         clan.close_chat(self.game)
 
     def _request_troops(self) -> None:
-        army = self.config.clan.empty_castle
+        # (Not emptied while a war attack waits for it to be filled.)
+        army = self.config.clan.empty_castle and not self._castle_awaited()
         # A little early through the chat: a cooldown that short is waited out there.
         early = 0 if army else clan.WAIT_OUT
         if self._next_request is not None and self.game.clock() < self._next_request - early:

@@ -372,7 +372,7 @@ def test_a_failed_look_at_the_war_is_tried_again_soon_but_not_for_ever(make_game
     bot.config.war.enabled = True
     monkeypatch.setattr(bot, "_now", lambda: now)
     monkeypatch.setattr(bot, "_war_config", Config)
-    monkeypatch.setattr(bot, "_army_to_make", lambda cfg: False)
+    monkeypatch.setattr(wars.war, "attacks_to_make", lambda g: False)
     monkeypatch.setattr(game, "zoom_out", lambda: None)
     works = [False]
 

@@ -1303,7 +1303,9 @@ def attack_for_keeps(game: Game, cfg: Config, **how) -> float | None:
     tidies up after an error ends the battle on screen, and that surrenders
     it): what's left of the army is sent, and if that fails too, the units
     out fight on until the battle ends by itself. A "Connection lost" over
-    it gets its Try Again, and isn't one of the goes."""
+    it gets its Try Again, and isn't one of the goes. What's left follows
+    the units out already in from their side."""
+    game.castle_awaited = False  # (this is what the Clan Castle's troops were kept for)
     deadline = game.clock() + STAR_BATTLE
     failed = lost = 0
     while True:
@@ -1319,6 +1321,9 @@ def attack_for_keeps(game: Game, cfg: Config, **how) -> float | None:
             lost, failed = lost + back, failed + (not back)
             if game.clock() >= deadline or not _still_on(game):
                 raise
+            went_in = (getattr(game, "star_plan", None) or {}).get("push")
+            if went_in:
+                how["again"] = went_in
             if back:
                 log.warning("The battle is still on after the lost connection: going on with it")
                 continue
@@ -1586,7 +1591,7 @@ def lure_out(game: Game, cfg: Config, card: Card, at: Point) -> None:
 
 def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, int] | None = None,
            for_stars: bool = False, war_map: bool = False, village: Village | None = None,
-           push: bool = True) -> float | None:
+           push: bool = True, again: list[str] | None = None) -> float | None:
     """Attack the base on screen; ``target`` is its loot as scouted, and
     ``room`` what the storages still hold (the battle ends once that's taken).
     Returns the share of it taken, when the loot could be read.
@@ -1597,6 +1602,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     the Clan Games), it goes where farming sends it, and only the army
     itself (Earthquakes, a hero walk) makes it one side.
     ``war_map``: the base is on the clan war map (see :func:`deploy_edges`).
+    ``again``: the side(s) this battle's army was going in from when a step
+    failed: what's left goes in there too.
     ``village``: the account's village export already kept, if any (a hero
     walk goes by its Rocket Spear's level).
 
@@ -1689,6 +1696,10 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
                              read.toward) if pushed else None
     if pushed and head is not None and edges.get(head.plan.side):
         focus = [head.plan.side]
+    if pushed and again and any(edges.get(s) for s in again):
+        focus = [s for s in again if edges.get(s)]
+        if head is not None:
+            head.plan = replace(head.plan, side=focus[0])
     toward_loot = dark or not pushed and acfg.placement in ("loot", "layout")
     by_base = acfg.placement == "layout"
     troop_edges = edges  # where troops and heroes go: toward the loot, each side's stretch nearest it

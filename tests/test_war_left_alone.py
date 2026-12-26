@@ -112,6 +112,7 @@ class Looks:
         monkeypatch.setattr(war, "time_left", lambda g, b: max(self.ends - self.now, timedelta())
                             if self.read else None)
         monkeypatch.setattr(war, "attacks", self.attacks)
+        monkeypatch.setattr(war, "attacks_to_make", lambda g: False)  # (the look at the army: tests/test_ready.py)
 
     def attacks(self, game, cfg):
         self.looks += 1

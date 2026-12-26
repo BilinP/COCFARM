@@ -34,6 +34,7 @@ class Farm:
         game.refresh = game.zoom_out = lambda **k: None
         game.ledger = type("Ledger", (), {"begin": lambda *a: None})()
         monkeypatch.setattr(war, "attacks", self.attacks)
+        monkeypatch.setattr(war, "attacks_to_make", lambda g: False)  # (the look at the army: tests/test_ready.py)
         monkeypatch.setattr(war, "begun", self.open)
         monkeypatch.setattr(war, "war_button", lambda g: "button")
         monkeypatch.setattr(war, "time_left", lambda g, b: max(self.ends - self.now, timedelta()))

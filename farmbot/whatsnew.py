@@ -53,6 +53,10 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Fixed", "Back in time for the clan war",
          "Closed or paused while every builder is busy, COCFARM now comes back when battle day begins, and for the war's "
          "last hours if you have attacks left, not just for the next upgrade."),
+        ("New", "Your army is checked before war attacks",
+         "Before war and ranked attacks the bot looks at your army. An army recipe you changed since is used again, and "
+         "you're told what's missing: heroes, spells, Clan Castle troops. If the bot asks your clan for troops, a war "
+         "attack waits up to 30 minutes for them, never in the war's last hours."),
         ("Improved", "No time lost on wars you're not in",
          "An account that isn't in the clan war, or has no attacks left, looks at it once or twice and then leaves it "
          "alone until the next one."),

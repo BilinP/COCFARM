@@ -11,6 +11,7 @@ import pytest
 
 from farmbot import bot as botmodule, setups, strategies
 from farmbot.bot import Bot
+from farmbot.botparts import wars
 from farmbot.config import AttackConfig, Config
 from farmbot.form import form_values
 
@@ -88,6 +89,7 @@ def _war_bot(strategy, town_hall):
     bot._war_next = {}
     bot._war_after, bot._now = None, lambda: datetime(2026, 11, 29, 20)
     bot.session = {"war": 0}
+    bot._war_misses, bot._armies_seen, bot._army_told, bot._castle_waits = 0, {}, set(), {}
     bot._recipe_done = None
     bot.game = SimpleNamespace(ledger=Mock(), zoom_out=Mock())
     bot.checkpoint = bot.status = lambda *a: None
@@ -172,6 +174,7 @@ def test_war_is_fought_with_a_saved_setup_its_army_made_first(monkeypatch, tmp_p
     made, fought = [], []
     monkeypatch.setattr(recipes, "use_recipe", lambda game, name: made.append(name) or True)
     monkeypatch.setattr(botmodule.war, "attacks_to_make", lambda game: waiting)
+    monkeypatch.setattr(wars.ready, "look", lambda game: None)
     monkeypatch.setattr(botmodule.war, "attacks", lambda game, cfg: fought.append(cfg) or int(waiting))
     bot.war_attacks()
     assert fought[0].attack.hero_walk == "champion" and bot.config.attack.hero_walk == "off"

@@ -227,6 +227,7 @@ def test_the_bot_looks_at_the_war_every_half_hour(make_game, monkeypatch):
     bot = Bot(game, cfg, now=lambda: now[0])
     calls = []
     monkeypatch.setattr(war, "attacks", lambda g, c: calls.append(1) or 2)
+    monkeypatch.setattr(war, "attacks_to_make", lambda g: False)  # (the look at the army: tests/test_ready.py)
     monkeypatch.setattr(game, "zoom_out", lambda **k: None)
     bot.war_attacks()
     assert not calls  # off unless switched on

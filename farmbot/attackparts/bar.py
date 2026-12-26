@@ -184,7 +184,12 @@ def _bar_cards(game: Game, cfg: Config) -> list[Card]:
         log.info("Leaving the siege machine out (turn on Use siege machines to deploy it)",
                  extra=diag.links(("Use siege machines", "attack.use_siege")))
         cards = [c for c in cards if c.kind != "siege"]
+    if getattr(game, "castle_awaited", False) and any(c.kind == "castle" for c in cards):
+        log.info("Leaving the Clan Castle troops in the bar: a war attack waits for them")
+        cards = [c for c in cards if c.kind != "castle"]
     return cards
+
+
 BAR_ROWS_ABOVE = 32  # px over the cards read with them (the heroes' health bars), moved with them
 BAR_LOOKS = 4  # the last screens without a popup kept, to read the bar from as it was before one
 BAR_LOOKS_AGE = 8.0  # s: an older one says nothing about the bar now

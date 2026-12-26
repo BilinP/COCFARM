@@ -12,6 +12,7 @@ import pytest
 from farmbot import accounts, playmodes, strategies
 from farmbot import bot as botmodule
 from farmbot.bot import Bot
+from farmbot.botparts import wars
 from farmbot.config import Config
 
 from conftest import SimulatedBattle
@@ -148,6 +149,8 @@ def _war_bot(tmp_path, strategy: str, war_on: bool) -> Bot:
     bot._war_next = {}
     bot._war_after, bot._now = None, lambda: datetime(2026, 11, 29, 20)
     bot.session = {"war": 0}
+    bot._war_misses, bot._armies_seen, bot._army_told, bot._castle_waits = 0, {}, set(), {}
+    bot.notifier = Mock()
     bot._recipe_done = "Farm army"
     bot._account = "Ava"
     bot._village_path = lambda name: tmp_path / f"{name}.village.json"
@@ -168,6 +171,7 @@ def test_war_battles_switch_to_a_mode_even_with_war_attacks_off(monkeypatch, tmp
     made, fought = [], []
     monkeypatch.setattr(recipes, "use_recipe", lambda game, name: made.append(name) or True)
     monkeypatch.setattr(botmodule.war, "attacks_to_make", lambda game: True)
+    monkeypatch.setattr(wars.ready, "look", lambda game: None)
     monkeypatch.setattr(botmodule.war, "attacks", lambda game, cfg: fought.append(cfg) or 1)
     bot.war_attacks()
     used = fought[0].attack
@@ -203,6 +207,7 @@ def test_a_modes_army_from_the_list_is_built_before_war_battles_and_farmings_aft
     monkeypatch.setattr(army_build, "build_army", build_army)
     monkeypatch.setattr(screens, "settle", lambda game: done.append("settled"))
     monkeypatch.setattr(botmodule.war, "attacks_to_make", lambda game: True)
+    monkeypatch.setattr(wars.ready, "look", lambda game: None)
     monkeypatch.setattr(botmodule.war, "attacks", lambda game, cfg: done.append("war") or 1)
     bot.war_attacks()
     assert done == ([war_army, "war"] if builds == "yes" else [war_army, "settled", "war"])

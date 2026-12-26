@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from farmbot import diag, instances, playmodes, screens, setups, strategies
 from farmbot.botparts import schedule
 from farmbot.config import Config
-from farmbot.tasks import builder, capital, ranked, recipes, war, war_donate
+from farmbot.tasks import builder, capital, ranked, ready, recipes, war, war_donate
 
 log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in bot.py)
 
@@ -26,6 +26,8 @@ WAR_INTO_LATE = timedelta(minutes=15)  # come back this far into the war's last 
 # What it comes back for when it's closed between upgrades, besides the next upgrade (``Bot.left_for``, for the window).
 BATTLE_DAY, LAST_HOURS, RETRY = "battle day", "last hours", "retry"
 RANKED_LOOK = timedelta(hours=1)  # between looks for ranked attacks, once there are none to make
+CASTLE_WAIT = timedelta(minutes=30)  # a war attack waits this long at most for Clan Castle troops, once a war
+CASTLE_LOOK = timedelta(minutes=10)  # ...the army looked at again this often meanwhile
 
 
 def raid_report(results: list[tuple[str, int | None, int | None]]) -> str:
@@ -92,11 +94,12 @@ class WarsMixin:
         self.game.town_hall = self.village.town_hall if self.village is not None else None  # (for the commander)
         self.game.ledger.begin("home", "battle")
         cfg = self._fight_config("Ranked", self.config.ranked.strategy)
-        made = ranked.attacks(self.game, cfg, prepare=(lambda: self._fight_army("Ranked", cfg))
-                              if self._army_to_make(cfg) else None)
+        looks: list[ready.Look | None] = []
+        made = ranked.attacks(self.game, cfg, prepare=lambda: looks.append(self._army_ready("Ranked", cfg)))
         self.session["ranked"] += made
         if made:
             log.info("Ranked: %d attack(s) made", made)
+            self._tell_missing("Ranked", looks[-1] if looks else None, cfg, now.date())
             # Back home the village is shown at its default zoom, and the army is spent.
             self.game.zoom_out()
 
@@ -207,6 +210,122 @@ class WarsMixin:
             log.warning("%s: no saved recipe \"%s\" in the game: fought with the army there is", who, name)
             return
         self._recipe_done = name  # (farming's recipe differs: made again at the next visit home)
+
+    def _army_name(self, cfg: Config) -> tuple | None:
+        """What the army ``cfg`` is to be fought with goes by (its units, or its
+        recipe's name); None if it has none and any will do."""
+        wanted = strategies.army_in_use(cfg.attack)
+        if wanted:
+            return tuple((e["id"], e["count"]) for e in wanted)
+        name = " ".join(cfg.attack.recipe.split())
+        return (name,) if name else None
+
+    def _army_ready(self, who: str, cfg: Config) -> ready.Look | None:
+        """Before the first war or ranked battle (``who``) of a visit, from the
+        home village: ``cfg``'s army made if it isn't, and the army looked at
+        (``tasks/ready.py``). One that isn't what it was when it was made (you
+        changed it in the game, say) is made again, once a visit; so is one
+        not looked at yet since COCFARM started. What it showed, None if it
+        couldn't be looked at: the battles are fought all the same."""
+        from farmbot.bot import EXTRA_HARD  # (the failures that end the round, whatever runs)
+
+        name, seen = self._army_name(cfg), self._armies_seen
+        key = getattr(self, "_account", None), name
+        fresh = name is not None and key not in seen
+        if fresh:
+            self._army_done = self._recipe_done = None  # (made a while ago, or by farming: it costs nothing)
+        try:
+            if self._army_to_make(cfg):
+                self._fight_army(who, cfg)
+        except EXTRA_HARD:
+            raise
+        except Exception as exc:  # noqa: BLE001 - the battles are fought all the same, in the end
+            if who != "War" or self._war_misses < WAR_MISSES:
+                raise  # (tried again: a war's soon, WAR_AGAIN)
+            log.warning("%s: making its army failed (%s): fought with the army there is", who, exc)
+            screens.settle(self.game)
+        try:
+            found = ready.look(self.game)
+            if found is not None and not fresh and name is not None and found.differs(seen[key]):
+                log.info("%s: the army isn't as it was made (%s): made again", who, found)
+                self._army_done = self._recipe_done = None
+                self._fight_army(who, cfg)
+                found, fresh = ready.look(self.game) or found, True
+            unmade = self._army_to_make(cfg)
+            if unmade:
+                found = replace(found or ready.Look(), unmade=unmade)
+            elif found is not None and fresh:
+                seen[key] = found
+            if found is not None:
+                lacks = found.missing() + found.left_out(cfg.attack)
+                log.info("%s: the army: %s%s", who, found, f". Mind: {'; '.join(lacks)}" if lacks else "")
+            return found
+        except EXTRA_HARD:
+            raise
+        except Exception as exc:  # noqa: BLE001 - the battles are fought all the same
+            log.warning("%s: looking at the army failed (%s): attacking all the same", who, exc)
+            screens.settle(self.game)
+            return None
+
+    def _tell_missing(self, who: str, look: ready.Look | None, cfg: Config, when: object) -> None:
+        """Tells the player what the army of the battles just fought (``who``)
+        was missing, once a day (``when``) for each account."""
+        lines = [] if look is None else look.missing() + look.left_out(cfg.attack)
+        told = getattr(self, "_account", None), who, when, tuple(lines)
+        if not lines or told in self._army_told:
+            return
+        self._army_told.add(told)
+        self.notifier.send(f"{'Clan war' if who == 'War' else 'Ranked battles'} · fought without the whole army",
+                           "\n".join(line[0].upper() + line[1:] for line in lines), kind="warning")
+
+    def _castle_awaited(self) -> bool:
+        """Whether a war attack of this account waits for Clan Castle troops:
+        farming leaves the ones that came in the bar meanwhile."""
+        wait = self._castle_waits.get(getattr(self, "_account", None))
+        return wait is not None and self._now() < wait[1]
+
+    def _wait_for_castle(self, look: ready.Look | None, now: datetime) -> bool:
+        """Whether the war attacks wait for the Clan Castle to be filled: it's
+        empty, the bot asks your clan for troops, and there's plenty of the
+        war left. Once a war, ``CASTLE_WAIT`` at most, and never where the
+        farm may stop, close or switch account meanwhile."""
+        if look is None:
+            return False
+        account = getattr(self, "_account", None)
+        if look.castle is not False:
+            self._castle_waited(now)
+            return False
+        ends = self._war_ends()
+        if ends is None:
+            return False
+        before = self._castle_waits.get(account)
+        if before is None or abs(before[0] - ends) > WAR_SAME:
+            if not self._can_wait() or schedule.playing_time(self.config, now, ends - now) <= war.LATE + CASTLE_WAIT:
+                return False
+            self._castle_waits[account] = ends, now + CASTLE_WAIT
+            log.info("War: the Clan Castle is empty, and there's time: the attacks wait for your clan's troops, until "
+                     "%s at the latest", (now + CASTLE_WAIT).strftime("%H:%M"))
+        if not self._castle_awaited():
+            return False
+        until = self._castle_waits[account][1]
+        self._war_after = min(now + CASTLE_LOOK, until)
+        self._war_next[account] = self._war_after, RETRY
+        return True
+
+    def _castle_waited(self, now: datetime) -> None:
+        """The wait for Clan Castle troops is over for this war, if there was one."""
+        account = getattr(self, "_account", None)
+        if account in getattr(self, "_castle_waits", {}):
+            self._castle_waits[account] = self._castle_waits[account][0], now
+
+    def _can_wait(self) -> bool:
+        """Whether troops are asked for, and this farm is sure to be playing this account in half an hour."""
+        cfg, bot = self.config, self.config.bot
+        stops = (bot.max_attacks, bot.stop_when_full, bot.stop_at_gold, bot.stop_at_elixir, bot.stop_at_dark,
+                 cfg.schedule.daily_attacks_max)
+        return bool(cfg.clan.request_troops and self._in_clan is not False and not any(stops)
+                    and bot.mode == self.playing() == "home" and not self._wake_on() and not self._switching()
+                    and schedule.playing_time(cfg, self._now(), CASTLE_WAIT) == CASTLE_WAIT)
 
     def _war_donations_due(self) -> bool:
         after = self._war_donate_after.get(getattr(self, "_account", None))
@@ -403,8 +522,9 @@ class WarsMixin:
         cfg = self._war_config()
         self.game.war_out = self.game.war_next = self.game.war_left = None
         try:
-            if self._army_to_make(cfg) and war.attacks_to_make(self.game):
-                self._fight_army("War", cfg)
+            look = self._army_ready("War", cfg) if war.attacks_to_make(self.game) else None
+            if self._wait_for_castle(look, now):
+                return
             made = war.attacks(self.game, cfg)
         except Exception:
             self._war_misses += 1
@@ -418,6 +538,8 @@ class WarsMixin:
         self.session["war"] += made
         if made:
             log.info("War: %d attack(s) made", made)
+            self._castle_waited(now)
+            self._tell_missing("War", look, cfg, now.date())
         why = self.game.war_out
         if why or getattr(self, "_war_out", None):
             self._note_war_out(why)

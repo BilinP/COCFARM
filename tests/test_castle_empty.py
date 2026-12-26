@@ -174,3 +174,13 @@ def test_an_open_request_is_deleted_in_the_chat_then_the_castle_emptied(real_vis
     assert "chat_own_request" in taps  # the bubble's bin
     assert taps.index("chat_own_request") < taps.index("remove") < taps.index("request_window")
     assert state["army"] == "army_empty" and state["screen"] == "village"
+
+
+@pytest.mark.parametrize("army, held", [("army_full", False), ("army_cooldown", True)])
+def test_the_look_before_a_war_attack_opens_the_window_and_closes_it(real_vision, army, held):
+    from farmbot.tasks import ready
+
+    game, state = _castle(_make(real_vision), army=army)
+    look = ready.look(game)
+    assert look.castle is held and look.rows["troop"] == (300, 300)
+    assert state["taps"] == ["village", "menu", army, "menu"] and state["screen"] == "village"  # (nothing else tapped)

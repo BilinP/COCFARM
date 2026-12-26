@@ -338,6 +338,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._ranked_after: datetime | None = None  # ...and for ranked attacks
         self._war_after: datetime | None = None  # ...and at the clan war
         self._war_misses = 0  # looks at the war that failed, one after another
+        # Armies made for war or ranked battles, as they looked then: by account and what they go by (_army_name).
+        self._armies_seen: dict[tuple, ready.Look] = {}
+        self._army_told: set[tuple] = set()  # what those armies were missing, told: (account, which battles, day, what)
+        # War attacks waiting for Clan Castle troops, by account: the war's end, and until when.
+        self._castle_waits: dict[str | None, tuple[datetime, datetime]] = {}
         # The end of the war an account can make no attack in, and whether that's sure, by account.
         self._war_out: dict[str | None, tuple[datetime, bool]] = {}
         # When each account's war has to be looked at again at the latest, and why (a farm closed between upgrades is
@@ -1110,6 +1115,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
                                tuner.kind_of(cfg, bonus is not None, dark, games=games),
                                self.village.town_hall if self.village else None, target, room)
         kept.battle(fills=tuner.fills_storages(target, room))
+        self.game.castle_awaited = self._castle_awaited()  # (what came for a war attack isn't spent here)
         self._pending.taken = attack.attack(self.game, learning.cfg, target, room=room,
                                             for_stars=for_stars,
                                             push=False,  # (fought to its end; the sides stay the army's)
