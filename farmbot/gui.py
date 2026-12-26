@@ -2558,15 +2558,17 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         (self.hub or self).refresh_farm_pages()
 
     def _account_from_bot(self, mask: np.ndarray | None, picture: np.ndarray | None = None,
-                          card: tuple | None = None, create: bool = True) -> str | None:
+                          card: tuple | None = None, create: bool = True, tag: str = "",
+                          ask: bool = False) -> str | None:
         """Bot thread: the profile for the account with this name (switched
         to on the window's thread, which owns the settings). ``card``: just
         switched to with a Switch ID card (the profile its Supercell ID loaded
         before, its name, its Supercell ID's key, the other cards' keys);
-        ``create`` off: only a profile the name plainly is."""
+        ``create`` off: only a profile the name plainly is; ``tag``, ``ask``:
+        its player tag, or that it can be read (:func:`accounts.for_account`)."""
         box: dict[str, str | None] = {}
         done = threading.Event()
-        self.events.put(("account", (mask, box, done, picture, card, create)))
+        self.events.put(("account", (mask, box, done, picture, card, create, tag, ask)))
         while not done.wait(ACCOUNT_POLL):
             if self.stop_event is None or self.stop_event.is_set():
                 return None
@@ -2600,23 +2602,24 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         return new
 
     def _account_seen(self, mask: np.ndarray | None, picture: np.ndarray | None = None,
-                      card: tuple | None = None, create: bool = True) -> str | None:
+                      card: tuple | None = None, create: bool = True, tag: str = "", ask: bool = False) -> str | None:
         if self.save_timer.isActive():
             self.save_timer.stop()
             self._autosave()
         try:
             namer = accounts.namer_for(picture)
             if card is not None:
-                name, made = accounts.for_card(self.profiles, self.config, mask, card[0], card[1], namer, *card[2:])
-            elif mask is None:
+                name, made = accounts.for_card(self.profiles, self.config, mask, card[0], card[1], namer, *card[2:],
+                                               tag=tag, ask=ask)
+            elif mask is None and not tag:
                 return None
             else:
-                name, made = accounts.for_account(self.profiles, self.config, mask, namer, create)
+                name, made = accounts.for_account(self.profiles, self.config, mask, namer, create, tag, ask)
         except (OSError, ValueError) as exc:
             log.warning("Couldn't pick a profile: %s", exc)
             return None
-        if name is None:
-            return None
+        if name is None or name == accounts.ASK:
+            return name
         if not made and mask is not None and name not in self._names_read_again:
             # Made while its name couldn't be read ("Account 1"): read again,
             # once a session, and named after the account if that works.
@@ -4007,6 +4010,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                       on_village=lambda name, v: self.events.put(("village", (name, v))),
                       village_path=self.village_file,
                       supercell_ids=profiles.supercell_ids if (profiles := getattr(self, "profiles", None)) else None,
+                      player_tags=profiles.player_tags if profiles else None,
                       pause_event=self.pause_event,
                       reopen_device=(lambda: connect(restart=True)) if device_cfg.mode in EMULATORS else None,
                       schedule_wake=wakeup.schedule if wakes else None,
@@ -4327,9 +4331,9 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                 elif kind == "switch_list":
                     self._switch_list_seen(*data)
                 elif kind == "account":  # the bot waits for the answer
-                    mask, box, done, picture, card, create = data
+                    mask, box, done, picture, card, create, tag, ask = data
                     try:
-                        box["name"] = self._account_seen(mask, picture, card, create)
+                        box["name"] = self._account_seen(mask, picture, card, create, tag, ask)
                     finally:
                         done.set()
                 elif kind == "call":  # a worker's result, handled on the window's thread

@@ -18,6 +18,8 @@ _LOOKS = str.maketrans({"0": "o", "1": "i", "l": "i", "|": "i", "!": "i", "2": "
 _PAIRS = (("rn", "m"), ("vv", "w"))
 _NUMBER = re.compile(r" \d+$")  # what a name already taken gets: "Ava 2"
 
+_TAG = re.compile(r"#[0289PYLQGRJCUV]{3,12}")  # a player tag: the game's letters only
+
 KEY_PIECE = 4  # a Supercell ID read in part: at least this many of its letters
 
 
@@ -45,6 +47,13 @@ def names_alike(a: str, b: str) -> int:
     if not marks_a or marks_a != marks_b:
         return OTHER
     return LOOKS if a == b else MARKS
+
+
+def player_tag(text: object) -> str:
+    """``text`` as a player tag ("#2PP"), or "" if it isn't one. The game's own
+    name for an account: no two have the same, and it never changes."""
+    tag = text.strip().upper() if isinstance(text, str) else ""
+    return tag if _TAG.fullmatch(tag) else ""
 
 
 def without_number(name: str) -> str:

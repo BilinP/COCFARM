@@ -463,6 +463,11 @@ class Profiles:
         log.info("Copied profile %s's settings to %s", source, target)
 
     @property
+    def player_tags(self) -> PlayerTags:
+        """Which player tag each profile's account has."""
+        return PlayerTags(self)
+
+    @property
     def supercell_ids(self) -> SupercellIds:
         """Which profile each Supercell ID of the game's Switch ID list loads."""
         return SupercellIds(self.folder / SUPERCELL_IDS)
@@ -483,6 +488,7 @@ class Profiles:
                 path.rename(renamed)
         self._renamed(old, new)
         self.supercell_ids.rename(old, new)
+        self.player_tags.rename(old, new)
         return new
 
     def delete(self, name: str) -> None:
@@ -493,7 +499,7 @@ class Profiles:
             path.unlink(missing_ok=True)
         self._renamed(name, None)
         self.supercell_ids.rename(name, None)
-
+        self.player_tags.rename(name, None)
 
     def _former(self) -> dict[str, list[str]]:
         """The names each profile had before it was renamed (the account's
@@ -522,6 +528,8 @@ class Profiles:
 
 FORMER_NAMES = "former_names.json"
 SUPERCELL_IDS = "supercell_ids.json"
+PLAYER_TAGS = "player_tags.json"
+ASK = "?"  # for_account, for_card: only the player tag can tell (no profile can be called this)
 _LOOK_ALIKE = str.maketrans({"0": "o", "1": "i", "l": "i", "|": "i"})
 
 
@@ -598,6 +606,83 @@ class SupercellIds:
         os.replace(temp, self.path)
 
 
+class PlayerTags:
+    """Which account each profile is for, by its player tag: the one name an
+    account has that's never read off the screen (it's in the game's village
+    export), never changes and is no other's. What decides before a profile
+    is made. Kept in the profiles folder, not shown."""
+
+    def __init__(self, profiles: Profiles):
+        self.profiles = profiles
+        self.path = profiles.folder / PLAYER_TAGS
+
+    def load(self) -> dict[str, str]:
+        """Tag -> profile, as kept."""
+        try:
+            kept = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return {str(k): str(v) for k, v in kept.items()} if isinstance(kept, dict) else {}
+
+    def any(self) -> bool:
+        """A profile's account is known by its tag."""
+        return bool(self.load()) or any(self._exported(n) for n in self.profiles.names())
+
+    def kept(self, profile: str) -> str:
+        """The profile's tag, read while it was played ("": not yet)."""
+        return next((tag for tag, name in self.load().items() if name == profile), "")
+
+    def of(self, profile: str) -> str:
+        """The profile's tag: the one kept, else the one in its village data."""
+        return self.kept(profile) or self._exported(profile)
+
+    def _exported(self, profile: str) -> str:
+        from farmbot import townhall
+
+        read = townhall.load_export(self.profiles.village_path(profile))
+        return identity.player_tag(read[0].get("tag")) if read and isinstance(read[0], dict) else ""
+
+    def get(self, tag: str, active: str = "") -> str | None:
+        """The profile of the account ``tag``: the one it's kept for, else one
+        whose village data has it (copies made before tags were kept: the
+        one in use, ``active``, else the one used last)."""
+        if not tag:
+            return None
+        kept = self.load()
+        name = kept.get(tag)
+        if name and self.profiles.path(name).is_file():
+            return name
+        found = [n for n in self.profiles.names() if n not in kept.values() and self._exported(n) == tag]
+        return active if active in found else max(found, key=self.profiles.used_at) if found else None
+
+    def apart(self, tag: str) -> set[str]:
+        """The profiles known to be another account's than ``tag``."""
+        return {n for n in self.profiles.names() if self.of(n) not in ("", tag)} if tag else set()
+
+    def link(self, tag: str, profile: str) -> None:
+        """Profile ``profile`` is for the account ``tag`` (one each)."""
+        if not tag or not profile:
+            return
+        with _ids_lock:
+            kept = self.load()
+            if kept.get(tag) == profile and list(kept.values()).count(profile) == 1:
+                return
+            self._save({**{t: n for t, n in kept.items() if n != profile}, tag: profile})
+
+    def rename(self, old: str, new: str | None) -> None:
+        """Profile ``old`` is now ``new`` (None: deleted)."""
+        with _ids_lock:
+            kept = self.load()
+            if old in kept.values():
+                self._save({t: new if n == old else n for t, n in kept.items() if n != old or new})
+
+    def _save(self, kept: dict[str, str]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temp = self.path.with_suffix(".tmp")
+        temp.write_text(json.dumps(kept, indent=1, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+        os.replace(temp, self.path)
+
+
 def share(source: Config, target: Config) -> None:
     """Copy the PC's own settings (not the account's) from ``source``."""
     for section in SHARED_SECTIONS:
@@ -617,34 +702,82 @@ def take(source: Config, target: Config) -> None:
         setattr(target.bot, key, value)
 
 
-def for_account(profiles: Profiles, config: Config, mask: np.ndarray,
-                namer: Callable[[np.ndarray], str] = read_name, create: bool = True) -> tuple[str | None, bool]:
+def for_account(profiles: Profiles, config: Config, mask: np.ndarray | None,
+                namer: Callable[[np.ndarray], str] = read_name, create: bool = True, tag: str = "",
+                ask: bool = False) -> tuple[str | None, bool]:
     """The profile for the account whose name is ``mask``: a known one (by
     its picture, else by the name read, where the picture allows it: see
     :func:`_judge`), or a new one named after the account, made from the
     starred profile's settings (``profiles.default``), else from ``config``.
     The first profile keeps its storage sizes (the settings were this
     account's); later ones read their own. (None, False) when it can't be
-    told, or (``create`` off) no profile's picture is this name. Returns
-    (name, made)."""
+    told, or (``create`` off) no profile's picture is this name.
+
+    ``tag``: the player tag of the account playing, if it was read. It
+    decides: the profile it's kept for, whatever the name looks like, and
+    never one kept for another tag. ``ask``: it can be read, so (ASK, False)
+    rather than make a profile, or give up, on what the name looks like: an
+    emoji in it reads as another letter each time. Returns (name, made)."""
+    return _tagged(profiles, tag, _for_account(profiles, config, mask, namer, create, tag, ask))
+
+
+def _tagged(profiles: Profiles, tag: str, told: tuple[str | None, bool]) -> tuple[str | None, bool]:
+    """``told``, its profile kept as the one for ``tag``."""
+    if tag and told[0]:
+        profiles.player_tags.link(tag, told[0])
+    return told
+
+
+def _by_tag(profiles: Profiles, mask: np.ndarray | None, tag: str, active: str) -> str | None:
+    """The profile of the account ``tag`` (its name as it shows now is
+    learnt, so it's known at a glance next time), or None."""
+    name = profiles.player_tags.get(tag, active)
+    if name is not None:
+        if mask is not None:
+            profiles.learn(name, mask)
+        log.info('Account told by its player tag: profile "%s"', name)
+    return name
+
+
+def _two_accounts(profiles: Profiles, names: list[str]) -> bool:
+    """The profiles ``names`` are known to be for more than one account."""
+    return len(names) > 1 and len({t for t in map(profiles.player_tags.of, names) if t}) > 1
+
+
+def _for_account(profiles: Profiles, config: Config, mask: np.ndarray | None, namer: Callable[[np.ndarray], str],
+                 create: bool, tag: str, ask: bool) -> tuple[str | None, bool]:
     active = config.profiles.active
-    same = [n for n in profiles.names() if profiles.look(mask, n)[0] == "same"]
+    name = _by_tag(profiles, mask, tag, active)
+    if name is not None:
+        return name, False
+    if mask is None:  # (no name in view: only its tag could tell)
+        return (new_profile(profiles, config, "", None), True) if tag and create else (None, False)
+    apart = profiles.player_tags.apart(tag)
+    same = [n for n in profiles.names() if n not in apart and profiles.look(mask, n)[0] == "same"]
     if same:
+        if ask and _two_accounts(profiles, same):
+            return ASK, False
         name = _pick(profiles, same, active)
         if name is None and create:
+            if ask:
+                return ASK, False
             _say(profiles, mask, "", "not told: accounts with one name, and no Supercell ID to go by")
         return name, False
     if not create:
         return None, False
     text = _safe(namer(mask))
-    sure, maybe = _judge(profiles, mask, text)
+    sure, maybe = _judge(profiles, mask, text, apart)
     name = _pick(profiles, sure, active) if sure else active if active in maybe else None
+    if name is None and tag and len(maybe) == 1:
+        name = maybe[0]  # (every account whose tag is known is ruled out)
     if name is not None:
         if not profiles.pictures(name):
             profiles.set_picture(name, mask)
         _say(profiles, mask, text, f'taken as "{name}"')
         return name, False
-    if sure or maybe:
+    if ask:
+        return ASK, False
+    if (sure or maybe) and not tag:
         _say(profiles, mask, text, "not told: no profile used, none made")
         return None, False
     _say(profiles, mask, text, "no profile's: a new one")
@@ -653,7 +786,7 @@ def for_account(profiles: Profiles, config: Config, mask: np.ndarray,
 
 def for_card(profiles: Profiles, config: Config, mask: np.ndarray | None, linked: str | None, card_name: str,
              namer: Callable[[np.ndarray], str] = read_name, key: str = "",
-             beside: tuple[str, ...] = ()) -> tuple[str | None, bool]:
+             beside: tuple[str, ...] = (), tag: str = "", ask: bool = False) -> tuple[str | None, bool]:
     """The profile for the account just switched to with a Switch ID card:
     ``linked``, the profile the card's Supercell ID loaded before, unless the
     name in the village plainly is another one's; else the one whose picture
@@ -662,11 +795,22 @@ def for_card(profiles: Profiles, config: Config, mask: np.ndarray | None, linked
     (``key``; ``beside``: the other cards' on that screen) loads. Else a new
     profile named after the card. With no name in the village to read
     (``mask`` None: emoji), it's told by the card alone. (None, False) when
-    it can't be told. Returns (name, made)."""
+    it can't be told. ``tag``, ``ask``: as :func:`for_account`. Returns
+    (name, made)."""
+    return _tagged(profiles, tag, _for_card(profiles, config, mask, linked, card_name, namer, key, beside, tag, ask))
+
+
+def _for_card(profiles: Profiles, config: Config, mask: np.ndarray | None, linked: str | None, card_name: str,
+              namer: Callable[[np.ndarray], str], key: str, beside: tuple[str, ...], tag: str,
+              ask: bool) -> tuple[str | None, bool]:
+    name = _by_tag(profiles, mask, tag, config.profiles.active)
+    if name is not None:
+        return name, False
+    others = profiles.player_tags.apart(tag)
     wanted, ids = _safe(card_name), profiles.supercell_ids
     names = profiles.names()
-    same = [n for n in names if profiles.look(mask, n)[0] == "same"] if mask is not None else []
-    if linked and profiles.path(linked).is_file():
+    same = [n for n in names if n not in others and profiles.look(mask, n)[0] == "same"] if mask is not None else []
+    if linked and linked not in others and profiles.path(linked).is_file():
         other = [n for n in same if n != linked and not _related(profiles, n, linked, wanted)]
         if linked in same or not other:
             if mask is not None and linked not in same:
@@ -674,12 +818,16 @@ def for_card(profiles: Profiles, config: Config, mask: np.ndarray | None, linked
             return linked, False
         return _pick(profiles, other), False
     keys = {n: ids.key_of(n) for n in names}
-    apart = {n for n in names if key and ids.apart(n, key, beside)}
+    apart = others | {n for n in names if key and ids.apart(n, key, beside)}
     if same:
         free = [n for n in same if n not in apart]
         if free:
+            if ask and _two_accounts(profiles, free):
+                return ASK, False
             return _pick(profiles, free), False
-        if not any(profiles.reads(n, wanted) for n in same):
+        if ask:
+            return ASK, False
+        if not tag and not any(profiles.reads(n, wanted) for n in same):
             return _pick(profiles, same), False  # (the card's name isn't the one that shows: the game didn't switch)
         # Another account with the very same name: its Supercell ID says so.
         _say(profiles, mask, wanted, "another Supercell ID's account of that name: a new profile")
@@ -691,11 +839,13 @@ def for_card(profiles: Profiles, config: Config, mask: np.ndarray | None, linked
         name = near[0]
     else:
         # (Two accounts named alike, emoji aside: each its own profile.)
-        skip = apart if key else {n for n in names if keys[n]}
+        skip = apart if key else others | {n for n in names if keys[n]}
         text = wanted or (_safe(namer(mask)) if mask is not None else "")
         sure, maybe = _judge(profiles, mask, text, skip, carded=True)
-        name = _pick(profiles, sure) if sure else None
-        if name is None and (sure or maybe):
+        name = _pick(profiles, sure) if sure else maybe[0] if tag and len(maybe) == 1 else None
+        if name is None and ask:
+            return ASK, False
+        if name is None and (sure or maybe) and not tag:
             _say(profiles, mask, text, "not told: no profile used, none made")
             return None, False
         if name is None:

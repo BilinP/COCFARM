@@ -261,32 +261,45 @@ class VillageMixin:
             if self.village is not None:
                 self._village_read_at.setdefault(account, now)  # (kept: as good as read now)
         today = now.date().isoformat()
+        if self._tag_export is not None:  # (read a moment ago, to tell whose village this is)
+            (told, text), self._tag_export = self._tag_export, None
+            if told == account:
+                self._keep_village(text, now)
         if self._village_stale(account, now):
             day, tries = self._village_tries.get(account, ("", 0))
             tries = tries if day == today else 0
             if tries < VILLAGE_TRIES and screens.identify(self.game) is screens.Screen.HOME:
                 self._village_tries[account] = (today, tries + 1)
                 self.status("Reading the village data (Settings → Data Export)")
-                text = export.copy_village(self.game)
-                fresh = townhall.parse(text)
-                if fresh is not None:
-                    fresh.read_on = today
-                    self._reread_due.discard(account)
-                    self._village_tries.pop(account, None)
-                    self._village_read_at[account] = now
-                    if path is not None:
-                        try:
-                            townhall.save(path, text, today)
-                        except OSError as exc:
-                            log.info("Couldn't keep the village data: %s", exc)
-                    if self.village is None or self.village.town_hall != fresh.town_hall:
-                        log.info("Village: Town Hall %d", fresh.town_hall)
-                    self._upgrade_started(self.village, fresh)
-                    self.village = fresh
+                self._keep_village(export.copy_village(self.game), now)
         if self.village is not None:
             self._fit_search_minimums()
             if self._on_village:
-                self._on_village(account, self.village)
+                self._on_village(self._account, self.village)
+
+    def _keep_village(self, text: str | None, now: datetime) -> None:
+        """The village export just read (``text``): what's known of the
+        village from now on, kept beside its account's profile. Not the
+        account's the profile is for (its player tag): the profile is put
+        right first."""
+        fresh = townhall.parse(text)
+        if fresh is None or not self._check_tag(fresh.tag):
+            return
+        account, today = self._account, now.date().isoformat()
+        path = self._village_path(account)
+        fresh.read_on = today
+        self._reread_due.discard(account)
+        self._village_tries.pop(account, None)
+        self._village_read_at[account] = now
+        if path is not None:
+            try:
+                townhall.save(path, text, today)
+            except OSError as exc:
+                log.info("Couldn't keep the village data: %s", exc)
+        if self.village is None or self.village.town_hall != fresh.town_hall:
+            log.info("Village: Town Hall %d", fresh.town_hall)
+        self._upgrade_started(self.village, fresh)
+        self.village = fresh
 
     def _upgrade_survey(self) -> upgradable.Survey | None:
         """Where what's left to upgrade is kept (beside the village data):

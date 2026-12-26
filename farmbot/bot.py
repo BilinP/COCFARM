@@ -163,6 +163,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         on_village: Callable[[str | None, townhall.Village], None] | None = None,
         village_path: Callable[[str | None], object] | None = None,
         supercell_ids: object | None = None,
+        player_tags: object | None = None,
         schedule_wake: Callable[[datetime], bool] | None = None,
         hand_off: Callable[[float], bool] | None = None,
         sleep_device: Callable[[], None] | None = None,
@@ -214,6 +215,11 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._on_switch_list = on_switch_list
         # The profile each Supercell ID (a card's first line) loaded before: accounts.SupercellIds, or None.
         self._supercell_ids = supercell_ids
+        # Which player tag each profile's account has: accounts.PlayerTags, or None (accounts told by name and card).
+        self._player_tags = player_tags
+        self._tag_fails = 0  # times running the tag couldn't be read
+        self._tag_export: tuple[str, str] | None = None  # (profile, the village export its tag was read from)
+        self._card_key = ""  # the Supercell ID last switched to
         self._said_no_name = False
         self._account_unsure = False  # just switched, and it couldn't be told to which account
         self.reread_switch_list = reread_switch_list or threading.Event()  # set: read the list again (Farms page)

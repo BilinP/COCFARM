@@ -35,6 +35,7 @@ CARD_HEIGHT = (0.08, 0.3)  # of the screen's height
 OCR_HEIGHT = 1344  # the list is read at this height: its small grey names are missed smaller
 NAME_SATURATION = 40  # above it a pixel is colour (emoji, icons), not the names' black and grey
 EMOJI_PAD = 2  # px around an emoji's coloured parts also made white
+EMOJI_TALLEST = 0.06  # of the screen's height: anything bigger isn't an emoji in a name
 MAX_SWIPES = 6  # the list scrolls with many accounts (Supercell ID keeps up to about 20)
 MORE_BELOW = 0.7  # the last account's card ends below this share of the screen: the list may go on
 # A card's lines sit in three rows (share of its height, at their middle): the
@@ -161,6 +162,15 @@ def without_emoji(screen: np.ndarray) -> np.ndarray:
     _, _, stats, _ = cv2.connectedComponentsWithStats(colour)
     for x, y, w, h, _ in stats[1:]:  # (its grey parts too: a sword's blade, a cup's rim)
         plain[max(0, y - EMOJI_PAD):y + h + EMOJI_PAD, max(0, x - EMOJI_PAD):x + w + EMOJI_PAD] = 255
+    # What's grey of an emoji mostly grey sticks out of that box (a white cup round its brown coffee:
+    # read as an "e" one time and a "v" the next). It's one piece with the colour; a letter never is.
+    drawn = (cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY) < CARD_WHITE).astype(np.uint8)
+    _, pieces, stats, _ = cv2.connectedComponentsWithStats(drawn, connectivity=4)
+    tallest = EMOJI_TALLEST * screen.shape[0]
+    for piece in np.unique(pieces[(colour > 0) & (drawn > 0)]):
+        x, y, w, h, _ = stats[piece]
+        if piece and h <= tallest and w <= tallest:  # (not the list's own grey, nor the blue beside it)
+            plain[y:y + h, x:x + w][pieces[y:y + h, x:x + w] == piece] = 255
     return plain
 
 
