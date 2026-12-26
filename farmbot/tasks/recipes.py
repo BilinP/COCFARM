@@ -27,6 +27,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import cv2
 import numpy as np
 
 from farmbot.geometry import Rect
@@ -218,7 +219,7 @@ def _army_now(game: Game) -> list | None:
     for heroes in (True, False):
         try:
             return A.read_army(game, heroes=heroes)[0]
-        except A.ArmyReadError as exc:
+        except (A.ArmyReadError, cv2.error, ArithmeticError, LookupError, ValueError) as exc:  # (not the game's own)
             log.info("Army recipe: the army there is now can't be read%s (%s)", " with its heroes" if heroes else "", exc)
     return None
 

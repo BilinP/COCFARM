@@ -3318,7 +3318,7 @@ def test_read_my_army_checks_the_account_by_its_name_picture(app, tmp_path, monk
     monkeypatch.setattr(window, "_army_game", lambda: game)
     window._read_my_army()
     window._poll()
-    assert "Read and kept for profile Ava" in shown[-1]
+    assert "Read for profile Ava and kept" in shown[-1]
     assert window.config.attack.army == [{"id": 4000001, "count": 7}]
 
 

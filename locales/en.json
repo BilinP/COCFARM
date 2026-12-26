@@ -1282,7 +1282,7 @@
       "at_least_gold_elixir_together": "At least: gold + elixir {together}, dark elixir {dark}",
       "closed_until_until_windows_opens_2": "Closed until {until}: Windows opens COCFARM for the clan war",
       "read_it_s_in_the": "Read: it's in the list and picked now",
-      "read_and_kept_for_profile": "Read and kept for profile {profile} (it has no name picture to check the account by)"
+      "read_for_profile_profile_and": "Read for profile {profile} and kept (it has no name picture to check the account by)"
     },
     "farms_page": {
       "farms": "Farms",

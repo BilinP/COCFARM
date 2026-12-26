@@ -3409,7 +3409,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
             self._army_seen[path] = (_stamp(path), read)
             self._take_army(read)
         if profile and unchecked:
-            notice(InfoBarIcon.SUCCESS, "Army", f"Read and kept for profile {profile} (it has no name picture to "
+            notice(InfoBarIcon.SUCCESS, "Army", f"Read for profile {profile} and kept (it has no name picture to "
                    "check the account by)", duration=6000, parent=self)
         else:
             notice(InfoBarIcon.SUCCESS, "Army", "Read: it's in the list and picked now", duration=4000, parent=self)
