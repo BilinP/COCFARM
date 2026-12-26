@@ -3410,9 +3410,9 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
             self._take_army(read)
         if profile and unchecked:
             notice(InfoBarIcon.SUCCESS, "Army", f"Read and kept for profile {profile} (it has no name picture to "
-                   "check the account by): share codes carry it now", duration=6000, parent=self)
+                   "check the account by)", duration=6000, parent=self)
         else:
-            notice(InfoBarIcon.SUCCESS, "Army", "Read: share codes carry it now", duration=4000, parent=self)
+            notice(InfoBarIcon.SUCCESS, "Army", "Read: it's in the list and picked now", duration=4000, parent=self)
 
     def _load_strategy(self, strategy) -> None:
         """A built-in strategy: its settings over the tab's as they are now,

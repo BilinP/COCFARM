@@ -3239,7 +3239,7 @@ def test_read_my_army_never_starts_anything(app, tmp_path, monkeypatch):
     window._read_my_army()
     window._poll()
     assert done == ["open", "close"] and window.config.attack.army == read
-    assert said[-1] == "Read: share codes carry it now" and window.read_army_button.isEnabled()
+    assert said[-1] == "Read: it's in the list and picked now" and window.read_army_button.isEnabled()
 
     monkeypatch.setattr(window, "_running", lambda: True)  # a farm playing: its bot reads it
     window._read_my_army()
@@ -3435,7 +3435,7 @@ def test_a_read_the_running_bot_couldnt_do_is_said(app, tmp_path, monkeypatch):
     armydata.save(path, army=[{"id": 4000001, "count": 7}], space={"troop": 300}, today=date(2026, 12, 7))
     window._army_read(path, "", True, None)
     window._tick()
-    assert said[-1] == "Read: share codes carry it now"  # (and no warning after it)
+    assert said[-1] == "Read: it's in the list and picked now"  # (and no warning after it)
     assert window.config.attack.army == [{"id": 4000001, "count": 7}]
 
 

@@ -938,8 +938,6 @@
       "the_bot_reads_it_on": "The bot reads it on its next visit home",
       "the_game_is_on_another": "The game is on another account: switch it to {profile} first",
       "couldn_t_read_the_army": "Couldn't read the army: {exc}",
-      "read_and_kept_for_profile": "Read and kept for profile {profile} (it has no name picture to check the account by): share codes carry it now",
-      "read_share_codes_carry_it": "Read: share codes carry it now",
       "name_loaded": "\"{name}\" loaded",
       "recommended_next": "Recommended next",
       "they_were_picked_already": "They were picked already.",
@@ -1282,7 +1280,9 @@
       "the_troops_of_unread_couldn": "The troops of {unread} couldn't be read: the bot can still use them.",
       "one_of_these_is_enough_2": "One of these is enough: gold + elixir {together}, dark elixir {dark}",
       "at_least_gold_elixir_together": "At least: gold + elixir {together}, dark elixir {dark}",
-      "closed_until_until_windows_opens_2": "Closed until {until}: Windows opens COCFARM for the clan war"
+      "closed_until_until_windows_opens_2": "Closed until {until}: Windows opens COCFARM for the clan war",
+      "read_it_s_in_the": "Read: it's in the list and picked now",
+      "read_and_kept_for_profile": "Read and kept for profile {profile} (it has no name picture to check the account by)"
     },
     "farms_page": {
       "farms": "Farms",
