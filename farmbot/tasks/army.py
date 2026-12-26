@@ -708,6 +708,28 @@ def _name(unit: int) -> str:
     return army.name_of(unit) or str(unit)
 
 
+def _without_art(entries: list[Entry], used: int) -> list[Entry]:
+    """``entries`` with one count shortened to its first digits, if they fill
+    more than the row's label says (``used``) and only that makes them add
+    up: a white streak of the card's art beside its "xN" read as one digit
+    more (live, 26 Dec: 7 Lightning Spells read as 72). Else as they are."""
+    from farmbot import army
+
+    sizes = [army.housing(e["id"]) for e in entries]
+    if not all(isinstance(size, int) and size > 0 for size in sizes):
+        return entries
+    over = sum(size * e["count"] for size, e in zip(sizes, entries)) - used
+    if over <= 0:
+        return entries
+    fits = [(i, int(said[:n])) for i, e in enumerate(entries) for said in (str(e["count"]),)
+            for n in range(1, len(said)) if (e["count"] - int(said[:n])) * sizes[i] == over]
+    if len(fits) != 1:
+        return entries
+    at, count = fits[0]
+    log.info("My Army: %d %s, not %d: the row's label says so", count, _name(entries[at]["id"]), entries[at]["count"])
+    return [{**e, "count": count} if i == at else e for i, e in enumerate(entries)]
+
+
 def _check_row(row: str, entries: list[Entry], used: int) -> None:
     """The row's read against its label's n (the room its units take): the
     units' housing times their counts, when every unit's housing is known;
@@ -862,7 +884,7 @@ def read_army(game: Game, heroes: bool = True) -> tuple[list[Entry], dict[str, i
     army: list[Entry] = []
     size = card_size(screen, bands)
     for row, band in bands.items():
-        entries = _read_row(game, screen, band, row, lines, vision, pictures, size)
+        entries = _without_art(_read_row(game, screen, band, row, lines, vision, pictures, size), read[row][1])
         _check_row(row, entries, read[row][1])
         army += entries
     if not heroes:
