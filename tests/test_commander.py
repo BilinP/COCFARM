@@ -445,7 +445,7 @@ def test_the_strong_defenses_are_ranked_by_the_army(army, first):
 
 
 def test_high_level_defenses_are_known_too():
-    found = seen(base_with(("super_wizard_tower", "th183", (500, 420)), ("revenge_tower", "th191", (700, 420)),
+    found = seen(base_with(("super_wizard_tower", "m1", (500, 420)), ("revenge_tower", "m2", (700, 420)),
                            ("monolith", "m2", (590, 300))), SMALL)
     assert [t.name for t in found] == ["super_wizard_tower", "revenge_tower", "monolith"]
 

@@ -60,7 +60,7 @@ def _found(monkeypatch, *targets):
     monkeypatch.setattr(buildings, "find", lambda v, screen, folder, like: [at for n, at in targets
                                                                          if f"buildings/{n}" == folder])
     monkeypatch.setattr(commander, "find_targets", lambda *a: [SimpleNamespace(name=n, at=at) for n, at in targets
-                                                               if n not in ("air_defense", "air_sweeper")])
+                                                               if n in commander.TARGETS])
     monkeypatch.setattr(darkrun, "aimable", lambda at, game, cfg: at[1] < 700)
     return SimpleNamespace(vision=None, refresh=lambda: np.zeros((920, W, 3), np.uint8))
 
@@ -88,14 +88,24 @@ def test_the_strongest_is_an_air_defense_only_for_an_army_that_flies(monkeypatch
     assert math.dist(zapspot.aim(game, cfg, {}, MIDDLE, None, known=known), (800, 305)) < 30
 
 
-def test_an_air_sweeper_is_hit_only_when_picked(monkeypatch):
-    game, cfg = _found(monkeypatch, ("air_sweeper", (700, 300)), ("air_defense", (400, 300))), Config()
-    cfg.attack.lightning_target = "air_sweeper"
-    assert math.dist(zapspot.aim(game, cfg, {}, MIDDLE, None, flies=True), (700, 304)) < 30
+@pytest.mark.parametrize("name", ["air_sweeper", "wizard_tower"])
+def test_a_common_defense_is_hit_only_when_picked(monkeypatch, name):
+    game, cfg = _found(monkeypatch, (name, (700, 300)), ("air_defense", (400, 300))), Config()
+    cfg.attack.lightning_target = name
+    assert math.dist(zapspot.aim(game, cfg, {}, MIDDLE, None, flies=True), zapspot.stands_at(name, (700, 300), W)) < 30
     cfg.attack.lightning_target = "strongest"
     assert math.dist(zapspot.aim(game, cfg, {}, MIDDLE, None, flies=True), (400, 313)) < 30
-    only = _found(monkeypatch, ("air_sweeper", (700, 300)))  # (nothing strong found: not the sweeper instead)
+    only = _found(monkeypatch, (name, (700, 300)))  # (nothing strong found: not this one instead)
     assert zapspot.aim(only, cfg, {}, MIDDLE, None) is None
+
+
+def test_what_looks_like_the_picked_defense_off_the_base_isnt_hit(monkeypatch):
+    # (A snowy tree or the troop bar can pass for a Wizard Tower; none stands off the base.)
+    edges = {"nw": [(120, 420), (590, 90)], "se": [(1060, 420), (590, 770)]}
+    game, cfg = _found(monkeypatch, ("wizard_tower", (150, 150)), ("wizard_tower", (700, 300))), Config()
+    cfg.attack.lightning_target = "wizard_tower"
+    at = zapspot.stands_at("wizard_tower", (700, 300), W)
+    assert math.dist(zapspot.aim(game, cfg, edges, MIDDLE, (150, 150)), at) < 30
 
 
 def test_one_under_a_button_isnt_picked(monkeypatch):

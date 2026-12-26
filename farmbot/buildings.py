@@ -25,17 +25,23 @@ log = logging.getLogger(__name__)
 
 LIKENESS = 0.8  # a building's picture against the base: lower, and other buildings pass for it
 # An Air Defense's launcher turns and its level changes its colours, so no one
-# cut of it fits the next closely. The pictures that ship (m1-m21) are each the
+# cut of it fits the next closely. The pictures that ship (m1-m24) are each the
 # average of many Air Defenses that look alike: what is the building's stays,
 # what stood behind it fades. On 60 bases kept aside, marked by eye: 213 of 222
 # found and nothing else (21 single cuts at 0.65: 156). m13-m21 (24 Dec) are kinds
 # only the bases fought live had (dark green, blue-striped, grey, red): on 45 of
-# those none came from, 169 found, not 76. Walls and trees reach 0.6.
+# those none came from, 169 found, not 76. m22-m24 (25 Dec): yellow
+# and black on red, and the blue ones with open tubes; on 50 newer bases 191 of
+# 202 found, not 179, and nothing else. Walls and trees reach 0.6.
 AIR_DEFENSE_LIKENESS = 0.62
 # An Air Sweeper (m1-m8, averages too): its barrel turns, its drum stays the same. On 100 bases kept aside, marked by
 # eye: 157 of 172 found and nothing else; most of the rest stand partly behind something. The lowest levels'
 # (a dark drum, a blue barrel) are often missed. The likest other thing, a Dark Spell Factory, reached 0.66 once.
 AIR_SWEEPER_LIKENESS = 0.65
+# A Wizard Tower (m1-m17, averages, one or more per level): it doesn't turn, so they fit closely. On 50 bases kept
+# aside, marked by eye: 212 of 227 found and nothing else. Off the base the troop bar reaches 0.7 and a snowy tree
+# 0.72: ``zapspot`` takes only what stands on it.
+WIZARD_TOWER_LIKENESS = 0.72
 APART = 0.6  # matches nearer than this share of the picture's size are the same building
 
 

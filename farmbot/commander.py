@@ -126,23 +126,28 @@ SPELLS: dict[str | None, tuple[tuple[str, ...], float, float]] = {
 # cut from some 650 bases. On 100 bases kept aside, marked by eye: Inferno Towers 273 of 280 (12 single cuts found
 # 245), Scattershots 138 of 156 (45 pictures: 102; it turns, so it takes the most), Monoliths 45 of 46 (41), Eagles
 # 71 of 73 (70), nothing else. scattershot: what nothing else resembles; scattershot_average: what other buildings
-# come nearer to; scattershot_th16: the red and dark blue ones. The four last kinds are single cuts from bases visited
-# through the league's Town Hall lists (21 Dec; the game named each building), tried on eight others; a Multi-Gear
-# Tower turns too, and is often missed.
+# come nearer to; scattershot_th16: the red and dark blue ones, and the newest (m8-m13: striped barrels, light blue).
+# On 50 newer bases (25 Dec): Monoliths 36 of 37, Eagles 40 of 40, Inferno Towers 144 of 148 (and once some other
+# thing), Scattershots 81 of 99 (70 without m8-m13). The newest kinds stand on ten of them: Firespitters 19 of 20,
+# Revenge Towers 5 of 6 (averages since 25 Dec; single cuts found 9 and 0), Super Wizard Towers 13 of 14, nothing else.
+# A Multi-Gear Tower is still three single cuts (21 Dec), and none of the four there was found: its two ways to fight
+# look different, it turns, and the kept bases show only five to average. (Numbers missing from a folder: pictures that
+# found one thing more than the others at most on 420 bases, dropped to keep the look as quick.)
 TARGETS = {
     "monolith": (("monolith", 0.61),),
     "eagle_artillery": (("eagle_artillery", 0.53),),
     "inferno_tower": (("inferno_tower", 0.55),),
     "scattershot": (("scattershot", 0.56), ("scattershot_average", 0.62), ("scattershot_th16", 0.6)),
-    "revenge_tower": (("revenge_tower", 0.6),),
-    "super_wizard_tower": (("super_wizard_tower", 0.6),),
+    "revenge_tower": (("revenge_tower", 0.66),),
+    "super_wizard_tower": (("super_wizard_tower", 0.65),),
     "multi_gear_tower": (("multi_gear_tower", 0.55),),
-    "firespitter": (("firespitter", 0.67),),
+    "firespitter": (("firespitter", 0.68),),
 }
 TARGET_TEXT = {"monolith": "Monolith", "eagle_artillery": "Eagle Artillery", "inferno_tower": "Inferno Tower",
                "scattershot": "Scattershot", "revenge_tower": "Revenge Tower",
                "super_wizard_tower": "Super Wizard Tower", "multi_gear_tower": "Multi-Gear Tower",
-               "firespitter": "Firespitter", "air_defense": "Air Defense", "air_sweeper": "Air Sweeper"}
+               "firespitter": "Firespitter", "air_defense": "Air Defense", "air_sweeper": "Air Sweeper",
+               "wizard_tower": "Wizard Tower"}
 LOOK_FOR = 4.0  # s at most spent looking for them (the preparation is 30 s in all), the most dangerous first
 SAME_SPOT = 20  # px: two pictures of one kind of defense this near each other matched the same one
 # How much each hurts: the Monolith takes a share of a troop's health and an Inferno Tower burns one thing ever
@@ -205,18 +210,30 @@ def dangers(army: Army) -> dict[str, float]:
     return {**DANGER[troop_size(army)], **({"air_defense": AIR_DEFENSE_DANGER} if army.kind == "air" else {})}
 
 
+def outline(edges: dict, center: Point | None) -> np.ndarray | None:
+    """The base's outline on the screen, from its ``edges``. None: they aren't known."""
+    around = [p for points in edges.values() for p in points]
+    if len(around) < 3:
+        return None
+    if center is not None:
+        # (a side can be cut short: live, 21 Dec, an Eagle was left outside. The field is as wide the other way.)
+        around += [(2 * center[0] - x, 2 * center[1] - y) for x, y in around]
+    return cv2.convexHull(np.array(around, np.float32))
+
+
+def within(hull: np.ndarray, at: Point) -> bool:
+    """``at`` is on the base (off it: a rock, a tree)."""
+    return cv2.pointPolygonTest(hull, (float(at[0]), float(at[1])), False) >= 0
+
+
 def find_targets(vision, screen, edges: dict, center: Point | None, army: Army, air_defenses: list) -> list[Target]:
     """The strong defenses on the base, the most dangerous to ``army`` first.
     One that isn't found may still be there: only what's seen is said."""
     from farmbot.vision import _half, match_template, picture_pool
 
-    around = [p for points in edges.values() for p in points]
-    if screen is None or len(around) < 3:
+    hull = outline(edges, center)
+    if screen is None or hull is None:
         return []
-    if center is not None:
-        # (a side can be cut short: live, 21 Dec, an Eagle was left outside. The field is as wide the other way.)
-        around += [(2 * center[0] - x, 2 * center[1] - y) for x, y in around]
-    hull = cv2.convexHull(np.array(around, np.float32))
     x, y, w, h = cv2.boundingRect(hull)
     left, top = max(x, 0), max(y, 0)
     field_ = screen[top:max(y + h, 0), left:max(x + w, 0)]
@@ -250,8 +267,7 @@ def find_targets(vision, screen, edges: dict, center: Point | None, army: Army, 
     for name, matches in seen.items():
         for match in sorted(matches, key=lambda m: -m.score):
             p = (match.x + left, match.y + top)
-            on_base = cv2.pointPolygonTest(hull, (float(p[0]), float(p[1])), False) >= 0  # (off it: a rock, a tree)
-            if on_base and not any(n == name and math.dist(p, q) < SAME_SPOT for n, q in found):
+            if within(hull, p) and not any(n == name and math.dist(p, q) < SAME_SPOT for n, q in found):
                 found.append((name, p))
     found += [("air_defense", p) for p in air_defenses if "air_defense" in worth]
     return sorted((Target(n, p, worth[n], _patch(screen, p)) for n, p in found), key=lambda t: -t.danger)

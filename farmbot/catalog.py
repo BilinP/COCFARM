@@ -121,6 +121,8 @@ PICTURES: list[Picture] = [
     Picture(T.AIR_SWEEPER, "Air Sweeper", "An enemy base in a war or ranked battle, zoomed out (kept in "
             "screens/bases): one Air Sweeper, just the building; its barrel turns, so a few pictures, at "
             "different turns.", STAR_PLANS, folder=True),
+    Picture(T.WIZARD_TOWER, "Wizard Tower", "An enemy base in a war or ranked battle, zoomed out (kept in "
+            "screens/bases): one Wizard Tower, just the building; a picture per level.", STAR_PLANS, folder=True),
     Picture(T.CLAN_CASTLE, "Clan Castle", "An enemy base in a war or ranked battle, zoomed out (kept in "
             "screens/bases): the Clan Castle, just the building; one picture per level. Also blocks it out in "
             "bug report screenshots.", STAR_PLANS, folder=True),
