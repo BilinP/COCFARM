@@ -220,7 +220,10 @@ def _panel(screen: np.ndarray, below: int) -> Rect | None:
 
 def _picker_cards(screen: np.ndarray, panel: Rect, row: str, pictures) -> list[_Card]:
     """The picker's cards that show whole, left to right: each one's unit
-    (by its picture, among the row's kind) and whether it's grey."""
+    (by its picture, among the row's kind) and whether it's grey (or has an
+    Activate, a super troop's that isn't active: it costs dark elixir)."""
+    from farmbot.tasks import recipes
+
     area = screen[panel.y:panel.y + panel.h, panel.x:panel.x + panel.w]
     count, _, stats, _ = cv2.connectedComponentsWithStats((area.max(axis=2) >= DARK).astype(np.uint8))
     boxes = [tuple(int(v) for v in stats[i, :4]) for i in range(1, count)
@@ -234,7 +237,8 @@ def _picker_cards(screen: np.ndarray, panel: Rect, row: str, pictures) -> list[_
             continue
         rect = Rect(panel.x + x, panel.y + y, w, h)
         card = screen[rect.y:rect.y + rect.h, rect.x:rect.x + rect.w]
-        out.append(_Card(rect, A._best(A._art(screen, rect), pictures, (row,)), A._grey(card)))
+        out.append(_Card(rect, A._best(A._art(screen, rect), pictures, (row,)),
+                         A._grey(card) or recipes._activate(screen, rect)))
     return out
 
 
@@ -482,16 +486,23 @@ def _set_heroes(game: Game, columns: list[int], wanted: list[int], changes: list
     """Each wanted hero not in a column put in the column of a hero not
     wanted (``columns``: each column's hero, updated); every change noted
     in ``changes`` (column, hero before, hero after) to undo it, as soon as
-    its hero is tapped. A hero that can't be picked: as ``_pick_hero``'s."""
+    its hero is tapped. A hero that can't be picked, or has no column left:
+    as ``_pick_hero``'s."""
     missing = [hero for hero in wanted if hero not in columns]
     spare = [n for n, hero in enumerate(columns) if hero not in wanted]
-    if len(missing) > len(spare):
+    if len(missing) > len(spare) and skipped is None:
         raise BuildError(f"{len(wanted)} heroes wanted, My Army has {len(columns)} hero columns")
     pictures = A._library_pictures(game)
-    for hero, n in zip(missing, spare):
+    for hero in missing:
+        if not spare:  # (fewer columns than heroes wanted, or one of theirs held by a hero being upgraded)
+            log.warning("Army: %s left out: no hero column left for it", A._name(hero))
+            skipped.add(hero)
+            continue
+        n = spare[0]
         if _pick_hero(game, n, hero, pictures, skipped,
                       picked=lambda n=n, hero=hero: changes.append((n, columns[n], hero))):
             columns[n] = hero
+            spare.pop(0)
 
 
 # ---------------------------------------------------------------------------

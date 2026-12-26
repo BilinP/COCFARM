@@ -150,6 +150,15 @@ def test_an_unknown_card_fails_the_read(_ocr):
         A.read_army(game)
 
 
+def test_a_super_troop_not_active_is_said_and_left_alone(_ocr):
+    noise = np.random.default_rng(4).integers(0, 255, (40, 40, 3), dtype=np.uint8)
+    game = _Game(_troops() + [(noise, 775, 322, 2)])
+    game.draw = lambda screen: screen.__setitem__((slice(376, 398), slice(779, 852)), (60, 190, 90))  # (its Activate)
+    _ocr.append(game)
+    with pytest.raises(A.ArmyReadError, match="super troop that isn't active .* 4th"):
+        A.read_army(game)
+
+
 def test_spells_and_siege_machines_are_read_in_their_own_rows(_ocr):
     game = _Game([("barch_squad", 520, 322, 23), ("totem_spell", 520, 470, 11), ("sky_wagon", 900, 470, 1)])
     _ocr.append(game)
@@ -318,6 +327,19 @@ def test_fewer_hero_columns_than_the_heroes_label_says_fails_the_read(_ocr):
         A.read_army(game)
 
 
+def test_a_hero_being_upgraded_is_left_out_of_the_read(_ocr):
+    """Its column is grey and the heroes' label counts it out ("3/4"): the others are read."""
+    game = _Game(_troops(), columns=HEROES)
+    game.lines = [(r, "3/4") if t == "4/4" else (r, t) for r, t in game._labels()] + [_count(x, y, n) for _, x, y, n in game.cards]
+    c = game._column(1)
+    game.draw = lambda screen: screen.__setitem__((slice(c.y, c.y + c.h), slice(c.x, c.x + c.w)), 110)
+    _ocr.append(game)
+    army, _ = A.read_army(game)
+    assert len(A._hero_columns(game.refresh(), Rect(541, 295, 64, 12))) == 3
+    assert [e["id"] for e in army[3:]] == [HERO_IDS[0], *HERO_IDS[2:]]
+    assert game.open is None
+
+
 def test_two_cards_matching_one_unit_fail_the_read(_ocr):
     game = _Game([("barch_squad", 520, 322, 22), ("archer", 605, 322, 1), ("archer", 690, 322, 1)])
     game.lines = _labels(352) + _counts(game)
@@ -381,6 +403,18 @@ def test_a_count_whose_digits_touch_by_a_paler_seam_is_read_whole():
             screen[card.y + 6:card.y + 2 + h, x + w:x + w + gap] = (200, 200, 200)  # (the seam: grey, paler than white)
         x += w + gap
     assert A._count(screen, card, [], Vision(TemplateLibrary(TEMPLATES), 0.8)) == 10
+
+
+def test_an_11_whose_x_is_lost_in_the_cards_art_is_not_read_as_1():
+    """"x11" on a Lightning Spell (live, 23 and 25 Dec): at the first
+    brightness its white bolt ran into the "x", so the first 1 was taken
+    for the "x" and the count read 1. The "x" stands apart at the next."""
+    screen = np.full((920, 1177, 3), (230, 120, 60), np.uint8)
+    card = Rect(600, 320, 80, 80)
+    _glyphs(screen, card.x + 4, card.y + 4, "x11")
+    white = (screen[:, :card.x + 13] == 255).all(axis=2)
+    screen[:, :card.x + 13][white] = (205, 205, 205)  # (the "x" paler than the digits: gone at the first)
+    assert A._count(screen, card, [], Vision(TemplateLibrary(TEMPLATES), 0.8)) == 11
 
 
 def test_a_label_whose_1_and_0_touch_is_cut_between_them():
@@ -763,6 +797,28 @@ def test_a_hero_that_cant_be_picked_is_left_out_and_its_column_kept(_ocr, _windo
     assert "Dragon Duke left out" in caplog.text and "put back" not in caplog.text
 
 
+def test_more_heroes_than_columns_are_left_out_not_the_whole_army(_ocr, _window, caplog):
+    """A shared army of four heroes, on an account with two columns (or with a hero being upgraded)."""
+    game = _Building({"troop": [("archer", 1)]}, columns=["barbarian_king", "grand_warden"], free=["archer_queen"])
+    _ocr.append(game)
+    wanted = [{"id": DRAGON, "count": 3}] + [{"id": i, "count": 1} for i in (DUKE, QUEEN, 28000002, 28000004)]
+    assert B.build_army(game, wanted)[0] is True
+    assert game.army["troop"] == [["dragon", 3]]
+    assert game.columns == ["archer_queen", "grand_warden"]  # (the Dragon Duke isn't offered: his column goes to the next)
+    assert "Royal Champion left out: no hero column left" in caplog.text
+
+
+def test_a_super_troop_not_active_is_never_tapped_in_the_picker():
+    """Its card has a green Activate (25,000 dark elixir): as a grey card, left alone."""
+    screen = np.full((920, 1177, 3), PANEL_BGR, np.uint8)
+    for x, active in ((60, True), (200, False)):
+        _card(screen, "bowler", x, 660, PICK)
+        if not active:
+            screen[660 + 78:660 + 104, x + 6:x + PICK - 6] = (60, 190, 90)
+    cards = B._picker_cards(screen, PANEL, "troop", A._pictures(str(A._default_root())))
+    assert [c.unit for c in cards] == [BOWLER, BOWLER] and [c.grey for c in cards] == [False, True]
+
+
 def test_a_hero_tap_the_game_didnt_take_isnt_followed_by_a_closing_tap(_ocr):
     game = _Building({"troop": [("archer", 1)]}, columns=HEROES)
     game.lose = {1}  # (the 1st column's opening tap)
@@ -884,6 +940,16 @@ def test_a_card_whose_art_is_the_rows_brown_is_taken_at_the_other_rows_size():
     band[92:94, 8:88] = True
     assert A._card_rows(band)[1] < 40  # (alone: cut short)
     assert A._card_rows(band, 80) == (13, 80)
+
+
+def test_a_card_a_little_short_is_taken_at_the_other_rows_size():
+    """Ten Earthquake Spells alone (a real picture): their brown bottom left the card 74 px, not 81, and unknown."""
+    card = np.zeros((130, 383), bool)
+    card[12:86, 10:91] = True
+    assert A._card_rows(card, 81) == (12, 81)
+    assert A._card_rows(card, 79) == (12, 79)
+    card[12:91, 10:91] = True
+    assert A._card_rows(card, 83) == (12, 79)  # (whole: the siege row's rim makes its cards read 83)
 
 
 def test_the_cards_size_is_the_largest_in_any_row():
