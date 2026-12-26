@@ -184,9 +184,11 @@ def _bar_cards(game: Game, cfg: Config) -> list[Card]:
         log.info("Leaving the siege machine out (turn on Use siege machines to deploy it)",
                  extra=diag.links(("Use siege machines", "attack.use_siege")))
         cards = [c for c in cards if c.kind != "siege"]
-    if getattr(game, "castle_awaited", False) and any(c.kind == "castle" for c in cards):
-        log.info("Leaving the Clan Castle troops in the bar: a war attack waits for them")
-        cards = [c for c in cards if c.kind != "castle"]
+    # (Any siege machine carries the castle's troops out with it: 26 Dec, live.)
+    if getattr(game, "castle_awaited", False) and any(c.kind in ("castle", "siege") for c in cards):
+        log.info("Leaving the Clan Castle troops, and the siege machine that would carry them, in the bar: "
+                 "a war attack waits for them")
+        cards = [c for c in cards if c.kind not in ("castle", "siege")]
     return cards
 
 

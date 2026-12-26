@@ -271,12 +271,15 @@ def test_an_unread_clock_or_castle_isnt_waited_for(make_game, monkeypatch):
 
 
 def test_farming_leaves_the_castle_for_the_war_attack(monkeypatch):
-    cards = [Card(x, x + 90, 0, 100, kind, 90.0) for x, kind in ((0, "troop"), (100, "castle"), (200, "single"))]
+    cards = [Card(x, x + 90, 0, 100, kind, 90.0) for x, kind in ((0, "troop"), (100, "castle"), (200, "single"),
+                                                                    (300, "siege"))]  # (it takes the troops along)
     monkeypatch.setattr(bar.armybar, "find_cards", lambda screen, cfg: cards)
+    cfg = Config()
+    cfg.attack.use_siege = True
     game = SimpleNamespace(refresh=lambda: None, castle_awaited=True)
-    assert [c.kind for c in bar._bar_cards(game, Config())] == ["troop", "single"]
+    assert [c.kind for c in bar._bar_cards(game, cfg)] == ["troop", "single"]
     game.castle_awaited = False
-    assert len(bar._bar_cards(game, Config())) == 3
+    assert len(bar._bar_cards(game, cfg)) == 4
 
 
 def test_a_battle_for_keeps_uses_the_castle(make_game, monkeypatch):
