@@ -647,7 +647,7 @@ def test_a_later_spell_seen_further_on_is_looked_for_that_way_first(monkeypatch)
 
 
 def test_a_later_spell_whose_card_is_still_selected_is_found_where_it_was(monkeypatch):
-    # BOB, 7 Dec: one Heal of two cast, its card stays selected (a white frame, raised): the bar's
+    # Max, 7 Dec: one Heal of two cast, its card stays selected (a white frame, raised): the bar's
     # cards are found by their frames, so it wasn't one, and the second Heal was never cast.
     heal = _card(955, "spell")
     swipes = []

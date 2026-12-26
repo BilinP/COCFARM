@@ -542,7 +542,7 @@ def _confirm_walls(game: Game, timeout: float = 4) -> bool | None:
 # the centred view has nothing left, the map is dragged this far each way
 # in turn to look behind them, then put back.
 OBSTACLE_LOOKS = ((-230, 0), (230, 0))
-OBSTACLE_PUT_BACK = 4  # drags at most to put the map back after a look (two did, each way, on BOB)
+OBSTACLE_PUT_BACK = 4  # drags at most to put the map back after a look (two did, each way, on Max)
 OBSTACLE_TRIES = 3  # obstacles selected in turn when one can't be paid for (its price red: too dear)
 # Obstacles go one after another in a round: removing one needs no free
 # builder (none busy: no gems asked) and no wait. A cap all the same.

@@ -135,7 +135,7 @@ def watch_ability(game: Game, card: Card, art: np.ndarray | None = None, page: i
 
 
 def ability_again(game: Game, cfg: Config) -> None:
-    """Some equipment brings a hero's ability back in battle (12 Dec, BOB:
+    """Some equipment brings a hero's ability back in battle (12 Dec, Max:
     the King's Blizzard Axe, 3 uses): the card greys once it's used and
     lights up again when the next is ready. Each watched hero's card seen
     greyed once, then lit (its health bar on it) ``AGAIN_GAP`` or more after

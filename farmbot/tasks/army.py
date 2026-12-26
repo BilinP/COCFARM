@@ -117,7 +117,7 @@ def _ordinal(n: int) -> str:
 
 
 # A name the game gives two ids: the one the home village's export lists
-# (BOB's lists Meteor Golem 4000177, not 4000167).
+# (Max's lists Meteor Golem 4000177, not 4000167).
 HOME_IDS = {"meteor_golem": 4000177}
 
 
