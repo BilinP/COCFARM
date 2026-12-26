@@ -218,6 +218,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         # Which player tag each profile's account has: accounts.PlayerTags, or None (accounts told by name and card).
         self._player_tags = player_tags
         self._tag_fails = 0  # times running the tag couldn't be read
+        self._by_tag = False  # the account was last told by its tag
         self._tag_export: tuple[str, str] | None = None  # (profile, the village export its tag was read from)
         self._cards_told: set[str] = set()  # the Supercell IDs whose account's tag was read this run
         self._card_key = ""  # the Supercell ID last switched to

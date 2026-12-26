@@ -20,6 +20,15 @@ _NUMBER = re.compile(r" \d+$")  # what a name already taken gets: "Ava 2"
 
 _TAG = re.compile(r"#[0289PYLQGRJCUV]{3,12}")  # a player tag: the game's letters only
 
+# The letters of a tag that OCR mixes up, made one (it reads a Q as a 0 every time).
+_TAG_LOOKS = str.maketrans({"O": "0", "Q": "0", "D": "0", "U": "V", "B": "8", "Z": "2", "G": "C", "6": "C", "I": "L", "1": "L"})
+READ = "~"  # what a tag read off the screen starts with, in place of "#"
+TAG_LEAST, TAG_MOST = 6, 12  # letters of a tag read off the screen (fewer: only a part of it)
+# Letters it may be off by. Two of 20 accounts on a PC, their tags 8 letters long, are this alike on one PC in
+# 6,000 (read just the same: in 450,000; two letters off: in 200), so it only counts with no exact tag to go by.
+TAG_OFF = 1
+_TAG_LETTERS = set("0289PYLRJCV")  # what's left of a tag's letters, look-alikes made one
+
 KEY_PIECE = 4  # a Supercell ID read in part: at least this many of its letters
 
 
@@ -54,6 +63,39 @@ def player_tag(text: object) -> str:
     name for an account: no two have the same, and it never changes."""
     tag = text.strip().upper() if isinstance(text, str) else ""
     return tag if _TAG.fullmatch(tag) else ""
+
+
+def tag_read(text: str) -> str:
+    """The player tag OCR read as ``text`` ("G9QJ8LUYV2"), as one to compare
+    ("~90J8LVYV2"; "": not a whole tag). The "#" reads as a letter at times:
+    the first one is always it."""
+    text = "".join(text.split()).upper()
+    letters = re.sub(r"[^0-9A-Z]", "", text[1:]).translate(_TAG_LOOKS)
+    return READ + letters if TAG_LEAST <= len(letters) <= TAG_MOST and _TAG_LETTERS.issuperset(letters) else ""
+
+
+def reads_as(tag: str, reading: str) -> bool:
+    """``tag`` reads off the screen as ``reading``, letter for letter."""
+    return bool(tag and reading) and tag[1:].translate(_TAG_LOOKS) == reading[1:].translate(_TAG_LOOKS)
+
+
+def same_tag(a: str, b: str) -> bool:
+    """``a`` and ``b`` are one account's tag. Two exact ones: only if equal;
+    one read off the screen: a letter or two may be off."""
+    if not a or not b or a == b or not (a.startswith(READ) or b.startswith(READ)):
+        return bool(a) and a == b
+    a, b = a[1:].translate(_TAG_LOOKS), b[1:].translate(_TAG_LOOKS)
+    return min(len(a), len(b)) >= TAG_LEAST - 1 and _off(a, b) <= TAG_OFF
+
+
+def _off(a: str, b: str) -> int:
+    """How many letters must be put in, left out or changed to make ``a`` ``b``."""
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        corner, row[0] = row[0], i
+        for j, y in enumerate(b, 1):
+            corner, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, corner + (x != y))
+    return row[-1]
 
 
 def without_number(name: str) -> str:

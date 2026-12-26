@@ -13,6 +13,7 @@ notifications, the window's look) stays in the main file.
 from __future__ import annotations
 
 import copy
+import itertools
 import json
 import logging
 import os
@@ -232,6 +233,11 @@ def read_name(mask: np.ndarray) -> str:
     return name
 
 
+def read_text(picture: np.ndarray) -> str:
+    """The text Windows' OCR reads in ``picture`` ("": none, or it can't)."""
+    return _ocr(picture) or ""
+
+
 def _ocr(picture: np.ndarray, lines: bool = False) -> str | None:
     """What Windows' OCR reads in ``picture`` (``ocr.ps1``), or None if it
     couldn't run."""
@@ -383,7 +389,7 @@ class Profiles:
         Supercell IDs'. A guess: only ever said, never acted on."""
         tags = self.player_tags
         tag = tags.of(name)
-        tagged = [n for n in self.names() if n != name and tag and tags.of(n) == tag]
+        tagged = [n for n in self.names() if n != name and tag and identity.same_tag(tags.of(n), tag)]
         return tagged + [n for n in self._numbered(name) if n not in tagged and n not in tags.apart(tag)]
 
     def _numbered(self, name: str) -> list[str]:
@@ -616,9 +622,10 @@ class SupercellIds:
 
 class PlayerTags:
     """Which account each profile is for, by its player tag: the one name an
-    account has that's never read off the screen (it's in the game's village
-    export), never changes and is no other's. What decides before a profile
-    is made. Kept in the profiles folder, not shown."""
+    account has that never changes, is no other's and has no emoji. Exact
+    from the game's village export ("#2PP"), else as read in its Settings
+    ("~...", :func:`identity.same_tag`). What decides before a profile is
+    made. Kept in the profiles folder, not shown."""
 
     def __init__(self, profiles: Profiles):
         self.profiles = profiles
@@ -631,6 +638,10 @@ class PlayerTags:
         except (OSError, ValueError):
             return {}
         return {str(k): str(v) for k, v in kept.items()} if isinstance(kept, dict) else {}
+
+    def missing(self) -> bool:
+        """A profile's tag isn't known: it may be the account playing's."""
+        return not all(self.of(n) for n in self.profiles.names())
 
     def any(self) -> bool:
         """A profile's account is known by its tag."""
@@ -658,27 +669,39 @@ class PlayerTags:
         if not tag:
             return None
         kept = self.load()
-        name = kept.get(tag)
+        name = self.holder(tag)
         if name and self.profiles.path(name).is_file():
             return name
-        found = [n for n in self.profiles.names() if n not in kept.values() and self._exported(n) == tag]
+        found = [n for n in self.profiles.names()
+                 if n not in kept.values() and identity.same_tag(self._exported(n), tag)]
         if mask is not None:  # (data saved while another account was taken for this profile's has that one's tag)
             found = [n for n in found if self.profiles.look(mask, n)[0] in ("same", "unsure")] or found
         return active if active in found else max(found, key=self.profiles.used_at) if found else None
 
+    def holder(self, tag: str) -> str | None:
+        """The profile ``tag`` is kept for, if any."""
+        near = {known: name for known, name in self.load().items() if identity.same_tag(known, tag)}
+        if tag in near:
+            return near[tag]
+        return next((name for known, name in near.items() if identity.reads_as(known, tag)), next(iter(near.values()), None))
+
     def apart(self, tag: str) -> set[str]:
         """The profiles known to be another account's than ``tag``."""
-        return {n for n in self.profiles.names() if self.of(n) not in ("", tag)} if tag else set()
+        known = {n: self.of(n) for n in self.profiles.names()} if tag else {}
+        return {n for n, t in known.items() if t and not identity.same_tag(t, tag)}
 
     def link(self, tag: str, profile: str) -> None:
         """Profile ``profile`` is for the account ``tag`` (one each)."""
         if not tag or not profile:
             return
+        exact = self.of(profile)
+        if tag.startswith(identity.READ) and identity.same_tag(exact, tag):
+            tag = exact  # (known better already)
         with _ids_lock:
             kept = self.load()
             if kept.get(tag) == profile and list(kept.values()).count(profile) == 1:
                 return
-            self._save({**{t: n for t, n in kept.items() if n != profile}, tag: profile})
+            self._save({**{t: n for t, n in kept.items() if n != profile and not identity.same_tag(t, tag)}, tag: profile})
 
     def rename(self, old: str, new: str | None) -> None:
         """Profile ``old`` is now ``new`` (None: deleted)."""
@@ -756,7 +779,8 @@ def _by_tag(profiles: Profiles, mask: np.ndarray | None, tag: str, active: str) 
 
 def _two_accounts(profiles: Profiles, names: list[str]) -> bool:
     """The profiles ``names`` are known to be for more than one account."""
-    return len(names) > 1 and len({t for t in map(profiles.player_tags.of, names) if t}) > 1
+    return len(names) > 1 and any(
+        not identity.same_tag(a, b) for a, b in itertools.combinations(filter(None, map(profiles.player_tags.of, names)), 2))
 
 
 def _for_account(profiles: Profiles, config: Config, mask: np.ndarray | None, namer: Callable[[np.ndarray], str],

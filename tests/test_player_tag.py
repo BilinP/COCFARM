@@ -13,7 +13,7 @@ import pytest
 
 from farmbot import accounts, identity, instances, logshare, screens, townhall
 from farmbot.config import Config
-from farmbot.tasks import export, switch_account
+from farmbot.tasks import export, player_tag, switch_account
 from farmbot.tasks.switch_account import Card
 from test_accounts import village
 
@@ -151,6 +151,7 @@ class Farm:
         monkeypatch.setattr(screens, "identify", lambda g: screens.Screen.HOME)
         monkeypatch.setattr(export, "can_copy", lambda g, clipboard=None: True)
         monkeypatch.setattr(export, "copy_village", self.copy)
+        monkeypatch.setattr(player_tag, "read", lambda g: self.settings())
         monkeypatch.setattr(switch_account, "switch", self.switch)
         self.game = game
         self.bot = self.start(Bot)
@@ -170,6 +171,8 @@ class Farm:
     def copy(self, game):
         self.reads += 1
         return exported(self.cards[self.at][1]) if self.shares else None
+
+    settings = staticmethod(lambda: "")  # (the tag as read in Settings: tests of the export have none)
 
     def on_account(self, mask, picture=None, card=None, create=True, tag="", ask=False):
         read = lambda m: self.look()  # noqa: E731
@@ -312,12 +315,124 @@ def test_with_no_clipboard_it_plays_on_and_stops_asking(make_game, monkeypatch, 
 
 def test_an_account_with_no_name_to_read_is_told_by_its_tag(make_game, monkeypatch, profiles):
     farm = Farm(make_game, monkeypatch, profiles, CARDS, {"avaid": ("",)})
-    farm.bot.check_account()
-    assert farm.bot._account is None and farm.reads == 0  # (no tag known yet: played as before)
     profiles.create("Ava", Config())
+    farm.bot.check_account()
+    assert farm.bot._account is None and profiles.names() == ["Ava"]  # (it may be Ava's: no copy made)
     profiles.player_tags.link(AVA, "Ava")
     farm.bot._said_no_name = False
     assert farm.bot.check_account() and farm.bot._account == "Ava"
+    farm.bot._account, farm.bot._said_no_name, farm.at = None, False, 1  # another account, its name unreadable too
+    farm.looks["maxid"] = ("",)
+    farm.game.refresh()
+    assert farm.bot.check_account() and profiles.player_tags.kept(farm.bot._account) == MAX
+    assert len(profiles.names()) == 2  # (not played with Ava's settings)
+
+
+@pytest.mark.parametrize("known_exactly", [False, True], ids=["never exported", "exported before"])
+def test_with_no_clipboard_the_tag_in_settings_tells(make_game, monkeypatch, profiles, known_exactly):
+    """Any emoji, no clipboard, and the tag itself read a letter off now and then."""
+    from farmbot.bot import Bot
+
+    tags = {"avaid": "#9QJ8LUYV2", "maxid": "#2PP0GCLRY"}
+    shown = {"avaid": ("G90J8LVYV2", "#9QJ8LUYV2", "*9OJBLUYV2", "E90J8LUYVZ"), "maxid": ("#2PP0GCLRY", "H2PPQ6CLR", "G2PPOGCLRY")}  # (a letter off, for each visit to Settings)
+    farm = Farm(make_game, monkeypatch, profiles, [(k, t) for k, t in tags.items()],
+                {"avaid": ("Ava-Kit", "XAvaeKit", "Ava vKit", "Avaakit", "DAvaDKit"), "maxid": ("Maxo", "SMax", "9 Max")})
+    looks = {"n": 0}
+
+    def settings():
+        looks["n"] += 1
+        key = farm.cards[farm.at][0]
+        return identity.tag_read(shown[key][looks["n"] // 2 % len(shown[key])])
+
+    farm.settings = settings
+    farm.shares = known_exactly
+    for day in range(8):
+        farm.at = day % 2
+        farm.shown[farm.cards[farm.at][0]] += 1
+        farm.config.profiles.active = ""
+        bot = farm.start(Bot)
+        monkeypatch.setattr(bot.notifier, "send", lambda *a, **k: None)
+        bot.check_account()
+        assert identity.same_tag(profiles.player_tags.kept(bot._account), farm.cards[farm.at][1])
+        bot._switch_when_full()
+        assert identity.same_tag(profiles.player_tags.kept(bot._account), farm.cards[farm.at][1])
+        farm.shares = False
+    assert len(profiles.names()) == 2
+    if known_exactly:
+        assert farm.cards[0][1] in profiles.player_tags.load()  # (the exact one stays, a reading never replaces it)
+
+
+def test_a_tag_read_in_settings_gives_way_to_the_exact_one(profiles):
+    read = identity.tag_read("G90J8LVYV2")
+    assert seen(profiles, "Ava", read) == ("Ava", True) and profiles.player_tags.kept("Ava") == read
+    assert seen(profiles, "XAvae", "#9QJ8LUYV2") == ("Ava", False)
+    assert profiles.player_tags.load() == {"#9QJ8LUYV2": "Ava"}
+    assert seen(profiles, "Avaa", read) == ("Ava", False) and profiles.player_tags.load() == {"#9QJ8LUYV2": "Ava"}
+
+
+def test_an_export_that_isnt_the_account_in_settings_is_not_believed(make_game, monkeypatch, profiles):
+    farm = Farm(make_game, monkeypatch, profiles, [("avaid", "#9QJ8LUYV2")], {"avaid": ("Ava",)})
+    farm.settings = lambda: identity.tag_read("#2PP0GCLRY")
+    copies = iter([exported("#9QJ8LUYV2"), exported("#2PP0GCLRY")])  # (the first is the account's before)
+    monkeypatch.setattr(export, "copy_village", lambda g: next(copies))
+    assert farm.bot._read_tag()[0] == "#2PP0GCLRY"
+
+
+@pytest.mark.parametrize("line", ["GAva Kit Max", "#ABCDEFGH", "#2PP0GCLRY"], ids=["a name", "letters", "another tag"])
+def test_a_reading_never_overrules_the_exact_tag(make_game, monkeypatch, profiles, line):
+    """Something else read where the tag should be: no second profile, and the tag kept stays."""
+    farm = Farm(make_game, monkeypatch, profiles, [("avaid", "#9QJ8LUYV2")])
+    farm.bot.check_account()
+    farm.settings = lambda: identity.tag_read(line)
+    for _ in range(4):
+        farm.bot._account_by_card, farm.bot._account_mask = False, None
+        farm.shown["avaid"] += 1
+        farm.game.refresh()
+        farm.bot.check_account()
+    assert len(profiles.names()) == 1 and list(profiles.player_tags.load()) == ["#9QJ8LUYV2"]
+
+
+def test_a_new_tag_only_read_must_read_the_same_twice(make_game, monkeypatch, profiles):
+    farm = Farm(make_game, monkeypatch, profiles, [("avaid", "#9QJ8LUYV2")])
+    farm.shares = False
+    reads = iter(["#9QJ8LUYV2", "#9QJ8PPPV2"])
+    farm.settings = lambda: identity.tag_read(next(reads))
+    assert farm.bot._read_tag() == ("", "")
+
+
+def test_tags_are_one_only_when_nearly_alike():
+    same, read = identity.same_tag, identity.tag_read
+    assert same("#9QJ8LUYV2", read("G90J8LVYV2")) and same(read("#9QJ8LUYV2"), read("*9OJBLUYV2"))
+    assert same("#9QJ8LUYV2", read("#9QJ8LUY2")) and not same("#9QJ8LUYV2", read("#9QJ8PPYV2"))
+    assert not same("#9QJ8LUYV2", "#9QJ8LUYV0")  # (both exact: a letter apart is another account)
+    assert not same(read("#9QJ8LUYV2"), read("#2PP0GCLRY")) and not same("", "") and not same("#2PP", read("#2PP0GCLRY"))
+    assert read("#9QJ") == "" and read("") == "" and read("#MAXKITAVA") == ""  # (a part of it; no tag at all)
+
+
+def test_windows_reads_the_tag_in_settings():
+    import sys
+
+    if sys.platform != "win32":
+        pytest.skip("Windows' own OCR")
+    screen = np.zeros((920, 1177, 3), np.uint8)
+    screen[:] = (150, 80, 20)
+    cv2.putText(screen, "#9PJ8LRYV2", (536, 259), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (240, 190, 70), 1, cv2.LINE_AA)
+    found = player_tag.in_picture(screen, 790, 240)
+    if not accounts.read_text(np.full((60, 200, 3), 255, np.uint8)) and not found:
+        pytest.skip("no OCR here")
+    assert identity.same_tag(found, "#9PJ8LRYV2")
+
+
+def test_only_what_is_in_the_letters_grey_stays_in_a_name():
+    """No emoji is known by its look: black, white and grey ones go too, and a thin pale "l" stays."""
+    line = np.full((38, 300, 3), 255, np.uint8)
+    cv2.putText(line, "Ab", (100, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (153, 153, 153), 2)
+    cv2.line(line, (150, 8), (150, 28), (205, 205, 205), 1)  # the "l"
+    name = line.copy()
+    cv2.circle(line, (30, 18), 10, (60, 60, 60), -1)  # a black ball
+    cv2.circle(line, (200, 18), 10, (215, 215, 215), -1)  # a white one
+    cv2.rectangle(line, (240, 8), (262, 28), (66, 66, 66), 2)  # a black square
+    assert (switch_account.only_letters(line) == name).all()
 
 
 def test_the_account_befores_export_left_on_the_clipboard_is_not_this_ones(tmp_path):

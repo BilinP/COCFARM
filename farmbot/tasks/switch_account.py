@@ -35,6 +35,11 @@ CARD_HEIGHT = (0.08, 0.3)  # of the screen's height
 OCR_HEIGHT = 1344  # the list is read at this height: its small grey names are missed smaller
 NAME_SATURATION = 40  # above it a pixel is colour (emoji, icons), not the names' black and grey
 EMOJI_PAD = 2  # px around an emoji's coloured parts also made white
+NAME_GREY = 153  # the grey a village's name and Town Hall are written in (every letter; the ground is white)
+# How far off it a letter's darkest point is, at most, on screens of any size (measured: 124-173 for most
+# letters, up to 215 for an "l" or a dot, its stroke a pixel wide).
+GREY_DARKER, GREY_LIGHTER, GREY_THIN = 35, 25, 77
+THIN = 0.17  # of the line's height: no wider than this, it's an "l", an "i" or a dot
 EMOJI_TALLEST = 0.06  # of the screen's height: anything bigger isn't an emoji in a name
 MAX_SWIPES = 6  # the list scrolls with many accounts (Supercell ID keeps up to about 20)
 MORE_BELOW = 0.7  # the last account's card ends below this share of the screen: the list may go on
@@ -174,6 +179,25 @@ def without_emoji(screen: np.ndarray) -> np.ndarray:
     return plain
 
 
+def only_letters(line: np.ndarray, thin: float | None = None) -> np.ndarray:
+    """``line`` (a village's name on its card) with only what's written in
+    the letters' own grey left. Whatever else is drawn there is an emoji,
+    known or not: this asks what a letter looks like, never what an emoji does.
+    ``thin``: the width up to which a letter may be paler (px)."""
+    thin = THIN * line.shape[0] if thin is None else thin
+    level = cv2.cvtColor(line, cv2.COLOR_BGR2GRAY) if line.ndim == 3 else line
+    drawn = (level < CARD_WHITE).astype(np.uint8)
+    count, pieces, stats, _ = cv2.connectedComponentsWithStats(drawn, connectivity=8)
+    darkest = np.full(count, 255, np.int32)
+    np.minimum.at(darkest, pieces.ravel(), level.ravel())
+    palest = np.where(stats[:, cv2.CC_STAT_WIDTH] <= thin, GREY_THIN, GREY_LIGHTER)
+    other = (darkest < NAME_GREY - GREY_DARKER) | (darkest > NAME_GREY + palest)
+    other[0] = False
+    plain = line.copy()
+    plain[other[pieces]] = 255
+    return plain
+
+
 def tidy(text: str) -> str:
     """A line read without the marks left of an emoji (a lone "—", "•" or
     "*"): only its words, one space apart."""
@@ -195,7 +219,11 @@ def read_cards(game: Game) -> list[Card]:
                  for x, y, w, h, text in accounts.read_lines(picture[:, left:], zoom)]
         return cards_in(boxes, [line for line in lines if line[4]])
 
-    cards = read(without_emoji(screen))
+    plain = without_emoji(screen)
+    for x, y, w, h in boxes:
+        rows, columns = slice(y + round(TOP_ROW * h), y + round(BOTTOM_ROW * h)), slice(x, x + w)
+        plain[rows, columns] = only_letters(plain[rows, columns])
+    cards = read(plain)
     if any(not c.whole or not c.village for c in cards):
         again = {(c.x, c.y): c for c in read(screen)}
         # Only a card already found (two lines or more) is completed: never "Log in" made one.

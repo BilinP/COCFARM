@@ -8,8 +8,8 @@ from typing import Callable, NoReturn
 
 import numpy as np
 
-from farmbot import accounts, instances, screens, townhall, wakeup
-from farmbot.tasks import builder, clan_games, export, switch_account
+from farmbot import accounts, identity, instances, screens, townhall, wakeup
+from farmbot.tasks import builder, clan_games, export, player_tag, switch_account
 
 log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in bot.py)
 
@@ -92,13 +92,14 @@ class AccountsMixin:
         self._account_mask = mask
         # (The account it already was, told only by its tag: its name shows another way each
         # time, so from now on only a name that plainly is another profile's changes it.)
-        self._account_by_card = self._tag_export is not None and name == self._account
+        self._account_by_card = self._by_tag and name == self._account
         self._account_unsure = False
         return self._became(name)
 
     def _reads_tags(self) -> bool:
-        """The account's player tag can be read here (from the game's village export)."""
-        return self._player_tags is not None and self._tag_fails < TAG_FAILS and export.can_copy(self.game)
+        """The account's player tag can be read here (in the game's Settings, or its village export)."""
+        return (self._player_tags is not None and self._tag_fails < TAG_FAILS
+                and (player_tag.can_read(self.game) or export.can_copy(self.game)))
 
     def _tell(self, mask: np.ndarray | None, picture: np.ndarray | None, create: bool = True, **card) -> str | None:
         """The profile for the account playing (``_on_account``), its player
@@ -106,7 +107,7 @@ class AccountsMixin:
         or can't tell: a name with emoji reads differently each time, the tag
         never does. ``create``: whether a profile may still be made if the
         tag can't be read."""
-        self._tag_export = None
+        self._tag_export, self._by_tag = None, False
         by_name = card if create else {**card, "create": False}
         if not self._reads_tags():
             return self._on_account(mask, picture, **by_name)
@@ -119,40 +120,56 @@ class AccountsMixin:
         if not tag and self._reads_tags() and self._player_tags.any():
             return None  # (it can be read on this PC: not told, so looked at again)
         if not tag:
-            log.warning("The account's player tag couldn't be read, so it's told by its name alone (is the emulator "
-                        "sharing its clipboard?)")
+            log.warning("The account's player tag couldn't be read, so it's told by its name alone")
             return self._on_account(mask, picture, **by_name)
         self._cards_told.add(key)
         name = self._on_account(mask, picture, tag=tag, **card)
         if name is not None:
-            self._tag_export = name, text
+            self._by_tag, self._tag_export = True, (name, text) if text else None
         return name
 
     def _read_tag(self) -> tuple[str, str]:
-        """The player tag of the account playing, and the village export it's in; "", "" if it couldn't be read."""
-        for _ in range(TAG_TRIES):
-            self.status("Checking which account this is (Settings → Data Export)")
+        """The player tag of the account playing, and the village export it's
+        in ("": told without). "", "" if it couldn't be read. As the Settings
+        show it, if it's a known account's letter for letter; else exactly,
+        from the export, which a reading never overrules. The clipboard not
+        shared: as shown, once two visits to Settings read just the same."""
+        before = ""
+        for last in [False] * (TAG_TRIES - 1) + [True]:
+            self.status("Checking which account this is (Settings)")
+            shown = player_tag.read(self.game)
+            self.game.refresh()
+            known = self._player_tags.get(shown) if shown else None
+            if known is not None and identity.reads_as(self._player_tags.of(known), shown):
+                self._tag_fails = 0
+                return shown, ""
             text = export.copy_village(self.game)
             self.game.refresh()
             village = townhall.parse(text)
-            if village is not None and village.tag:
+            exact = village.tag if village is not None else ""
+            if exact and shown and not last and not identity.same_tag(exact, shown):
+                log.info("Player tag: the export isn't the account read in Settings: both read again")
+                continue
+            if exact or shown and identity.reads_as(before, shown):
                 self._tag_fails = 0
-                return village.tag, text
+                return exact or shown, text if exact else ""
+            before = shown
         self._tag_fails += 1
         return "", ""
 
     def _told_by_tag_alone(self) -> bool:
         """The run's first look, with no name to read in the village (emoji):
-        the account told by its tag, if a profile is kept for it."""
-        if not self._reads_tags() or not self._player_tags.any():
+        the account told by its tag. One no profile is kept for gets its own,
+        unless it may be a profile's whose tag isn't known yet."""
+        if not self._reads_tags():
             return False
         self._said_no_name = True  # (once a run)
         tag, text = self._read_tag()
-        name = self._on_account(None, None, create=False, tag=tag) if tag else None
+        name = self._on_account(None, None, create=not self._player_tags.missing(), tag=tag) if tag else None
         if name is None:
             self._said_no_name = False
             return False
-        self._tag_export = name, text
+        self._by_tag, self._tag_export = True, (name, text) if text else None
         self._account_by_card, self._account_unsure = True, False
         self._became(name)
         return True
@@ -165,7 +182,8 @@ class AccountsMixin:
         if tags is None or not tag or not account:
             return True
         try:
-            if tags.load().get(tag, account) == account and tags.kept(account) in ("", tag):
+            kept = tags.kept(account)
+            if tags.holder(tag) in (None, account) and (not kept or identity.same_tag(kept, tag)):
                 tags.link(tag, account)
                 return True
         except OSError as exc:
@@ -235,7 +253,7 @@ class AccountsMixin:
         if name is None:
             self._account_unsure = True
             return None
-        if name == self._account and (same or self._tag_export is not None):
+        if name == self._account and (same or self._by_tag):
             return None  # (the game didn't switch: nothing learnt about the card)
         self._account_mask = mask
         self._account_by_card = True
