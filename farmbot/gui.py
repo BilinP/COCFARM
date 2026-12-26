@@ -1674,15 +1674,10 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
             return f"{amount:,}" if amount else tr("any")
 
         gold, elixir, dark = least("gold"), least("elixir"), least("dark")
-        together = values.get("search.min_gold_elixir")
         if form.get("search.maintain_only"):
             loot = "Attacks are off: it only looks after the village."
         elif form.get("attack.league_bonus"):
             loot = "Every base: League bonus farming is on."
-        elif together and form.get("search.match_any") and values.get("search.min_dark"):
-            loot = f"One of these is enough: gold + elixir {together:,}, dark elixir {dark}"
-        elif together:
-            loot = f"At least: gold + elixir {together:,}, dark elixir {dark}"
         elif form.get("search.match_any"):
             loot = f"One of these is enough: gold {gold}, elixir {elixir}, dark elixir {dark}"
         else:

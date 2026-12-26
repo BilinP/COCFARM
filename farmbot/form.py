@@ -32,7 +32,6 @@ FIELDS = [
     Field("search.min_gold", "amount"),
     Field("search.min_elixir", "amount"),
     Field("search.min_dark", "amount"),
-    Field("search.min_gold_elixir", "amount"),
     Field("search.match_any", "bool"),
     Field("search.max_searches", "int", 1, 1000),
     Field("search.lower_after", "int", 0, 1000),
@@ -512,7 +511,7 @@ def apply_form(config: Config, form: dict[str, Any]) -> None:
 
 def used_minimums(values: dict[str, Any]) -> dict[str, int]:
     """Of the form's ``values``, the search minimums a base is judged on (see config.minimums_in_use)."""
-    return minimums_in_use({k: values.get(f"search.min_{k}") or 0 for k in ("gold", "elixir", "dark", "gold_elixir")})
+    return minimums_in_use({k: values.get(f"search.min_{k}") or 0 for k in ("gold", "elixir", "dark")})
 
 
 NBSP = "\u00a0"  # keeps "8k dark" on one line
@@ -524,8 +523,8 @@ def _wanted_loot(values: dict[str, Any]) -> list[str]:
         return f"{amount / 1_000_000:g}M" if amount >= 1_000_000 else f"{amount // 1_000}k" if amount >= 1_000 \
             else str(amount)
 
-    names = {"gold": tr("gold"), "elixir": tr("elixir"), "dark": tr("dark"), "gold_elixir": tr("gold + elixir")}
-    return [f"{short(least)} {names[k]}" for k, least in used_minimums(values).items() if least]
+    names = {"gold": tr("gold"), "elixir": tr("elixir"), "dark": tr("dark")}
+    return [f"{short(least)} {names[k]}" for k, least in used_minimums(values).items()]
 
 
 def _chores(values: dict[str, Any]) -> list[str]:

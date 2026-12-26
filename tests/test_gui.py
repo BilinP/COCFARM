@@ -619,7 +619,7 @@ def test_enter_presses_the_focused_button(app, tmp_path, monkeypatch):
 # Where each setting lives (docs/GUI_REDESIGN.md, section 3): page, or "page/tab".
 MAPPING = {
     "Dashboard": ["bot.mode", "bot.auto_first"],
-    "Home village/bases": ["search.min_gold", "search.min_elixir", "search.min_dark", "search.min_gold_elixir", "search.match_any",
+    "Home village/bases": ["search.min_gold", "search.min_elixir", "search.min_dark", "search.match_any",
                            "search.sound_on_match", "search.min_own_gold_share",
                            "search.maintain_only", "search.max_searches",
                            "search.lower_after", "search.lower_by", "search.min_loot_reach"],

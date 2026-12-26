@@ -41,9 +41,6 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Improved", "Quicker past the bases you don't want",
          "The next base's loot is read while it loads, so skipping a base takes up to a second less. It's still read "
          "twice, and the pause after Next is as long as before."),
-        ("New", "One minimum for gold and elixir together",
-         "Home village → Bases to attack: a base with plenty of gold and little elixir, or the other way round, is "
-         "attacked when the two add up to enough. Off until you set an amount."),
         ("Fixed", "Any one is enough took every base",
          "With one of the minimums at 0, every base was attacked. Now only the minimums you set count."),
         ("Fixed", "War attacks that were lost or left unused",

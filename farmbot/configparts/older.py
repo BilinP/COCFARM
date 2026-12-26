@@ -22,6 +22,7 @@ REMOVED_SETTINGS = {"web.token",  # a password in the address: it's a PIN now, s
                     "bot.quick_train", "bot.army_recipe", "clan.request_text", "search.dead_base",
                     "search.dead_base_collectors", "attack.use_cc",
                     "search.min_total", "search.dark_weight",
+                    "search.min_gold_elixir",  # gold and elixir added up: taken out before 1.16.0
                     # A request is given what fits its room (the window closes when it's full).
                     "clan.max_donations_per_request",
                     # Storages are judged full from what they hold (read in the game), not

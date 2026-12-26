@@ -81,16 +81,13 @@ def search_minimums_for(storage: dict[str, int], current: dict[str, int],
 
 # More than any base offers to loot (the richest seen give about half): a
 # minimum above it is a typo (an extra zero, say), and every base is skipped.
-MOST_LOOT = {"gold": 5_000_000, "elixir": 5_000_000, "dark": 50_000, "gold_elixir": 10_000_000}
+MOST_LOOT = {"gold": 5_000_000, "elixir": 5_000_000, "dark": 50_000}
 
 
 def minimums_in_use(minimums: dict[str, int]) -> dict[str, int]:
-    """Of all the search ``minimums``, those a base is judged on: the one on
-    gold and elixir added up ("gold_elixir"), when set, takes the place of the
-    two separate ones. One of 0 is none at all (counted as met, "any one is
-    enough" would take every base)."""
-    kinds = ("gold_elixir", "dark") if minimums.get("gold_elixir") else ("gold", "elixir", "dark")
-    return {k: minimums[k] for k in kinds if minimums.get(k)}
+    """Of all the search ``minimums``, those a base is judged on. One of 0 is
+    none at all (counted as met, "any one is enough" would take every base)."""
+    return {k: minimums[k] for k in ("gold", "elixir", "dark") if minimums.get(k)}
 
 
 def unreachable_minimums(minimums: dict[str, int]) -> dict[str, int]:
@@ -100,7 +97,7 @@ def unreachable_minimums(minimums: dict[str, int]) -> dict[str, int]:
 
 def unreachable_note(resource: str, minimum: int, match_any: bool) -> str:
     """What a minimum no base meets means for the search, in words."""
-    name = {"dark": "dark elixir", "gold_elixir": "gold + elixir"}.get(resource, resource)
+    name = "dark elixir" if resource == "dark" else resource
     most = f"{MOST_LOOT[resource] / 1_000_000:g}M" if MOST_LOOT[resource] >= 1_000_000 \
         else f"{MOST_LOOT[resource] // 1_000}k"
     effect = "this one is never met" if match_any else "every base will be skipped"

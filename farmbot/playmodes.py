@@ -173,7 +173,7 @@ def starting(config: Config) -> dict[str, dict]:
         # (Nothing may let a base with less dark elixir through: no other minimum, none lowered on a
         # long search, and no battle for the Star Bonus or the league bonus, which take any base.)
         DARK: made(search__maintain_only=False, bot__mode="home", attack__dark_run=True, attack__star_bonus=False,
-                   attack__league_bonus=False, search__min_gold=0, search__min_elixir=0, search__min_gold_elixir=0,
+                   attack__league_bonus=False, search__min_gold=0, search__min_elixir=0,
                    search__min_dark=max(MIN_DARK, config.search.min_dark), search__minimums_by_hand=True,
                    search__match_any=False, search__min_loot_reach=0.0, search__lower_after=0),
         WAR: made(search__maintain_only=True, bot__mode="home", war__enabled=True, war__strategy="auto",

@@ -84,11 +84,6 @@ class HomeVillageMixin:
         self.suggested_card = self._card(loot, None, FIF.CERTIFICATE, "Suggested amounts", " ",
                                          self.suggested_switch, table)
         yield
-        self.amount(loot, "search.min_gold_elixir", FIF.ADD, "Or this much gold + elixir together",
-                    "Takes the place of the gold and elixir amounts above. If one of the two storages is full, "
-                    "the other alone must offer half. 0: off.")
-        self.depends("search.min_gold_elixir", "search.min_gold", "search.min_elixir", when=("", "0"))
-        yield
         more = MoreCard(FIF.FILTER, "More search options", "Which bases to skip, and when to stop looking")
         _add_expanding(loot, more)
         yield
@@ -114,7 +109,7 @@ class HomeVillageMixin:
                     "Beeps when it finds a base worth attacking.")
         yield
         self.shown_when("search.maintain_only", "search.min_gold", "search.min_elixir", "search.min_dark",
-                        self.suggested_card, "search.min_gold_elixir", more, when=False)
+                        self.suggested_card, more, when=False)
         self.depends("search.lower_after", "search.lower_by")
 
     def _attacking_tab(self, page: Page) -> Pieces:

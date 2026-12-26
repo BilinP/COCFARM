@@ -184,9 +184,6 @@ def applied(config: Config, shared: Shared) -> Config:
     new = copy.deepcopy(config)
     for section, values in shared.settings.items():
         _merge(getattr(new, section), values, f"{section}.")
-    wanted = shared.settings.get("search", {})
-    if "min_gold_elixir" not in wanted and ("min_gold" in wanted or "min_elixir" in wanted):
-        new.search.min_gold_elixir = 0  # (a code of 1.15 or before: your own would stand in for its two amounts)
     if new.bot.mode == "auto" and not new.bot.stop_when_full:
         new.bot.mode = config.bot.mode  # (auto needs storages to watch)
     _two_spell_choices(new.attack)

@@ -601,17 +601,13 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         what a base holds of that would be lost. Said when it changes."""
         full = set() if before is None or self._games_loot() else self.full_storages(loot=before)
         left = search.without_full(wants, full) if full else wants
-        total = wants.min_gold_elixir
-        out = [k for k in ("gold", "elixir", "dark") if k in full and (
-            getattr(wants, f"min_{k}") if k == "dark" or not total else total)] if left != wants else []
+        out = [k for k in ("gold", "elixir", "dark") if k in full and getattr(wants, f"min_{k}")] if left != wants else []
         if out != self._full_left_out:
             self._full_left_out = out
             if out:
                 names = " and ".join("dark elixir" if k == "dark" else k for k in out)
                 log.info("Search: your %s %s full, so a base isn't judged on %s", names,
                          "storage is" if len(out) == 1 else "storages are", "that" if len(out) == 1 else "those")
-                if total and not left.min_gold_elixir and (left.min_gold or left.min_elixir):
-                    log.info("Search: half the gold + elixir minimum (%s) is asked of the other alone", f"{total // 2:,}")
         return left
 
     def _room(self, before: Loot | None, wanted: list[str]) -> dict[str, int] | None:
