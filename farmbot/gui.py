@@ -1278,7 +1278,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self.fold_cards: dict[str, FoldCard] = {}  # settings that are a fold of their own (the pickers)
         # Share sliders: (path, the storage size it's a share of, its label, the resource's name)
         self.shares: list[tuple[str, str, QLabel, str]] = []
-        self.has_errors = False
+        self.has_errors = self.save_failed = False
         self._loading = False
         self.session_start: float | None = None
         self.stats = {"bases": 0, "attacks": 0}
@@ -3648,7 +3648,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                    "again once it's done.", duration=5000, parent=self)
             return
         if not self._autosave():
-            if self.has_errors:
+            if not self.save_failed:
                 notice(InfoBarIcon.ERROR, "Can't start yet", "A setting has a mistake: look for the red text, fix it, "
                        "then press Start again.", duration=5000, parent=self)
             else:  # (nothing is red then: the file couldn't be written)

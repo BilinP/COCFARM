@@ -206,6 +206,14 @@ def test_accounts_known_apart_are_not_called_copies(profiles):
 # ---- not told: nothing made, nothing used, one line said
 
 
+def test_a_profile_made_by_hand_with_the_accounts_name_tells_it(profiles):
+    """What the message says to do (friendly.RULES, UnknownAccount)."""
+    told(profiles, village("Kitten"), "Kitten")
+    assert told(profiles, snowy("Kitten"), "Kit.ten") == (None, False)
+    profiles.create("Kit.ten", Config())
+    assert told(profiles, snowy("Kitten"), "Kit.ten") == ("Kit.ten", False)
+
+
 def test_a_name_not_told_says_what_was_read_and_which_profiles_it_was_near(profiles, caplog):
     from farmbot import logshare
 

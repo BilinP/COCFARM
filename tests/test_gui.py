@@ -2432,7 +2432,11 @@ def test_start_with_settings_that_cant_be_saved_doesnt_blame_a_mistake(app, tmp_
             patch.setattr(accounts, "save_active", refuse)
             patch.setattr(gui, "notice", lambda icon, title, text, **k: said.append(text))
             window.start()
-        assert len(said) == 1 and "couldn't save your settings" in said[0]
+            assert len(said) == 1 and "couldn't save your settings" in said[0]
+            # One only the settings as a whole tell of (no red text): a mistake, not a file held open.
+            window.config.device.package = "not a package"
+            window.start()
+            assert len(said) == 2 and "A setting has a mistake" in said[1]
     finally:
         window.close()
 

@@ -487,6 +487,7 @@ class FormStateMixin:
         QTimer.singleShot(50, lambda: body.ensureWidgetVisible(card, 0, 80))
 
     def _autosave(self) -> bool:
+        self.save_failed = False  # (the file couldn't be written: no mistake in a setting)
         try:
             apply_form(self.config, self.collect())
         except ValueError:
@@ -498,6 +499,7 @@ class FormStateMixin:
             log.warning("Couldn't save the settings: %s", exc)
             self.save_label.setText("Couldn't save")
             tint(self.save_label, BAD)
+            self.save_failed = True
             return False
         if self.farm == 1:
             self._apply_web()

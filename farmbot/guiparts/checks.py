@@ -199,7 +199,7 @@ class ChecksMixin:
         for label in (self.device_result, self.game_installed, self.game_logged_in):
             label.setText("Not checked yet")
             tint(label, MUTED)
-        if not self.has_errors:
+        if self.save_failed:
             self._show_fix("COCFARM couldn't save your settings. Close any program that has its files open, and make "
                            "sure the disk isn't full, then check again.", "retry", "Check again")
         elif "device.serial" in validate(self.collect())[1]:

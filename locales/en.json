@@ -1887,14 +1887,14 @@
       "the_bot_finds_buttons_by": "The bot finds buttons by their pictures; without this one it can't go on.",
       "can_t_tell_which_account": "can't tell which account's village",
       "cocfarm_can_t_tell_whose": "COCFARM can't tell whose village this is",
-      "it_never_farms_an_account": "It never farms an account with another one's settings, so it stopped. On the Farms page, press New profile and type this account's exact name, then press Start.",
       "windows_lets_cocfarm_open_and": "Windows lets COCFARM open and control it only if COCFARM runs as administrator too. Close COCFARM, right-click it and pick Run as administrator.",
       "settings_couldn_t_be_changed": "settings couldn't be changed",
       "cocfarm_sets_the_emulator_s": "COCFARM sets the emulator's screen up once, and Windows didn't let it. Close the emulator and its multi-instance manager, then try again. If that doesn't help, run COCFARM as administrator.",
       "it_s_a_small_program": "It's a small program called adb.exe, which most emulators bring along: look for it in your emulator's folder. Then put its full path in Settings → Emulator → More emulator options → ADB program.",
       "android_didn_t_let_cocfarm": "Android didn't let COCFARM in",
       "android_asks_before_a_pc": "Android asks before a PC may control it. Tap Allow where it asks about USB debugging, in the emulator or on the phone, then try again.",
-      "it_needs_the_village_showing_2": "It needs the village showing to carry on. Close whatever is open in the game, and on a new account play the tutorial to its end, then try again."
+      "it_needs_the_village_showing_2": "It needs the village showing to carry on. Close whatever is open in the game, and on a new account play the tutorial to its end, then try again.",
+      "it_never_farms_an_account_2": "It never farms an account with another one's settings, so it stopped. Try again. If this account has no profile yet, press New profile on the Farms page and type the account's exact name first."
     },
     "describe_status": {
       "attacking_builder_base": "Attacking (builder base)",

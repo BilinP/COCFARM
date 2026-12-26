@@ -162,8 +162,8 @@ RULES = [
      "COCFARM doesn't know which emulator window to play in.", "setup", "Emulator settings"),
     (r"can't tell which account's village",
      "COCFARM can't tell whose village this is",
-     "It never farms an account with another one's settings, so it stopped. On the Farms page, press New profile and "
-     "type this account's exact name, then press Start.", "retry", "Try again"),
+     "It never farms an account with another one's settings, so it stopped. Try again. If this account has no profile "
+     "yet, press New profile on the Farms page and type the account's exact name first.", "retry", "Try again"),
     (r"WinError 740",
      "{emulator} is set to run as administrator",
      "Windows lets COCFARM open and control it only if COCFARM runs as administrator too. Close COCFARM, right-click "
