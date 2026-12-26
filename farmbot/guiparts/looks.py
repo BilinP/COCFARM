@@ -9,6 +9,7 @@ from PySide6.QtCore import QFileInfo, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QFileIconProvider, QLabel, QWidget
 from qfluentwidgets import BodyLabel, FluentIcon as FIF, StrongBodyLabel
+from shiboken6 import isValid
 
 from farmbot import instances, look
 from farmbot.look import BAD, GOOD, MUTED, Tone, WARN
@@ -33,14 +34,24 @@ STATES = {  # chip text colour, chip background: the same in both themes, but fo
 
 # Every coloured widget, to recolour on a theme change: by its id (it's kept here, so no other gets the same).
 _TINTED: dict[int, tuple[QWidget, Any, Any]] = {}
+TINTED_SWEEP = 1000  # the deleted widgets' entries are looked for each time this many more are in
 
 
 def tint(widget: QWidget, tone: Any, extra: str = "") -> QWidget:
     """Colour ``widget``'s text (``None``: the theme's own) plus any extra
     style, and do it again whenever the theme changes."""
+    if id(widget) not in _TINTED and len(_TINTED) % TINTED_SWEEP == TINTED_SWEEP - 1:
+        _let_go()
     _TINTED[id(widget)] = (widget, tone, extra)
     _restyle(widget, tone, extra)
     return widget
+
+
+def _let_go() -> None:
+    """Drops the deleted widgets: the Builders card makes its rows again each
+    minute, and they were kept till the next theme change (100 MB a day)."""
+    for key in [key for key, (widget, _, _) in _TINTED.items() if not isValid(widget)]:
+        del _TINTED[key]
 
 
 def _restyle(widget: QWidget, tone: Any, extra: Any) -> None:

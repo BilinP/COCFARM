@@ -71,6 +71,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Improved", "Donations reach every request",
          "Requests further up the clan chat are filled too. When others fill a Clan Castle meanwhile, COCFARM gives what "
          "still fits and goes on, and a troop request that couldn't be sent is tried again the next round."),
+        ("Improved", "Stays quick when left on for days",
+         "COCFARM used more and more memory while an upgrade was running. It now stays the same for weeks, and a long "
+         "history no longer holds the window up after each battle."),
         ("New", "Learn from my battles",
          "Home village → Attacking: COCFARM tries small attack changes, one at a time, and keeps what does better for your "
          "army. Off until you turn it on; your own settings are never changed."),

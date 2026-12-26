@@ -99,11 +99,11 @@ from farmbot.guiparts.home_village import (EQUIPMENT_HELP, FIRST_HELP, HomeVilla
 from farmbot.guiparts.how_it_plays import HowItPlaysMixin, timings_phases
 from farmbot.guiparts.log_panel import (_LogLinks, _OneLineFormatter, _QueueLogHandler, _Watcher, linked_log_line,
                                         LOG_LINES, LOG_MIN, SETTING_HREF, WATCH_HOLD_MS, WATCH_MARGIN)
-from farmbot.guiparts.looks import (_EMULATOR_PICTURES, _heading, _muted, _restyle, _short, _subtitle, _TINTED,
+from farmbot.guiparts.looks import (_EMULATOR_PICTURES, _heading, _let_go, _muted, _restyle, _short, _subtitle, _TINTED,
                                     _wrapping, avatar, AVATARS, BAD_FILL, EMULATOR_LOOK, emulator_picture, GOOD_FILL,
                                     here_colours, ICON_SCREEN, ICON_TOOLS, OPEN_FILL, open_pill, OPEN_TEXT,
                                     PICTURE_MARKS, pill, RESOURCE_COLOURS, RESOURCE_TAGS, RESOURCES, retint, STATES,
-                                    tabular, tint, to_pixmap)
+                                    tabular, tint, TINTED_SWEEP, to_pixmap)
 from farmbot.guiparts.making import MakingMixin
 from farmbot.guiparts.pages import (_all, _in_pieces, _on_resize, _ResizeWatch, badged, Group, LockBanner, Page,
                                     PageFrame, PIECE_S, Pieces, SettingSlider, TabBadge, TabbedPage, WHEEL_LINE_PX,
@@ -4290,7 +4290,8 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                             self.gained[key] += getattr(data.gained, key)
                         self._update_stats()
                     self._show_today()
-                    self._show_history()
+                    self._history_behind = True  # (read again when it's looked at: not after each attack, unseen)
+                    self._catch_up_history()
                     self._show_learned()
                 elif kind == "seen":
                     self._show_seen(data)

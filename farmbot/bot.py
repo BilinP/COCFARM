@@ -1229,7 +1229,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
 
         cfg = self.config
         try:
-            rows = history.read_all(instances.resolve(cfg, cfg.bot.history))
+            rows = history.book(instances.resolve(cfg, cfg.bot.history)).rows  # (the last month's at least)
         except OSError:
             rows = []
         account = cfg.profiles.active
