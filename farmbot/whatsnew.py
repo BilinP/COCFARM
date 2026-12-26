@@ -38,6 +38,9 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Improved", "Quicker rounds while all upgrades are busy",
          "With every builder, the laboratory and the pet house busy, the list of upgrades is opened every 10 minutes "
          "or once a builder is free, not before every battle."),
+        ("Improved", "Quicker past the bases you don't want",
+         "The next base's loot is read while it loads, so skipping a base takes up to a second less. It's still read "
+         "twice, and the pause after Next is as long as before."),
         ("New", "One minimum for gold and elixir together",
          "Home village → Bases to attack: a base with plenty of gold and little elixir, or the other way round, is "
          "attacked when the two add up to enough. Off until you set an amount."),

@@ -120,7 +120,7 @@ class SearchConfig:
     # (1), measured while it's scouted (``farmbot/basescore.py``). Lowered
     # with the minimums on a long search. 0: off.
     min_loot_reach: float = 0.0
-    next_delay: float = 2.5  # seconds to wait for the next base to load
+    next_delay: float = 2.5  # least seconds from Next to judging the next base (it loads and is read meanwhile)
     # Readings (0.3 s apart) of a base's loot for two in a row to agree; the
     # counters count up as a base loads. Not settled in these, it's skipped.
     settle_reads: int = 4

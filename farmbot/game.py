@@ -228,11 +228,7 @@ class Game:
         one wouldn't make the round longer, only the look less often)."""
         self.check_stopped()
         if not exact:
-            longer = human.linger(self.rng, seconds, self.uses("waits"))
-            self.note("waits", human.linger_extra(seconds), longer - seconds)
-            slower = human.tired(seconds, self.tiredness)
-            self.note("fatigue", human.tired_extra(seconds), slower)
-            seconds = longer + slower
+            seconds = self.lingered(seconds)
         look = self.during_wait
         if look is not None and seconds > WATCH_EVERY:
             # (a popup in battle taken as it shows, not once the wait is over: a reward's at 30% damage
@@ -243,6 +239,15 @@ class Game:
                 look()
             seconds -= steps * WATCH_EVERY
         self._pause(seconds)
+
+    def lingered(self, seconds: float) -> float:
+        """How long a wait of ``seconds`` runs this time (human-like: a little
+        longer, never shorter), for one filled with looks instead of slept through."""
+        longer = human.linger(self.rng, seconds, self.uses("waits"))
+        self.note("waits", human.linger_extra(seconds), longer - seconds)
+        slower = human.tired(seconds, self.tiredness)
+        self.note("fatigue", human.tired_extra(seconds), slower)
+        return longer + slower
 
     def rest(self, seconds: float) -> None:
         """Wait ``seconds``, also while you're playing in the emulator (only Stop ends it)."""

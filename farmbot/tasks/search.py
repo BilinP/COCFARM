@@ -29,6 +29,8 @@ SEARCH_POLL = 0.5  # between looks while a match is looked for, or a base waited
 RETURN_HOME_WAIT = 1.0  # after Return Home
 NEXT_RETRY_WAIT = 1.0  # Next not found: looked for once more after this
 LOOT_SETTLE = 0.5  # let the loot counters finish animating
+LOOT_AGAIN = 0.3  # between two readings of a base's loot
+PAUSE_LOOK = 0.25  # between looks for the next base during the pause after Next
 
 UNREAD_SCREENS = Path("screens/loot_unread")  # the last few bases whose loot couldn't be read, to learn it from
 
@@ -296,12 +298,12 @@ def unboosted(loot: Loot, boost: int) -> Loot:
 SETTLE_READS = 4  # tries at a steady reading of a base's loot
 
 
-def read_settled_loot(game: Game, regions: RegionsConfig, interval: float = 0.3,
-                      reads: int = SETTLE_READS) -> Loot | None:
+def read_settled_loot(game: Game, regions: RegionsConfig, interval: float = LOOT_AGAIN,
+                      reads: int = SETTLE_READS, last: Loot | None = None) -> Loot | None:
     """The base's loot once two readings in a row agree: the counters
     count up when a base loads, and a reading mid-way is wrong. ``None``
-    if it never reads the same twice in ``reads`` tries."""
-    last = None
+    if it never reads the same twice in ``reads`` tries. ``last``: a
+    reading of this base already made, ``interval`` or more ago."""
     for attempt in range(reads):
         if attempt:
             game.wait(interval)
@@ -666,15 +668,59 @@ def refresh_for_new_content(game: Game) -> bool:
     return True
 
 
-def _press_next(game: Game, delay: float) -> None:
-    """Tap Next (looked for once more if it's gone a moment), then wait."""
+def _press_next(game: Game, regions: RegionsConfig, delay: float, loot: Loot | None, view: np.ndarray) -> Loot | None:
+    """Tap Next (looked for once more if it's gone a moment), then wait
+    ``delay``, looking for the next base meanwhile (see :func:`_pause_for_next`)."""
     if not game.click(T.NEXT):
         game.wait(NEXT_RETRY_WAIT, exact=True)
         game.refresh()
         if not game.click(T.NEXT):
             log.warning("Next not detected to tap: %s", _screen_state(game))
             raise NextNotFound("next button disappeared")
-    game.wait(delay)
+    return _pause_for_next(game, regions, game.lingered(delay), loot, view)
+
+
+def _pause_for_next(game: Game, regions: RegionsConfig, pause: float, loot: Loot | None,
+                    view: np.ndarray) -> Loot | None:
+    """The ``pause`` after a tap on Next, never cut short, with the next base
+    looked for during it: its loot then settles while the pause runs, not
+    after it. Returns a first reading of that loot, at least LOOT_SETTLE after
+    the base showed, with a new screenshot at least LOOT_AGAIN later to check
+    it on. ``None``: not sure of a new base yet, nothing was read.
+
+    The base before (``loot`` as shown, ``view``) stays up a moment after the
+    tap: only a Next that went away (the clouds) and came back is a new
+    base's, and one that looks or reads like the base before isn't taken."""
+    tapped = game.clock()
+    end = tapped + pause
+    gone = False
+    gap = PAUSE_LOOK
+    while True:
+        left = end - game.clock()
+        if left < gap:
+            game.wait(max(left, 0.0), exact=True)
+            return None
+        game.wait(gap, exact=True)
+        began = game.clock()
+        game.refresh()
+        up = game.find(T.NEXT) is not None
+        gap = max(PAUSE_LOOK, game.clock() - began)  # (a slow PC, busy loading the base, isn't looked at all the time)
+        if up and gone:
+            break
+        gone = gone or not up
+    showed = game.clock() - tapped
+    game.wait(LOOT_SETTLE, exact=True)
+    game.refresh()
+    first = read_loot(game, regions) if game.find(T.NEXT) else None
+    if first is None or first == loot or same_base(view, _view(game.screen)):
+        game.wait(max(end - game.clock(), 0.0), exact=True)
+        return None
+    game.wait(max(end - game.clock(), LOOT_AGAIN), exact=True)
+    game.refresh()
+    if not game.find(T.NEXT):
+        return None
+    log.debug("The next base showed %.1fs after Next; its loot is checked after %.1fs", showed, game.clock() - tapped)
+    return first
 
 
 SAME_VIEW = 8.0  # mean grey difference (of 255) below which two looks at a base are the same base
@@ -717,19 +763,21 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
     repeats = unreadable = 0
     zoomed = zoom_out
     boost: int | None = None  # the loot boost, read on the first base whose loot reads
+    first: Loot | None = None  # the base's loot as read during the pause after Next, and still to be checked
     wanted = criteria
     for count in range(1, criteria.max_searches + 1):
         lowered = eased(criteria, count)
         if lowered != wanted and any(criteria.minimums().values()):
             log.info("%d bases without a match: now taking %s", count - 1, asked(lowered))
         wanted = lowered
-        if not _wait_for_base(game):
-            raise NextNotFound(f"next button never appeared in {NEXT_TIMEOUT}s; search screen not loaded")
-        game.wait(LOOT_SETTLE)
-        if count == 1 and zoom_out:
-            game.zoom_out()
-        game.refresh()
-        loot, zoomed = _read_loot(game, regions, zoomed, criteria.settle_reads)
+        if first is None:
+            if not _wait_for_base(game):
+                raise NextNotFound(f"next button never appeared in {NEXT_TIMEOUT}s; search screen not loaded")
+            game.wait(LOOT_SETTLE)
+            if count == 1 and zoom_out:
+                game.zoom_out()
+            game.refresh()
+        loot, zoomed = _read_loot(game, regions, zoomed, criteria.settle_reads, first)
         if loot is None:
             unreadable += 1
             _keep_unread(game)
@@ -737,7 +785,7 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
                 raise LootUnreadable(f"could not read available loot on {unreadable} bases in a row (UI scale "
                                      f"{game.ui_scale or 1.0:.2f}); check regions and the loot font")
             log.warning("Base %d: loot OCR failed; skipping it", count)
-            _press_next(game, criteria.next_delay)
+            first = _press_next(game, regions, criteria.next_delay, None, _view(game.screen))
             continue
         unreadable = 0
         if boost is None:
@@ -761,7 +809,7 @@ def search(game: Game, criteria: SearchConfig, regions: RegionsConfig, on_base: 
         else:
             repeats = 0
         last, last_view = loot, view
-        _press_next(game, criteria.next_delay)
+        first = _press_next(game, regions, criteria.next_delay, loot, view)
     raise SearchError(f"no base matched after {criteria.max_searches} searches")
 
 
@@ -773,9 +821,10 @@ def _keep_unread(game: Game) -> None:
 
 
 def _read_loot(game: Game, regions: RegionsConfig, zoomed: bool,
-               reads: int = SETTLE_READS) -> tuple[Loot | None, bool]:
-    """The base's loot (None: unreadable), and whether the battle is zoomed out now."""
-    loot = read_settled_loot(game, regions, reads=reads)
+               reads: int = SETTLE_READS, first: Loot | None = None) -> tuple[Loot | None, bool]:
+    """The base's loot (None: unreadable), and whether the battle is zoomed
+    out now. ``first``: a reading of it already made (:func:`_pause_for_next`)."""
+    loot = read_settled_loot(game, regions, reads=reads, last=first)
     if loot is None and not zoomed:
         # The battle opens at the village's zoom: left zoomed in on an
         # upgrade, the base's health bars can sit over the numbers.
