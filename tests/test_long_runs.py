@@ -31,7 +31,8 @@ def _no_emulators(monkeypatch):
 
 def attack(when: datetime, account: str = "Ava", gold: int = 100) -> AttackRecord:
     before = Loot(1_000_000, 1_000_000, 10_000)
-    return AttackRecord(when, Loot(500_000, 400_000, 2_000), before, Loot(before.gold + gold, before.elixir, before.dark),
+    after = Loot(before.gold + gold, before.elixir, before.dark)
+    return AttackRecord(when, Loot(500_000, 400_000, 2_000), before, after,
                         searches=3, stars=2, damage=70, account=account)
 
 
@@ -95,9 +96,9 @@ def test_a_log_changed_by_hand_is_read_again(tmp_path):
         f.write("\r\n" + lines[-1])
     assert history.book(path).attacks == 28
     history.append(path, attack(now - timedelta(days=200)))  # (the PC's clock was off)
-    assert history.book(path).attacks == 29
+    after = history.book(path)
     history._BOOKS.clear()
-    assert history.book(path).attacks == 29
+    assert after.attacks == 29 and after == history.book(path)
 
 
 def test_a_days_total_counts_old_and_new_attacks(tmp_path):
@@ -117,7 +118,8 @@ def test_the_history_page_is_filled_in_when_its_looked_at(app, tmp_path, monkeyp
     from farmbot.gui import FarmbotWindow
 
     path = tmp_path / "farmbot.toml"
-    path.write_text(f'[bot]\ncheck_updates = false\nhistory = "{(tmp_path / "attacks.csv").as_posix()}"\n', encoding="utf-8")
+    path.write_text(f'[bot]\ncheck_updates = false\nhistory = "{(tmp_path / "attacks.csv").as_posix()}"\n',
+                    encoding="utf-8")
     window = FarmbotWindow(str(path))
     try:
         window.show()
@@ -165,6 +167,21 @@ def test_the_rewards_pictures_dont_pile_up(tmp_path, monkeypatch):
     kept = sorted(p.name for p in tmp_path.glob("clan_games_2*.png"))
     assert len(kept) == 20 and mine.exists()
     assert kept[0] == "clan_games_20260110-120000_rewards.png" and "20260110" not in kept[-1]  # the oldest went
+
+
+def test_the_log_report_skips_the_lines_that_say_nothing(monkeypatch):
+    from types import SimpleNamespace
+
+    from farmbot import logshare
+
+    looked = []
+    record = logshare._RECORD
+    monkeypatch.setattr(logshare, "_RECORD",
+                        SimpleNamespace(match=lambda line: looked.append(line) or record.match(line)))
+    quiet = [f"2026-12-01 10:00:{i % 60:02},000 INFO    farmbot.bot: Attack #{i} done" for i in range(500)]
+    assert logshare.names_in_log(quiet) == (set(), set())
+    logshare.problems_section(quiet)
+    assert len(looked) < 5  # (weeks of logs are a million lines)
 
 
 def test_every_line_that_says_a_name_is_looked_at():
