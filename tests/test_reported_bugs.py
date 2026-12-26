@@ -230,3 +230,32 @@ def test_the_rest_for_the_town_hall_ends_with_another_builders_job(tmp_path):
     assert [round_(), round_(), round_()] == [False, False, True]
     assert rests == [1200 + 60]
     assert datetime.fromtimestamp(bot.village.town_hall_until) > bot._now()
+
+
+@pytest.mark.parametrize("theme", ["LIGHT", "DARK"])
+def test_account_names_follow_cocfarms_theme_not_windows(theme):
+    """They took Windows' text colour: black on COCFARM's dark window with Windows on light."""
+    from PySide6.QtGui import QColor, QPalette
+    from PySide6.QtWidgets import QApplication
+    from qfluentwidgets import StrongBodyLabel, Theme, setTheme
+
+    from farmbot import gui, instances
+
+    app = QApplication.instance() or gui.create_app()
+    palette, windows = app.palette(), QPalette(app.palette())
+    other = "#000000" if theme == "DARK" else "#ffffff"  # (Windows on the other one)
+    windows.setColor(QPalette.WindowText, QColor(other))
+    app.setPalette(windows)
+    try:
+        setTheme(Theme[theme])
+        panel = SimpleNamespace(main=SimpleNamespace(config=Config()), _fold_button=gui.QWidget)
+        header = gui.AccountsPanel._header(panel, "...", "Other accounts", 2, "account", "Accounts no farm plays now")
+        spare = gui.SpareRow(SimpleNamespace(hub=None), instances.Choice("2", "2: Spare", "mumu"))
+        for card in (header, spare):
+            title = card.findChild(StrongBodyLabel)
+            title.ensurePolished()
+            assert title.palette().windowText().color().name() == ("#ffffff" if theme == "DARK" else "#000000")
+            assert title.font().pixelSize() == 15
+    finally:
+        app.setPalette(palette)
+        setTheme(Theme.LIGHT)
