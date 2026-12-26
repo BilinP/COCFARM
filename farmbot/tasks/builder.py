@@ -975,9 +975,9 @@ def attack(game: Game, cfg: BuilderConfig, on_stage: Callable[[int], None] | Non
                     two_since = None
                 elif two_since is None:
                     two_since = now
-                # The full third bar flashes, and looks as far apart as its flashes can miss it every time (6
-                # of 32 first bases won, by the logs: the hero alive after a minute, its ability never fired).
-                # Too early, the tap only shows a "wait" message.
+                # In 6 of 32 first bases won, by the logs, the hero was alive after a minute and its ability never
+                # fired: some bar was read, never three. Why isn't known; a full third bar whose flashes are missed
+                # is one way. Too early, the tap only shows a "wait" message.
                 missed = two_since is not None and now - two_since >= CHARGE_THIRD
                 if charges >= CHARGES_TO_FIRE or timer or missed:
                     game.tap(cfg.hero_x, cfg.card_y)
