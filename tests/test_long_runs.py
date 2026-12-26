@@ -220,3 +220,28 @@ def test_the_ai_is_told_the_recent_attacks_without_reading_them_all(tmp_path, mo
                           _daily_limit=0, _since_break=0)
     Bot._ai_state(bot)
     assert len(told) >= 5 and told[-1].gained.gold == 777
+
+
+def test_a_window_closed_before_its_log_was_fitted_says_no_error(app, tmp_path, monkeypatch):
+    """Changing the language in the tour makes the window again: the old
+    one's waiting call found its log deleted."""
+    import sys
+
+    import shiboken6
+
+    from farmbot.gui import FarmbotWindow
+
+    path = tmp_path / "farmbot.toml"
+    path.write_text("[bot]\ncheck_updates = false\n", encoding="utf-8")
+    window = FarmbotWindow(str(path))
+    app.processEvents()
+    said = []
+    monkeypatch.setattr(sys, "excepthook", lambda *exc: said.append(exc[1]))
+    monkeypatch.setattr(sys, "unraisablehook", lambda u: said.append(u.exc_value))
+    window._log_fit_due = False
+    window._fit_log_soon()
+    shiboken6.delete(window.log_view)
+    app.processEvents()
+    said_then = list(said)
+    window.close()
+    assert said_then == []

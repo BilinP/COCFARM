@@ -89,7 +89,7 @@ class StatusMixin:
     def _fit_log_soon(self) -> None:
         if not getattr(self, "_log_fit_due", False):
             self._log_fit_due = True
-            QTimer.singleShot(0, self._fit_log)
+            QTimer.singleShot(0, self.log_view, self._fit_log)  # (not once the window is gone)
 
     def _when_builders_busy(self, group) -> None:
         """Upgrades: what it does once every builder and laboratory is busy,
