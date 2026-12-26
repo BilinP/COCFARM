@@ -85,9 +85,17 @@ def test_copies_already_made_come_down_to_one_and_none_is_deleted(profiles):
         profiles.create(name, Config(), accounts.name_mask(village(name)))
         townhall.save(profiles.village_path(name), exported(AVA), "2026-12-20")
         os.utime(profiles.path(name), (1000 + (i == 1), ) * 2)
-    for look in LOOKS:
+    for look in (LOOKS[3], *LOOKS):
         assert seen(profiles, look, AVA) == (LOOKS[1], False)  # (the one used last, from now on)
-    assert len(profiles.names()) == 3
+    assert len(profiles.names()) == 3 and set(profiles.copies(LOOKS[1])) == {LOOKS[0], LOOKS[2]}
+
+
+def test_a_copy_with_another_accounts_village_data_is_not_picked_over_the_right_one(profiles):
+    for name in ("Ava", "Max"):  # (Max's was saved while Ava was playing under its settings)
+        profiles.create(name, Config(), accounts.name_mask(village(name)))
+        townhall.save(profiles.village_path(name), exported(AVA), "2026-12-20")
+    os.utime(profiles.path("Ava"), (1000, 1000))
+    assert seen(profiles, "Ava", AVA) == ("Ava", False)
 
 
 def test_tags_follow_a_profile_renamed_or_deleted(profiles):
@@ -244,9 +252,53 @@ def test_the_days_village_data_teaches_a_profile_its_tag(make_game, monkeypatch,
     farm = Farm(make_game, monkeypatch, profiles, CARDS, {"avaid": ("Ava",)})
     profiles.create("Ava", Config(), accounts.name_mask(village("Ava")))
     farm.bot.check_account()
-    assert farm.reads == 0
     farm.bot.know_village()
+    assert farm.reads == 1 and profiles.names() == ["Ava"]  # (once: it's kept)
     assert profiles.player_tags.kept("Ava") == AVA
+
+
+@pytest.mark.parametrize("hidden", [False, True], ids=["another name shows", "no name shows"])
+def test_a_card_linked_to_the_wrong_profile_is_put_right(make_game, monkeypatch, profiles, hidden):
+    """Linked wrong by an earlier version, and that profile's village data is today's: nothing else would tell."""
+    farm = Farm(make_game, monkeypatch, profiles, CARDS[:2], {"avaid": ("Ava",), "maxid": ("" if hidden else "Max",)})
+    seen(profiles, "Ava", AVA)
+    seen(profiles, "Kit", KIT)
+    profiles.supercell_ids.link("avaid", "Ava")
+    profiles.supercell_ids.link("maxid", "Kit")
+    farm.bot.check_account()
+    farm.bot._switch_when_full()
+    assert farm.at == 1 and profiles.player_tags.kept(farm.bot._account) == MAX
+    assert farm.bot._account != "Kit" and profiles.supercell_ids.get("maxid") == farm.bot._account
+
+
+def test_old_copies_come_down_to_one_the_first_time_they_are_played(make_game, monkeypatch, profiles):
+    """Their pictures match, so nothing about the name would ask."""
+    farm = Farm(make_game, monkeypatch, profiles, CARDS)
+    for name in LOOKS[:3]:
+        profiles.create(name, Config(), accounts.name_mask(village(name)))
+        townhall.save(profiles.village_path(name), exported(AVA), "2026-12-20")
+    used = set()
+    for _ in range(6):
+        farm.config.profiles.active, farm.bot._account, farm.bot._account_mask = "", None, None
+        farm.bot._account_by_card = False
+        farm.bot.check_account()
+        used.add(farm.bot._account)
+        farm.shown["avaid"] += 1
+        farm.game.refresh()
+    assert len(used) == 1 and len(profiles.names()) == 3
+
+
+def test_a_tag_not_read_once_makes_no_copy(make_game, monkeypatch, profiles):
+    farm = Farm(make_game, monkeypatch, profiles, CARDS)
+    farm.bot.check_account()
+    farm.bot._account_by_card, farm.bot._account_mask = False, None
+    farm.shown["avaid"] += 1
+    farm.game.refresh()
+    missed = []
+    monkeypatch.setattr(export, "copy_village",
+                        lambda g: missed.append(1) if len(missed) < 2 else farm.copy(g))  # (None twice: not copied)
+    farm.bot.check_account()
+    assert len(missed) == 2 and farm.reads == 2 and len(profiles.names()) == 1
 
 
 def test_with_no_clipboard_it_plays_on_and_stops_asking(make_game, monkeypatch, profiles, caplog):

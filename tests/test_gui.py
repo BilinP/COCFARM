@@ -4011,6 +4011,44 @@ def test_likely_copies_of_a_profile_are_named_once_and_kept(app, tmp_path, monke
         window.close()
 
 
+def test_the_bot_asks_the_window_for_an_account_by_its_player_tag(app, tmp_path):
+    # Discord, 24 Dec: a name with emoji, read another way each time, got a profile each time.
+    import sys
+    import threading
+    import time
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_accounts import village
+
+    from farmbot import accounts
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    window.stop_event = threading.Event()
+
+    def asked(*args, **kw):  # (from the bot's thread, as it does; the window's answers)
+        got = []
+        bot = threading.Thread(target=lambda: got.append(window._account_from_bot(*args, **kw)))
+        bot.start()
+        end = time.monotonic() + 30
+        while bot.is_alive() and time.monotonic() < end:
+            window._poll()
+            time.sleep(0.01)
+        return got[0]
+
+    try:
+        assert asked(None, None, card=(None, "AvaeKit", "avaid", ()), ask=True) == accounts.ASK
+        assert window.profiles.names() == [] and window.config.profiles.active == ""  # (nothing made, nothing changed)
+        assert asked(None, None, card=(None, "AvaeKit", "avaid", ()), tag="#2PP") == "AvaeKit"
+        assert asked(accounts.name_mask(village("Ava vKit")), None, tag="#2PP") == "AvaeKit"
+        assert asked(None, None, create=False, tag="#2PP") == "AvaeKit"  # (no name in view at all)
+        assert asked(None, None, create=False, tag="#9QJ8") is None
+        assert window.profiles.names() == ["AvaeKit"] and window.config.profiles.active == "AvaeKit"
+    finally:
+        window.stop_event = None
+        window.close()
+
+
 def test_the_window_picks_an_account_by_its_switch_id_card(app, tmp_path):
     # Names with emoji (Discord ticket, Dec): the bot switched with a card and couldn't read
     # the name in the village. The window picks the profile by the card, makes one once, and a

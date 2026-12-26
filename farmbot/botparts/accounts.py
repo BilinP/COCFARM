@@ -19,7 +19,7 @@ NAME_LOOKS = 5  # looks at a name just switched to, at most, for two running tha
 UNSURE_LOOKS = 4  # looks at a village whose account can't be told, before the farm stops
 UNSURE_WAIT = 5  # between them
 TAG_TRIES = 2  # at reading the player tag, each time only it can tell
-TAG_FAILS = 3  # running, before it's left for the run (the emulator doesn't share its clipboard)
+TAG_FAILS = 2  # running, before it's left for the run (the emulator doesn't share its clipboard)
 SWITCH_LOAD_WAIT = 6  # after picking another account: the game loading it
 SWITCH_TRIES = 4  # accounts tried in a row when switching (one may lead back to a full one)
 # Every account full (resting, with bot.keep_on_when_full): the list is looked at again after this
@@ -110,14 +110,19 @@ class AccountsMixin:
         by_name = card if create else {**card, "create": False}
         if not self._reads_tags():
             return self._on_account(mask, picture, **by_name)
+        key = card["card"][2] if card else ""
         name = self._on_account(mask, picture, ask=True, **card)
-        if name != accounts.ASK:
+        # (No name in the village to hold the card against: its tag, once a run.)
+        if name is None or name != accounts.ASK and not (key and mask is None and key not in self._cards_told):
             return name
         tag, text = self._read_tag()
+        if not tag and self._reads_tags() and self._player_tags.any():
+            return None  # (it can be read on this PC: not told, so looked at again)
         if not tag:
             log.warning("The account's player tag couldn't be read, so it's told by its name alone (is the emulator "
                         "sharing its clipboard?)")
             return self._on_account(mask, picture, **by_name)
+        self._cards_told.add(key)
         name = self._on_account(mask, picture, tag=tag, **card)
         if name is not None:
             self._tag_export = name, text
@@ -171,6 +176,7 @@ class AccountsMixin:
         mask = accounts.name_mask(self.game.screen)
         name = self._on_account(mask, accounts.name_picture(self.game.screen), tag=tag)
         if name is None:
+            self._account_unsure = True  # (told, or the farm stopped, at the next look)
             return False
         if self._card_key and self._linked(self._card_key) == account:
             try:  # (its card led to the wrong profile)

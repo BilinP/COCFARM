@@ -378,8 +378,16 @@ class Profiles:
 
     def copies(self, name: str) -> list[str]:
         """The profiles that look like copies of ``name``, made for the same
-        account by mistake: "Ava", "Ava 2", "Ava 3" with one name's pictures,
-        and not two Supercell IDs'. A guess: only ever said, never acted on."""
+        account by mistake: those with its player tag in their village data,
+        and "Ava", "Ava 2", "Ava 3" with one name's pictures, and not two
+        Supercell IDs'. A guess: only ever said, never acted on."""
+        tags = self.player_tags
+        tag = tags.of(name)
+        tagged = [n for n in self.names() if n != name and tag and tags.of(n) == tag]
+        return tagged + [n for n in self._numbered(name) if n not in tagged and n not in tags.apart(tag)]
+
+    def _numbered(self, name: str) -> list[str]:
+        """:meth:`copies` told by their names and pictures."""
         base, names = identity.without_number(name).lower(), self.names()
         first = next((n for n in names if n.lower() == base), None)
         if first is None:
@@ -642,9 +650,10 @@ class PlayerTags:
         read = townhall.load_export(self.profiles.village_path(profile))
         return identity.player_tag(read[0].get("tag")) if read and isinstance(read[0], dict) else ""
 
-    def get(self, tag: str, active: str = "") -> str | None:
+    def get(self, tag: str, active: str = "", mask: np.ndarray | None = None) -> str | None:
         """The profile of the account ``tag``: the one it's kept for, else one
-        whose village data has it (copies made before tags were kept: the
+        whose village data has it (copies made before tags were kept: those
+        whose name looks like ``mask``, the one showing, first; of them the
         one in use, ``active``, else the one used last)."""
         if not tag:
             return None
@@ -653,6 +662,8 @@ class PlayerTags:
         if name and self.profiles.path(name).is_file():
             return name
         found = [n for n in self.profiles.names() if n not in kept.values() and self._exported(n) == tag]
+        if mask is not None:  # (data saved while another account was taken for this profile's has that one's tag)
+            found = [n for n in found if self.profiles.look(mask, n)[0] in ("same", "unsure")] or found
         return active if active in found else max(found, key=self.profiles.used_at) if found else None
 
     def apart(self, tag: str) -> set[str]:
@@ -717,12 +728,16 @@ def for_account(profiles: Profiles, config: Config, mask: np.ndarray | None,
     decides: the profile it's kept for, whatever the name looks like, and
     never one kept for another tag. ``ask``: it can be read, so (ASK, False)
     rather than make a profile, or give up, on what the name looks like: an
-    emoji in it reads as another letter each time. Returns (name, made)."""
-    return _tagged(profiles, tag, _for_account(profiles, config, mask, namer, create, tag, ask))
+    emoji in it reads as another letter each time. A profile whose tag isn't
+    kept yet asks too (once: it may be a copy made before tags were kept).
+    Returns (name, made)."""
+    return _tagged(profiles, tag, ask, _for_account(profiles, config, mask, namer, create, tag, ask))
 
 
-def _tagged(profiles: Profiles, tag: str, told: tuple[str | None, bool]) -> tuple[str | None, bool]:
-    """``told``, its profile kept as the one for ``tag``."""
+def _tagged(profiles: Profiles, tag: str, ask: bool, told: tuple[str | None, bool]) -> tuple[str | None, bool]:
+    """``told``, its profile kept as the one for ``tag``; ASK if its tag isn't known yet and can be read."""
+    if ask and told[0] and told[0] != ASK and not profiles.player_tags.kept(told[0]):
+        return ASK, False
     if tag and told[0]:
         profiles.player_tags.link(tag, told[0])
     return told
@@ -731,7 +746,7 @@ def _tagged(profiles: Profiles, tag: str, told: tuple[str | None, bool]) -> tupl
 def _by_tag(profiles: Profiles, mask: np.ndarray | None, tag: str, active: str) -> str | None:
     """The profile of the account ``tag`` (its name as it shows now is
     learnt, so it's known at a glance next time), or None."""
-    name = profiles.player_tags.get(tag, active)
+    name = profiles.player_tags.get(tag, active, mask)
     if name is not None:
         if mask is not None:
             profiles.learn(name, mask)
@@ -797,7 +812,7 @@ def for_card(profiles: Profiles, config: Config, mask: np.ndarray | None, linked
     (``mask`` None: emoji), it's told by the card alone. (None, False) when
     it can't be told. ``tag``, ``ask``: as :func:`for_account`. Returns
     (name, made)."""
-    return _tagged(profiles, tag, _for_card(profiles, config, mask, linked, card_name, namer, key, beside, tag, ask))
+    return _tagged(profiles, tag, ask, _for_card(profiles, config, mask, linked, card_name, namer, key, beside, tag, ask))
 
 
 def _for_card(profiles: Profiles, config: Config, mask: np.ndarray | None, linked: str | None, card_name: str,
@@ -811,6 +826,8 @@ def _for_card(profiles: Profiles, config: Config, mask: np.ndarray | None, linke
     names = profiles.names()
     same = [n for n in names if n not in others and profiles.look(mask, n)[0] == "same"] if mask is not None else []
     if linked and linked not in others and profiles.path(linked).is_file():
+        if ask and mask is not None and linked not in same:
+            return ASK, False  # (its card may have been linked to the wrong profile)
         other = [n for n in same if n != linked and not _related(profiles, n, linked, wanted)]
         if linked in same or not other:
             if mask is not None and linked not in same:
