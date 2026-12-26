@@ -19,10 +19,10 @@ import json
 import logging
 import os
 from bisect import bisect_right
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Iterable, Iterator
+from typing import Any, Iterable, Iterator
 
 from farmbot.tasks.search import Loot
 
@@ -165,31 +165,12 @@ def _int(value: str | None) -> int | None:
     return int(value) if value.isdigit() else None
 
 
-# Rows read, by file: (its size and time changed, its rows). The window and
-# the dashboard read every account's history after each attack and on each
-# refresh; a file unchanged since isn't read again.
-_READ: dict[Path, tuple[tuple[int, int], list[Row]]] = {}
-
-
 def read_all(path: str | Path) -> list[Row]:
-    """Every attack in the history file, oldest first; bad lines skipped."""
+    """Every attack in the history file, oldest first; bad lines skipped.
+    (A year's takes a second and 50 MB: what plays or shows asks :func:`book`.)"""
     path = Path(path)
-    try:
-        stat = path.stat()
-    except OSError:
-        return []
     if not path.is_file():
         return []
-    key = (stat.st_size, stat.st_mtime_ns)
-    known = _READ.get(path)
-    if known is not None and known[0] == key:
-        return list(known[1])
-    rows = _read(path)
-    _READ[path] = (key, rows)
-    return list(rows)
-
-
-def _read(path: Path) -> list[Row]:
     header, start, data = _open(path)
     return [row for _, row in _parse(header, data[start:]) if row is not None]
 
@@ -434,7 +415,17 @@ def totals_path(path: str | Path) -> Path:
     return path.with_name(f"{path.stem}-totals.json")
 
 
-_BOOKS: dict[Path, tuple[tuple, Book]] = {}  # books read, by log: (its size, time changed and the day, the book)
+_BOOKS: dict[Path, tuple[tuple, Book, _Start]] = {}  # books read, by log: (its size, time changed and the day, the
+# book, what the log was then)
+
+
+@dataclass
+class _Start:
+    """A log as it was read, to tell whether it has only been added to since."""
+
+    header: list[str]
+    size: int
+    digest: Any  # (blake2b's own, to go on from)
 
 
 def book(path: str | Path, today: date | None = None) -> Book:
@@ -451,12 +442,28 @@ def book(path: str | Path, today: date | None = None) -> Book:
     if known is None or known[0] != key:
         if not path.is_file():
             return Book(since=since)
-        known = _BOOKS[path] = (key, _read_book(path, since))
+        header, start, data = _open(path)
+        added = _add_to(known[1], known[2], data) if known is not None and known[1].since == since else None
+        known = _BOOKS[path] = (key, *(added or _read_book(path, since, header, start, data)))
     return known[1]
 
 
-def _read_book(path: Path, since: date) -> Book:
-    header, start, data = _open(path)
+def _add_to(book: Book, was: _Start, data: bytes) -> tuple[Book, _Start] | None:
+    """``book`` with the attacks logged since: after each battle only its line
+    is read, not a month or two of them again. None: the log isn't what
+    it was with lines added (changed by hand, say)."""
+    old = memoryview(data)[:was.size]
+    if not book.rows or len(old) < was.size or data[was.size - 1:was.size] != b"\n":
+        return None  # (no recent attack yet: a new one may belong in the totals)
+    if _digest(old) != was.digest.hexdigest():
+        return None
+    added = [row for _, row in _parse(was.header, data[was.size:]) if row is not None]
+    digest = was.digest.copy()
+    digest.update(memoryview(data)[was.size:])
+    return replace(book, rows=sorted(book.rows + added, key=lambda r: r.time)), _Start(was.header, len(data), digest)
+
+
+def _read_book(path: Path, since: date, header: list[str], start: int, data: bytes) -> tuple[Book, _Start]:
     found, end = _load_totals(path, data)
     end = max(end, start)
     fresh, kept = [], end  # attacks to add to the totals; where what they hold ends
@@ -478,10 +485,10 @@ def _read_book(path: Path, since: date) -> Book:
         found.past_days = _merge_days(found.past_days, daily_totals(fresh))
         _save_totals(path, found, data[:kept])
     found.rows, found.since = sorted(rows, key=lambda r: r.time), since
-    return found
+    return found, _Start(header, len(data), hashlib.blake2b(data, digest_size=16))
 
 
-def _digest(data: bytes) -> str:
+def _digest(data: bytes | memoryview) -> str:
     return hashlib.blake2b(data, digest_size=16).hexdigest()
 
 
@@ -522,7 +529,9 @@ def _save_totals(path: Path, found: Book, data: bytes) -> None:
 
 def totals_for(path: str | Path, day: date) -> tuple[int, Loot]:
     """Attacks logged on ``day`` and their summed gains (unknown and impossible ones count as 0)."""
-    return book(path).days().get(day, (0, Loot(0, 0, 0)))
+    found = book(path)
+    return _merge_days({day: found.past_days.get(day, (0, Loot(0, 0, 0)))},
+                       daily_totals([row for row in found.rows if row.time.date() == day]))[day]
 
 
 @dataclass

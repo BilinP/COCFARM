@@ -14,6 +14,7 @@ from farmbot.game import Game
 log = logging.getLogger("farmbot.tasks.clan_games")  # (its lines keep the name they had in clan_games.py)
 
 LOGS = Path("logs")
+PICTURES_KEPT = 20  # of the rewards' steps: the last ten times or so, every account's
 REWARD_SURE = 0.75  # an "i" on a reward: greyed ones (locked tiers) score less
 COLOURFUL = 60  # mean saturation of a reward that can be picked (locked tiers are grey)
 REWARD_COLUMN = 60  # px: rewards this near across are one tier
@@ -25,6 +26,9 @@ def _save(game: Game, step: str) -> None:
 
     try:
         LOGS.mkdir(exist_ok=True)
+        old = sorted(LOGS.glob("clan_games_" + "[0-9]" * 8 + "-" + "[0-9]" * 6 + "_*.png"))  # only the bot's own
+        for stale in old[:max(0, len(old) - PICTURES_KEPT + 1)]:
+            stale.unlink()
         imagefile.write(str(LOGS / f"clan_games_{datetime.now():%Y%m%d-%H%M%S}_{step}.png"), game.refresh())
     except Exception as exc:  # noqa: BLE001 - only a record
         log.debug("Clan Games: couldn't save the %s picture: %s", step, exc)

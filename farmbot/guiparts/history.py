@@ -5,13 +5,14 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QLabel, QVBoxLayout, QWidget
 from qfluentwidgets import (BodyLabel, CaptionLabel, FluentIcon as FIF, PushButton, SegmentedWidget,
                             setCustomStyleSheet, SimpleCardWidget, TableWidget, ToolButton)
 
 from farmbot import accounts, history_view, instances, look
 from farmbot.guiparts.bindings import bind_segments
+from farmbot.guiparts.log_panel import _Watcher
 from farmbot.guiparts.looks import _heading, _muted, _short, _wrapping, RESOURCE_COLOURS, RESOURCES
 from farmbot.guiparts.pages import Page
 from farmbot.i18n import tr
@@ -73,7 +74,16 @@ class HistoryMixin:
         some.addWidget(self._history_months())
         page.layout_.addWidget(self.history_some)
         self._show_history()
+        page.installEventFilter(_Watcher(page, (QEvent.Show,), self._catch_up_history))
         return page
+
+    _history_behind = False  # attacks were made since the page was last filled in
+
+    def _catch_up_history(self) -> None:
+        """The page filled in again if attacks were made since: when it's in
+        view, or as it comes into view."""
+        if self._history_behind and self.history_page.isVisible():
+            self._show_history()
 
     def _history_loot(self) -> SimpleCardWidget:
         """Each resource's total over its own bars (dark elixir comes in
@@ -260,6 +270,7 @@ class HistoryMixin:
 
         from farmbot import history
 
+        self._history_behind = False
         path = instances.resolve(self.config, self.config.bot.history) if self.config.bot.history else None
         book = history.book(path) if path else history.Book()
         now = datetime.now()

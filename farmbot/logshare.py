@@ -124,6 +124,9 @@ _SAYS_TITLES = [re.compile(p) for p in (
     r"Starting BlueStacks \((?P<a>.+)\)$",
     r"Connected to (?P<a>.+?) at \S+$",
 )]
+# Each of those says one of these: looked for first, as weeks of logs are a million lines, nearly all with none.
+_SAYING = ("rofile ", "Player name ", "Account name ", "already playing ", " instance", "didn't delete ",
+           "Starting BlueStacks ", "Connected to ")
 
 
 def names_in_log(lines: Iterable[str]) -> tuple[set[str], set[str]]:
@@ -131,6 +134,8 @@ def names_in_log(lines: Iterable[str]) -> tuple[set[str], set[str]]:
     names: set[str] = set()
     titles: set[str] = set()
     for line in lines:
+        if not any(word in line for word in _SAYING):
+            continue
         m = _RECORD.match(line)
         message = _DIAGNOSTICS.sub("", m.group(6)) if m else line
         for patterns, found in ((_SAYS_NAMES, names), (_SAYS_TITLES, titles)):
@@ -345,6 +350,8 @@ def problems_section(lines: Iterable[str]) -> list[str]:
     kinds: dict[tuple[str, str], dict] = {}
     days: set[str] = set()
     for line in lines:
+        if line[5:10] in days and not ("ERROR" in line or "WARNING" in line or "CRITICAL" in line):
+            continue  # (most lines: nothing to tell)
         m = _RECORD.match(line)
         if not m:
             continue
