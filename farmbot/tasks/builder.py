@@ -11,7 +11,8 @@ to a second one, with a few more troops. Each stage is played the same way:
    ``ability_delay`` seconds apart).
 4. The hero's ability fires once all three charge bars over its card are
    full, again each time they fill back up (firing with less only shows a
-   "wait" message; a hero about to die uses it by itself). Where the bars
+   "wait" message; a hero about to die uses it by itself), or two have been
+   for longer than the third takes to fill. Where the bars
    can't be seen, it fires once, ``hero_ability_after`` seconds after the
    hero landed.
 
@@ -49,7 +50,8 @@ from farmbot.builderparts.collecting import (_area_rect, _around, _by_the_dock, 
                                              full_tags, OTHER_ICON_THRESHOLD, OTHER_ICONS, SAME_SPOT, TAG_FILL,
                                              TAG_ICON, TAG_ICON_SHARE, TAG_RED, TAG_SIZE)
 from farmbot.builderparts.heroes import (_close_picker, _hero_art, _likeness, _open_picker, _picker_right_edge,
-                                         BAR_LEFT, BAR_LENGTH, CHARGE_BARS, CHARGE_FULL, CHARGE_ROW, CHARGES_TO_FIRE,
+                                         BAR_LEFT, BAR_LENGTH, CHARGE_BARS, CHARGE_FULL, CHARGE_ROW, CHARGE_THIRD,
+                                         CHARGES_TO_FIRE,
                                          choose_hero, current_hero, hero_charges, hero_health, HERO_MATCH, HERO_NAMES,
                                          hero_out, HEROES, PICKER_SLOTS, SWAP_BUTTON, switch_hero, without_hero)
 from farmbot.builderparts.timings import (BATTLE_BUTTON_TIMEOUT, BATTLE_POLL, BOOST_CONFIRM_WAIT, BUILD_LIST_WAIT,
@@ -745,6 +747,21 @@ def _wait_out_cooldown(game: Game) -> None:
     raise BuilderError("attacks still on cooldown")
 
 
+DEPLOY_PASSES = 5  # rounds of taps at most to empty the troop bar (a tap can be dropped, or its point refused)
+
+
+def _went_out(game: Game, slot: Slot, count: int, cfg: BuilderConfig) -> Callable[[np.ndarray], bool]:
+    """Whether one of the ``count`` troops on ``slot`` has gone down, told from a screen."""
+    def placed(screen: np.ndarray) -> bool:
+        if card_state(screen, slot.x, cfg) != "ready":
+            return True
+        left = troop_count(screen, slot, cfg, game.vision)
+        if left is None:
+            raise DeploymentCountError("Builder troop count unreadable after first deployment; effect uncertain")
+        return left < count
+    return placed
+
+
 def deploy_stage(game: Game, cfg: BuilderConfig, first: bool = False) -> tuple[float, list[Slot]]:
     """Hero at the far corner, then (``troop_delay`` s later) every ready
     troop there too. Returns when the hero landed and the troops sent.
@@ -756,6 +773,7 @@ def deploy_stage(game: Game, cfg: BuilderConfig, first: bool = False) -> tuple[f
         choose_hero(game, cfg, cfg.first_hero)
     screen = game.refresh()
     side, point = pick_corner(screen, cfg)
+    corner = point
     centre = base_centre(screen)
     troops = ready_troops(screen, cfg)
     log.info("Stage: hero and %d troop card(s) from the %s corner", len(troops), side)
@@ -782,19 +800,13 @@ def deploy_stage(game: Game, cfg: BuilderConfig, first: bool = False) -> tuple[f
         count = troop_count(screen, first, cfg, game.vision)
         if count is None:
             raise DeploymentCountError("Builder troop count unreadable before first deployment; deployments stopped")
-        def placed(s):
-            if card_state(s, first.x, cfg) != "ready":
-                return True
-            left = troop_count(s, first, cfg, game.vision)
-            if left is None:
-                raise DeploymentCountError("Builder troop count unreadable after first deployment; effect uncertain")
-            return left < count
-        found = place_first(game, first, point, centre, placed, cfg)
+        found = place_first(game, first, point, centre, _went_out(game, first, count, cfg), cfg)
         if found is not None:
             point = found
             sent.append(first)
         troops = ready_troops(game.refresh(), cfg)
-    for _ in range(2):  # a second pass for cards whose tap was dropped
+    refused = 0  # passes in a row that sent nothing
+    for tried in range(1, DEPLOY_PASSES + 1):  # further passes for cards whose tap was dropped
         if not troops:
             break
         # Select the first card; each tap on the map sends the selected
@@ -802,6 +814,16 @@ def deploy_stage(game: Game, cfg: BuilderConfig, first: bool = False) -> tuple[f
         counts = [troop_count(game.screen, s, cfg, game.vision) for s in troops]
         if any(n is None for n in counts):
             raise DeploymentCountError("Builder troop count unreadable; remaining deployments stopped")
+        if refused > 1:
+            # Not the taps, then: the game takes nothing at this point. Another is found from the corner on.
+            found = place_first(game, troops[0], corner, centre, _went_out(game, troops[0], counts[0], cfg), cfg)
+            if found is None:
+                break
+            point = found
+            sent.append(troops[0])
+            troops = ready_troops(game.refresh(), cfg)
+            refused = 0
+            continue
         _tap_card(game, troops[0], cfg)
         taps = sum(counts)
         pause = human.pauses(game.rng, taps, cfg.tap_delay, game.uses("battle_rhythm"))
@@ -810,13 +832,17 @@ def deploy_stage(game: Game, cfg: BuilderConfig, first: bool = False) -> tuple[f
         game.tap_many([point] * taps, jitter=6, pause=pause)
         sent += troops
         game.wait(STAGE_POLL)
-        tried = len(troops)
+        before = len(troops)
         troops = ready_troops(game.refresh(), cfg)
         if not troops:
             break
-        log.info("%d troop card(s) didn't go out; trying again", len(troops))
-        if len(troops) == tried:  # none went out: the fast taps aren't getting through
+        refused = refused + 1 if len(troops) == before else 0
+        if tried < DEPLOY_PASSES:
+            log.info("%d troop card(s) didn't go out; trying again", len(troops))
+        if refused == 1:  # none went out: the fast taps aren't getting through
             game.stop_fast_taps()
+    if troops:
+        log.warning("%d troop card(s) couldn't be placed", len(troops))
     return landed, sorted({s.index: s for s in sent}.values(), key=lambda s: s.index)
 
 
@@ -867,6 +893,14 @@ def _finish(game: Game, stages: int) -> BattleResult:
     return result
 
 
+def _hero_told(ability: bool, uses: int, most_charges: int) -> None:
+    """In the log, when a base is over and the hero's ability wasn't used on it: how far it had charged
+    (a hero that falls first, or bars that aren't read right, look the same otherwise)."""
+    if ability and not uses:
+        log.info("The hero's ability wasn't used on this base (at most %d of its %d bars seen full)",
+                 most_charges, CHARGES_TO_FIRE)
+
+
 END_READS = 2  # readings in a row at the damage or stars set before the battle is ended (one misread doesn't)
 
 
@@ -877,14 +911,22 @@ def attack(game: Game, cfg: BuilderConfig, on_stage: Callable[[int], None] | Non
     start_battle(game)
     stages = 0
     started = game.clock()
-    font = None
-    if cfg.end_at_damage:
-        from farmbot.tasks.attack import DAMAGE_FONT, damage_font
+    from farmbot.tasks.attack import DAMAGE_FONT, damage_font
 
-        font = damage_font(game)
-        if font is None:
-            log.warning("End at this damage: the Overall Damage can't be read (no %s font)", DAMAGE_FONT,
-                        extra=diag.links(("End at this damage", "builder.end_at_damage")))
+    font = damage_font(game)
+    if font is None and cfg.end_at_damage:
+        log.warning("End at this damage: the Overall Damage can't be read (no %s font)", DAMAGE_FONT,
+                    extra=diag.links(("End at this damage", "builder.end_at_damage")))
+    stars = damage = None  # as last seen
+
+    def finish() -> BattleResult:
+        """Home from the result, with what the battle came to (nothing else says which way of attacking wins more)."""
+        done = _finish(game, stages)
+        done.stars, done.damage = stars, damage
+        log.info("Builder battle: %s star(s), %s%% damage, %d s", "?" if stars is None else stars,
+                 "?" if damage is None else damage, game.clock() - started)
+        return done
+
     at_end = 0  # readings in a row at the damage or stars set
     while stages < MAX_STAGES:
         if on_stage:
@@ -906,6 +948,8 @@ def attack(game: Game, cfg: BuilderConfig, on_stage: Callable[[int], None] | Non
         hero_after = _later(game, cfg.hero_ability_after)
         ability = cfg.use_hero and cfg.hero_ability
         charges_seen = False  # the charge bars showed: fire by them, not the timer
+        two_since = None  # when two bars were first seen full (None: they aren't)
+        most_charges = 0
         hero_next, hero_uses = landed, 0
         new_stage = False
         next_look = game.clock() + CUT_OFF_LOOK
@@ -917,21 +961,39 @@ def attack(game: Game, cfg: BuilderConfig, on_stage: Callable[[int], None] | Non
                 _fire_abilities(game, batch, cfg)
                 next_batch = now + _later(game, cfg.ability_delay)
             screen = game.refresh()
+            lit = result.battle_stars(screen)
+            if lit is not None:
+                stars = result.stars_earned(lit, builder=True)
+                read = result.overall_damage(screen, font, most=200) if font is not None else None
+                damage = damage if read is None else read
             if ability and now >= hero_next:
                 charges = hero_charges(screen, cfg)
                 charges_seen = charges_seen or charges > 0
                 timer = not charges_seen and not hero_uses and now - landed >= hero_after
-                if charges >= CHARGES_TO_FIRE or timer:
+                most_charges = max(most_charges, charges)
+                if charges < CHARGES_TO_FIRE - 1:
+                    two_since = None
+                elif two_since is None:
+                    two_since = now
+                # The full third bar flashes, and looks as far apart as its flashes can miss it every time (6
+                # of 32 first bases won, by the logs: the hero alive after a minute, its ability never fired).
+                # Too early, the tap only shows a "wait" message.
+                missed = two_since is not None and now - two_since >= CHARGE_THIRD
+                if charges >= CHARGES_TO_FIRE or timer or missed:
                     game.tap(cfg.hero_x, cfg.card_y)
                     hero_uses += 1
                     hero_next = now + HERO_ABILITY_GAP
-                    log.info("Hero ability (%s)", f"{charges} bars charged" if charges_seen else "after the time set",
+                    two_since = None
+                    log.info("Hero ability (%s)", "after the time set" if not charges_seen else
+                             f"{charges} bars charged" if charges >= CHARGES_TO_FIRE else
+                             f"two bars charged for {CHARGE_THIRD:.0f} s, the third not seen",
                              extra=diag.links(("Hero ability", "builder.hero_ability")))
             if cfg.speed_up and game.has(T.BB_SPEED) and game.click(T.BB_SPEED):
                 log.info("Battle speed: 4x")
             if game.find(T.BB_RETURN_HOME):
                 log.info("Builder battle over after %d stage(s)", stages)
-                return _finish(game, stages)
+                _hero_told(ability, hero_uses, most_charges)
+                return finish()
             if now >= next_look:
                 next_look = now + CUT_OFF_LOOK
                 if _cut_off(game):
@@ -942,14 +1004,15 @@ def attack(game: Game, cfg: BuilderConfig, on_stage: Callable[[int], None] | Non
                 if at_end >= END_READS and end_battle(game):
                     log.info("Ending the builder battle: %s", why, extra=diag.links(
                         ("End at this damage", "builder.end_at_damage"), ("End at this many stars", "builder.end_at_stars")))
-                    return _finish(game, stages)
+                    return finish()
             if now - landed > 5 and stage_reset(game):
                 if not cfg.second_base and end_battle(game):
                     log.info("First base down: ending the battle there (Builder base → Attacking → Attack the "
                              "second base too is off)",
                              extra=diag.links(("Attack the second base too", "builder.second_base")))
-                    return _finish(game, stages)
+                    return finish()
                 log.info("First base down: on to the next one")
+                _hero_told(ability, hero_uses, most_charges)
                 _rhythm_wait(game, cfg.stage_delay)
                 new_stage = True
                 break
@@ -958,14 +1021,14 @@ def attack(game: Game, cfg: BuilderConfig, on_stage: Callable[[int], None] | Non
             break
     # Time's up (or something unexpected): wait for the result, then go home.
     if game.wait_for(T.BB_RETURN_HOME, timeout=RESULT_GRACE, interval=RESULT_POLL):
-        return _finish(game, stages)
+        return finish()
     # Something covers it, or the battle hangs: a window closed, then the battle ended by hand.
     from farmbot.tasks.village import clear_popups
 
     clear_popups(game, rounds=2)
     game.refresh()
     if game.find(T.BB_RETURN_HOME) or end_battle(game):
-        return _finish(game, stages)
+        return finish()
     if _cut_off(game):
         return BattleResult(stages)
     raise BuilderError(f"builder battle result never showed "

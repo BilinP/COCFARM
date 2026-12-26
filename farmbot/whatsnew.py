@@ -19,6 +19,9 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("Improved", "Builder Base troops all go in and fight",
+         "Troops the game didn't take at first are sent again, from another spot if needed. Hurt troops still use their "
+         "ability, and the hero's no longer goes unused when its last charge bar isn't seen."),
         ("Fixed", "One account, one profile",
          "An account whose name reads a little differently no longer gets a second or third profile. Copies you already "
          "have are kept, and COCFARM tells you which they are."),

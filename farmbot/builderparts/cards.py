@@ -47,15 +47,32 @@ def card_state(screen: np.ndarray, x: int, cfg: BuilderConfig) -> str:
     if float(picture.std()) < CARD_DETAIL:
         return "empty"
     h, s, v = (float(np.median(c)) for c in cv2.split(cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)))
-    if s < 30 and v > 80:
-        return "dead"
     if 38 <= h <= 60 and s > 150:
         return "out"
     if 130 <= h <= 155 and s > 100 and v > 200:
         return "ready"  # fresh troop
     if 100 <= h <= 125 and s > 120 and v >= 60:
         return "ready"  # blue: counted ordinary troops, or carried-over troops
+    if _health_bar(screen[y - 34:y - 18, max(x - 44, 0):max(x - 24, 0)]) >= HURT_BAR:
+        return "out"  # hurt: a shorter green, yellow, orange or red bar on its dark track (half of each: grey)
+    if s < 30 and v > 80:
+        return "dead"
     return "empty"
+
+
+HURT_BAR = 2  # px of health bar a hurt troop's card band shows at the least
+
+
+def _health_bar(patch: np.ndarray) -> int:
+    """How long the health bar (green, yellow, orange or red) in ``patch`` is,
+    in px: the left end of a card's band, where the bar starts however short
+    it is. It fills the band's height. (A card still to be sent has its number
+    there, red or pink on some: told by its own colour first.)"""
+    if patch.size == 0:
+        return 0
+    hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
+    lit = (hsv[..., 1] > 150) & (hsv[..., 2] > 110) & ((hsv[..., 0] <= 60) | (hsv[..., 0] >= 170))
+    return int((lit.mean(axis=0) > 0.6).sum())
 
 
 def troop_count(screen: np.ndarray, slot: Slot, cfg: BuilderConfig, vision: Vision) -> int | None:
