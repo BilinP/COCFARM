@@ -63,6 +63,8 @@ def identify(game: Game, refresh: bool = True) -> Screen:
     screen = _identify(game, refresh)
     try:
         game.last_seen = screen  # (said in a failed round's log line)
+        if screen in VILLAGES:
+            game.village_seen = True  # (since the game was connected to: gui.restart_wait asks)
     except AttributeError:  # (a stand-in game that takes no new attributes)
         pass
     return screen

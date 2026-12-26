@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPoint, QSize, Qt, QTimer, QUrl
@@ -20,6 +21,7 @@ from farmbot.gui import (ACCENT, BAD, DISCORD_BLURPLE, DISCORD_URL, GOOD, LINE, 
                          BelowTitleBar, WheelScroll, tint)
 
 if TYPE_CHECKING:
+    from farmbot.config import DeviceConfig
     from farmbot.gui import FarmbotWindow
 
 STEPS = ("Language", "Welcome", "Your emulator", "Check the game", "What to farm")
@@ -630,6 +632,8 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
         """Done (or skipped): never shown again; to the Dashboard, where farming starts."""
         window = self.window_
         self.done_ = True
+        if EMULATOR not in self._visited:  # (skipped before it: Start still needs an emulator that's there)
+            self._use_installed()
         window._autosave()  # (first: a tour marked done whose choices weren't saved is never shown again)
         onboarding.finish(window.config_path)
         window.onboarding_dialog = None
@@ -672,6 +676,17 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
         self._set("device.mode", mode)
         self._show_instances()
 
+    def _use_installed(self) -> str:
+        """The emulator to use: the one set, or (the starting settings say
+        BlueStacks) one that is installed instead."""
+        found = self.window_._found
+        mode = self.window_._value("device.mode")
+        if mode not in MODES or (mode != "manual" and not self._mode_picked and not found.get(mode)
+                                 and any(found.values())):
+            mode = next((k for k in MODES if found.get(k)), "bluestacks")
+            self._set("device.mode", mode)
+        return mode
+
     def show_emulators(self) -> None:
         window = self.window_
         found = window._found
@@ -690,12 +705,7 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
             status.setText("✓ On this PC" if mine else "")
             tint(status, GOOD, "font-weight: 600;")
             self.download_buttons[key].setVisible(not mine)  # (installed: nothing to download)
-        mode = window._value("device.mode")
-        if mode not in MODES or (mode != "manual" and not self._mode_picked and not found.get(mode)
-                                 and any(found.values())):
-            # The starting settings say BlueStacks: an emulator that is installed instead.
-            mode = next((k for k in MODES if found.get(k)), "bluestacks")
-            self._set("device.mode", mode)
+        mode = self._use_installed()
         # (Shown as they are: setting what's already set changes nothing.)
         self.mode_picker.setCurrentItem(mode)
         self._set("device.launch_emulator", True)  # Start opens the emulator (Settings → Emulator turns it off)
@@ -713,7 +723,7 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
             widget.setVisible(other)
         self._choices = [c for c in (window.hub or window).found if c.mode == mode]
         labels = [f"{c.emulator} · {c.label}" for c in self._choices]
-        current = instances.key_of(window.config.device) if window.config.device.mode == mode else None
+        current = self._device_shown()
         if labels != self._shown_choices:
             self._shown_choices = labels
             self.instance_picker.blockSignals(True)
@@ -721,7 +731,8 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
             self.instance_picker.addItems(labels)
             self.instance_picker.blockSignals(False)
         self.instance_picker.setEnabled(bool(labels))
-        pick = next((i for i, c in enumerate(self._choices) if c.key == current), 0)
+        pick = next((i for i, c in enumerate(self._choices)
+                     if instances.same_instance(c.device(current), current)), 0)
         if labels:
             self.instance_picker.blockSignals(True)
             self.instance_picker.setCurrentIndex(pick)
@@ -731,6 +742,14 @@ class OnboardingDialog(BelowTitleBar, MessageBoxBase):
         else:
             self.instance_note.setText(f"None found yet: open {MODES.get(mode, 'it')} once, then Look again "
                                        "(or COCFARM uses its first).")
+
+    def _device_shown(self) -> DeviceConfig:
+        """The emulator instance the settings on show say (saved a moment later)."""
+        value = self.window_._value
+        shown = {key: str(value(f"device.{key}") or "").strip() for key in ("ldplayer_index", "mumu_index")}
+        return replace(self.window_.config.device, mode=value("device.mode"), ldplayer=value("device.ldplayer") or "",
+                       bluestacks_instance=value("device.bluestacks_instance") or "",
+                       **{key: int(text) - 1 if text.isdecimal() else 0 for key, text in shown.items()})  # (from 1)
 
     def _pick_instance(self, index: int) -> None:
         if not 0 <= index < len(self._choices):

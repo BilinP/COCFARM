@@ -10,7 +10,7 @@ Kept free of Qt so it can be tested.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 # state -> (word shown in the big status, symbol: colour is never the only signal)
@@ -160,6 +160,19 @@ RULES = [
     (r"instance .* not found|has no instance",
      "The emulator instance picked doesn't exist",
      "COCFARM doesn't know which emulator window to play in.", "setup", "Emulator settings"),
+    (r"can't tell which account's village",
+     "COCFARM can't tell whose village this is",
+     "It never farms an account with another one's settings, so it stopped. On the Farms page, press New profile and "
+     "type this account's exact name, then press Start.", "retry", "Try again"),
+    (r"WinError 740",
+     "{emulator} is set to run as administrator",
+     "Windows lets COCFARM open and control it only if COCFARM runs as administrator too. Close COCFARM, right-click "
+     "it and pick Run as administrator.", "retry", "Try again"),
+    (r"settings couldn't be changed",
+     "COCFARM can't change {emulator}'s settings",
+     "COCFARM sets the emulator's screen up once, and Windows didn't let it. Close the emulator and its "
+     "multi-instance manager, then try again. If that doesn't help, run COCFARM as administrator.",
+     "retry", "Try again"),
     (r"isn't installed on this emulator instance",
      "Clash of Clans isn't on this emulator instance",
      "This farm's instance has no game to play, so it stopped. Install Clash of Clans in it and sign in "
@@ -189,13 +202,19 @@ RULES = [
     (r"is not running|no BlueStacks window called",
      "{emulator} isn't open",
      "The bot plays the game inside it.", "autostart", "Open it automatically"),
-    (r"ldconsole failed|MuMuManager",
+    (r"ldconsole failed|MuMuManager|couldn't be started",
      "{emulator} didn't respond to COCFARM",
      "COCFARM controls the emulator with the emulator's own tool, and that tool failed. Restart the emulator, "
      "then try again.", "retry", "Try again"),
     (r"adb not found",
      "A part COCFARM needs to talk to the emulator is missing",
-     "Without it the bot can't control the game.", "setup", "Emulator settings"),
+     "It's a small program called adb.exe, which most emulators bring along: look for it in your emulator's folder. "
+     "Then put its full path in Settings → Emulator → More emulator options → ADB program.",
+     "setup", "Emulator settings"),
+    (r"unauthorized",
+     "Android didn't let COCFARM in",
+     "Android asks before a PC may control it. Tap Allow where it asks about USB debugging, in the emulator or on "
+     "the phone, then try again.", "retry", "Try again"),
     (r"timed out",
      "{emulator} took too long to answer",
      "It may be restarting after COCFARM set it up, or your PC is busy. Wait a moment, then try again.",
@@ -248,7 +267,8 @@ RULES = [
      "retry", "Try again"),
     (r"couldn't get back to a village",
      "The game is stuck on a screen COCFARM doesn't recognise",
-     "It needs the village showing to carry on. Close whatever is open in the game, then try again.",
+     "It needs the village showing to carry on. Close whatever is open in the game, and on a new account play the "
+     "tutorial to its end, then try again.",
      "retry", "Try again"),
     (r"battle button|find-a-match|next button|next tap|search screen|could not read available loot|"
      r"result screen not detected|boat to the builder base|builder base didn't load|Find Now|no opponent found|"
@@ -261,6 +281,7 @@ RULES = [
 ]
 
 
+UNKNOWN = "Something went wrong"  # the title of what no rule knows
 PLAIN_STARTS = ("The ", "A ", "An ", "No ", "Another ", "Can't ", "Something ", "This ")  # not a name
 
 
@@ -270,11 +291,18 @@ def in_sentence(title: str) -> str:
     return title[0].lower() + title[1:] if title.startswith(PLAIN_STARTS) else title
 
 
+ROUNDS_FAILED = re.compile(r"\d+ rounds in a row failed[^:]*: (.+)", re.DOTALL)  # (bot.RoundsFailed, and its last cause)
+
+
 def explain(message: str, emulator: str = "the emulator") -> Problem:
     """What went wrong, in plain words, with a next step."""
+    if m := ROUNDS_FAILED.match(message):  # what made them fail says more than that they did
+        cause = explain(m.group(1), emulator)
+        if cause.title != UNKNOWN:
+            return replace(cause, details=message)
     for pattern, title, why, action, button in RULES:
         if re.search(pattern, message, re.IGNORECASE):
             return Problem(title.format(emulator=emulator), why, action, button, message)
-    return Problem("Something went wrong", "The bot stopped so it doesn't do anything unexpected. "
+    return Problem(UNKNOWN, "The bot stopped so it doesn't do anything unexpected. "
                    "The technical details below can help if it keeps happening.", "logs", "Open the log folder",
                    message)

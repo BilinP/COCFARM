@@ -67,6 +67,18 @@ def test_a_window_too_big_for_the_screen_shows_its_title_bar():
     assert (window.geometry().left(), window.geometry().top()) == (0, 0), app
 
 
+def test_an_address_without_its_port_is_a_mistake():
+    """COCFARM connects to an address by its port; without one nothing answered."""
+    from farmbot.form import validate
+
+    def wrong(serial, mode="manual"):
+        return "device.serial" in validate({"device.mode": mode, "device.serial": serial})[1]
+
+    assert wrong("192.168.1.20") and wrong("127.0.0.1:5555 x")
+    assert not any(map(wrong, ("", "127.0.0.1:5555", "emulator-5554", "R58M12ABCDE")))
+    assert not wrong("192.168.1.20", "mumu")  # (not used)
+
+
 # ---------------------------------------------------------------- a folder without write access
 @pytest.fixture
 def _locked(monkeypatch):

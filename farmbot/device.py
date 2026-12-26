@@ -67,6 +67,8 @@ def _run(cmd: list[str]) -> bytes:
             time.sleep(SERVER_WAIT)
     except FileNotFoundError as exc:
         raise DeviceError(f"adb not found: {cmd[0]!r}. Install Android platform-tools.") from exc
+    except OSError as exc:  # (Windows, or an antivirus, won't start it)
+        raise DeviceError(f"adb failed to start: {exc}") from exc
     except subprocess.TimeoutExpired as exc:
         raise DeviceError(f"adb timed out: {' '.join(cmd)}") from exc
     if result.returncode != 0:

@@ -113,7 +113,7 @@ def _run(cmd: list[str]) -> str:
     try:
         result = subprocess.run(cmd, capture_output=True, timeout=120, check=False, creationflags=NO_WINDOW,
                                 env=_clean_env())
-    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+    except (OSError, subprocess.TimeoutExpired) as exc:  # (not there, or Windows won't start it for us)
         raise DeviceError(f"MuMuManager failed: {exc}") from exc
     return result.stdout.decode("utf-8", errors="replace")
 

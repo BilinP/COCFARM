@@ -2396,6 +2396,47 @@ def test_stop_cancels_the_restart_wait(app, tmp_path):
     assert not window._wait_to_restart(threading.Event(), 600, RuntimeError("boom"))
 
 
+def test_waiting_after_a_problem_says_what_to_do_meanwhile(app, tmp_path):
+    import threading
+
+    from farmbot import gui
+    from farmbot.config import save_config, Config
+
+    save_config(Config(), tmp_path / "farmbot.toml")
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        assert window._wait_to_restart(threading.Event(), 0.05, RuntimeError("no cards found in the troop bar"))
+        window._poll()
+        assert window.status_now.state == "waiting" and "No army to attack with" in window.big_detail.text()
+        assert not window.big_trouble.isHidden() and "Train an army" in window.big_trouble.text()
+        window.events.put(("status", "Searching"))
+        window._poll()
+        assert window.big_trouble.isHidden()
+    finally:
+        window.close()
+
+
+def test_start_with_settings_that_cant_be_saved_doesnt_blame_a_mistake(app, tmp_path, monkeypatch):
+    from farmbot import accounts, gui
+    from farmbot.config import save_config, Config
+
+    save_config(Config(), tmp_path / "farmbot.toml")
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    said = []
+
+    def refuse(*args):
+        raise PermissionError(13, "Permission denied")
+
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(accounts, "save_active", refuse)
+            patch.setattr(gui, "notice", lambda icon, title, text, **k: said.append(text))
+            window.start()
+        assert len(said) == 1 and "couldn't save your settings" in said[0]
+    finally:
+        window.close()
+
+
 def test_the_war_star_slider_shows_while_clan_wars_is_on(app, tmp_path):
     from farmbot import gui
     from farmbot.config import Config, save_config

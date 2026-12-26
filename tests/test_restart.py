@@ -28,8 +28,22 @@ def test_what_restarting_cant_fix_stays_stopped():
                 DeviceError("MuMu Player is not running. Start it, or turn on 'Open the emulator automatically'"),
                 DeviceError("MuMu Player was not found. Install MuMu Player"),
                 DeviceError("LDPlayer 9 has no instance 4"),
+                DeviceError("BlueStacks instance 'Rvc64' not found (have: BlueStacks App Player)."),
+                DeviceError("adb not found: 'adb'. Install Android platform-tools."),
+                DeviceError("ldconsole failed: [WinError 740] The requested operation requires elevation"),
                 DeviceError("LDPlayer 9 instance 2 is played by farm 1 in another COCFARM window: stop it")):
         assert gui.restart_wait(exc, [], 0) is None, exc
+
+
+def test_a_game_never_seen_in_english_waits_for_you():
+    """A new player's French game: changed by them, not by starting it again every hour. One that did show
+    a village since Start is in English, whatever Android's language: an outage, waited out."""
+    exc = bot.RoundsFailed("3 rounds in a row failed, though the game was restarted after each: couldn't get back to "
+                           "a village (saw: unknown screen). The emulator's Android is in French, so Clash of Clans "
+                           "probably isn't in English: ...")
+    assert gui.restart_wait(exc, [], 0, played=False) is None
+    assert gui.restart_wait(exc, [], 0, played=True) == 600
+    assert gui.restart_wait(bot.RoundsFailed("3 rounds in a row failed"), [], 0, played=False) == 600
 
 
 def test_the_countdown_is_said_plainly():

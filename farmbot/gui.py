@@ -86,7 +86,7 @@ from farmbot.guiparts.cards import (_add_expanding, _fold_of, _folded_in, _hide_
                                     _mirror_text_margins, _outer_fold, _page_of, _point_at, _refit, _refit_soon,
                                     _relayout_group, _show_card, Card, CARD_HEIGHT, card_title, FitCard, FoldCard,
                                     HELP_WIDTH, LEAST_TEXT, ListCard, Making, MoreCard, Roll, Wrapping)
-from farmbot.guiparts.checks import ChecksMixin
+from farmbot.guiparts.checks import ChecksMixin, NO_VILLAGE
 from farmbot.guiparts.controls import ControlsMixin
 from farmbot.guiparts.dashboard import DashboardMixin
 from farmbot.guiparts.dialogs import (_review_text, ArmyDialog, BelowTitleBar, Confirm, DevicesDialog, HistoryDialog,
@@ -803,15 +803,17 @@ class FarmRow(SimpleCardWidget):
 RESTART_WAITS = (10 * 60, 20 * 60, 40 * 60)  # seconds before a stopped farm starts again: 1st, 2nd, 3rd time
 RESTART_LATER = 60 * 60  # ...and after those, for as long as it goes on (a night without internet, say)
 RESTART_WINDOW = 2 * 3600
-NEEDS_YOU = ("another COCFARM window", "was not found", "has no instance", "is not running. Start it")
+NEEDS_YOU = ("another COCFARM window", "was not found", "has no instance", "not found (have:", "is not running. Start it",
+             "adb not found", "WinError 740")
 
 
-def restart_wait(exc: Exception, restarts: list[float], now: float) -> float | None:
+def restart_wait(exc: Exception, restarts: list[float], now: float, played: bool = True) -> float | None:
     """How long before a farm stopped by ``exc`` starts again by itself, or
     None to leave it stopped: what restarting can't fix (no login, no game, another
     farm on the account, a maintenance break that never ended). ``restarts``:
-    when the earlier ones were; after a few lately, it's once an hour."""
-    from farmbot import bot, screens
+    when the earlier ones were; after a few lately, it's once an hour.
+    ``played``: a village has shown since Start was pressed."""
+    from farmbot import bot, language, screens
     from farmbot.device import GameNotInstalled
 
     if isinstance(exc, (screens.NotLoggedIn, screens.MaintenanceBreak, bot.SameAccount, GameNotInstalled)):
@@ -819,6 +821,10 @@ def restart_wait(exc: Exception, restarts: list[float], now: float) -> float | N
     # What needs you: another COCFARM on it, an emulator or instance missing,
     # or one COCFARM may not start (Open the emulator automatically is off).
     if any(words in str(exc) for words in NEEDS_YOU):
+        return None
+    # A game that isn't in English shows nothing COCFARM knows till you change it. Once a village showed it
+    # is in English, whatever Android's language (only a guess), so that's an outage: waited out.
+    if not played and language.NOT_ENGLISH in str(exc):
         return None
     recent = [t for t in restarts if now - t < RESTART_WINDOW]
     return RESTART_WAITS[len(recent)] if len(recent) < len(RESTART_WAITS) else RESTART_LATER
@@ -3642,8 +3648,13 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                    "again once it's done.", duration=5000, parent=self)
             return
         if not self._autosave():
-            notice(InfoBarIcon.ERROR, "Can't start yet", "A setting has a mistake: look for the red text, fix it, "
-                   "then press Start again.", duration=5000, parent=self)
+            if self.has_errors:
+                notice(InfoBarIcon.ERROR, "Can't start yet", "A setting has a mistake: look for the red text, fix it, "
+                       "then press Start again.", duration=5000, parent=self)
+            else:  # (nothing is red then: the file couldn't be written)
+                notice(InfoBarIcon.ERROR, "Can't start yet", "COCFARM couldn't save your settings. Close any program "
+                       "that has its files open, and make sure the disk isn't full, then press Start again.",
+                       duration=8000, parent=self)
             return
         attacking = not self.config.search.maintain_only
         missing = catalog.missing(self.library(), required_only=True) if attacking else []
@@ -3962,7 +3973,10 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
 
         sleeps = self.config.schedule.close_emulator and device_cfg.mode in EMULATORS and device_cfg.launch_emulator
 
+        played = False  # a village has shown since Start
+
         def attempt() -> None:
+            nonlocal played
             if sleeps:  # started outside its hours: the emulator opens when they begin
                 from farmbot.botparts.schedule import closed_reason
 
@@ -3998,7 +4012,10 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                       schedule_wake=wakeup.schedule if wakes else None,
                       hand_off=lambda seconds: hand_off(bot, seconds),
                       sleep_device=(lambda: sleep_device(bot)) if sleeps else None)
-            bot.run()
+            try:
+                bot.run()
+            finally:
+                played = played or getattr(game, "village_seen", False)
             if bot.left_until is not None:
                 self.events.put(("left", (bot.left_until, bot.left_for)))
 
@@ -4018,7 +4035,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                     log.error("Bot stopped: %s", exc)
                     log.info("Bot stopped by %s", diag.failure(exc), extra=diag.FILE_ONLY)
                     diag.traceback_to_file(log, exc, "bot stopped")
-                    wait = restart_wait(exc, restarts, time.monotonic())
+                    wait = restart_wait(exc, restarts, time.monotonic(), played)
                     if wait is None:
                         self.events.put(("error", str(exc)))
                         break
@@ -4068,7 +4085,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         (either ends the farm: there's no game to pause)."""
         from farmbot.notify import Notifier
 
-        minutes = max(1, round(seconds / 60))
+        minutes, problem = max(1, round(seconds / 60)), explain(str(exc), self._emulator_name())
         log.warning("Starting the farm again in %d minutes", minutes)
         notifier = Notifier(self.config.notify)
         notifier.who = notifier.who or self.config.profiles.active
@@ -4080,8 +4097,8 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
             minutes = max(1, round(left / 60))
             if minutes != said:
                 said = minutes
-                self.events.put(("status", f"Starting again in {minutes} min after a problem: "
-                                           f"{explain(str(exc), self._emulator_name()).title}"))
+                self.events.put(("status", f"Starting again in {minutes} min after a problem: {problem.title}"))
+                self.events.put(("trouble", problem.why))  # (what to do, meanwhile)
             if stop_event.wait(min(1.0, left)) or self.pause_event.is_set():
                 log.info("Not starting again: stopped")
                 return False
@@ -4239,6 +4256,11 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                     if data.endswith("done"):
                         self.stats["attacks"] += 1
                         self._update_stats()
+                elif kind == "trouble":  # what to do about the problem it waits after
+                    if self.status_now.state == "waiting":
+                        self.big_trouble.setText(data)
+                        tint(self.big_trouble, WARN)
+                        self.big_trouble.show()
                 elif kind == "base":
                     self._show_base(*data)
                 elif kind == "resources":

@@ -159,11 +159,36 @@ def test_game_installed_is_read_from_the_package_list():
             self.out = out
 
         def shell(self, *args):
-            return self.out
+            return "1" if args == ("getprop", "sys.boot_completed") else self.out
 
     assert gamecheck.installed(Shell("package:com.supercell.clashofclans\n"), "com.supercell.clashofclans")
     assert not gamecheck.installed(Shell(""), "com.supercell.clashofclans")
     assert not gamecheck.installed(Shell("package:com.supercell.clashofclans.beta\n"), "com.supercell.clashofclans")
+
+
+def test_an_emulator_still_starting_isnt_without_the_game():
+    """It answers adb before it knows its apps: waited for, and never called "not installed" meanwhile."""
+    from conftest import FakeClock
+    from farmbot import gamecheck
+    from farmbot.device import DeviceError
+
+    package, clock = "com.supercell.clashofclans", FakeClock()
+
+    class Starting:
+        ready = 20
+
+        def shell(self, *args):
+            if clock() >= self.ready:
+                return "1" if args[0] == "getprop" else f"package:{package}\n"
+            if args[0] == "getprop":
+                return ""
+            if clock() < 10:
+                raise DeviceError("cmd: Can't find service: package")
+            return ""
+
+    assert gamecheck.installed(Starting(), package, sleep=clock.sleep, clock=clock) is True
+    Starting.ready = 10_000
+    assert gamecheck.installed(Starting(), package, sleep=clock.sleep, clock=clock) is None  # can't say
 
 
 def test_a_dropped_connection_is_reconnected_once():

@@ -60,7 +60,15 @@
       "when_to_play": "When to play",
       "like_a_person": "Like a person",
       "ore": "Ore",
-      "how_this_account_plays_its": "How this account plays: its army, attack and search settings, and what it does (farm, war, ranked, donate). Your changes are kept in the mode in use. Each account has its own modes."
+      "how_this_account_plays_its": "How this account plays: its army, attack and search settings, and what it does (farm, war, ranked, donate). Your changes are kept in the mode in use. Each account has its own modes.",
+      "not_found_have": "not found (have:",
+      "adb_not_found": "adb not found",
+      "winerror_740": "WinError 740",
+      "clash_of_clans_is_on": "Clash of Clans is on its login screen. Sign in to your account in the emulator, wait for your village to show, then check again.",
+      "clash_of_clans_is_on_2": "Clash of Clans is on a maintenance break. Check again once the game is back.",
+      "the_emulator_isn_t_in": "The emulator isn't in English, so the game probably isn't either, and COCFARM reads its English buttons. In the game, tap the gear (Settings), pick Language, then English, and check again.",
+      "the_game_s_screen_is": "The game's screen is another size than COCFARM needs. Set the emulator to 860 x 672 at 240 DPI, restart it, then check again.",
+      "open_clash_of_clans_in": "Open Clash of Clans in the emulator and sign in. On a new account, play the tutorial to its end. If the village is there, close any window covering it, then check again."
     },
     "farmbot_window": {
       "ranked": "Ranked",
@@ -1170,7 +1178,6 @@
       "connecting_to_the_device": "Connecting to the device…",
       "describe_is_played_by_farm": "{describe} is played by farm {elsewhere} in another COCFARM window: stop it there first, or give this farm another instance",
       "bot_stopped": "bot stopped",
-      "open_clash_of_clans_in": "Open Clash of Clans in the emulator and sign in. If it's open, close any window covering the village, then check again.",
       "show_the_log": "Show the log",
       "couldn_t_restart": "Couldn't restart",
       "close_cocfarm_and_open_it": "Close COCFARM and open it again. ({exc})",
@@ -1282,7 +1289,8 @@
       "at_least_gold_elixir_together": "At least: gold + elixir {together}, dark elixir {dark}",
       "closed_until_until_windows_opens_2": "Closed until {until}: Windows opens COCFARM for the clan war",
       "read_it_s_in_the": "Read: it's in the list and picked now",
-      "read_for_profile_profile_and": "Read for profile {profile} and kept (it has no name picture to check the account by)"
+      "read_for_profile_profile_and": "Read for profile {profile} and kept (it has no name picture to check the account by)",
+      "cocfarm_couldn_t_save_your": "COCFARM couldn't save your settings. Close any program that has its files open, and make sure the disk isn't full, then press Start again."
     },
     "farms_page": {
       "farms": "Farms",
@@ -1639,6 +1647,13 @@
     "status_mixin": {
       "met_together_together": "{met}  together {together}",
       "keep_farming_it_farms_on": "Keep farming: it farms on. Close the game: until the first upgrade is done. Close COCFARM: the game, the emulator and COCFARM close, and Windows opens them again when the first upgrade is done (task \"{TASK}\"); it farms just until it can pay for the next one. Needs the village data. With war attacks on, both also come back when battle day begins, and for the war's last hours if you have attacks left."
+    },
+    "checks_mixin": {
+      "cocfarm_couldn_t_save_your": "COCFARM couldn't save your settings. Close any program that has its files open, and make sure the disk isn't full, then check again.",
+      "the_emulator_s_adb_address": "The emulator's ADB address needs its port too, like 127.0.0.1:5555.",
+      "emulator_settings": "Emulator settings",
+      "a_setting_has_a_mistake": "A setting has a mistake: look for the red text, fix it, then check again.",
+      "the_emulator_didn_t_answer": "The emulator didn't answer. Wait until its home screen shows, then check again."
     }
   },
   "tour": {
@@ -1736,7 +1751,8 @@
       "must_be_at_least_the": "must be at least the 'from' number (0 to 0 = no limit)",
       "pick_the_storages_that_make": "pick the storages that make Auto switch to the other village",
       "pick_at_least_one_hour": "pick at least one hour, or turn the schedule off",
-      "must_be_at_least_the_2": "must be at least the 'from' number"
+      "must_be_at_least_the_2": "must be at least the 'from' number",
+      "enter_an_address_with_its": "enter an address with its port, like 127.0.0.1:5555"
     },
     "plan_summary": {
       "plays_village_listed": "Plays {village}: {listed}.",
@@ -1814,7 +1830,6 @@
       "reached_bluestacks_instead": "reached BlueStacks instead",
       "bluestacks_is_in_ldplayer_s": "BlueStacks is in LDPlayer's way",
       "both_emulators_use_the_same_2": "Both emulators use the same connection (port 5555), so with BlueStacks open COCFARM reaches it instead of LDPlayer. Close BlueStacks, or pick BlueStacks in Settings → Emulator.",
-      "emulator_settings": "Emulator settings",
       "cocfarm_closes_other_emulators_in": "COCFARM closes other emulators in the way by itself, but couldn't close this one. Close it, then try again.",
       "the_emulator_instance_picked_doesn": "The emulator instance picked doesn't exist",
       "cocfarm_doesn_t_know_which": "COCFARM doesn't know which emulator window to play in.",
@@ -1832,9 +1847,7 @@
       "the_bot_plays_the_game": "The bot plays the game inside it.",
       "open_it_automatically": "Open it automatically",
       "cocfarm_controls_the_emulator_with": "COCFARM controls the emulator with the emulator's own tool, and that tool failed. Restart the emulator, then try again.",
-      "adb_not_found": "adb not found",
       "a_part_cocfarm_needs_to": "A part COCFARM needs to talk to the emulator is missing",
-      "without_it_the_bot_can": "Without it the bot can't control the game.",
       "timed_out": "timed out",
       "it_may_be_restarting_after": "It may be restarting after COCFARM set it up, or your PC is busy. Wait a moment, then try again.",
       "did_not_open": "did not open",
@@ -1869,10 +1882,19 @@
       "it_joined_its_clan_after": "It joined its clan after this Raid Weekend began, so the game won't let it raid until the next one.",
       "couldn_t_get_back_to": "couldn't get back to a village",
       "the_game_is_stuck_on": "The game is stuck on a screen COCFARM doesn't recognise",
-      "it_needs_the_village_showing": "It needs the village showing to carry on. Close whatever is open in the game, then try again.",
       "cocfarm_lost_its_way_in": "COCFARM lost its way in the game",
       "usually_a_popup_or_an": "Usually a popup or an update screen is in the way. Check the game, then try again.",
-      "the_bot_finds_buttons_by": "The bot finds buttons by their pictures; without this one it can't go on."
+      "the_bot_finds_buttons_by": "The bot finds buttons by their pictures; without this one it can't go on.",
+      "can_t_tell_which_account": "can't tell which account's village",
+      "cocfarm_can_t_tell_whose": "COCFARM can't tell whose village this is",
+      "it_never_farms_an_account": "It never farms an account with another one's settings, so it stopped. On the Farms page, press New profile and type this account's exact name, then press Start.",
+      "windows_lets_cocfarm_open_and": "Windows lets COCFARM open and control it only if COCFARM runs as administrator too. Close COCFARM, right-click it and pick Run as administrator.",
+      "settings_couldn_t_be_changed": "settings couldn't be changed",
+      "cocfarm_sets_the_emulator_s": "COCFARM sets the emulator's screen up once, and Windows didn't let it. Close the emulator and its multi-instance manager, then try again. If that doesn't help, run COCFARM as administrator.",
+      "it_s_a_small_program": "It's a small program called adb.exe, which most emulators bring along: look for it in your emulator's folder. Then put its full path in Settings → Emulator → More emulator options → ADB program.",
+      "android_didn_t_let_cocfarm": "Android didn't let COCFARM in",
+      "android_asks_before_a_pc": "Android asks before a PC may control it. Tap Allow where it asks about USB debugging, in the emulator or on the phone, then try again.",
+      "it_needs_the_village_showing_2": "It needs the village showing to carry on. Close whatever is open in the game, and on a new account play the tutorial to its end, then try again."
     },
     "describe_status": {
       "attacking_builder_base": "Attacking (builder base)",

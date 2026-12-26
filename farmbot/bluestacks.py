@@ -139,7 +139,7 @@ def find_install(registry: Callable[[str], tuple[Path, Path] | None] = _registry
     candidates = [d for d in (registry(k) for k in REGISTRY_KEYS) if d] + list(defaults)
     for install_dir, data_dir in candidates:
         conf = data_dir / "bluestacks.conf"
-        if not conf.is_file():
+        if not conf.is_file() or not (install_dir / PLAYER_EXE).is_file():  # (removed, its data folder left behind)
             continue
         adb_enabled, instances = parse_conf(conf.read_text(encoding="utf-8", errors="replace"))
         log.debug("BlueStacks at %s, data %s, instances %s", install_dir, data_dir, [i.name for i in instances])
@@ -283,13 +283,26 @@ def turn_on_adb(install: Install, sleep: Callable[[float], None] = time.sleep,
     log.warning("ADB is off in BlueStacks; turning it on and restarting BlueStacks")
     if running():
         stop(sleep, running)
-    conf = install.data_dir / "bluestacks.conf"
-    data = conf.read_bytes()
+    data = _read_conf(install)
     new, count = re.subn(rb'^bst\.enable_adb_access="[^"]*"', b'bst.enable_adb_access="1"', data, flags=re.M)
     if not count:  # not written yet: add it, keeping the file's line endings
         newline = b"\r\n" if b"\r\n" in data else b"\n"
         new = data.rstrip(b"\r\n") + newline + b'bst.enable_adb_access="1"' + newline
-    conf.write_bytes(new)
+    _save_conf(install, new)
+
+
+def _read_conf(install: Install) -> bytes:
+    try:
+        return (install.data_dir / "bluestacks.conf").read_bytes()
+    except OSError as exc:
+        raise DeviceError(f"BlueStacks' settings couldn't be changed: {exc}") from exc
+
+
+def _save_conf(install: Install, data: bytes) -> None:
+    try:
+        (install.data_dir / "bluestacks.conf").write_bytes(data)
+    except OSError as exc:  # (held by BlueStacks' own programs, or not this Windows user's to write)
+        raise DeviceError(f"BlueStacks' settings couldn't be changed: {exc}") from exc
 
 
 DISPLAY_KEYS = ("fb_width", "fb_height", "dpi")
@@ -403,8 +416,7 @@ def _not_kept(install: Install, instance: Instance, wanted: dict[str, int]) -> d
 
 
 def _write_conf(install: Install, instance: Instance, wanted: dict[str, int]) -> None:
-    conf = install.data_dir / "bluestacks.conf"
-    data = conf.read_bytes()
+    data = _read_conf(install)
     newline = b"\r\n" if b"\r\n" in data else b"\n"
     for key, value in wanted.items():
         # (a whole "bst." key is every instance's: WANTED_GLOBAL)
@@ -413,13 +425,17 @@ def _write_conf(install: Install, instance: Instance, wanted: dict[str, int]) ->
         data, count = re.subn(rb"^" + re.escape(name) + rb'="[^"]*"', line, data, flags=re.M)
         if not count:
             data = data.rstrip(b"\r\n") + newline + line + newline
-    conf.write_bytes(data)
+    _save_conf(install, data)
 
 
 def launch(install: Install, instance: Instance) -> None:
     log.info("Starting BlueStacks (%s)", instance.display_name)
     args = [str(install.player_exe), "--instance", instance.name]
-    _owned_players[instance.name.lower()] = subprocess.Popen(args, creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+    try:
+        player = subprocess.Popen(args, creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+    except OSError as exc:
+        raise DeviceError(f"BlueStacks couldn't be started: {exc}") from exc
+    _owned_players[instance.name.lower()] = player
 
 
 def _other_adbs() -> list[Path]:

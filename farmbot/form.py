@@ -7,11 +7,12 @@ next to the control that caused it.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
 from farmbot.human import HABITS
-from farmbot.config import HEROES, OBSTACLE_KINDS, RANGES, RESOURCES, SIDES, Config, minimums_in_use, unreachable_minimums, unreachable_note
+from farmbot.config import HEROES, OBSTACLE_KINDS, RANGES, RESOURCES, SERIAL_RE, SIDES, Config, minimums_in_use, unreachable_minimums, unreachable_note
 from farmbot import i18n
 from farmbot.i18n import tr
 
@@ -486,6 +487,10 @@ def validate(form: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
             errors[f"{pair}_max"] = "must be at least the 'from' number"
     if values.get("bot.mode") == "auto" and not values.get("bot.stop_when_full", ["gold"]):
         errors["bot.stop_when_full"] = "pick the storages that make Auto switch to the other village"
+    serial = values.get("device.serial") or ""
+    no_port = values.get("device.mode") == "manual" and re.fullmatch(r"\d+(\.\d+){3}", serial)
+    if no_port or not SERIAL_RE.fullmatch(serial):
+        errors["device.serial"] = "enter an address with its port, like 127.0.0.1:5555"
     if values.get("schedule.enabled") and not values.get("schedule.active_hours", [1]):
         errors["schedule.active_hours"] = "pick at least one hour, or turn the schedule off"
     return values, errors

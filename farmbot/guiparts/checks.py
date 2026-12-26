@@ -8,11 +8,26 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel
 
 from farmbot import diag
+from farmbot.form import validate
 from farmbot.friendly import explain
 from farmbot.guiparts.looks import tint, to_pixmap
 from farmbot.look import BAD, GOOD, MUTED, WARN
 
 log = logging.getLogger("farmbot.gui")  # (its lines keep the name they had in gui.py)
+
+
+# Why the village didn't load (gamecheck.why_not), and what to do about it.
+NO_VILLAGE = {
+    "login": "Clash of Clans is on its login screen. Sign in to your account in the emulator, wait for your village "
+             "to show, then check again.",
+    "maintenance": "Clash of Clans is on a maintenance break. Check again once the game is back.",
+    "language": "The emulator isn't in English, so the game probably isn't either, and COCFARM reads its English "
+                "buttons. In the game, tap the gear (Settings), pick Language, then English, and check again.",
+    "display": "The game's screen is another size than COCFARM needs. Set the emulator to 860 x 672 at 240 DPI, "
+               "restart it, then check again.",
+    "": "Open Clash of Clans in the emulator and sign in. On a new account, play the tutorial to its end. If the "
+        "village is there, close any window covering it, then check again.",
+}
 
 
 class ChecksMixin:
@@ -135,6 +150,7 @@ class ChecksMixin:
 
     def _test_connection(self) -> None:
         if not self._autosave():
+            self._cant_check()
             return
         self.device_result.setText("Connecting… (opening the emulator can take a minute)")
         tint(self.device_result, MUTED)
@@ -162,19 +178,38 @@ class ChecksMixin:
                 return
             try:
                 package = self.config.device.package
-                if not gamecheck.installed(device, package):
-                    self.events.put(("game", (False, False)))
+                found = gamecheck.installed(device, package)
+                if not found:
+                    self.events.put(("game", (found, found)))
                     return
                 self.events.put(("game", (True, None)))
                 game = Game(device, Vision(self.library(), self.config.bot.threshold),
                             ui_scale=self.config.device.ui_scale, window_scale=self.config.device.window_scale,
                             picture_scales=self.config.device.picture_scales)
-                self.events.put(("game", (True, gamecheck.logged_in(game, package))))
+                signed_in = gamecheck.logged_in(game, package)
+                self.events.put(("game", (True, signed_in, "" if signed_in else gamecheck.why_not(game))))
             except Exception as exc:  # noqa: BLE001 - said, and the button freed: never stuck on "Checking…"
                 log.warning("Couldn't check the game: %s", diag.failure(exc))
                 self.events.put(("game", (None, None)))
 
         self._spawn(work)
+
+    def _cant_check(self) -> None:
+        """The check's settings aren't saved: said, not left at "Checking…"."""
+        for label in (self.device_result, self.game_installed, self.game_logged_in):
+            label.setText("Not checked yet")
+            tint(label, MUTED)
+        if not self.has_errors:
+            self._show_fix("COCFARM couldn't save your settings. Close any program that has its files open, and make "
+                           "sure the disk isn't full, then check again.", "retry", "Check again")
+        elif "device.serial" in validate(self.collect())[1]:
+            self._show_fix("The emulator's ADB address needs its port too, like 127.0.0.1:5555.", "setup",
+                           "Emulator settings")
+        else:
+            self._show_fix("A setting has a mistake: look for the red text, fix it, then check again.", "retry",
+                           "Check again")
+        self.test_button.setEnabled(True)
+        self._onboarding_check()
 
     def _emulator_name(self) -> str:
         return {"bluestacks": "BlueStacks", "ldplayer": "LDPlayer", "mumu": "MuMu Player"}.get(
@@ -202,7 +237,7 @@ class ChecksMixin:
         self.fix_button.setText(button)
         self.fix_card.show()
 
-    def _show_game(self, installed: bool | None, logged_in: bool | None) -> None:
+    def _show_game(self, installed: bool | None, logged_in: bool | None, why: str = "") -> None:
         def show(label: QLabel, state: bool | None, yes: str, no: str, pending: str) -> None:
             text, colour = (pending, MUTED) if state is None else (yes, GOOD) if state else (no, BAD)
             label.setText(text)
@@ -217,8 +252,10 @@ class ChecksMixin:
             show(self.game_logged_in, logged_in, "✓ Signed in (the village loaded)",
                  "✗ The village didn't load", "Checking…" if installed else "Couldn't check")
             if logged_in is False:
-                self._show_fix("Open Clash of Clans in the emulator and sign in. If it's open, close any window "
-                               "covering the village, then check again.", "retry", "Check again")
+                self._show_fix(NO_VILLAGE[why], "retry", "Check again")
+            elif installed is None and self.fix_card.isHidden():  # (else it says why there's no connection)
+                self._show_fix("The emulator didn't answer. Wait until its home screen shows, then check again.",
+                               "retry", "Check again")
         if not (installed and logged_in is None):  # (installed, still looking at the village: not done yet)
             self.test_button.setEnabled(True)
         if installed and logged_in:

@@ -19,6 +19,13 @@ KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
     "1.16.0": [
+        ("Fixed", "The first tour fits small screens",
+         "On a small laptop screen with Windows' scale at 125% or more, the tour's Next button and the window's title "
+         "bar were off the screen. COCFARM is now drawn to fit."),
+        ("Improved", "Problems say what to do",
+         "A game in another language, a missing emulator instance, an emulator run as administrator, or a folder "
+         "COCFARM can't save in: each is named, with the way out. The tour's check says what keeps your village from "
+         "loading, and a farm waiting to start again shows what went wrong."),
         ("Fixed", "One account, one profile",
          "An account whose name reads a little differently no longer gets a second or third profile. Copies you already "
          "have are kept, and COCFARM tells you which they are."),

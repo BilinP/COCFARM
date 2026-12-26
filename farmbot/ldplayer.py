@@ -44,7 +44,7 @@ Runner = Callable[[list[str]], str]
 def _run(cmd: list[str]) -> str:
     try:
         result = subprocess.run(cmd, capture_output=True, timeout=60, check=False, creationflags=NO_WINDOW)
-    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+    except (OSError, subprocess.TimeoutExpired) as exc:  # (not there, or Windows won't start it for us)
         raise DeviceError(f"ldconsole failed: {exc}") from exc
     # ldconsole prints in the system code page (Chinese builds use GBK).
     try:
@@ -159,7 +159,8 @@ def pick_install(cfg: DeviceConfig, installs: list[Install]) -> Install | None:
 def parse_list2(text: str) -> list[Instance]:
     instances = []
     for line in text.splitlines():
-        parts = line.strip().split(",")
+        first, _, rest = line.strip().partition(",")
+        parts = [first, *rest.rsplit(",", 8)]  # (the instance's name can have a comma of its own)
         if len(parts) < 10 or not parts[0].isdigit():
             continue
         try:
@@ -273,9 +274,12 @@ def _write(install: Install, inst: Instance, changes: dict[str, object], run: Ru
     keys = {name: want for name, want in changes.items() if not name.startswith("--")}
     if keys:  # after modify, which rewrites the same file
         path = install.config_file(inst.index)
-        data = json.loads(path.read_text(encoding="utf-8"))
-        data.update(keys)
-        path.write_text(json.dumps(data, indent=4, ensure_ascii=False), encoding="utf-8")
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            data.update(keys)
+            path.write_text(json.dumps(data, indent=4, ensure_ascii=False), encoding="utf-8")
+        except (OSError, ValueError) as exc:
+            raise DeviceError(f"{install.name}'s settings couldn't be changed: {exc}") from exc
 
 
 def _quit(install: Install, inst: Instance, run: Runner, sleep: Callable[[float], None]) -> bool:
