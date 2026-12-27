@@ -1,4 +1,5 @@
 import math
+from functools import lru_cache
 
 import cv2
 import numpy as np
@@ -19,7 +20,13 @@ def diamond_corners():
 
 def base_screen(gap_on: str | None = None) -> np.ndarray:
     """Grass with a dotted red diamond, a red-roofed building inside it, a
-    stray red speck and a red End Battle button in the ignored corner."""
+    stray red speck and a red End Battle button in the ignored corner.
+    (Drawn once, as thousands of looks in the simulated battles ask for it; each gets its own copy.)"""
+    return _base_screen(gap_on).copy()
+
+
+@lru_cache
+def _base_screen(gap_on: str | None) -> np.ndarray:
     screen = np.full((920, 2000, 3), (60, 150, 60), np.uint8)
     corners = diamond_corners()
     edge_side = {0: "ne", 1: "se", 2: "sw", 3: "nw"}
