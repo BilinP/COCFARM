@@ -375,6 +375,16 @@ def _pump(app, seconds=0.0):
         time.sleep(0.01)
 
 
+def _until(app, done, seconds=30.0):
+    """Goes on until ``done()``: as long as a busy PC takes, up to ``seconds``."""
+    import time
+
+    end = time.monotonic() + seconds
+    while not done() and time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.005)
+
+
 def test_every_setting_has_a_home_and_an_explanation(app, tmp_path):
     from farmbot.form import FIELDS
     from farmbot.gui import PAGES, FarmbotWindow
@@ -2140,7 +2150,7 @@ def test_a_language_picked_in_the_tour_remakes_the_window_in_it(app, tmp_path, m
         assert dialog.next_button.text() == i18n.tr("Switching language…") != "Switching language…"
         assert not dialog.next_button.isEnabled() and not dialog.language_tiles["en"].isEnabled()
         assert app.overrideCursor() is not None
-        end = time.time() + 5
+        end = time.time() + 60  # (as long as a busy PC takes)
         new = None
         while new is None and time.time() < end:
             app.processEvents()
@@ -2149,7 +2159,7 @@ def test_a_language_picked_in_the_tour_remakes_the_window_in_it(app, tmp_path, m
         assert new is not None and app.overrideCursor() is None
         # The tour is already open as the new window first shows: no Dashboard in between.
         assert new.onboarding_dialog is not None and new.onboarding_dialog.isVisibleTo(new)
-        end = time.time() + 2
+        end = time.time() + 30
         while window.onboarding_dialog is not None and time.time() < end:  # (the new one fades in, then this closes)
             app.processEvents()
         assert not window.isVisible() and window.onboarding_dialog is None and new.windowOpacity() == 1.0
@@ -4653,10 +4663,10 @@ def test_the_side_bar_opens_and_closes_gently_or_at_once(app, tmp_path, monkeypa
         ani.resume()
         button.click()  # changed their mind: it opens again from where it is
         assert ani.property("expand") and abs(ani.startValue().width() - part_way) <= 20
-        _pump(app, 0.8)
+        _until(app, lambda: item.width() == full and item.darkTextColor.alpha() == 255)
         assert panel.width() == 200 and item.width() == full and item.darkTextColor.alpha() == 255
         button.click()
-        _pump(app, 0.8)
+        _until(app, lambda: panel.width() == 48 and item.isCompacted)
         assert panel.width() == 48 and item.isCompacted
         window._dock_side_bar()  # opened at once (Ctrl+F): its names are there
         assert panel.width() == 200 and item.width() == full and item.darkTextColor.alpha() == 255

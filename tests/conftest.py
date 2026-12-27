@@ -164,6 +164,7 @@ def pytest_collection_modifyitems(config, items):
     ``pytest -m "not gui"`` gives a quick check without them."""
     import inspect
 
+    may, known = {}, {}  # (reading every test's source took each test process several seconds)
     for item in items:
         function = getattr(item, "function", None)
         if function is None:
@@ -171,11 +172,17 @@ def pytest_collection_modifyitems(config, items):
         if Path(str(item.fspath)).name in _GUI_FILES or "app" in getattr(item, "fixturenames", ()):
             item.add_marker(pytest.mark.gui)
             continue
-        try:
-            source = inspect.getsource(function)
-        except (OSError, TypeError):
-            continue
-        if any(word in source for word in _GUI_WORDS):
+        path = item.path
+        if path not in may:
+            whole = path.read_text(encoding="utf-8")
+            may[path] = any(word in whole for word in _GUI_WORDS)
+        if may[path] and function not in known:
+            try:
+                source = inspect.getsource(function)
+            except (OSError, TypeError):
+                source = ""
+            known[function] = any(word in source for word in _GUI_WORDS)
+        if known.get(function):
             item.add_marker(pytest.mark.gui)
 
 
