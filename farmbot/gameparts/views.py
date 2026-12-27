@@ -89,6 +89,15 @@ def _features(image: np.ndarray):
     return keys, descriptors
 
 
+def _features_of_both(reference: np.ndarray, screen: np.ndarray) -> tuple:
+    """Both views' features, worked out side by side (half the time when neither is kept yet)."""
+    from farmbot.vision import picture_pool
+
+    first = picture_pool().submit(_features, reference)
+    second = _features(screen)
+    return first.result(), second
+
+
 # A village zoomed out measures 0.96-1.0x the one zoomed out at load, and
 # 1.03-1.04x back from a battle (the game zooms in a little): further in
 # than ZOOMED_IN, a zoom-out didn't happen.
@@ -101,8 +110,7 @@ def view_scale(reference: np.ndarray, screen: np.ndarray) -> float | None:
     enough to tell (another base, a window over the map)."""
     if reference.shape != screen.shape:
         return None
-    k1, d1 = _features(reference)
-    k2, d2 = _features(screen)
+    (k1, d1), (k2, d2) = _features_of_both(reference, screen)
     if d1 is None or d2 is None or len(k1) < 2 or len(k2) < 2:
         return None
     pairs = cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(d1, d2, k=2)
@@ -120,8 +128,7 @@ def view_scale(reference: np.ndarray, screen: np.ndarray) -> float | None:
 def view_shift(reference: np.ndarray, screen: np.ndarray) -> tuple[int, int] | None:
     """How far the map has moved from ``reference`` to ``screen`` (what was
     at p is now at p + shift), or ``None`` if they don't overlap enough."""
-    k1, d1 = _features(reference)
-    k2, d2 = _features(screen)
+    (k1, d1), (k2, d2) = _features_of_both(reference, screen)
     if d1 is None or d2 is None or len(k1) < 2 or len(k2) < 2:
         return None
     pairs = cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(d1, d2, k=2)
