@@ -62,8 +62,9 @@ class Out:
             raise ModuleNotFoundError(name)
 sys.meta_path.insert(0, Out())
 import importlib, pkgutil, farmbot
-from farmbot.cvcheck import missing
+from farmbot.cvcheck import failing, missing
 assert missing() == []
+assert failing() == []
 import farmbot.gui, qfluentwidgets, qframelesswindow
 for module in pkgutil.walk_packages(farmbot.__path__, "farmbot."):
     if not module.name.endswith("__main__"):

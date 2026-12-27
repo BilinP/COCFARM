@@ -87,6 +87,7 @@ def self_test() -> int:
     from farmbot import cvcheck  # OpenCV's binary loads, with all COCFARM uses (it's trimmed)
 
     assert not cvcheck.missing(), f"OpenCV lacks {cvcheck.missing()}"
+    assert not cvcheck.failing(), f"looking at a base fails: {cvcheck.failing()}"
 
     print("self-test ok")
     return 0

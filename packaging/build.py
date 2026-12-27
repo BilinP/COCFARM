@@ -51,7 +51,7 @@ run()
 # what they'd only use for things COCFARM doesn't do (tests/test_build_keeps_imports.py checks that it doesn't).
 UNUSED_PYTHON = [
     "asyncio", "bdb", "doctest", "ftplib", "multiprocessing", "pdb", "pydoc", "pydoc_data", "unittest", "xmlrpc",
-    "_pydecimal", "yaml", "numpy.ctypeslib", "numpy.f2py", "numpy.fft", "numpy.ma", "numpy.polynomial",
+    "_pydecimal", "yaml", "numpy.ctypeslib", "numpy.f2py", "numpy.fft", "numpy.polynomial",
     "numpy.random", "numpy.testing", "numpy.typing",
 ]
 

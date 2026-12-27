@@ -61,3 +61,47 @@ def missing() -> list[str]:
     except cv2.error as exc:
         gone.append(f"OpenCV failed: {exc}")
     return gone
+
+
+def failing() -> list[str]:
+    """What goes wrong as the detectors look at a drawn base (empty: nothing). A part of numpy or Python left out of the
+    exe may be missed only here: loading COCFARM doesn't need it, looking at a base does."""
+    import math
+    import random
+
+    import cv2
+    import numpy as np
+
+    from farmbot import armybar, bubbles, deployzone, lootspots, redline
+    from farmbot.config import BarConfig, RedLineConfig, ZoneConfig
+    from farmbot.gameparts import views
+    from farmbot.tasks import capital
+
+    screen = np.full((920, 1177, 3), (60, 150, 60), np.uint8)
+    corners = [(588, 90), (1080, 400), (588, 710), (96, 400)]
+    for (x1, y1), (x2, y2) in zip(corners, corners[1:] + corners[:1]):
+        dots = int(math.hypot(x2 - x1, y2 - y1) // 14)
+        for k in range(dots + 1):
+            cv2.circle(screen, (round(x1 + (x2 - x1) * k / dots), round(y1 + (y2 - y1) * k / dots)), 3, (40, 40, 230), -1)
+    rng = random.Random(1)
+    for i in range(60):  # (buildings, each different)
+        x, y = 330 + 53 * (i % 10), 260 + 50 * (i // 10)
+        look = np.frombuffer(rng.randbytes(8 * 8 * 3), np.uint8).reshape(8, 8, 3)
+        screen[y:y + 32, x:x + 32] = cv2.resize(look, (32, 32), interpolation=cv2.INTER_NEAREST)
+    looks = {
+        "red line": lambda: redline.detect(screen, RedLineConfig()) is not None,
+        "deploy zone": lambda: deployzone.detect(screen, ZoneConfig()) or True,
+        "army bar": lambda: armybar.find_cards(screen, BarConfig()) is not None,
+        "bubbles": lambda: bubbles.find(screen) is not None,
+        "raid health bars": lambda: capital.health_bars(screen) is not None,
+        "raid drop points": lambda: capital.drop_points(screen) is not None,
+        "view": lambda: views.view_shift(screen, np.roll(screen, 12, axis=1)) == (12, 0),
+    }
+    wrong = []
+    for name, look in looks.items():
+        try:
+            if not look():
+                wrong.append(f"{name}: not found")
+        except Exception as exc:  # noqa: BLE001 (whatever it is, it's told)
+            wrong.append(f"{name}: {type(exc).__name__}: {exc}")
+    return wrong
