@@ -22,8 +22,8 @@ NAMES = (
     "createHanningWindow", "cvtColor", "dilate", "drawMarker", "erode", "error", "estimateAffinePartial2D",
     "fillConvexPoly", "fillPoly", "filter2D", "findContours", "findNonZero", "getStructuringElement", "imdecode",
     "imencode", "imwrite", "inRange", "line", "matchTemplate", "max", "medianBlur", "merge", "minMaxLoc",
-    "moments", "morphologyEx", "normalize", "phaseCorrelate", "pointPolygonTest", "putText", "rectangle", "resize", "split",
-    "subtract",
+    "moments", "morphologyEx", "normalize", "phaseCorrelate", "pointPolygonTest", "putText", "rectangle", "resize",
+    "setNumThreads", "split", "subtract",
 )
 FORMATS = (".png", ".jpg", ".webp")  # read and written: screenshots, pictures, error shots
 

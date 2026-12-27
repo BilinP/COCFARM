@@ -23,7 +23,7 @@ import numpy as np
 
 from farmbot.config import ZoneConfig
 from farmbot.geometry import Point, Rect, scaled
-from farmbot.redline import SIDE_ANGLES, RedLine
+from farmbot.redline import SIDE_ANGLES, RedLine, picked
 
 log = logging.getLogger(__name__)
 
@@ -57,7 +57,7 @@ def _grass_hull(hsv: np.ndarray, cfg: ZoneConfig, v_min: int) -> np.ndarray | No
     keep = [i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] * step * step >= cfg.min_patch]
     if len(keep) < cfg.min_patches:
         return None
-    points = cv2.findNonZero(np.isin(labels, keep).astype(np.uint8))
+    points = cv2.findNonZero(picked(labels, count, keep))
     return cv2.convexHull(points) * step
 
 
@@ -71,10 +71,9 @@ def _blank(mask: np.ndarray, rects: list[list[int]]) -> None:
 def ground(screen: np.ndarray) -> np.ndarray:
     """Grass or dirt, per pixel."""
     hsv = cv2.cvtColor(screen, cv2.COLOR_BGR2HSV)
-    h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
-    grass = (h >= 22) & (h <= 58) & (s >= 90) & (v >= 90)
-    dirt = (h >= 10) & (h < 22) & (s >= 80) & (v >= 80)
-    return grass | dirt
+    grass = cv2.inRange(hsv, (22, 90, 90), (58, 255, 255))
+    dirt = cv2.inRange(hsv, (10, 80, 80), (21, 255, 255))
+    return (grass | dirt) > 0
 
 
 def open_ground(screen: np.ndarray, cfg: ZoneConfig) -> np.ndarray:
@@ -101,10 +100,13 @@ def texture(screen: np.ndarray) -> np.ndarray:
     walls and decorations, low on open ground, whatever its colour (plain
     grass, snow, ice, a city's paving or a stone floor are all smooth next
     to what is built on them)."""
-    grey = cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY).astype(np.float32)
-    step = np.hypot(cv2.Sobel(grey, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(grey, cv2.CV_32F, 0, 1, ksize=3))
+    grey = cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY)
+    across, down = cv2.Sobel(grey, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(grey, cv2.CV_32F, 0, 1, ksize=3)
+    across *= across
+    down *= down
+    across += down  # the step squared: whole numbers, so compared exactly
     k = 2 * round(scaled(TEXTURE_WINDOW, screen.shape[1]) / 2) + 1
-    return cv2.blur((step > EDGE_STEP).astype(np.float32), (k, k))
+    return cv2.blur((across > EDGE_STEP ** 2).astype(np.float32), (k, k))
 
 
 CLUSTER_JOIN_PX = 22  # buildings closer than this (px on a screen 860 wide) are one cluster
@@ -143,7 +145,7 @@ def building_cluster(screen: np.ndarray, cfg: ZoneConfig) -> np.ndarray | None:
     parts = [i for i in inner if stats[i, cv2.CC_STAT_AREA] >= CLUSTER_PART * h * h]
     if not parts:
         return None
-    hull = cv2.convexHull(cv2.findNonZero(np.isin(labels, parts).astype(np.uint8))) * CLUSTER_STEP
+    hull = cv2.convexHull(cv2.findNonZero(picked(labels, count, parts))) * CLUSTER_STEP
     return hull if cv2.contourArea(hull) >= CLUSTER_MIN_SHARE * screen.shape[0] * screen.shape[1] else None
 
 
@@ -219,7 +221,7 @@ def busy_base(screen: np.ndarray, cfg: ZoneConfig) -> np.ndarray | None:
         i = min(blobs, key=lambda i: np.hypot(centres[i][0] - mx, centres[i][1] - my))
         if _loose(stats[i], cw, ch):
             # the base can be in several dense parts (open ground between them): every loose one
-            blob = np.isin(labels, [j for j in blobs if _loose(stats[j], cw, ch)]).astype(np.uint8)
+            blob = picked(labels, count, [j for j in blobs if _loose(stats[j], cw, ch)])
             if worn:
                 blob = cv2.dilate(blob, square, iterations=worn) & dense
             hull = cv2.convexHull(cv2.findNonZero(blob)) * cell + cell // 2
@@ -247,6 +249,36 @@ def detect_busy(screen: np.ndarray, cfg: ZoneConfig) -> RedLine | None:
 EDGE = 3  # px: ring points this near the screen's edge are where the screen cut the ring off
 
 
+def _grown(filled: np.ndarray, k: int) -> np.ndarray:
+    """``filled`` (a filled outline without dents) dilated by a ``k`` px
+    ellipse, pixel for pixel what ``cv2.dilate`` gives. That takes 100-150 ms
+    for a big one (it looks at every pixel under it); such an outline is one
+    run of pixels a row, and so is the grown one: each of the ellipse's rows
+    moves the runs' ends out by its own half width."""
+    ellipse = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+    h, w = filled.shape
+    rows = np.flatnonzero(filled.any(axis=1))
+    if not len(rows):
+        return filled
+    y0, y1 = int(rows[0]), int(rows[-1]) + 1
+    part = filled[y0:y1] > 0
+    left, right = part.argmax(axis=1), w - part[:, ::-1].argmax(axis=1)
+    if len(rows) != y1 - y0 or (right - left != np.count_nonzero(part, axis=1)).any() \
+            or (left[1:] > right[:-1]).any() or (left[:-1] > right[1:]).any():
+        return cv2.dilate(filled, ellipse)  # not one run a row, each touching the next
+    n, reach = y1 - y0, k // 2
+    starts, ends = np.full(n + 2 * reach, w), np.zeros(n + 2 * reach, int)
+    for i, half in enumerate(np.count_nonzero(ellipse, axis=1) // 2):
+        np.minimum(starts[i:i + n], left - half, out=starts[i:i + n])
+        np.maximum(ends[i:i + n], right + half, out=ends[i:i + n])
+    top, bottom = max(y0 - reach, 0), min(y1 + reach, h)
+    first, last = top - (y0 - reach), bottom - (y0 - reach)
+    across = np.arange(w)
+    grown = np.zeros_like(filled)
+    grown[top:bottom] = ((across >= starts[first:last, None]) & (across < ends[first:last, None])) * np.uint8(255)
+    return grown
+
+
 def _ring(screen: np.ndarray, hull: np.ndarray, offset: float, cfg: ZoneConfig, blocked: np.ndarray | None,
           most: float) -> RedLine:
     """Points on ``hull`` pushed ``offset`` out (px on a screen 860 wide),
@@ -256,7 +288,7 @@ def _ring(screen: np.ndarray, hull: np.ndarray, offset: float, cfg: ZoneConfig, 
     filled = np.zeros((h, w), np.uint8)
     cv2.fillPoly(filled, [hull.astype(np.int32)], 255)
     k = 2 * round(scaled(offset, w)) + 1
-    grown = cv2.dilate(filled, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    grown = _grown(filled, k)
     contours, _ = cv2.findContours(grown, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     outline = max(contours, key=cv2.contourArea).reshape(-1, 2)
 

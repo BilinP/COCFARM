@@ -125,6 +125,13 @@ def thin_line_mask(hsv: np.ndarray, cfg: RedLineConfig, rims: bool = False) -> n
     return _strokes(mask, cfg)
 
 
+def picked(labels: np.ndarray, count: int, keep: list[int]) -> np.ndarray:
+    """1 where ``labels`` (of ``count`` connected parts) is one of ``keep``, else 0."""
+    table = np.zeros(count, np.uint8)
+    table[keep] = 1
+    return table.take(labels)
+
+
 def _strokes(mask: np.ndarray, cfg: RedLineConfig) -> np.ndarray:
     """What of ``mask`` runs along the isometric tile grid for a while."""
     strokes = np.zeros_like(mask)
@@ -132,10 +139,15 @@ def _strokes(mask: np.ndarray, cfg: RedLineConfig) -> np.ndarray:
         strokes |= cv2.morphologyEx(mask, cv2.MORPH_OPEN, _line_kernel(cfg.line_length, slope))
     # The boundary runs for whole tiles; short strokes are ground texture
     # (the desert scenery is full of them).
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(strokes)
+    x, y, w, h = cv2.boundingRect(strokes)  # (nothing of them outside it)
+    if not w:
+        return strokes
+    part = strokes[y:y + h, x:x + w]
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(part)
     long = [i for i in range(1, count)
             if max(stats[i, cv2.CC_STAT_WIDTH], stats[i, cv2.CC_STAT_HEIGHT]) >= cfg.line_min_stroke]
-    return np.isin(labels, long).astype(np.uint8) * 255
+    part[:] = picked(labels, count, long) * 255
+    return strokes
 
 
 def _line_kernel(length: int, slope: float) -> np.ndarray:
@@ -149,12 +161,15 @@ def _line_kernel(length: int, slope: float) -> np.ndarray:
 
 def _blob_points(mask: np.ndarray, min_area: int) -> np.ndarray:
     """Pixels of every red blob big enough to be a dot of the line."""
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
+    x, y, w, h = cv2.boundingRect(mask)
+    if not w:
+        return np.empty((0, 2), int)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask[y:y + h, x:x + w])
     big = [i for i in range(1, count) if stats[i, cv2.CC_STAT_AREA] >= min_area]
     if not big:
         return np.empty((0, 2), int)
-    ys, xs = np.nonzero(np.isin(labels, big))
-    return np.column_stack([xs, ys])
+    ys, xs = np.nonzero(picked(labels, count, big))
+    return np.column_stack([xs + x, ys + y])
 
 
 def _outermost(angles: np.ndarray, radii: np.ndarray, bins: int, band: tuple[float, float]) -> dict[str, list[int]]:
