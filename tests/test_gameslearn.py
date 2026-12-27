@@ -248,6 +248,7 @@ def test_a_number_that_didnt_read_is_looked_at_again(monkeypatch, shot, need):
         pytest.skip("no OCR here")
     button = Vision(TemplateLibrary(REPO_TEMPLATES), default_threshold=0.85).find(screen, T.CG_START)
     monkeypatch.setattr(clan_games, "_open_tile", lambda game, t: button)
+    monkeypatch.setattr(clan_games, "_where_now", lambda game, t: t)  # (its window alone: there is no board)
     t = clan_games.Tile((0, 0), 150, ART)
     clan_games.tell(type("Game", (), {"screen": screen})(), t, None)
     assert t.kind and clan_games.need_of(t.text) == need
