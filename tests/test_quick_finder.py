@@ -115,3 +115,14 @@ def test_a_finely_drawn_picture_partly_covered_is_still_found(dx, dy):
     should = {(x + w // 2, y + h // 2) for x, y in spots if whole[y, x] >= 0.8}
     assert len(should) >= 5
     assert {(m.x, m.y) for m in match_template(screen, picture, 0.8)} == should
+
+
+@pytest.mark.parametrize("size", [0.85, 1.12, 1.3, 1.41])
+def test_the_size_that_passes_is_the_one_a_full_look_at_every_size_gives(size):
+    picture, screen = _picture(5, 40, 120), _screen()
+    _put(screen, _resized(picture, size), 301, 203)
+    sizes = [1.3, 1.2, 1.1, 1.4, 0.85]
+    full = vision.best_scale(screen, picture, sizes)
+    quick = vision.passing_scale(screen, picture, sizes, None, 0.85)
+    assert quick[0] == full[0] and quick[1] == pytest.approx(full[1], abs=1e-3)
+    assert vision.passing_scale(_screen(2), picture, sizes, None, 0.85) == (1.0, 0.0)

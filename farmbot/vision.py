@@ -567,7 +567,7 @@ def _sizes_near(sizes: list[float]) -> list[float]:
     return sorted({round(size + 0.01 * i, 2) for size in sizes for i in range(-3, 4)})
 
 
-def _passing_scale(screen: np.ndarray, template: np.ndarray, sizes: list[float], region: Rect | None,
+def passing_scale(screen: np.ndarray, template: np.ndarray, sizes: list[float], region: Rect | None,
                    threshold: float) -> tuple[float, float]:
     """``best_scale`` for a caller that only wants a size passing
     ``threshold``: each size gets ``match_template``'s quick look instead of
@@ -576,6 +576,9 @@ def _passing_scale(screen: np.ndarray, template: np.ndarray, sizes: list[float],
         return max((m.score for m in match_template(screen, _resized(template, scale), threshold, region)), default=0.0)
 
     candidates = _sizes_near(sizes)
+    area = _crop(screen, region)[0]
+    if min(area.shape[:2]) >= COARSE_MIN:
+        _half(area)  # (once, for all of them)
     scores = list(_scale_pool().map(score, candidates))
     i = max(range(len(candidates)), key=lambda k: (scores[k], -k))
     return (candidates[i], scores[i]) if scores[i] else (1.0, 0.0)
@@ -740,7 +743,7 @@ class Vision:
             place = Rect(left, top, min(m.x + half_w, x1) - left, min(m.y + half_h, y1) - top)
             found = best_scale(screen, image, sizes, place)
             best = max(best, found, key=lambda f: f[1])
-        return best if best[1] >= threshold else _passing_scale(screen, image, sizes, region, threshold)
+        return best if best[1] >= threshold else passing_scale(screen, image, sizes, region, threshold)
 
     def likeness(self, screen: np.ndarray, image: np.ndarray) -> float:
         """Best score of ``image`` at its own size or the window's."""
