@@ -7,6 +7,7 @@ quicker ones are put in its functions' place, as COCFARM starts (:func:`speed_up
 from __future__ import annotations
 
 import math
+import re
 import sys
 from collections import OrderedDict
 from functools import lru_cache
@@ -14,6 +15,7 @@ from functools import lru_cache
 from PySide6.QtCore import QPointF, QPropertyAnimation, QRectF, Qt
 from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import QAbstractButton, QWidget
 from qfluentwidgets.common import icon as _icon
 from qfluentwidgets.common import style_sheet as _sheets
 from qfluentwidgets.common.config import qconfig
@@ -58,6 +60,69 @@ def draw_svg(icon, painter: QPainter, rect) -> None:
     painter.drawPixmap(rect.topLeft() - QPointF(off_x / scale, off_y / scale), pixmap)
 
 
+# One sheet of the library's styles every kind of button it has (8,000 letters
+# of it), and every button, switch and tile is given all of it: Qt reads it
+# again for each and keeps what it read, about 90 MB for the window's 800 with
+# all pages made. Each is given the rules it can use instead, which draw the same.
+_LONG = 400  # letters: a shorter sheet is a widget's own
+_SPLIT = re.compile(r"#(primaryS|s)plit(Push|Tool)Button\b")
+_set_sheet = QWidget.setStyleSheet
+
+
+@lru_cache(maxsize=1)
+def _kinds_of_button() -> frozenset[str]:
+    from qfluentwidgets.components.widgets import button
+
+    return frozenset(name for name, kind in vars(button).items()
+                     if isinstance(kind, type) and issubclass(kind, QAbstractButton) and kind is not QAbstractButton)
+
+
+def _names(widget: QWidget) -> frozenset[str]:
+    """What a rule can call ``widget``: its class and every one that is made from."""
+    kind, names = widget.metaObject(), set()
+    while kind is not None:
+        names.add(kind.className())
+        kind = kind.superClass()
+    return frozenset(names)
+
+
+@lru_cache(maxsize=512)
+def rules_for(qss: str, names: frozenset[str]) -> str:
+    """``qss`` without the rules for other kinds of button than ``names`` (or for
+    the halves of a split button, by their object names: COCFARM has none), and
+    without what a later rule for the same thing says again. A rule for anything
+    else is kept: something inside the button may be what it's for."""
+    kept: list[tuple[str, dict[str, str]]] = []
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", re.sub(r"/\*.*?\*/", "", qss, flags=re.DOTALL)):
+        own = [s.strip() for s in selectors.split(",")]
+        own = [s for s in own if not _SPLIT.match(s)
+               and (_meant_for(s) in names or _meant_for(s) not in _kinds_of_button())]
+        if own:
+            says = [line.partition(":") for line in body.split(";") if line.strip()]
+            kept.append((",".join(own), {" ".join(k.split()): " ".join(v.split()) for k, _, v in says}))
+    later: dict[str, set[str]] = {}
+    out = []
+    for selectors, says in reversed(kept):
+        again = later.setdefault(selectors, set())
+        still = [f"{k}:{v}" for k, v in says.items() if k not in again]
+        again.update(says)
+        if still:
+            out.append(f"{selectors}{{{';'.join(still)}}}")
+    return "\n".join(reversed(out))
+
+
+def _meant_for(selector: str) -> str:
+    """The class a rule's ``selector`` styles: "PushButton" of "Card > PushButton[on=true]:hover" ("" for any)."""
+    found = re.match(r"\.?(\w+)", re.split(r"[\s>]+", selector)[-1])
+    return found.group(1) if found else ""
+
+
+def _set_own_sheet(widget: QWidget, qss: str) -> None:
+    if len(qss) > _LONG and isinstance(widget, QAbstractButton):
+        qss = rules_for(qss, _names(widget))
+    _set_sheet(widget, qss)
+
+
 def speed_up() -> None:
     """Put the quicker ones in the library's place (once)."""
     if _icon.drawSvgIcon is draw_svg:
@@ -77,6 +142,7 @@ def speed_up() -> None:
         return filled(qss, now)
 
     _sheets.renderQss = render
+    QWidget.setStyleSheet = _set_own_sheet
     look.dress()
     _follow_windows()
 
