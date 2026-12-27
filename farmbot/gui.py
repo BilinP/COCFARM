@@ -433,7 +433,7 @@ class AccountsPanel(QWidget):
         top = QHBoxLayout()
         top.setSpacing(8)
         title = StrongBodyLabel(name)
-        title.setStyleSheet("font-size: 15px;")
+        title.pixelFontSize = 15  # (a style sheet of its own would take its colour)
         top.addWidget(title)
         if count:
             label = f"{count} {noun}{'s' * (count != 1)}"
@@ -469,7 +469,7 @@ class AccountsPanel(QWidget):
         top = QHBoxLayout()
         top.setSpacing(8)
         title = StrongBodyLabel(name)
-        title.setStyleSheet("font-size: 15px;")
+        title.pixelFontSize = 15  # (a style sheet of its own would take its colour)
         top.addWidget(title)
         if playing and farming:
             top.addWidget(pill("Playing now", *here_colours(True)))
@@ -845,7 +845,7 @@ class SpareRow(SimpleCardWidget):
         about = QVBoxLayout()
         about.setSpacing(4)
         self.title = StrongBodyLabel(_instance_name(choice))
-        self.title.setStyleSheet("font-size: 15px;")
+        self.title.pixelFontSize = 15  # (a style sheet of its own would take its colour)
         about.addWidget(self.title)
         what = (f"its connection port is farm {clash}'s instance's: the two can't farm at the same time"
                 if clash is not None else "not a farm yet: switch it on to farm with it")
@@ -1674,15 +1674,10 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
             return f"{amount:,}" if amount else tr("any")
 
         gold, elixir, dark = least("gold"), least("elixir"), least("dark")
-        together = values.get("search.min_gold_elixir")
         if form.get("search.maintain_only"):
             loot = "Attacks are off: it only looks after the village."
         elif form.get("attack.league_bonus"):
             loot = "Every base: League bonus farming is on."
-        elif together and form.get("search.match_any") and values.get("search.min_dark"):
-            loot = f"One of these is enough: gold + elixir {together:,}, dark elixir {dark}"
-        elif together:
-            loot = f"At least: gold + elixir {together:,}, dark elixir {dark}"
         elif form.get("search.match_any"):
             loot = f"One of these is enough: gold {gold}, elixir {elixir}, dark elixir {dark}"
         else:

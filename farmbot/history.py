@@ -112,9 +112,15 @@ def _upgrade_header(path: Path) -> None:
     with path.open(newline="", encoding="utf-8") as f:
         f.readline()  # (the old header)
         rest = f.read()
-    with path.open("w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerow(COLUMNS)
-        f.write(rest)
+    temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")  # (whole or not at all: it's the only copy)
+    try:
+        with temp.open("w", newline="", encoding="utf-8") as f:
+            csv.writer(f).writerow(COLUMNS)
+            f.write(rest)
+        os.replace(temp, path)
+    except OSError as exc:  # (open in a spreadsheet, say: tried again at the next attack)
+        log.debug("The attack log's header wasn't rewritten: %s", exc)
+        temp.unlink(missing_ok=True)
 
 
 def add(a: Loot, b: Loot) -> Loot:
@@ -147,7 +153,7 @@ class Row:
 
 def _loot(row: dict, prefix: str) -> Loot | None:
     values = [row.get(prefix + k) or "" for k in ("gold", "elixir", "dark")]
-    if not all(v.lstrip("-").isdigit() for v in values):
+    if not all(v.removeprefix("-").isdigit() for v in values):
         return None
     return Loot(*(int(v) for v in values))
 

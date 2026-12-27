@@ -37,10 +37,10 @@ OBSTACLE_CONFIDENCE = .90
 GEM_BOX_MAP_CONFIDENCE = .80  # The selected title and payment controls still use the stricter check.
 # A Bush is a plain round blob: grass in sunny sceneries came to .88 of it
 # (a real one .94 to 1; a Tree's crown, .90, is told apart by the Tree's picture).
-# A Trunk in a hazy scenery (BOB's teal one: tinted over) came to .84 to .86
+# A Trunk in a hazy scenery (Max's teal one: tinted over) came to .84 to .86
 # of its picture; the selected panel's title still decides it is a Trunk.
 OBSTACLE_MAP_CONFIDENCE = {"gem_box": GEM_BOX_MAP_CONFIDENCE, "bush": .92, "trunk": .84}
-# A hazy scenery (BOB's teal one) drifts its fog over the village: the same
+# A hazy scenery (Max's teal one) drifts its fog over the village: the same
 # small pine or Mushroom is tinted differently each time, .62 to 1 of its
 # picture (none of the village's other spots came above .55). Its own
 # pictures (named "haze") count from here; the selected panel's title still

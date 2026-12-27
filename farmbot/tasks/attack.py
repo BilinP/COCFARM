@@ -613,7 +613,7 @@ def revive(game: Game, cfg: Config, spell: LaterSpell) -> None:
 def _revive_one(game: Game, cfg: Config, spell: LaterSpell) -> bool:
     """A Revive Spell: once a hero it's for (``revive_heroes``; none picked:
     any) has fallen, its card, then the fallen hero's card on the bar. One
-    spell each fall, while the card holds any. Tested live 12 Dec (BOB): the
+    spell each fall, while the card holds any. Tested live 12 Dec (Max): the
     King's grey card flashed green, then lit with his health bar.
 
     A fallen hero's card is grey and no longer found as a card, so where each
@@ -660,7 +660,7 @@ def _revive_one(game: Game, cfg: Config, spell: LaterSpell) -> bool:
         game.tap(*card.center)
         selected = _seen(game, cfg, lambda now: armybar.is_selected(now, card), REVIVE_SELECT)
     if not selected:
-        # 12 Dec, BOB: the Duke and the Warden, alive, their cards grey from their abilities and their bars
+        # 12 Dec, Max: the Duke and the Warden, alive, their cards grey from their abilities and their bars
         # nearly empty, were read as fallen; the game didn't select the Revive (no one down), and a tap on
         # the Duke's card only said "You have used the ability already!". Not tapped: looked at again soon.
         log.debug("Revive Spell: the game didn't select it; the %s isn't down after all", HERO_TITLES[fallen])
@@ -698,7 +698,7 @@ def refind_card(game: Game, cfg: Config, spell: LaterSpell, scroll: bool = True)
         if spell.page == getattr(game, "bar_page", -1) and not any(
                 min(c.right, spell.card.right) - max(c.left, spell.card.left) > 0 for c in cards):
             # Where it was, the bar not moved since: a card that's still selected after one of its spells
-            # (a white frame, raised) isn't found by its frame (7 Dec: BOB's second Heal never went).
+            # (a white frame, raised) isn't found by its frame (7 Dec: Max's second Heal never went).
             cards.append(spell.card)
         found = roles.identify(screen, cards, known)
         return next((c for c in cards if found.get(c) == spell.name), None)
@@ -1485,6 +1485,27 @@ BASE_SCREENS = Path("screens/bases")  # the last few war and ranked bases: to cu
 LOOT_SCREENS = Path("screens/loot_bases")  # the last few bases troops went toward the loot on: the same
 
 
+def heroes_on_show(game: Game, cfg: Config, out: int) -> list[Card]:
+    """The bar at its end, ``out`` heroes and siege machines on the field:
+    it's scrolled back, to its start if need be, to the screen that shows
+    the most of them, and stays there. Their cards as they show there."""
+    best = _placed_on_show(game, cfg)
+    at = back = 0  # screens back from the end: the best one's, and where the bar is
+    while len(best) < out and back < BAR_PAGES - 1 and (not back or getattr(game, "bar_page", 1) > 0):
+        if not scroll_bar(game, cfg, forward=False):
+            break
+        back += 1
+        here = _placed_on_show(game, cfg)
+        if len(here) > len(best):
+            best, at = here, back
+    if back == at:
+        return best
+    for _ in range(back - at):
+        if not scroll_bar(game, cfg):
+            break
+    return _placed_on_show(game, cfg)  # (a swipe back goes further than one on: where they are now)
+
+
 def read_army_and_base(game: Game, cfg: Config) -> BaseRead:
     """The army's kind (by its housing space, else its cards) and lure troop (by their pictures) and where the
     Clan Castle and Air Defenses stand (by their building pictures). Only
@@ -2255,13 +2276,8 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     if over:
         placed = []
     elif scrolls and len(placed) < placed_total:
-        # Abilities need the cards on show: the bar's end may hold only some
-        # of them (or none), so look one screenful back too.
-        placed = _placed_on_show(game, cfg)
-        if len(placed) < placed_total and scroll_bar(game, cfg, forward=False):
-            back = _placed_on_show(game, cfg)
-            if len(back) > len(placed):
-                placed = back
+        # Abilities need the cards on show: the bar's end may hold only some of them (or none).
+        placed = heroes_on_show(game, cfg, placed_total)
 
     placed = abilities_to_fire(placed)
     for spell in game.later_spells:

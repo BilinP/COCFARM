@@ -395,7 +395,7 @@ def test_what_is_left_after_the_heroes_led_doesnt_hold_the_army_back():
 EDGES = {"nw": [(590, 60), (80, 430)], "ne": [(590, 60), (1100, 430)],
          "sw": [(80, 430), (590, 780)], "se": [(1100, 430), (590, 780)]}
 def test_an_army_that_flies_is_told_by_its_space_not_its_cards():
-    """Live (BOB, 24 Dec): 11 Electro Dragons beside a Healer and 2 Wizards were one flyer's card of three, so no
+    """Live (Max, 24 Dec): 11 Electro Dragons beside a Healer and 2 Wizards were one flyer's card of three, so no
     air army, and the Air Defenses were never looked for."""
     flies = commander.flies
     assert flies(commander.Army(units={"electro_dragon": 11, "healer": 1, "wizard": 2}))

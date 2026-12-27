@@ -222,7 +222,10 @@ def battle_stars(screen: np.ndarray) -> list[str] | None:
     h, w = screen.shape[:2]
     dx, dy, bw, bh = BATTLE_STARS_BOX
     x0, y0 = max(w - round(dx * s), 0), max(h - round(dy * s), 0)
-    hsv = cv2.cvtColor(screen[y0:y0 + round(bh * s), x0:x0 + round(bw * s)], cv2.COLOR_BGR2HSV)
+    patch = screen[y0:y0 + round(bh * s), x0:x0 + round(bw * s)]
+    if not patch.size:
+        return None
+    hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
     count, labels, stats, _ = cv2.connectedComponentsWithStats((hsv[..., 2] > BATTLE_STAR_LIT).astype(np.uint8))
     low, high = BATTLE_STAR_SIZE[0] * s, BATTLE_STAR_SIZE[1] * s
     found = []

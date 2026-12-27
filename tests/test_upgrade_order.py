@@ -691,7 +691,7 @@ def test_free_walls_are_put_down_a_few_a_round(monkeypatch):
 
 
 def test_a_free_building_with_no_room_isnt_tried_after_every_battle(monkeypatch):
-    """Live (Bix, 24 Dec): the same one was tried every round, 10 s each."""
+    """Live (Ava, 24 Dec): the same one was tried every round, 10 s each."""
     now = [100.0]
     game = _Taps(shown=True)
     game.clock, game.free_rest_until = lambda: now[0], 0.0

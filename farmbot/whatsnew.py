@@ -41,9 +41,6 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("Improved", "Quicker past the bases you don't want",
          "The next base's loot is read while it loads, so skipping a base takes up to a second less. It's still read "
          "twice, and the pause after Next is as long as before."),
-        ("New", "One minimum for gold and elixir together",
-         "Home village → Bases to attack: a base with plenty of gold and little elixir, or the other way round, is "
-         "attacked when the two add up to enough. Off until you set an amount."),
         ("Fixed", "Any one is enough took every base",
          "With one of the minimums at 0, every base was attacked. Now only the minimums you set count."),
         ("Fixed", "War attacks that were lost or left unused",
@@ -224,6 +221,12 @@ NOTES: dict[str, list[tuple[str, str, str]]] = {
         ("New", "Dark elixir mode",
          "Pick it on the Dashboard to farm dark elixir: Lightning Spells go on the drills, the troops toward the dark "
          "elixir storage, and the battle ends once most of it is taken. Bring 5 or 6 Lightning Spells."),
+        ("Fixed", "Renaming a profile keeps its modes",
+         "A renamed account lost the modes you had saved for it."),
+        ("Fixed", "Upgrades start right away on the next account",
+         "What the last account had nothing to upgrade for was skipped on the next one too, for up to an hour."),
+        ("Fixed", "League bonus battles go round the whole base",
+         "With opposite sides on, the troops went in from only two."),
         ("Fixed", "The game closes with nothing left to research",
          "With Close the game on, a free laboratory with nothing it can start kept the game open while every builder "
          "was busy."),

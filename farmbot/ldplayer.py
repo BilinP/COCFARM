@@ -277,7 +277,13 @@ def _write(install: Install, inst: Instance, changes: dict[str, object], run: Ru
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             data.update(keys)
-            path.write_text(json.dumps(data, indent=4, ensure_ascii=False), encoding="utf-8")
+            # (Whole or not at all: LDPlayer doesn't start an instance whose settings are cut short.)
+            temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+            try:
+                temp.write_text(json.dumps(data, indent=4, ensure_ascii=False), encoding="utf-8")
+                os.replace(temp, path)
+            finally:
+                temp.unlink(missing_ok=True)
         except (OSError, ValueError) as exc:
             raise DeviceError(f"{install.name}'s settings couldn't be changed: {exc}") from exc
 

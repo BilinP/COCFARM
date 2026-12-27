@@ -29,8 +29,8 @@ def league_settings(cfg: Config) -> Config:
     funnels or waits that only pay off in a long battle. The battle is left
     on the Overall Damage (see :func:`finish_battle`), not the loot."""
     a = cfg.attack
-    fast = replace(a, placement="spread", waves=1, troop_speed=9, wave_speed=9, hero_walk="off", funnel="off",
-                   quake_aim="spots", spell_placement="spread", hero_ability_delay=0.0, ability_health=0.0,
+    fast = replace(a, placement="spread", pair_sides=False, waves=1, troop_speed=9, wave_speed=9, hero_walk="off",
+                   funnel="off", quake_aim="spots", spell_placement="spread", hero_ability_delay=0.0, ability_health=0.0,
                    taps_per_batch=max(a.taps_per_batch, LEAGUE_TAPS),
                    end_at_loot_share=0.0,  # (the bonus wants the damage: not left once most of the loot is in)
                    end_at_damage=0.0, end_at_stars=0)  # (nor before its damage, at a lower one or a star)

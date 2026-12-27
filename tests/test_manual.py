@@ -89,7 +89,7 @@ def test_a_click_while_the_emulators_tool_is_still_answering_counts(ours):
     windows.held = {CLICK}
     watcher.look()
     windows.held = set()
-    clock[0] += 1.5  # MuMu's takes that long: live on Bix, 23 Dec, the click was over by then and was missed
+    clock[0] += 1.5  # MuMu's takes that long: live on Ava, 23 Dec, the click was over by then and was missed
     watcher.look()
     assert watcher.last is None and len(asked) == 1
     asked[0]()

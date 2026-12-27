@@ -382,7 +382,6 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._collect_at: float | None = None  # the clock when the collectors are next emptied by time
         self._collect_back = False  # back from a break or a pause: the next round collects (collect_after_break)
         self._was_paused = False  # the schedule paused the last round
-        self._look_at: float | None = None  # when idle, the next look round the village
         self._updated_from: tuple[str, str] | None = None  # the game's update (old, new) not yet checked
         self._version_folder = None  # where the game's version is kept (farmbot/compat.py)
         self._plan_said = None  # the Town Hall plan last said in the log
@@ -610,17 +609,13 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         what a base holds of that would be lost. Said when it changes."""
         full = set() if before is None or self._games_loot() else self.full_storages(loot=before)
         left = search.without_full(wants, full) if full else wants
-        total = wants.min_gold_elixir
-        out = [k for k in ("gold", "elixir", "dark") if k in full and (
-            getattr(wants, f"min_{k}") if k == "dark" or not total else total)] if left != wants else []
+        out = [k for k in ("gold", "elixir", "dark") if k in full and getattr(wants, f"min_{k}")] if left != wants else []
         if out != self._full_left_out:
             self._full_left_out = out
             if out:
                 names = " and ".join("dark elixir" if k == "dark" else k for k in out)
                 log.info("Search: your %s %s full, so a base isn't judged on %s", names,
                          "storage is" if len(out) == 1 else "storages are", "that" if len(out) == 1 else "those")
-                if total and not left.min_gold_elixir and (left.min_gold or left.min_elixir):
-                    log.info("Search: half the gold + elixir minimum (%s) is asked of the other alone", f"{total // 2:,}")
         return left
 
     def _room(self, before: Loot | None, wanted: list[str]) -> dict[str, int] | None:

@@ -34,7 +34,6 @@ own_dark = [-285, 130, 95, 32]
 min_gold = 300000
 min_elixir = 300000
 min_dark = 0
-min_gold_elixir = 0  # gold + elixir added up, in place of the two separate minimums (0 = off)
 match_any = false
 max_searches = 150
 next_delay = 2.5

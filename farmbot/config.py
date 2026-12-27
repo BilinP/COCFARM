@@ -101,11 +101,7 @@ class SearchConfig:
     min_gold: int = SEARCH_DEFAULTS["gold"]
     min_elixir: int = SEARCH_DEFAULTS["elixir"]
     min_dark: int = SEARCH_DEFAULTS["dark"]
-    # Gold and elixir added up: takes the place of min_gold and min_elixir
-    # (min_dark still counts). With one of the two storages full, the other
-    # alone must offer half of it (search.without_full). 0: off.
-    min_gold_elixir: int = 0
-    # Typed in by you: the first three above stay as they are. Off, they're your
+    # Typed in by you: the three above stay as they are. Off, they're your
     # Town Hall's (search_minimums_for), and follow it up.
     minimums_by_hand: bool = False
     match_any: bool = False  # accept a base if any one minimum is met
@@ -131,14 +127,13 @@ class SearchConfig:
     maintain_only: bool = False  # never search; just look after the village
 
     def minimums(self) -> dict[str, int]:
-        """The minimums a base is judged on, by kind ("gold_elixir": the two added up)."""
-        return minimums_in_use({k: getattr(self, f"min_{k}") for k in ("gold", "elixir", "dark", "gold_elixir")})
+        """The minimums a base is judged on, by kind."""
+        return minimums_in_use({k: getattr(self, f"min_{k}") for k in ("gold", "elixir", "dark")})
 
     def scaled(self, share: float) -> "SearchConfig":
         """The minimums (loot and loot reach) times ``share``: 0 takes any base."""
         return replace(self, min_gold=int(self.min_gold * share), min_elixir=int(self.min_elixir * share),
-                       min_dark=int(self.min_dark * share), min_gold_elixir=int(self.min_gold_elixir * share),
-                       min_loot_reach=self.min_loot_reach * share)
+                       min_dark=int(self.min_dark * share), min_loot_reach=self.min_loot_reach * share)
 
 
 RECIPE_NAME_MAX = 40  # characters in attack.recipe (the game's names are shorter)

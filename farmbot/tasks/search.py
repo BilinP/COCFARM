@@ -81,16 +81,10 @@ def loot_value(loot: Loot, criteria: SearchConfig | None = None) -> int:
     return loot.gold + loot.elixir + loot.dark * DARK_WORTH
 
 
-def _held(loot: Loot, kind: str) -> int:
-    """What ``loot`` has of a minimum's ``kind`` ("gold_elixir": the two added up)."""
-    return loot.gold + loot.elixir if kind == "gold_elixir" else getattr(loot, kind)
-
-
 def is_worth_attacking(loot: Loot, criteria: SearchConfig) -> bool:
     """Whether ``loot`` meets the minimums: every one, or any one with
-    ``match_any``. One on gold and elixir added up (``min_gold_elixir``)
-    takes the place of the two separate ones."""
-    checks = [_held(loot, kind) >= least for kind, least in criteria.minimums().items()]
+    ``match_any``."""
+    checks = [getattr(loot, kind) >= least for kind, least in criteria.minimums().items()]
     enough = any(checks) if criteria.match_any and checks else all(checks)  # (none set: any base)
     return enough
 
@@ -101,29 +95,11 @@ NEVER = 10**12  # a minimum no base meets
 def without_full(criteria: SearchConfig, full: set[str]) -> SearchConfig:
     """The minimums without those of the ``full`` storages: that loot would
     be lost, so it neither rules a base out nor (with ``match_any``) makes it
-    worth attacking. As they are if none would be left for the others. Of one
-    on gold and elixir added up, half is asked of the one with room."""
+    worth attacking. As they are if none would be left for the others."""
     kinds = ("gold", "elixir", "dark")
-    if criteria.min_gold_elixir:
-        return _total_without_full(criteria, full)
     if not any(getattr(criteria, f"min_{k}") for k in kinds if k not in full):
         return criteria
     return replace(criteria, **{f"min_{k}": NEVER if criteria.match_any else 0 for k in kinds if k in full})
-
-
-def _total_without_full(criteria: SearchConfig, full: set[str]) -> SearchConfig:
-    """:func:`without_full` with ``min_gold_elixir`` set: with one of the two
-    full it becomes a separate minimum on the other, half as high."""
-    room = [k for k in ("gold", "elixir") if k not in full]
-    dark = 0 if "dark" in full else criteria.min_dark
-    if not (room or dark):
-        return criteria
-    any_one = criteria.match_any and bool(room and dark)  # (with one left, that one decides)
-    if len(room) == 2:
-        return replace(criteria, min_dark=dark, match_any=any_one)
-    left = {f"min_{k}": criteria.min_gold_elixir // 2 if k in room else NEVER if any_one else 0
-            for k in ("gold", "elixir")}
-    return replace(criteria, min_gold_elixir=0, min_dark=dark, match_any=any_one, **left)
 
 
 LOWEST_SHARE = 0.5  # a long search lowers the minimums to half of them at most
@@ -175,17 +151,16 @@ def near_miss(rng: random.Random, loot: Loot, criteria: SearchConfig, accepted: 
 
 def asked(criteria: SearchConfig) -> str:
     """The minimums in words, for the log: "gold 400,000, elixir 320,000, dark 0"."""
-    kinds = ({"gold + elixir": criteria.min_gold_elixir} if criteria.min_gold_elixir else
-             {"gold": criteria.min_gold, "elixir": criteria.min_elixir})
+    kinds = {"gold": criteria.min_gold, "elixir": criteria.min_elixir, "dark": criteria.min_dark}
     # (one a full storage has no use for is NEVER, less what a long search takes off it)
     return ", ".join(f"{kind} not looked for" if least >= NEVER // 100 else f"{kind} {least:,}"
-                     for kind, least in {**kinds, "dark": criteria.min_dark}.items())
+                     for kind, least in kinds.items())
 
 
 def closeness(loot: Loot, criteria: SearchConfig) -> float:
     """How near ``loot`` comes to the minimums (1: it meets them): what a
     person weighs when deciding how long to look at a base."""
-    shares = [_held(loot, kind) / least for kind, least in criteria.minimums().items() if least > 0]
+    shares = [getattr(loot, kind) / least for kind, least in criteria.minimums().items()]
     if not shares:
         return 1.0
     return max(shares) if criteria.match_any else min(shares)

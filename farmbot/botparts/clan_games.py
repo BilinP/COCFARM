@@ -159,9 +159,6 @@ class ClanGamesMixin:
         if len(kinds) != 1:
             return wants
         least = f"min_{kinds[0]}"
-        if wants.min_gold_elixir and (kinds[0] != "dark" or wants.match_any):
-            # (one kind is what counts now: not gold and elixir added up, nor the separate ones it stood in for)
-            wants = replace(wants, min_gold_elixir=0, min_gold=0, min_elixir=0)
         most = max(getattr(wants, least), round(attempt["need"] * SINGLE_SPARE))
         log.info("Clan Games: looking for a base with %s %s or more, for %r", f"{most:,}", kinds[0], attempt["name"])
         others = {} if not wants.match_any else {f"min_{k}": 0 for k in ("gold", "elixir", "dark") if k not in kinds}

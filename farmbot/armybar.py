@@ -94,7 +94,7 @@ def _background_hue(hsv: np.ndarray, rect: Rect) -> float:
     over the middle of its height, where the picture rarely reaches."""
     y0, y1 = rect.y + int(rect.h * 0.35), rect.y + int(rect.h * 0.65)
     sides = [hsv[y0:y1, rect.x + 5:rect.x + 12], hsv[y0:y1, rect.x + rect.w - 12:rect.x + rect.w - 5]]
-    pixels = np.concatenate([s.reshape(-1, 3) for s in sides if s.size])
+    pixels = np.concatenate([s.reshape(-1, 3) for s in sides])
     coloured = pixels[pixels[:, 1] > 150]  # siege backgrounds are strongly coloured
     return float(np.median(coloured[:, 0])) if len(coloured) > len(pixels) // 3 else -1.0
 
@@ -426,9 +426,10 @@ def empty_bar(screen: np.ndarray, card: Card) -> bool:
     over the card, dark inside. (12 Dec: a Dragon Duke alive with a sliver
     of health, his card grey from his ability, was read as fallen.)"""
     top = max(card.top - 30, 0)
-    hsv = cv2.cvtColor(screen[top:card.top + 32, card.left + 8:card.right - 8], cv2.COLOR_BGR2HSV)
-    if not hsv.size:
+    over = screen[top:card.top + 32, card.left + 8:card.right - 8]
+    if not over.size:
         return False
+    hsv = cv2.cvtColor(over, cv2.COLOR_BGR2HSV)
     hue = hsv[:, :, 0]
     red = ((hue <= BAR_HUE_RED) | (hue >= 180 - BAR_HUE_RED)) & (hsv[:, :, 1] > 180) & (hsv[:, :, 2] > 150)
     edges = [r for r in range(len(red)) if red[r].mean() >= EMPTY_BAR_RED]
@@ -446,7 +447,9 @@ def ability_state(screen: np.ndarray, card: Card, cfg: BarConfig) -> str | None:
         return None
     spent = is_spent(screen, card, cfg)
     if hero_bar(screen, card) is None:
-        return "down" if spent else None
+        if not spent:
+            return None
+        return "used" if empty_bar(screen, card) else "down"  # (a sliver of health left: alive)
     return "used" if spent else "ready"
 
 
@@ -455,7 +458,10 @@ def hero_bar(screen: np.ndarray, card: Card) -> tuple[float, int] | None:
     over the hero's head on the field is the same), or ``None``."""
     top = max(card.top - 30, 0)
     left, right = card.left + 8, card.right - 8
-    hsv = cv2.cvtColor(screen[top:card.top + 32, left:right], cv2.COLOR_BGR2HSV)
+    over = screen[top:card.top + 32, left:right]
+    if not over.size:
+        return None
+    hsv = cv2.cvtColor(over, cv2.COLOR_BGR2HSV)
     hue, bright = hsv[:, :, 0], (hsv[:, :, 1] > 150) & (hsv[:, :, 2] > 150)
     # (18 Nov: from green to orange it passes yellow, hue ~38, which was read as no bar)
     green = bright & ((hue <= 85) | (hue >= 180 - BAR_HUE_RED))

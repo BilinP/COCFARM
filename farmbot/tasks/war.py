@@ -432,7 +432,8 @@ def _attacks(game: Game, cfg: Config, dry_run: bool) -> int:
         late = _late(game)
         opened = open_war(game)
         if not opened:
-            log.info("War: %s", "no more attacks to make" if done else "no attacks to make now (the war "
+            log.info("War: %s", "the war screen didn't open again" if done and opened is not None
+                     else "no more attacks to make" if done else "no attacks to make now (the war "
                      "button shows none)" if opened is None else "no war (no war button on the home village)")
             game.war_next = NONE_SHOWN if opened is None and not done else None
             break
