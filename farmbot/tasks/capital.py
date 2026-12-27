@@ -964,16 +964,25 @@ def health_bars(screen: np.ndarray) -> list[tuple[int, int, float]]:
     b, g, r = cv2.split(a)
     g_r = cv2.subtract(g, r)
     clean = (g > 165) & (b < 55) & (g_r > 60)
-    above, below = np.zeros_like(clean), np.zeros_like(clean)
-    for d in (1, 2):  # the frame, 1-2 px off after scaling
-        above[d:] |= cv2.subtract(g[d:], g[:-d]) > BAR_EDGE
-        below[:-d] |= cv2.subtract(g[:-d], g[d:]) > BAR_EDGE
-    pale = (g > 130) & (g_r > 20) & above & below
+    # The least green 1 or 2 px above, and below: the frame (1-2 px off after scaling).
+    over, under = np.full_like(g, 255), np.full_like(g, 255)
+    cv2.min(g[1:-1], g[:-2], over[2:])
+    cv2.min(g[1:-1], g[2:], under[:-2])
+    over[1], under[-2] = g[0], g[-1]
+    edged = cv2.min(cv2.subtract(g, over), cv2.subtract(g, under)) > BAR_EDGE
+    pale = (g > 130) & (g_r > 20) & edged
     ys, xs = np.nonzero(pale)  # few pixels: the blue test only there
     pale[ys, xs] = b[ys, xs].astype(np.int32) * 100 < g[ys, xs].astype(np.int32) * PALE_BLUE
     fill = (clean | pale).view(np.uint8)
     empty = cv2.max(cv2.max(b, g), r) < BAR_LOST  # the lost part: dim and see-through, then the bar's dark end
-    count, _, stats, _ = cv2.connectedComponentsWithStats(fill, connectivity=8)
+    # Only where there is any (from an even spot on: they come in the same order).
+    left, upper, wide, high = cv2.boundingRect(fill)
+    left, upper, wide, high = left & ~1, upper & ~1, wide + (left & 1), high + (upper & 1)
+    if not wide:
+        return []
+    count, _, stats, _ = cv2.connectedComponentsWithStats(fill[upper:upper + high, left:left + wide], connectivity=8)
+    stats[:, 0] += left
+    stats[:, 1] += upper
     found = []
     for i in range(1, count):
         x, y, w, h, area = stats[i]
