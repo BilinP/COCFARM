@@ -12,7 +12,7 @@ import sys
 from collections import OrderedDict
 from functools import lru_cache
 
-from PySide6.QtCore import QPointF, QPropertyAnimation, QRectF, Qt
+from PySide6.QtCore import QEvent, QObject, QPointF, QPropertyAnimation, QRectF, Qt
 from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QAbstractButton, QWidget
@@ -123,6 +123,77 @@ def _set_own_sheet(widget: QWidget, qss: str) -> None:
     _set_sheet(widget, qss)
 
 
+# The library has two Python filters see every event of every widget it styles (some 3,000 widgets, each told of
+# dozens as a page is made): one for a style of its own set on it, one for its first drawing after a theme changed
+# while it was out of view. The first is done as that style is set, the second is there only while it's waited for.
+class _FirstDrawn(QObject):
+    """Gives a widget out of view the theme it missed, as it's drawn again."""
+
+    def eventFilter(self, widget: QWidget, event: QEvent) -> bool:  # noqa: N802 (Qt's name)
+        if event.type() == QEvent.Type.Paint:
+            widget.removeEventFilter(self)
+            if widget.property("dirty-qss"):
+                widget.setProperty("dirty-qss", False)
+                if widget in _sheets.styleSheetManager.widgets:
+                    widget.setStyleSheet(_sheets.getStyleSheet(_sheets.styleSheetManager.source(widget)))
+        return False
+
+
+_first_drawn: _FirstDrawn | None = None
+
+
+def _register(manager, source, widget: QWidget, reset: bool = True) -> None:
+    if isinstance(source, str):
+        source = _sheets.StyleSheetFile(source)
+    new = widget not in manager.widgets
+    if new:
+        widget.destroyed.connect(lambda: manager.deregister(widget))
+        widget.fluent_style = True  # (a style of its own set from now on is put on it at once)
+    if new or reset:
+        manager.widgets[widget] = _sheets.StyleSheetCompose([source, _sheets.CustomStyleSheet(widget)])
+    if not reset:
+        manager.source(widget).add(source)
+
+
+def _update_styles(lazy: bool = False) -> None:
+    global _first_drawn
+    manager = _sheets.styleSheetManager
+    if _first_drawn is None:
+        _first_drawn = _FirstDrawn()
+    for widget, source in list(manager.items()):
+        try:
+            if not (lazy and widget.visibleRegion().isNull()):
+                _sheets.setStyleSheet(widget, source, qconfig.theme)
+            else:
+                manager.register(source, widget)
+                widget.setProperty("dirty-qss", True)
+                widget.installEventFilter(_first_drawn)  # (again: it stays there once)
+        except RuntimeError:  # deleted
+            manager.deregister(widget)
+
+
+def _set_own_style(custom, **qss: str):
+    """``custom`` (a widget's CustomStyleSheet) with this style for the ``light`` or ``dark`` theme, or both."""
+    widget = custom.widget
+    if widget:
+        keys = {"light": custom.LIGHT_QSS_KEY, "dark": custom.DARK_QSS_KEY}
+        new = {keys[theme]: text for theme, text in qss.items() if widget.property(keys[theme]) != text}
+        for key, text in new.items():
+            widget.setProperty(key, text)
+        if new and getattr(widget, "fluent_style", False):
+            _sheets.addStyleSheet(widget, _sheets.CustomStyleSheet(widget))
+    return custom
+
+
+def _quiet_filters() -> None:
+    _sheets.StyleSheetManager.register = _register
+    _sheets.updateStyleSheet = _update_styles
+    custom = _sheets.CustomStyleSheet
+    custom.setLightStyleSheet = lambda self, qss: _set_own_style(self, light=qss)
+    custom.setDarkStyleSheet = lambda self, qss: _set_own_style(self, dark=qss)
+    custom.setCustomStyleSheet = lambda self, light, dark: _set_own_style(self, light=light, dark=dark)
+
+
 def speed_up() -> None:
     """Put the quicker ones in the library's place (once)."""
     if _icon.drawSvgIcon is draw_svg:
@@ -143,6 +214,7 @@ def speed_up() -> None:
 
     _sheets.renderQss = render
     QWidget.setStyleSheet = _set_own_sheet
+    _quiet_filters()
     look.dress()
     _follow_windows()
 
