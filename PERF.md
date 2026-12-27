@@ -54,6 +54,9 @@ and what was kept. All numbers were measured, none estimated; where something co
 
 ### Window, build and tests
 
+(Taken first, on a busier PC. The results below set old and new side by side in one sitting, so the old copy's numbers
+there are often lower: those are the ones to compare.)
+
 | | Baseline |
 |---|---:|
 | Loading card up | 1.4 to 2.8 s |
@@ -135,6 +138,7 @@ Each was measured on its own and checked against the unchanged copy before it wa
 | LZMA zip | 10 MB and more | | Windows' Explorer can't open it | No |
 | View movement: both views looked at side by side | 1.5x | Two threads at once | 78 to 60 ms; 300 pairs of views the same | Yes |
 | Finder: no quarter-size look for a match bar set below 0.8 | None (a safeguard) | | 0 differences on 412 screens at the usual bar | Yes |
+| Finder: with a bar below 0.8, a button's size by the whole screen again | None (a repair) | | 28 to 24 differing low-bar searches of 21,478 | Yes |
 | Limit OpenBLAS's threads | 480 MB reserved | | COCFARM already does | No |
 | Window tests making pages only when opened | 2x on the tests | | They would check less | No |
 
@@ -208,7 +212,7 @@ the same pixel by pixel, except the marks that slide on the side bar and tabs, w
 | Installed | 173.7 MB, 1331 files | 165.9 MB, 1249 files | 1.05x |
 | Release build | 130 s | 48 s | 2.7x |
 | Build after a change (`--folder`, no zips) | 130 s | 29 s | 4.5x |
-| Full test suite | 551 s | 366 s | 1.5x |
+| Full test suite, one right after the other | 478 s (551 s the first time) | 308 s | 1.6x |
 | Only the tests a change touches (`pytest --testmon`) | the same command, not timed | 33 s (`capital.py`), 59 s (`clan_games.py`), 90 s (`redline.py`), 149 s (`castle.py`), over 5 min (`vision.py`) | |
 
 ### The tests still catch breaks
@@ -261,6 +265,8 @@ The same account, settings and length; the bot alone, the emulator not counted. 
 
 - Private memory by eighth of the run (MB): 103, 114, 121, 121, 127, 126, 126, 128. Flat after the first hour: no leak.
 - No pause was shortened: every step of an attack starts sooner because less time goes on looking at the screen.
+- The red line was found on 85% of the sides (220 of 260), against 69% (149 of 216) before. On the saved screens both copies find
+  the same line on every one, so this comes from other bases or an earlier screenshot, not from finding it better; which, isn't known.
 - The 375 MB is one moment of 2 seconds, while the bot picked walls to upgrade. Not looked into further.
 - One run each. The game's bases differ from run to run, so small differences in results can't be told from chance.
 
@@ -270,10 +276,10 @@ The same account, settings and length; the bot alone, the emulator not counted. 
 |---|---:|---:|---|
 | Home village, 3 attacks | 8.2% | 118 / 160 MB | without errors |
 | Builder base, 3 attacks | 8.8% | 108 / 160 MB | without errors (6, 5 and 0 stars) |
-| Raid Weekend on, 1 home attack | 8.9% | 103 / 130 MB | the bot found no raid attacks left, so no raid was fought |
+| Raid Weekend on, 1 home attack | 8.9% | 103 / 130 MB | no raid was fought: no raid badge, and the airship not recognised. The old copy says the same there |
 
-The finished code, built once more: 2 home attacks, 7.5%, 117 / 161 MB, without errors.
-There is no baseline of the packaged app to set these against.
+The old copy in the builder base, run from its source: 3 attacks, 12.5% of a core, 2, 4 and 6 stars, highest memory 471 MB. A base
+where the hero's ability is never charged (the 0 stars above) happens with it too.
 
 ### Detection before and after
 
@@ -281,15 +287,18 @@ There is no baseline of the packaged app to set these against.
 
 | | Differences |
 |---|---:|
-| Everything, at the match bar the bot uses (0.85) | 0 |
+| Every detector, and every picture at the usual match bar (0.85) | 0 |
 | Any-size buttons, 1236 looks | 0 |
 | Raid health bars, 843 on 316 screens | 0 |
 | Loot, read the bot's way in 107 battles | 0 |
 | How far the view moved, 300 pairs | 0 |
-| Pictures with the bar lowered to 0.7 | 101 weak finds gone, 96 new |
+| Searches with a bar of their own (0.7 to 0.8, and the battle speed's 0.3), 21,478 | 24, all the builder base's gold bubble at 0.7 |
 
-The last row is matches that aren't the thing: rows of equal scores along a plain edge, where rounding decides which is kept.
-The ones looked at closely (3 screens) were all of that kind; not all 197 were looked at.
+The 24 are not bubbles: they lie on plain edges whose scores are level to within 0.0002, where the new arithmetic (off by
+up to 0.00016) picks a neighbour. That bar is only used round the elixir cart's bubble, and none lies within 60 px of one.
+This check first showed 28: with a bar below 0.8, a button's size could be settled on from its first three places. The whole
+screen decides again there, with a test. The match bar can also be lowered by hand in the settings file; below 0.8 such
+level edges may be picked differently, for the same reason.
 
 Accuracy itself, by eye: all 252 loot numbers on 84 bases right; screen names and deploy edges right on the roughly 240 screens looked at.
 The other categories were compared old against new, not counted by eye, so there is no percentage for them.
@@ -298,7 +307,7 @@ The other categories were compared old against new, not counted by eye, so there
 
 | | Before | Now |
 |---|---:|---:|
-| Tests | 4801 | 4863 |
+| Tests | 4801 | 4864 |
 | Lines of `farmbot` run by them | 89.7% (43,949 of 48,969) | 89.8% (44,434 of 49,479) |
 
 ## What stands in the way of 10x
@@ -315,7 +324,10 @@ The other categories were compared old against new, not counted by eye, so there
 
 ## Not tested
 
-- A raid, live, and Raid Weekend before and after.
-- The window on a real monitor: frame rates and pictures are from off screen, and no recordings of the animations were made.
+- A raid, live, before or after.
+- The packaged app's window: never opened by hand or clicked through (the clicks were made on the window off screen, from its source).
+- The packaged app was run live at the end, not after every 5 changes.
+- Frame rate of each animation, before and after: only the slowest frame while pages, folds and lists move.
+- The window on a real monitor: times and pictures are from off screen, and no recordings were made.
 - Installed with the release's own Python 3.12 and numpy 2.5.5, which weren't on this PC.
 - Emulators other than MuMu, live.
