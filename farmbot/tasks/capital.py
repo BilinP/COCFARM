@@ -966,10 +966,10 @@ def health_bars(screen: np.ndarray) -> list[tuple[int, int, float]]:
     clean = (g > 165) & (b < 55) & (g_r > 60)
     # The least green 1 or 2 px above, and below: the frame (1-2 px off after scaling).
     over, under = np.full_like(g, 255), np.full_like(g, 255)
-    cv2.min(g[1:-1], g[:-2], over[2:])
-    cv2.min(g[1:-1], g[2:], under[:-2])
+    np.minimum(g[1:-1], g[:-2], out=over[2:])
+    np.minimum(g[1:-1], g[2:], out=under[:-2])
     over[1], under[-2] = g[0], g[-1]
-    edged = cv2.min(cv2.subtract(g, over), cv2.subtract(g, under)) > BAR_EDGE
+    edged = np.minimum(cv2.subtract(g, over), cv2.subtract(g, under)) > BAR_EDGE
     pale = (g > 130) & (g_r > 20) & edged
     ys, xs = np.nonzero(pale)  # few pixels: the blue test only there
     pale[ys, xs] = b[ys, xs].astype(np.int32) * 100 < g[ys, xs].astype(np.int32) * PALE_BLUE
