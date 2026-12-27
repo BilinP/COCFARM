@@ -86,3 +86,6 @@ onboarding.json
 .claude/
 /settings-backup/
 /settings-broken/
+
+# Measurements made while optimizing (tools/perf_bench.py, tools/detection_compare.py): kept locally
+.perf/
