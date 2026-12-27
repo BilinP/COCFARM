@@ -713,7 +713,7 @@ class Vision:
         if not found and self.adaptive and (tname not in self.scales or relook) and self.window_scale != 1.0 \
                 and (self._ready(tname) or self._there_now(screen, image, tname, threshold, region)):
             nearly = match_template(screen, _at_size(image, self.window_scale), threshold - ADAPTIVE_NEAR, region,
-                                    quarter=QUARTER_NEAR)
+                                    quarter=QUARTER_NEAR if threshold - COARSE_DROP >= QUARTER_FROM else None)
             if nearly:
                 # Most misses are buttons that simply aren't on screen: one
                 # look at the window size rules them out before the fine search.
