@@ -14,8 +14,10 @@ if TYPE_CHECKING:
 # What each kind of challenge counts for when picking: points times this.
 # Stars and loot come with every battle; buildings of one kind may not all
 # fall in time.
-FIGHT_FOR = ("stars", "destroy", "unit")  # challenges a battle fought to its end helps
-WORTH = {"stars": 1.0, "loot": 1.0, "unit": 0.9, "builder": 0.9, "destroy": 0.8}
+FIGHT_FOR = ("stars", "destroy", "walls", "unit")  # challenges a battle fought to its end helps
+WORTH = {"stars": 1.0, "loot": 1.0, "unit": 0.9, "builder": 0.9, "destroy": 0.8, "walls": 0.8}
+# Walls fall in number only to these: one of them must be in the army (donate picture names).
+WALL_BREAKERS = ("wall_breaker", "super_wall_breaker", "earthquake_spell")
 
 # Challenge names, in lower case, and their kinds.
 NAMES = {
@@ -52,6 +54,8 @@ NAMES = {
     "destroy inferno towers": "destroy",
     "mortar mauling": "destroy",
     "gold storage raid": "destroy",
+    "gold mine mayhem": "destroy",  # (Gold Mines: buildings, not the gold in them)
+    "dark elixir plumbers": "destroy",  # (Dark Elixir Drills)
     "destroy air sweepers": "destroy",
     "builder basher": "destroy",  # (Builder's Huts, in home battles)
     "lord of destruction": "destroy",  # (300% in all: every battle adds its own)
@@ -121,25 +125,41 @@ def _never(name: str, text: str) -> bool:
     return any(_has(words, w, 6) for w in NEVER)  # ("gems" reads alike "golems")
 
 
+def _asks_unit(words: list[str]) -> bool:
+    """"... using at least one <unit>" ("using" reads "usirv" too)."""
+    return _has(words, "using") or any(re.fullmatch(r"us[il][a-z]{1,3}", w) for w in words)
+
+
+def _asks_walls(words: list[str]) -> bool:
+    """"Destroy 100x Walls": told exactly, as "halls" is alike."""
+    return any(w in ("wall", "walls") for w in words)
+
+
 def classify(name: str, text: str, unit: str | None = None, builder_card: bool = False) -> str | None:
     """The kind of a challenge from its name and sentence as read (and the
     unit its picture shows, and whether its card is a Builder Base one):
-    "stars", "loot", "destroy", "builder", "unit", or ``None`` for one the
+    "stars", "loot", "destroy", "walls", "builder", "unit", or ``None`` for one the
     farm can't do or that isn't understood."""
     words = _plain(f"{name} {text}").split()
     if _never(name, text):
         return None
-    if builder_card:  # (whatever it asks, Builder Base battles play it)
-        return "builder"
+    if builder_card:
+        # Builder Base battles play it, but the troops there aren't changed for one: a certain
+        # troop, or walls (Bombers), may never come.
+        return None if _asks_unit(words) or _asks_walls(words) else "builder"
     known = known_name(name)
     if known is not None:
         return NAMES[known]
     if unit is not None:
         return "unit"
-    if _has(words, "using"):  # ("... using the Royal Champion", "... using a Battle Blimp"): only with that one
+    if _asks_unit(words):  # ("... using the Royal Champion", "... using a Battle Blimp"): only with that one
         return "unit"
     builder = _has(words, "builder")
-    if _has(words, "destroy") or (_has(words, "destruction") and re.search(r"\d\s?%", text)):
+    if _asks_walls(words):
+        return None if builder else "walls"
+    # ("Destroy" reads "thstroy" and "mstroy")
+    if _has(words, "destroy") or any(w.endswith("troy") for w in words) or \
+            (_has(words, "destruction") and re.search(r"\d\s?%", text)):
         return "builder" if builder else "destroy"
     if builder:
         return "builder" if _has(words, "battles") or _has(words, "stars") else None
@@ -154,7 +174,7 @@ def classify(name: str, text: str, unit: str | None = None, builder_card: bool =
 
 # What a battle brings, on average, toward a challenge (loot: as this session's battles brought, when known):
 # its points over the battles it takes pick it (the score climbs fastest).
-PER_BATTLE = {"stars": 1.5, "destroy": 2.0, "unit": 1.0, "builder": 2.0,
+PER_BATTLE = {"stars": 1.5, "destroy": 2.0, "walls": 30.0, "unit": 1.0, "builder": 2.0,
               "gold": 600_000, "elixir": 600_000, "dark": 4_000}
 # ...where it isn't what its kind brings: by name, else by what's counted ("Destroy 150x Buildings").
 PERCENT_PER_BATTLE = 75  # destruction, where a challenge counts it
@@ -163,6 +183,7 @@ PER_BATTLE_OF = {"speedy stars": 1.0, "sudden stars": 1.0, "hero level hunter": 
                  "prince level hunter": 40, "builder battle destructor": 100,
                  "building breakdown": 60, "elixir pump elimination": 4, "destroy tesla towers": 3,
                  "mortar mauling": 3, "destroy bomb towers": 1, "gold storage raid": 3, "builder basher": 4,
+                 "gold mine mayhem": 5, "dark elixir plumbers": 2,
                  "elixir storage raid": 3, "lord of destruction": PERCENT_PER_BATTLE}
 BUILDINGS_PER_BATTLE = {"destroy": 60, "builder": 40}
 GUESS_BATTLES = 5.0  # a challenge whose number didn't read

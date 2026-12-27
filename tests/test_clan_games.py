@@ -818,3 +818,79 @@ def test_a_count_misread_before_its_x_still_reads():
     assert clan_games.need_of("thstroy GOX B\ufffdldtngs in mailder Battles.") == 60
     assert clan_games.need_of("Destroy lx Buil&'t\ufffd Hatl in Babbles.") == 1
     assert clan_games.need_of("Destroy X\ufffdBow in Mdbiplayer\ufffd") is None
+
+
+# -- walls, a Builder Base troop, buildings that hold loot, a board that moves (26 December) ----
+@pytest.mark.parametrize("name, text, unit, builder, kind", [
+    ("Gold MiNe MaYHeM", "mstroy sx Wine in Mdbiplaycr• Babbles.", None, False, "destroy"),  # read live: taken for loot
+    ("DaRk ElixiR PluMbeRs", "thstroy Gx Dar•k Elixir Oril in MdbVlayer•", None, False, "destroy"),
+    ("Something New", "mstroy 5x Gold Mine in Mdtiplayer", None, False, "destroy"),  # (a name it doesn't know)
+    ("Gold Grab", "Loot 800000 Gold from Multiplayer Battles", None, False, "loot"),
+    ("Something New", "Destroy 100x Walls in Multiplayer Battles.", None, False, "walls"),
+    ("Something New", "mstroy 100x Wall in Mdtiplayer", None, False, "walls"),
+    ("Something New", "Destroy 60x Walls in Builder Battles.", None, True, None),
+    ("Something New", "Earn a Star in a Multiplayer Battle using a Wall Wrecker.", None, False, "unit"),
+    ("Something New", "Destroy 3x Town Hall in Multiplayer Battles.", None, False, "destroy"),
+    ("Something New", "Win a Builder Battle using at least one Boxer Giant.", None, True, None),
+    ("Something New", "Earn a Sbar in a Buildor Battle usirv at hast me Bomber.", None, True, None),
+    ("Double CaNNON Tnouble", "00Gbroy Ax Doublc Cannon in Builder Babbles.", None, True, "builder"),  # read live
+    ("BuildeR Battle DestRuct0R", "Gather 400% destructim From Buildor", None, True, "builder"),
+])
+def test_what_a_challenge_needs_is_told(name, text, unit, builder, kind):
+    assert clan_games.classify(name, text, unit, builder) == kind
+
+
+def test_walls_are_taken_only_with_something_that_breaks_them():
+    art = np.zeros((4, 4, 3), np.uint8)
+    walls = clan_games.Tile((0, 0), 100, art, name="x", kind="walls")
+    cant = lambda **army: clan_games.cant_do(walls, True, clan_games.Memory(army=army))  # noqa: E731
+    assert clan_games.cant_do(walls, True, None) and cant() and cant(golem=True, wall_breaker=False)
+    assert not cant(wall_breaker=True) and not cant(super_wall_breaker=True) and not cant(earthquake_spell=True)
+
+
+@pytest.mark.parametrize("breaker, chosen", [("earthquake_spell", "walls"), (None, "stars")])
+def test_the_army_is_looked_at_before_walls_are_chosen(repo_vision, monkeypatch, breaker, chosen):
+    art = np.zeros((4, 4, 3), np.uint8)
+    tiles = [clan_games.Tile((0, 0), 900, art, name="Something New", text="Destroy 40x Walls", kind="walls"),
+             clan_games.Tile((9, 0), 100, art, name="Star Collector", text="Earn 9 stars", kind="stars")]
+    monkeypatch.setattr(clan_games, "tell", lambda *a: None)
+    monkeypatch.setattr(clan_games, "army_units", lambda game, wanted, pictures: {u: u == breaker for u in wanted})
+    game = showing(repo_vision, "board_free")
+    assert clan_games._choose(game, tiles, False, clan_games.Memory(), {}).kind == chosen
+
+
+def _moving_board(vision, monkeypatch):
+    """A board read while a challenge that's over still held its first place: every one
+    is a place further on by the time it's opened. Each opens under its own name."""
+    screen = shot("board_free")
+    there = clan_games.read_tiles(real_game(vision, lambda d: screen)[0])
+    game, device = real_game(vision, lambda d: screen)
+    names = {t.point: f"Challenge {chr(65 + i) * 5}" for i, t in enumerate(there)}
+
+    def opened(game, tile):
+        device.taps.append(tile.point)
+        return SimpleNamespace(point=tile.point, name=T.CG_START)
+
+    monkeypatch.setattr(clan_games, "_open_tile", opened)
+    monkeypatch.setattr(clan_games, "read_popup", lambda screen, button, trash=False: (names[button], "Earn 5x Stars"))
+    clan_games._scroll.update(page=0, swipe=None)
+    stale = [clan_games.replace(t, point=there[i + 1].point) for i, t in enumerate(there[:-1])]
+    return game, there, stale, names
+
+
+def test_a_board_that_moved_gives_no_challenge_its_neighbours_name(repo_vision, monkeypatch):
+    game, there, stale, names = _moving_board(repo_vision, monkeypatch)
+    memory = clan_games.Memory()
+    for tile, now in zip(stale, there):
+        clan_games.tell(game, tile, memory)
+        assert tile.name == names[now.point] and tile.point == now.point
+
+
+def test_a_wrong_name_kept_for_a_challenge_is_forgotten(repo_vision, monkeypatch):
+    """Kept by an older version: its window says another name, so it's asked again at the next look."""
+    game, there, _, names = _moving_board(repo_vision, monkeypatch)
+    memory, tile = clan_games.Memory(), clan_games.replace(there[0], name="Star Collector", text="", kind="stars")
+    memory.keep(tile)
+    assert not clan_games.start(game, tile, memory)
+    fresh = clan_games.replace(there[0])
+    assert not memory.recall(fresh)

@@ -130,6 +130,11 @@ class Memory:
                 return True
         return False
 
+    def forget(self, tile: Tile) -> None:
+        """Drops what's kept for ``tile``'s picture and points: its window said another name."""
+        sig = _signature(tile.art)
+        self.known = [k for k in self.known if k[1] != tile.points or float(np.abs(k[0] - sig).mean()) >= 6]
+
     def keep(self, tile: Tile) -> None:
         """Remembers ``tile``'s challenge (the last 120 are kept)."""
         self.known.append((_signature(tile.art), tile.points, tile.name, tile.text, tile.kind))

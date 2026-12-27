@@ -20,7 +20,9 @@ Which challenges the farm can do:
 * Builder Base challenges (told by their card's dark teal frame with
   stars; a home one's is light blue): the bot sails over and fights
   Builder Base battles for them, in any mode, once the builder base is
-  unlocked;
+  unlocked. Not those for a certain troop, or for walls: the troops there
+  aren't changed for a challenge;
+* walls, in home battles: with Wall Breakers or Earthquakes in the army;
 * "Earn a Star ... using at least one <unit>": while the army has that
   unit. The unit is told from the challenge's picture (the same as the
   donate window's, in ``templates/donate``), and looked for in the army
@@ -74,7 +76,8 @@ from farmbot.clangamesparts.telling import (_has, _never, _plain, BATTLE_MINUTES
                                             BUILDINGS_PER_BATTLE, classify, FIGHT_FOR, GUESS_BATTLES, hero_in,
                                             HERO_WORDS, key_of, known_name, loot_for, LOOT_OF, NAME_ALIKE, NAMES,
                                             need_of, NEVER, PER_BATTLE, PER_BATTLE_OF, per_minute, PERCENT_PER_BATTLE,
-                                            SAIL_MINUTES, SINGLE, single, SINGLE_BATTLES, WORD_ALIKE, WORTH)
+                                            SAIL_MINUTES, SINGLE, single, SINGLE_BATTLES, WALL_BREAKERS, WORD_ALIKE,
+                                            WORTH)
 from farmbot.clangamesparts.timings import (BOARD_CLOSE_WAIT, BOARD_POLL, CLOSE_SETTLE, LOOK_AGAIN, LOOK_EVERY,
                                             LOOK_POLL, OPEN_WAIT, POPUP_WAIT, REWARD_TAP_WAIT, SCROLL_WAIT,
                                             TILES_POP_IN, TRASH_OKAY_TIMEOUT, TRASH_WAIT, TRASHED_WAIT, UNFOLD_WAIT,
@@ -264,6 +267,14 @@ def tell(game: Game, tile: Tile, memory: Memory | None) -> None:
     """Fill in what the challenge is: from memory, or its window."""
     if memory is not None and memory.recall(tile):
         return
+    if tile.points is not None:
+        # Looked for again first: one that's over still holds the first place as the board opens,
+        # then goes, and every challenge moves up one (each was told by its neighbour's window, 26 December).
+        there = _where_now(game, tile)
+        if there is None:
+            log.info("Clan Games: a challenge isn't where it was on the board; not told")
+            return
+        tile.point, tile.page = there.point, there.page
     button = _open_tile(game, tile)
     if button is None:
         log.info("Clan Games: a challenge's window didn't open")
@@ -309,10 +320,11 @@ def _where_now(game: Game, tile: Tile) -> Tile | None:
     return None
 
 
-def start(game: Game, tile: Tile) -> bool:
+def start(game: Game, tile: Tile, memory: Memory | None = None) -> bool:
     """Start the challenge: its Start, then its Trash shows instead. Its
     picture is looked for first, and its window's name read: Cold Weather
-    Day was started for Destroy Air Sweepers (23 December)."""
+    Day was started for Destroy Air Sweepers (23 December). A name kept
+    wrong is forgotten: the next look opens it again."""
     found = _where_now(game, tile)
     if found is None:  # (what's in view may not be what was scrolled to: from the board's top again)
         close_board(game)
@@ -327,6 +339,8 @@ def start(game: Game, tile: Tile) -> bool:
     if name and tile.name and key_of(name) != key_of(tile.name) and \
             difflib.SequenceMatcher(None, _plain(name), _plain(tile.name)).ratio() < NAME_ALIKE:
         log.info("Clan Games: %r opened instead of %r: not started", name, tile.name)
+        if memory is not None:
+            memory.forget(tile)
         _close_popup(game)
         return False
     if not button.name.startswith(T.CG_START):
@@ -515,7 +529,7 @@ def _from_board(game: Game, cfg, builder: bool, memory: Memory | None, per_battl
         # One the farm can't do takes a place on the board for good: traded in, a new one comes in
         # (none can start for 10 minutes then; the best one is started after).
         swap = max(cant, key=lambda t: t.points or 0)
-        if open_board(game) and start(game, swap) and trash(game):
+        if open_board(game) and start(game, swap, memory) and trash(game):
             log.info("Clan Games: traded in %r (one the farm can't do) for a new challenge; %r next",
                      swap.name, chosen.name)
             return Visit(traded=True, wait=TRASH_WAIT)
@@ -523,7 +537,7 @@ def _from_board(game: Game, cfg, builder: bool, memory: Memory | None, per_battl
     if chosen is not None:
         if not open_board(game):  # (closed for the army window)
             return visit
-        if start(game, chosen):
+        if start(game, chosen, memory):
             log.info("Clan Games: started %r for %s points", chosen.name or chosen.unit, chosen.points)
             if memory is not None:
                 memory.new_going((chosen.name, chosen.kind), chosen.points)
@@ -542,7 +556,7 @@ def _from_board(game: Game, cfg, builder: bool, memory: Memory | None, per_battl
     if not open_board(game):
         return visit
     swap = min(tiles, key=lambda t: t.points or 0)
-    if start(game, swap) and trash(game):
+    if start(game, swap, memory) and trash(game):
         log.info("Clan Games: traded in %r (none could be done) for a new challenge", swap.name or "?")
         return Visit(traded=True, wait=TRASH_WAIT)
     log.info("Clan Games: couldn't trade a challenge in")
@@ -551,6 +565,8 @@ def _from_board(game: Game, cfg, builder: bool, memory: Memory | None, per_battl
 
 def _army_has(tile: Tile, army: dict[str, bool], memory: Memory | None) -> bool:
     """The unit the challenge asks for is in the army; a hero: in the last two battles."""
+    if tile.kind == "walls":
+        return any(army.get(u, False) for u in WALL_BREAKERS)
     if tile.unit:
         return army.get(tile.unit, False)
     return memory is not None and hero_in(tile.name, tile.text) in memory.heroes
@@ -559,10 +575,10 @@ def _army_has(tile: Tile, army: dict[str, bool], memory: Memory | None) -> bool:
 def cant_do(tile: Tile, builder: bool, memory: Memory | None) -> bool:
     """A challenge the farm can't do: not one to take, Builder Base battles
     while the builder base isn't farmed, or a unit the army hasn't (as
-    last looked at)."""
+    last looked at): for walls, anything that breaks them."""
     if not tile.kind or (tile.kind == "builder" and not builder):
         return True
-    if tile.kind == "unit":
+    if tile.kind in ("unit", "walls"):
         return memory is None or not _army_has(tile, memory.army, memory)
     return False
 
@@ -590,6 +606,8 @@ def _choose(game: Game, tiles: list[Tile], builder: bool, memory: Memory | None,
     doable.sort(key=lambda t: -rates[id(t)])
     log.debug("Clan Games: points a minute: %s", ", ".join(f"{t.name!r} {rates[id(t)]:.0f}" for t in doable))
     units = [t.unit for t in doable if t.kind == "unit" and t.unit]
+    if any(t.kind == "walls" for t in doable):
+        units += [u for u in WALL_BREAKERS if u not in units]
     has: dict[str, bool] = {}
     if units:
         fresh = memory is not None and memory.army_read is not None and game.clock() - memory.army_read < ARMY_FRESH
@@ -605,7 +623,7 @@ def _choose(game: Game, tiles: list[Tile], builder: bool, memory: Memory | None,
             log.info("Clan Games: the army has %s", ", ".join(u for u, there in has.items() if there) or "none of "
                      + ", ".join(units))
     for tile in doable:
-        if tile.kind == "unit" and not _army_has(tile, has, memory):
+        if tile.kind in ("unit", "walls") and not _army_has(tile, has, memory):
             continue
         return tile
     return None
