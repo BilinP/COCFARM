@@ -281,6 +281,16 @@ The same account, settings and length; the bot alone, the emulator not counted. 
 The old copy in the builder base, run from its source: 3 attacks, 12.5% of a core, 2, 4 and 6 stars, highest memory 471 MB. A base
 where the hero's ability is never charged (the 0 stars above) happens with it too.
 
+### Live: one raid
+
+One raid attack, from the source, on a second MuMu emulator (860x672): a district at 81% brought to 100%. The map, the
+district's %, the Attack buttons, the army (5 super wizards, a golem, 2 jumps, a frost) and the result were read right, by eye,
+and the troops and spells went beside the last buildings standing. The battle took 25.5 s and 2.3 s of processor time (9% of a
+core). Its 55 screenshots, read again by the old copy and the new: 1815 looks, 0 differences.
+
+That army has no Heal Spell, so healing by the troops' health bars wasn't used live. There is no raid with the old copy to
+compare the result with.
+
 ### Detection before and after
 
 412 saved screens, every detector and every picture, old copy against new:
@@ -324,7 +334,7 @@ The other categories were compared old against new, not counted by eye, so there
 
 ## Not tested
 
-- A raid, live, before or after.
+- Raids: healing the troops live, any army but the one above, a raid with the old copy, and a raid with the packaged app.
 - The packaged app's window: never opened by hand or clicked through (the clicks were made on the window off screen, from its source).
 - The packaged app was run live at the end, not after every 5 changes.
 - Frame rate of each animation, before and after: only the slowest frame while pages, folds and lists move.
