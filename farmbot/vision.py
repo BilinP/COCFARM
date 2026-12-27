@@ -733,6 +733,8 @@ class Vision:
         """``best_scale`` where the picture nearly matched; if it doesn't pass
         there, any size that passes elsewhere in ``region``."""
         sizes = [1.0, self.window_scale]
+        if threshold - COARSE_DROP < QUARTER_FROM:  # so loose a bar passes at more than one size: the best of all
+            return best_scale(screen, image, sizes, region)
         x0, y0 = (region.x, region.y) if region is not None else (0, 0)
         x1, y1 = (x0 + region.w, y0 + region.h) if region is not None else (screen.shape[1], screen.shape[0])
         reach = max(sizes) + 0.03

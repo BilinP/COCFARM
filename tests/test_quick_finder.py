@@ -126,3 +126,15 @@ def test_the_size_that_passes_is_the_one_a_full_look_at_every_size_gives(size):
     quick = vision.passing_scale(screen, picture, sizes, None, 0.85)
     assert quick[0] == full[0] and quick[1] == pytest.approx(full[1], abs=1e-3)
     assert vision.passing_scale(_screen(2), picture, sizes, None, 0.85) == (1.0, 0.0)
+
+
+def test_a_loose_match_bar_gets_the_best_size_of_the_whole_screen():
+    # (at a loose bar more than one size passes: the first to do so near the best places isn't always the best)
+    rng = np.random.default_rng(5)
+    for _ in range(6):
+        screen = cv2.GaussianBlur(rng.integers(0, 256, (300, 400, 3), np.uint8), (0, 0), 3)
+        picture = cv2.GaussianBlur(rng.integers(0, 256, (18, 20, 3), np.uint8), (0, 0), 3)
+        finder = Vision(TemplateLibrary("nowhere"))
+        finder.window_scale = 0.95
+        near = match_template(screen, picture, 0.2)
+        assert finder._fine_size(screen, picture, 0.3, None, near) == vision.best_scale(screen, picture, [1.0, 0.95])
