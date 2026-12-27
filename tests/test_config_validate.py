@@ -46,3 +46,17 @@ def test_addresses_people_really_use_still_pass(set_ok):
     cfg = Config()
     set_ok(cfg)
     cfg.validate()  # (no raise)
+
+
+def test_a_number_outside_its_limits_is_refused_in_the_window():
+    from farmbot import form
+
+    limited = [f for f in form.FIELDS if f.kind in ("int", "float") and None not in (f.low, f.high)]
+    assert len(limited) > 10
+    for field in limited:
+        for wrong in (field.low - 1, field.high + 1):
+            values, errors = form.validate({field.path: str(wrong)})
+            assert field.path in errors and field.path not in values, (field.path, wrong)
+        for right in (field.low, field.high):
+            values, errors = form.validate({field.path: str(right)})
+            assert field.path not in errors and values[field.path] == right, (field.path, right)
