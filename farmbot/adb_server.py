@@ -51,6 +51,33 @@ def _connect(port: int) -> socket.socket:
     return sock
 
 
+PROBE_WAIT = 5.0  # s a working server is given to say its version (it takes milliseconds)
+
+
+def frozen(port: int) -> bool:
+    """Is something holding ``port`` that never answers? Not when nothing listens there (adb.exe starts one), nor
+    while this PC holds back every local connection (live, 27 Dec): another port wouldn't be answered either."""
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=PROBE_WAIT) as sock:
+            sock.sendall(b"000chost:version")
+            sock.recv(4)
+    except socket.timeout:
+        return _local_connections_work()
+    except OSError:
+        return False
+    return False
+
+
+def _local_connections_work() -> bool:
+    """Does a connection to a port opened just now get through?"""
+    try:
+        with socket.create_server(("127.0.0.1", 0)) as server:
+            socket.create_connection(server.getsockname(), timeout=PROBE_WAIT).close()
+    except OSError:
+        return False
+    return True
+
+
 MAX_READ = 64 << 20  # bytes: no answer of adb's is bigger; a peer claiming more is not adb
 
 
