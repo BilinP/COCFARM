@@ -43,6 +43,11 @@ def test_the_settings_named_come_with_their_paths():
     assert _end_reason(acfg, elapsed=180)[1] == ()
 
 
+def test_leaving_after_the_drills_names_its_switch():
+    why, links = _end_reason(Config().attack, leave=True, stalled=True)
+    assert "Leave after the drills" in why and links == (("Leave after the drills", "attack.dark_leave"),)
+
+
 def test_the_reason_names_dark_elixir():
     acfg = Config().attack
     assert "no dark elixir gained for 15s" in end_reason(acfg, stalled=True, no_loot=15, dark=True)

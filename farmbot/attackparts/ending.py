@@ -185,14 +185,19 @@ END_SETTINGS = "Attacking → When to end the battle"  # where the rules that en
 def end_reason(acfg, *, bonus: bool = False, at_end_damage: bool = False, at_stars: bool = False,
                full: bool = False, enough: bool = False, stalled: bool = False, damage: int | None = None,
                stars: int | None = None, share: float = 0.0, no_loot: float = 0.0, league_damage: bool = False,
-               elapsed: float = 0.0, dark: bool = False) -> tuple[str, tuple[tuple[str, str], ...]]:
+               elapsed: float = 0.0, dark: bool = False,
+               leave: bool = False) -> tuple[str, tuple[tuple[str, str], ...]]:
     """Why a battle is being ended, for the log: what happened and the
     setting that asked for it (where it is), so a player whose battles end
     sooner than they expect can see which rule did it and change it.
     With it, the settings named, as (title as written, config path): the
     window makes each title a link to its setting (:func:`diag.links`).
-    ``dark``: only the dark elixir counted (a dark elixir run)."""
+    ``dark``: only the dark elixir counted (a dark elixir run). ``leave``: its
+    Lightning is down, and the army isn't to go in."""
     where = END_SETTINGS
+    if leave:
+        return ("the Lightning on the drills is done (Attacking → Leave after the drills; turn it off "
+                "to send the army in too)", (("Leave after the drills", "attack.dark_leave"),))
     if bonus:
         return ("%d%% damage, the league bonus is paid in full (%s → League bonus farming, Leave at this damage: "
                 "%d%%)" % (damage, where, round(acfg.league_bonus_damage * 100)),

@@ -230,7 +230,7 @@ def dark_battle(make_game, caplog):
     from conftest import draw_button
     from test_flow import near, scout_screen
 
-    def fight(loot, target=(GOLD, GOLD, DARK), dark=True, room=None, **settings):
+    def fight(loot, target=(GOLD, GOLD, DARK), dark=True, room=None, leave=False, **settings):
         state = {}
 
         def screens(device):
@@ -255,7 +255,7 @@ def dark_battle(make_game, caplog):
             setattr(cfg.attack, name, value)
         caplog.clear()
         caplog.set_level("INFO")
-        taken = attack.finish_battle(game, cfg, target=target and Loot(*target), room=room, dark=dark)
+        taken = attack.finish_battle(game, cfg, target=target and Loot(*target), room=room, dark=dark, leave=leave)
         return state.get("left"), caplog.text, taken
     return fight
 
@@ -328,6 +328,11 @@ def test_the_longer_wait_is_a_dark_runs_alone_and_needs_the_rule_on(dark_battle)
     assert when == pytest.approx(25, abs=2.1) and "no loot gained for 15s" in said
     when, said, _ = dark_battle(one_drop, end_when_no_loot=False, battle_timeout=90)
     assert when >= 90 and "time limit" in said
+
+
+def test_told_to_leave_it_ends_at_once(dark_battle):
+    when, said, _ = dark_battle(lambda t: (GOLD, GOLD, DARK), leave=True)
+    assert when < 2 and "Leave after the drills" in said
 
 
 def test_dark_elixir_coming_in_keeps_a_dark_run_going(dark_battle):

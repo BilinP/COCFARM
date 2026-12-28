@@ -48,6 +48,11 @@ def battle(make_game, monkeypatch):
             assert used == ZAPS
             start.casts.append(spot)
 
+        def burst(game, used, spot, count, cfg):
+            assert used == ZAPS
+            start.casts += [spot] * count
+
+        monkeypatch.setattr(attack, "cast_burst", burst)
         monkeypatch.setattr(darkrun, "_lightning_card", lambda game, cfg: card)
         monkeypatch.setattr(armybar, "is_spent", lambda screen, card, cfg: False)  # (nothing is drawn on the bar)
         monkeypatch.setattr(attack, "read_count", lambda game, used, cfg: count)
@@ -162,6 +167,82 @@ def test_the_live_battles_with_a_fourth_lightning_and_a_second_drill(battle, mon
         1, 1, base - sum(brought[:battle.casts.count(A)]) - 500 * battle.casts.count(B)))
     assert darkrun.zap(game, Config(), [A, B]).cast == 4
     assert battle.casts == casts and why in caplog.text
+
+
+@pytest.mark.parametrize("how, count, drills, each", [
+    ("four", 11, 3, [4, 4, 3]),
+    ("four", 13, 3, [4, 4, 4]),
+    ("four", 11, 2, [4, 4]),  # (a 5th mostly hits nothing: kept)
+    ("four", 11, 1, [4]),
+    ("four", 5, 3, [2, 2, 1]),
+    ("four", 2, 3, [1, 1, 0]),
+    ("three", 11, 3, [3, 3, 3]),
+    ("three", 7, 3, [3, 3, 1]),  # the surest drills first
+    ("three", 2, 2, [2, 0]),
+    ("four", 0, 2, [0, 0]),
+])
+def test_how_the_lightnings_are_shared(how, count, drills, each):
+    assert darkrun.shares(count, drills, how) == each
+
+
+def fast(how="four", **settings):
+    cfg = Config()
+    cfg.human.enabled = False
+    cfg.attack.dark_lightning = how
+    for name, value in settings.items():
+        setattr(cfg.attack, name, value)
+    return cfg
+
+
+@pytest.mark.parametrize("how, count, drills, casts", [
+    ("four", 11, [A, B], [A] * 4 + [B] * 4),
+    ("three", 11, [A, B], [A] * 3 + [B] * 3),
+    ("four", 5, [A, B], [A] * 3 + [B] * 2),
+    ("four", 6, [UNDER_BUTTONS, A], [A] * 4),  # (shared over the drills it can aim at)
+    ("three", None, [A, B], [A, B] * 3),  # count not read: in rounds
+    ("four", None, [A, B], [A, B] * 4),
+])
+def test_fast_lightnings_go_down_without_a_look_between(battle, caplog, how, count, drills, casts):
+    caplog.set_level(logging.INFO)
+    game = battle([9000, 8000], count)  # (read before the first and after the last, no more)
+    began = game.clock()
+    done = darkrun.zap(game, fast(how), drills)
+    assert battle.casts == casts and done.cast == len(casts) and done.whole
+    assert darkrun.STRIKE_WAIT <= battle.read_at[1] - began < darkrun.STRIKE_WAIT + 1  # the bolts waited for once
+    assert "1000 dark elixir" in caplog.text
+
+
+@pytest.mark.parametrize("count", [None, 11])
+def test_fast_lightnings_stop_at_the_grey_card(battle, monkeypatch, count):
+    game = battle([9000, 8000], count)
+    monkeypatch.setattr(armybar, "is_spent", lambda screen, card, cfg: len(battle.casts) >= 3)
+    done = darkrun.zap(game, fast("four"), [A, B])
+    assert battle.casts == ([A, B, A] if count is None else [A] * 4) and not done.left
+
+
+def test_each_look_at_the_card_is_on_a_new_screen(battle, monkeypatch):
+    game = battle([9000, 8000], None)
+    fresh = []
+    refresh, burst = game.refresh, attack.cast_burst
+    monkeypatch.setattr(game, "refresh", lambda: fresh.append(1) or refresh())
+    monkeypatch.setattr(attack, "cast_burst", lambda *args: (burst(*args), fresh.clear()))
+    monkeypatch.setattr(armybar, "is_spent", lambda *args: False if fresh else pytest.fail("an old screen"))
+    assert darkrun.zap(game, fast("three"), [A]).cast == 3
+
+
+@pytest.mark.parametrize("dark", [[None, 8000], [9000, None], [9000, 9500]])
+def test_fast_lightnings_go_on_with_the_dark_elixir_not_read(battle, caplog, dark):
+    caplog.set_level(logging.INFO)
+    assert darkrun.zap(battle(dark), fast("three"), [A]).cast == 3
+    assert "3 Lightning(s) on 1 drill(s), dark elixir not read" in caplog.text
+
+
+def test_a_burst_taps_the_card_once_and_never_more_than_asked(make_game):
+    game, device = make_game(lambda d: blank_screen())
+    game.refresh()
+    attack.cast_burst(game, ZAPS, A, 4, fast())
+    assert len(device.taps) == 5 and math.dist(device.taps[0], ZAPS.center) < 60
+    assert all(math.dist(p, A) < 8 for p in device.taps[1:])
 
 
 def test_stop_ends_it_between_two_lightnings(battle, monkeypatch):
@@ -864,6 +945,31 @@ def test_dark_elixir_taken_before_the_first_look_does_not_cut_the_battle_short(r
     r.fight(target=Loot(315_941, 281_617, 10_801))
     assert "Ending battle: 93% of the base's dark elixir taken" in caplog.text
     assert r.game.clock() - since[0] > 46
+
+
+def test_leaving_after_the_drills_keeps_the_army(raid, monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
+    r = raid([ARCHERS, LIGHTNING, RAGE], found=[drill(), storage()], stand_ins=False, ends=False,
+             dark_lightning="four", dark_leave=True)
+    monkeypatch.setattr(attack, "loot_left", lambda game, cfg: Loot(1, 1, 3000 - 400 * len(r.of("lightning_spell"))))
+    monkeypatch.setattr(attack, "_wait_for_result", lambda *args: attack.HOME)
+    r.fight()
+    assert len(r.of("lightning_spell")) == 4 and r.left("lightning_spell") == 1
+    assert r.left("archer") == 24 and r.left("rage_spell") == 2 and len(r.drops) == 4
+    assert "Ending battle: the Lightning on the drills is done" in caplog.text
+
+
+@pytest.mark.parametrize("zapped, leaves", [
+    (darkrun.Zapped(3, whole=True), True),
+    (darkrun.Zapped(0, whole=True), False),  # no drill, or no Lightning
+    (darkrun.Zapped(1), False),  # it broke partway
+])
+@pytest.mark.parametrize("on", [False, True])
+def test_the_army_stays_only_once_the_drills_are_done(raid, monkeypatch, zapped, leaves, on):
+    asked = []
+    monkeypatch.setattr(attack, "finish_battle", lambda *args, **kw: asked.append(kw.get("leave", False)))
+    r = raid([ARCHERS, LIGHTNING], found=[drill(), storage()], zap=lambda game: zapped, dark_leave=on).fight()
+    assert asked == [on and leaves] and r.left("archer") == (24 if on and leaves else 0)
 
 
 def test_off_by_default_and_then_the_finder_is_never_called(raid, monkeypatch):

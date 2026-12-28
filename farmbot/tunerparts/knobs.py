@@ -78,7 +78,8 @@ BY_NAME = {k.name: k for k in KNOBS}
 # Settings that change nothing in these battles, or only which battles are fought: changing one keeps what was learned.
 UNRELATED = {"recipe", "army", "army_name", "reward_first", "reward_second", "reward_final", "super_troops",
              "star_bonus", "star_focus", "star_spell_delay", "star_spell_depth", "star_lure_wait", "star_ground_lead",
-             "league_bonus", "league_bonus_damage", "dark_run", "end_when_full"}
+             "league_bonus", "league_bonus_damage", "dark_run", "dark_lightning", "dark_leave",
+             "end_when_full"}
 # ...and in battles for the Star Bonus, which are fought to their end.
 FARMING_ONLY = {"end_when_no_loot", "no_loot_seconds", "end_at_loot_share", "end_at_damage", "end_at_stars",
                 "battle_timeout", "zap_air_defenses"}

@@ -436,10 +436,8 @@ SPELL_BURST = 11  # taps in one go when a spell card's count can't be read
 SPELL_GAP = 0.06  # human-like: about this long between one spell and the next (else as quick as it goes)
 
 
-def cast_together(game: Game, card: Card, spot: Point, count: int | None, cfg: Config) -> None:
-    """Every spell on ``card`` at once, on one spot: one burst of as many
-    taps as the card holds, then more only if some are left."""
-    taps = count or SPELL_BURST
+def cast_burst(game: Game, card: Card, spot: Point, taps: int, cfg: Config) -> None:
+    """``taps`` spells from ``card`` on ``spot``, one right after another."""
     game.tap(*card.center)
     _wait(game, cfg, 0.1, SETTLE)
     if _rhythm(cfg):  # spells one after another, not all in one instant
@@ -450,6 +448,12 @@ def cast_together(game: Game, card: Card, spot: Point, count: int | None, cfg: C
         game.note("battle_rhythm", SPELL_GAP * (taps - 1) + human.pauses_extra(taps, SPELL_GAP))
     game.tap_many([spot] * taps, jitter=4, pause=pause)
     _wait(game, cfg, 0.3, SETTLE)
+
+
+def cast_together(game: Game, card: Card, spot: Point, count: int | None, cfg: Config) -> None:
+    """Every spell on ``card`` at once, on one spot: one burst of as many
+    taps as the card holds, then more only if some are left."""
+    cast_burst(game, card, spot, count or SPELL_BURST, cfg)
     if not armybar.is_spent(game.refresh(), card, cfg.bar):
         deploy_card(game, card, itertools.repeat(spot), cfg)
 RIM_FINGERS = 2  # league spells: this many go down together, as with two fingers
@@ -1094,7 +1098,7 @@ STAR_BATTLE = 240.0  # s a battle fought for stars may take: its 3 min, the 30 s
 
 def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
                   room: dict[str, int] | None = None, for_stars: bool = False,
-                  league: bool = False, dark: bool = False) -> float | None:
+                  league: bool = False, dark: bool = False, leave: bool = False) -> float | None:
     """Wait for the battle to end. End it early once the available loot has
     stopped dropping, or once ``end_at_loot_share`` of the ``target`` loot
     (what scouting reported) is taken, or once what's taken fills the
@@ -1110,7 +1114,8 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
     and the room left are the dark elixir's alone, and once the army has
     brought its first, so is the loot that must keep coming in (until then
     any does: a storage in the middle of the base takes a while to reach),
-    with ``DARK_NO_LOOT`` s between two lots of it at least."""
+    with ``DARK_NO_LOOT`` s between two lots of it at least. ``leave``: it's
+    ended at once (a dark elixir run that ends after the drills)."""
     acfg = cfg.attack
     if for_stars:
         acfg = replace(acfg, end_when_no_loot=False, end_at_loot_share=0.0, end_when_full=False,
@@ -1172,7 +1177,7 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
             break  # (it reloaded into the village: the result wait knows it)
         cast_due(game, cfg)
         ability_again(game, cfg)
-        if speed_up(game, cfg):
+        if not leave and speed_up(game, cfg):
             game.refresh()
         now = game.clock()
         if font is not None:
@@ -1223,9 +1228,9 @@ def finish_battle(game: Game, cfg: Config, target: Loot | None = None,
                 stalled = enough = False
         bonus = at_damage >= LEAGUE_READS
         at_end = at_end_damage >= LEAGUE_READS or at_stars >= LEAGUE_READS
-        if bonus or at_end or stalled or enough or full or now - started >= acfg.battle_timeout:
+        if leave or bonus or at_end or stalled or enough or full or now - started >= acfg.battle_timeout:
             why, links = end_reason(
-                acfg, bonus=bonus, at_end_damage=at_end_damage >= LEAGUE_READS, at_stars=at_end, full=full,
+                acfg, leave=leave, bonus=bonus, at_end_damage=at_end_damage >= LEAGUE_READS, at_stars=at_end, full=full,
                 enough=enough, stalled=stalled, damage=damage, stars=stars, share=share, no_loot=wait,
                 league_damage=league and font is not None, elapsed=now - started,
                 dark=dark and (seen.came or enough or full))  # (else any loot would have kept it going)
@@ -1781,6 +1786,10 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
         fits = bar_fits(game, cfg)
         zapped = darkrun.zap(game, cfg, drills)
         game.refresh()
+        if acfg.dark_leave and zapped.whole and zapped.cast:
+            taken = finish_battle(game, cfg, target, room, dark=True, leave=True)
+            commander.finish(game, cfg, mode, head, last_result, taken)
+            return taken
     quakes_first = quakes_ready(game, cfg, fits)  # Earthquakes open the way, and the troops go in through it
     if quakes_first:
         sides, troop_edges = quake_front(edges, troop_edges, center, sides, focus, game.deploy_origins,

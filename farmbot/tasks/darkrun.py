@@ -1,20 +1,21 @@
 """A dark elixir run: a farming attack for the dark elixir. Before the army
 goes in, Lightning Spells take the Dark Elixir Drills one by one; the army
-then goes for the storage.
+then goes for the storage (or stays, with attack.dark_leave).
 
 How many Lightnings a drill needs depends on its level and the spell's, and
 neither can be read. So they go one at a time, and the base's dark elixir on
 screen tells what the last one brought: about as much as the one before, the
 same drill gets another; clearly less (it destroyed the drill), next to
 nothing or nothing (the drill is empty, or it isn't one), the next drill's
-turn."""
+turn. With attack.dark_lightning on "three" or "four", that many go on each
+drill in one go instead, without a look at what they bring."""
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from farmbot import armybar, darkelixir, roles
 from farmbot.armybar import Card
@@ -27,6 +28,7 @@ from farmbot.tasks import attack
 log = logging.getLogger(__name__)
 
 MOST_ON_ONE = 4  # Lightnings on one drill
+THREE = 3  # ...with attack.dark_lightning on "three"
 LAST_SHARE = 0.9  # a Lightning that brings under this share of the one before it was the drill's last (live, 22 Dec:
 # equal ones within 1% of each other, the one that destroyed the drill 67-75%)
 LEAST_GAIN = 200  # dark elixir, as shown: a Lightning that brings less is the drill's last (3 went for 150 in all)
@@ -50,6 +52,7 @@ class Zapped:
     card: Card | None = None  # the card they came from
     page: int = 0  # ...and the screenful of the bar it was seen on
     left: bool = False  # any Lightning still on it: the game keeps it selected (empty, it selects another card)
+    whole: bool = field(default=False, compare=False)  # nothing broke on the way
 
 
 @contextmanager
@@ -199,7 +202,7 @@ def lightnings(game: Game, cfg: Config, work: Callable[[list[tuple[Card, int]]],
     with _or_goes_on(doing):
         work(cast)
         whole = True
-    done = Zapped()
+    done = Zapped(whole=whole)
     if cast:
         card, page = cast[-1]
         left = True  # (not known: as if there were)
@@ -208,13 +211,51 @@ def lightnings(game: Game, cfg: Config, work: Callable[[list[tuple[Card, int]]],
                 game.refresh()  # (the screen may be from before the last one)
             # (by the card itself: a count misread would say so too soon or too late)
             left = not armybar.is_spent(game.screen, card, cfg.bar)
-        done = Zapped(len(cast), card, page, left)
+        done = Zapped(len(cast), card, page, left, whole)
     with _or_goes_on("putting the troop bar back"):
         if getattr(game, "bar_page", 0):
             attack.rewind_bar(game, cfg)
         if not whole:
             attack.rewind_bar(game, cfg)  # (a swipe on may not have been counted: back until it stops)
     return done
+
+
+def shares(count: int, drills: int, how: str) -> list[int]:
+    """How many of ``count`` Lightnings go on each of the ``drills``, the
+    surest first: "three" on each while they last, or ("four") all of them
+    shared evenly, ``MOST_ON_ONE`` at most."""
+    if how == "three":
+        return [max(0, min(THREE, count - THREE * i)) for i in range(drills)]
+    each, over = divmod(count, drills)
+    return [min(MOST_ON_ONE, each + (i < over)) for i in range(drills)]
+
+
+def _zap_fast(game: Game, cfg: Config, drills: list[Point], card: Card, count: int | None, left: int | None,
+              cast: list[tuple[Card, int]], spent: Callable[[], bool]) -> None:
+    """Each drill's Lightnings in one go, the bolts waited for once, at the
+    end. With the card's ``count`` not read they go in rounds, one a drill,
+    the card looked at before each."""
+    how = cfg.attack.dark_lightning
+    if count is None:
+        turns = [(at, 1) for _ in range(THREE if how == "three" else MOST_ON_ONE) for at in drills]
+    else:
+        turns = [(at, taps) for at, taps in zip(drills, shares(count, len(drills), how)) if taps]
+    on: dict[Point, int] = {}
+    for at, taps in turns:
+        if spent():
+            break
+        cast.extend([(card, getattr(game, "bar_page", 0))] * taps)
+        attack.cast_burst(game, card, at, taps, cfg)
+        on[at] = on.get(at, 0) + taps
+        game.refresh()  # (the card as it is now, for spent())
+    if not on:
+        log.info("Dark elixir run: no Lightning left for the drills")
+        return
+    attack._wait(game, cfg, STRIKE_WAIT, attack.SETTLE)
+    now = _dark_after(game, cfg, left)
+    got = "dark elixir not read" if left is None or now is None or now > left else f"{left - now} dark elixir"
+    log.info("Dark elixir run: %d Lightning(s) on %d drill(s), %s (%s)", sum(on.values()), len(on), got,
+             ", ".join(f"{taps} at {at}" for at, taps in on.items()))
 
 
 def _zap(game: Game, cfg: Config, drills: list[Point], cast: list[tuple[Card, int]]) -> None:
@@ -240,6 +281,9 @@ def _zap(game: Game, cfg: Config, drills: list[Point], cast: list[tuple[Card, in
         # count misread too high would allow it, so the card is looked at too)
         return (count is not None and len(cast) >= count) or armybar.is_spent(game.screen, card, cfg.bar)
 
+    if cfg.attack.dark_lightning != "one":
+        _zap_fast(game, cfg, clear, card, count, left, cast, spent)
+        return
     for at in clear:
         here, before, last, why = 0, left, None, None  # (last: what the one before brought)
         while here < MOST_ON_ONE and not spent():
