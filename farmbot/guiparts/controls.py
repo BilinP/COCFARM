@@ -139,6 +139,21 @@ class ControlsMixin:
                                  [slider, value]))
         return self._card(group, path, icon, title, help_text, slider, value)
 
+    def count(self, group, path: str, icon, title: str, help_text: str, none: str) -> Card:
+        """A slider for a small number, with the number beside it (``none``:
+        what's said at 0)."""
+        slider = SettingSlider(Qt.Horizontal)
+        slider.setRange(int(BY_PATH[path].low), int(BY_PATH[path].high))
+        slider.setPageStep(1)
+        slider.setFixedWidth(180)
+        value = StrongBodyLabel(none)  # (set to 0, its least, changes nothing: no signal)
+        value.setFixedWidth(130)
+        slider.valueChanged.connect(lambda v: value.setText(str(v) if v else none))
+        _OffFader(slider, value)  # greyed out while what it depends on is off
+        self._bind(path, Binding(slider.value, lambda v: slider.setValue(int(v)), slider.valueChanged.connect,
+                                 [slider, value]))
+        return self._card(group, path, icon, title, help_text, slider, value)
+
     def share(self, group, path: str, icon, title: str, help_text: str, storage: str, noun: str) -> Card:
         """A 0-100% slider for a share of what a storage holds, with that
         amount beside it (``storage``: the path of the storage's size)."""

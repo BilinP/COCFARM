@@ -30,7 +30,7 @@ SPELL_PLACEMENTS = ("together", "spread")
 LIGHTNING_TARGETS = ("auto", "strongest", "air_defense", "air_sweeper", "wizard_tower", "monolith", "eagle_artillery",
                      "inferno_tower", "scattershot", "revenge_tower", "super_wizard_tower", "multi_gear_tower",
                      "firespitter")
-DARK_LIGHTNINGS = ("one", "three", "four")
+MOST_DARK_LIGHTNING = 8  # on one drill, at most (attack.dark_lightning)
 TROOP_PLACEMENTS = ("spread", "loot", "layout")
 SPELL_CHOICES = ("auto", "bat", "earthquake", "all")
 QUAKE_SPELLS = ("auto", "earthquake", "all")  # the choices that cast Earthquakes

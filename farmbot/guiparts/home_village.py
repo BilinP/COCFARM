@@ -174,12 +174,11 @@ class HomeVillageMixin:
                     "Lightning on the dark elixir drills, then troops toward the dark elixir storage. Bring "
                     "Lightning Spells.")
         yield
-        self.segments(deploy, "attack.dark_lightning", Glyph.BOLT, "Lightning on each drill",
-                      "One at a time: stops once a drill gives no more. The other two are much faster, but don't "
-                      "notice an empty drill.",
-                      {"one": "One at a time", "three": "3 each", "four": "Up to 4 each"}, width=110)
-        self._explain("attack.dark_lightning", "Up to 4 each shares all your Lightning evenly: 11 on 3 drills are 4, 4 "
-                      "and 3. Good for low-level Lightning. What's left stays for the next battle.")
+        self.count(deploy, "attack.dark_lightning", Glyph.BOLT, "Lightning on each drill",
+                   "How many Lightning Spells each drill gets, all in one go. Low-level Lightning needs more.",
+                   none="One at a time")
+        self._explain("attack.dark_lightning", "All the way left, they go one at a time and stop once a drill gives no "
+                      "more: slower, but an empty drill gets no more. What's left stays for the next battle.")
         self.switch(deploy, "attack.dark_leave", FIF.RETURN, "Leave after the drills",
                     "Ends the battle once the Lightning is down. Your army stays home, but the battle is usually lost. "
                     "With no Lightning dropped, the army attacks as usual.")

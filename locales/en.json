@@ -1609,13 +1609,11 @@
       "forgotten": "Forgotten",
       "when_farming_lightning_spells_destroy": "When farming: Lightning Spells destroy the Air Defenses before your army goes in, for an army that flies. War and ranked attacks with an air army always do this. A defense picked above goes first.",
       "lightning_on_each_drill": "Lightning on each drill",
-      "one_at_a_time_stops": "One at a time: stops once a drill gives no more. The other two are much faster, but don't notice an empty drill.",
-      "up_to_4_each_shares": "Up to 4 each shares all your Lightning evenly: 11 on 3 drills are 4, 4 and 3. Good for low-level Lightning. What's left stays for the next battle.",
       "leave_after_the_drills": "Leave after the drills",
       "ends_the_battle_once_the": "Ends the battle once the Lightning is down. Your army stays home, but the battle is usually lost. With no Lightning dropped, the army attacks as usual.",
       "one_at_a_time": "One at a time",
-      "3_each": "3 each",
-      "up_to_4_each": "Up to 4 each"
+      "how_many_lightning_spells_each": "How many Lightning Spells each drill gets, all in one go. Low-level Lightning needs more.",
+      "all_the_way_left_they": "All the way left, they go one at a time and stop once a drill gives no more: slower, but an empty drill gets no more. What's left stays for the next battle."
     },
     "label_of": {
       "none_leave_the_army_as": "None: leave the army as it is",

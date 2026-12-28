@@ -13,6 +13,7 @@ from typing import Any
 
 from farmbot.human import HABITS
 from farmbot.config import HEROES, OBSTACLE_KINDS, RANGES, RESOURCES, SERIAL_RE, SIDES, Config, minimums_in_use, unreachable_minimums, unreachable_note
+from farmbot.configparts.choices import MOST_DARK_LIGHTNING
 from farmbot import i18n
 from farmbot.i18n import tr
 
@@ -45,7 +46,7 @@ FIELDS = [
     Field("attack.sides", "sides"),
     Field("attack.placement", "text"),
     Field("attack.dark_run", "bool"),
-    Field("attack.dark_lightning", "text"),
+    Field("attack.dark_lightning", "int", 0, MOST_DARK_LIGHTNING),
     Field("attack.dark_leave", "bool"),
     Field("attack.zap_air_defenses", "bool"),
     Field("attack.lightning_target", "text"),

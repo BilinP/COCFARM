@@ -21,9 +21,9 @@ from farmbot.castle import CASTLE_ROOMS, PRESETS, WAR_ARMY
 from farmbot.geometry import Rect
 # (What farmbot/configparts holds, and what's imported here only for it, stays farmbot.config.<name>)
 from farmbot.configparts.choices import (BREAK_BY, BUILDER_CORNERS, BUILDER_HEROES, BUILDER_UPGRADE_ORDER, COMMANDER_BY,
-                                         COMMANDERS, DARK_LIGHTNINGS, DISTRICT_ORDERS, EMULATORS, FUNNELS, HERO_SIDES, HERO_WALKS,
-                                         HEROES, LIGHTNING_TARGETS, MODES, OBSTACLE_KINDS, OTHER_DEVICE, PACKAGE_RE,
-                                         PUSH_LEADS,
+                                         COMMANDERS, DISTRICT_ORDERS, EMULATORS, FUNNELS, HERO_SIDES, HERO_WALKS,
+                                         HEROES, LIGHTNING_TARGETS, MODES, MOST_DARK_LIGHTNING, OBSTACLE_KINDS,
+                                         OTHER_DEVICE, PACKAGE_RE, PUSH_LEADS,
                                          QUAKE_AIMS, QUAKE_SPELLS, RANGES, REPO_RE, RESOURCES, REWARD_PICKS, SERIAL_RE,
                                          SETUP_NAME_MOST, SIDES, SPELL_CHOICES, SPELL_PLACEMENTS, SPELL_SPOTS,
                                          STAR_FOCUS, TELEGRAM_TOKEN_RE, THEMES, TOTEM_TIMINGS, TROOP_PLACEMENTS,
@@ -237,10 +237,10 @@ class AttackConfig:
     # placement says (farmbot/tasks/darkrun.py). Lightning left over stays in the
     # bar. Never in battles fought for stars or for the league bonus.
     dark_run: bool = False
-    # How: "one" at a time, looking at what each brought (an empty drill gets no
-    # more); with no look between them, "three" on each drill, or up to "four" on
-    # each, all of them shared evenly (low-level Lightning needs more).
-    dark_lightning: str = "one"
+    # How many go on each drill in one go, the surest drill first, with no look
+    # between them (low-level Lightning needs more). 0: one at a time, looking at
+    # what each brought (slower; an empty drill gets no more).
+    dark_lightning: int = 3
     # A dark elixir run's battle is ended once its Lightning is down, the army
     # kept (no Lightning dropped: the army attacks as usual).
     dark_leave: bool = False
@@ -1125,8 +1125,8 @@ class Config:
             raise ValueError(f"attack.spell_placement must be one of {SPELL_PLACEMENTS}")
         if self.attack.lightning_target not in LIGHTNING_TARGETS:
             raise ValueError(f"attack.lightning_target must be one of {LIGHTNING_TARGETS}")
-        if self.attack.dark_lightning not in DARK_LIGHTNINGS:
-            raise ValueError(f"attack.dark_lightning must be one of {DARK_LIGHTNINGS}")
+        if not 0 <= self.attack.dark_lightning <= MOST_DARK_LIGHTNING:
+            raise ValueError(f"attack.dark_lightning must be from 0 to {MOST_DARK_LIGHTNING}")
         if self.attack.spells not in SPELL_CHOICES:
             raise ValueError(f"attack.spells must be one of {SPELL_CHOICES}")
         if not 1 <= self.attack.quakes_per_spot <= 20:

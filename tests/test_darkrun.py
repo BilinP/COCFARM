@@ -1,5 +1,6 @@
 """A dark elixir run: Lightning on the Dark Elixir Drills, one at a time."""
 
+import contextlib
 import logging
 import math
 
@@ -62,6 +63,13 @@ def battle(make_game, monkeypatch):
     return start
 
 
+def one():
+    """Lightning one at a time, with a look at what each brought."""
+    cfg = Config()
+    cfg.attack.dark_lightning = 0
+    return cfg
+
+
 # dark = the base's dark elixir at each reading, the first before any Lightning
 @pytest.mark.parametrize("dark, count, drills, casts", [
     ([3000, 2600, 2200, 2200], 9, [A], [A, A, A]),                   # hit until it stops giving
@@ -90,7 +98,7 @@ def battle(make_game, monkeypatch):
 ])
 def test_lightning_goes_on_while_the_dark_elixir_drops(battle, dark, count, drills, casts):
     game = battle(dark, count)
-    assert darkrun.zap(game, Config(), drills).cast == len(casts)
+    assert darkrun.zap(game, one(), drills).cast == len(casts)
     assert battle.casts == casts
 
 
@@ -106,7 +114,7 @@ def test_each_reading_is_of_a_new_screen_once_the_bolts_have_landed(battle, monk
         return loot(game, cfg)
 
     monkeypatch.setattr(attack, "loot_left", read)
-    assert darkrun.zap(game, Config(), [A]).cast == 2
+    assert darkrun.zap(game, one(), [A]).cast == 2
     first, second, third = battle.read_at
     assert second - first >= darkrun.STRIKE_WAIT - 0.01 and third - second >= darkrun.STRIKE_WAIT - 0.01
 
@@ -114,14 +122,14 @@ def test_each_reading_is_of_a_new_screen_once_the_bolts_have_landed(battle, monk
 def test_a_count_not_read_goes_by_the_card_greying_out(battle, monkeypatch):
     game = battle([3000, 2600, 2200], count=None)
     monkeypatch.setattr(armybar, "is_spent", lambda screen, card, cfg: len(battle.casts) == 2)
-    assert darkrun.zap(game, Config(), [A, B]).cast == 2
+    assert darkrun.zap(game, one(), [A, B]).cast == 2
     assert battle.casts == [A, A]
 
 
 def test_a_count_read_too_high_stops_at_the_grey_card(battle, monkeypatch):
     game = battle([3000, 2600, 2200], count=9)
     monkeypatch.setattr(armybar, "is_spent", lambda screen, card, cfg: len(battle.casts) == 2)
-    assert darkrun.zap(game, Config(), [A, B]).cast == 2
+    assert darkrun.zap(game, one(), [A, B]).cast == 2
     assert battle.casts == [A, A]
 
 
@@ -142,13 +150,13 @@ def test_a_count_read_too_high_stops_at_the_grey_card(battle, monkeypatch):
 ])
 def test_the_log_tells_an_empty_drill_from_a_reading_that_failed(battle, caplog, dark, says):
     caplog.set_level(logging.INFO)
-    darkrun.zap(battle(dark), Config(), [A])
+    darkrun.zap(battle(dark), one(), [A])
     assert [r.getMessage() for r in caplog.records if "on the drill" in r.getMessage()] == [f"Dark elixir run: {says}"]
 
 
 def test_the_log_says_when_the_lightning_ran_out(battle, caplog):
     caplog.set_level(logging.INFO)
-    darkrun.zap(battle([5000, 4000], count=1), Config(), [A, B])
+    darkrun.zap(battle([5000, 4000], count=1), one(), [A, B])
     assert "1 Lightning(s) on the drill at (900, 300), 1000 dark elixir: no Lightning left" in caplog.text
 
 
@@ -165,27 +173,40 @@ def test_the_live_battles_with_a_fourth_lightning_and_a_second_drill(battle, mon
     game = battle(count=4)
     monkeypatch.setattr(attack, "loot_left", lambda game, cfg: Loot(
         1, 1, base - sum(brought[:battle.casts.count(A)]) - 500 * battle.casts.count(B)))
-    assert darkrun.zap(game, Config(), [A, B]).cast == 4
+    assert darkrun.zap(game, one(), [A, B]).cast == 4
     assert battle.casts == casts and why in caplog.text
 
 
-@pytest.mark.parametrize("how, count, drills, each", [
-    ("four", 11, 3, [4, 4, 3]),
-    ("four", 13, 3, [4, 4, 4]),
-    ("four", 11, 2, [4, 4]),  # (a 5th mostly hits nothing: kept)
-    ("four", 11, 1, [4]),
-    ("four", 5, 3, [2, 2, 1]),
-    ("four", 2, 3, [1, 1, 0]),
-    ("three", 11, 3, [3, 3, 3]),
-    ("three", 7, 3, [3, 3, 1]),  # the surest drills first
-    ("three", 2, 2, [2, 0]),
-    ("four", 0, 2, [0, 0]),
+@pytest.mark.parametrize("each, count, drills, shared", [
+    (4, 11, 3, [4, 4, 3]),
+    (4, 13, 3, [4, 4, 4]),  # (what's over is kept)
+    (4, 11, 1, [4]),
+    (3, 11, 3, [3, 3, 3]),
+    (3, 7, 3, [3, 3, 1]),  # the surest drills first
+    (3, 2, 2, [2, 0]),
+    (1, 11, 3, [1, 1, 1]),
+    (8, 11, 3, [8, 3, 0]),
+    (4, 0, 2, [0, 0]),
 ])
-def test_how_the_lightnings_are_shared(how, count, drills, each):
-    assert darkrun.shares(count, drills, how) == each
+def test_how_the_lightnings_are_shared(each, count, drills, shared):
+    assert darkrun.shares(count, drills, each) == shared
 
 
-def fast(how="four", **settings):
+def test_three_on_each_drill_unless_set_otherwise(battle):
+    assert Config().attack.dark_lightning == 3
+    game = battle([9000, 8000], 11)
+    assert darkrun.zap(game, Config(), [A, B]).cast == 6 and battle.casts == [A] * 3 + [B] * 3
+
+
+@pytest.mark.parametrize("each, fine", [(-1, False), (0, True), (8, True), (9, False)])
+def test_the_lightnings_a_drill_can_be_given(each, fine):
+    cfg = Config()
+    cfg.attack.dark_lightning = each
+    with contextlib.nullcontext() if fine else pytest.raises(ValueError, match="dark_lightning"):
+        cfg.validate()
+
+
+def fast(how=4, **settings):
     cfg = Config()
     cfg.human.enabled = False
     cfg.attack.dark_lightning = how
@@ -195,12 +216,13 @@ def fast(how="four", **settings):
 
 
 @pytest.mark.parametrize("how, count, drills, casts", [
-    ("four", 11, [A, B], [A] * 4 + [B] * 4),
-    ("three", 11, [A, B], [A] * 3 + [B] * 3),
-    ("four", 5, [A, B], [A] * 3 + [B] * 2),
-    ("four", 6, [UNDER_BUTTONS, A], [A] * 4),  # (shared over the drills it can aim at)
-    ("three", None, [A, B], [A, B] * 3),  # count not read: in rounds
-    ("four", None, [A, B], [A, B] * 4),
+    (4, 11, [A, B], [A] * 4 + [B] * 4),
+    (3, 11, [A, B], [A] * 3 + [B] * 3),
+    (4, 5, [A, B], [A] * 4 + [B]),
+    (6, 11, [A, B], [A] * 6 + [B] * 5),
+    (4, 6, [UNDER_BUTTONS, A], [A] * 4),  # (shared over the drills it can aim at)
+    (3, None, [A, B], [A, B] * 3),  # count not read: in rounds
+    (4, None, [A, B], [A, B] * 4),
 ])
 def test_fast_lightnings_go_down_without_a_look_between(battle, caplog, how, count, drills, casts):
     caplog.set_level(logging.INFO)
@@ -216,7 +238,7 @@ def test_fast_lightnings_go_down_without_a_look_between(battle, caplog, how, cou
 def test_fast_lightnings_stop_at_the_grey_card(battle, monkeypatch, count):
     game = battle([9000, 8000], count)
     monkeypatch.setattr(armybar, "is_spent", lambda screen, card, cfg: len(battle.casts) >= 3)
-    done = darkrun.zap(game, fast("four"), [A, B])
+    done = darkrun.zap(game, fast(4), [A, B])
     assert battle.casts == ([A, B, A] if count is None else [A] * 4) and not done.left
 
 
@@ -227,13 +249,13 @@ def test_each_look_at_the_card_is_on_a_new_screen(battle, monkeypatch):
     monkeypatch.setattr(game, "refresh", lambda: fresh.append(1) or refresh())
     monkeypatch.setattr(attack, "cast_burst", lambda *args: (burst(*args), fresh.clear()))
     monkeypatch.setattr(armybar, "is_spent", lambda *args: False if fresh else pytest.fail("an old screen"))
-    assert darkrun.zap(game, fast("three"), [A]).cast == 3
+    assert darkrun.zap(game, fast(3), [A]).cast == 3
 
 
 @pytest.mark.parametrize("dark", [[None, 8000], [9000, None], [9000, 9500]])
 def test_fast_lightnings_go_on_with_the_dark_elixir_not_read(battle, caplog, dark):
     caplog.set_level(logging.INFO)
-    assert darkrun.zap(battle(dark), fast("three"), [A]).cast == 3
+    assert darkrun.zap(battle(dark), fast(3), [A]).cast == 3
     assert "3 Lightning(s) on 1 drill(s), dark elixir not read" in caplog.text
 
 
@@ -250,7 +272,7 @@ def test_stop_ends_it_between_two_lightnings(battle, monkeypatch):
     cast = attack.cast_one
     monkeypatch.setattr(attack, "cast_one", lambda *args: (cast(*args), game.stop_event.set()))
     with pytest.raises(Stopped):
-        darkrun.zap(game, Config(), [A])
+        darkrun.zap(game, one(), [A])
     assert battle.casts == [A]
 
 
@@ -264,7 +286,7 @@ def test_a_failure_before_the_first_lightning_casts_nothing(battle, monkeypatch,
     game = battle([3000])
     monkeypatch.setattr(where, name, fails)
     monkeypatch.setattr(attack, "scroll_bar", lambda *args, **kw: False)
-    assert darkrun.zap(game, Config(), [A]) == darkrun.Zapped()
+    assert darkrun.zap(game, one(), [A]) == darkrun.Zapped()
     assert battle.casts == [] and "broken" in caplog.text
 
 
@@ -275,7 +297,7 @@ def test_a_failure_after_a_lightning_still_says_which_card(battle, monkeypatch, 
     monkeypatch.setattr(attack, "loot_left", lambda *args: read(*args) if len(battle.casts) < 2 else fails())
     monkeypatch.setattr(armybar, "is_spent", lambda *args: used_up and len(battle.casts) == 2)
     monkeypatch.setattr(attack, "scroll_bar", lambda *args, **kw: False)
-    assert darkrun.zap(game, Config(), [A]) == darkrun.Zapped(2, ZAPS, 0, not used_up)
+    assert darkrun.zap(game, one(), [A]) == darkrun.Zapped(2, ZAPS, 0, not used_up)
     assert "broken" in caplog.text
 
 
@@ -283,7 +305,7 @@ def test_a_card_that_cant_be_looked_at_counts_as_not_used_up(battle, monkeypatch
     game = battle([3000, 2600])
     monkeypatch.setattr(armybar, "is_spent", lambda *args: fails() if battle.casts else False)
     monkeypatch.setattr(attack, "scroll_bar", fails)  # (nor does putting the bar back stop the attack)
-    assert darkrun.zap(game, Config(), [A]) == darkrun.Zapped(1, ZAPS, 0, True)
+    assert darkrun.zap(game, one(), [A]) == darkrun.Zapped(1, ZAPS, 0, True)
 
 
 @pytest.mark.parametrize("error", [Stopped(), DeviceError("gone"), GaveUp("gone"), GameNotInFront("crashed"),
@@ -296,18 +318,18 @@ def test_stop_a_crash_and_a_lost_emulator_end_the_attack_as_ever(battle, monkeyp
     monkeypatch.setattr(attack, "cast_one", ends)
     monkeypatch.setattr(attack, "scroll_bar", lambda *args, **kw: pytest.fail("the bar was swiped"))
     with pytest.raises(type(error)):
-        darkrun.zap(game, Config(), [A])
+        darkrun.zap(game, one(), [A])
 
 
 def test_a_drill_under_a_button_is_never_aimed_at(battle, monkeypatch, caplog):
     caplog.set_level(logging.INFO)
     game = battle([3000])
     monkeypatch.setattr(darkrun, "_lightning_card", lambda game, cfg: pytest.fail("no use for the card"))
-    assert darkrun.zap(game, Config(), [UNDER_BUTTONS]).cast == 0
+    assert darkrun.zap(game, one(), [UNDER_BUTTONS]).cast == 0
     assert battle.casts == [] and battle.device.taps == []
     assert "button" in caplog.text
     game = battle([3000, 3000])
-    assert darkrun.zap(game, Config(), [UNDER_BUTTONS, A]).cast == 1
+    assert darkrun.zap(game, one(), [UNDER_BUTTONS, A]).cast == 1
     assert battle.casts == [A]
 
 
@@ -332,7 +354,7 @@ def test_nothing_at_or_under_the_battle_buttons_is_aimed_at(battle):
         draw_button(screen, "buttons/end_battle", 40, 500)
         return screen
 
-    game, cfg = battle(screens=screens), Config()
+    game, cfg = battle(screens=screens), one()
     game.refresh()
     top = attack.button_row_top(game)
     assert not darkrun.aimable((1000, top), game, cfg)
@@ -406,7 +428,7 @@ def test_with_a_button_not_found_the_whole_row_is_kept_clear_of(battle, end, fol
 
 
 def test_a_box_of_your_own_is_kept_clear_of_too(battle):
-    game, cfg = battle(screens=scouted(*NARROW)), Config()
+    game, cfg = battle(screens=scouted(*NARROW)), one()
     game.refresh()
     cfg.zone.exclude.append([600, -240, 200, 60])
     assert not darkrun.aimable((685, 711), game, cfg)
@@ -416,7 +438,7 @@ def test_a_box_of_your_own_is_kept_clear_of_too(battle):
 def test_no_lightning_in_the_army_says_so_and_casts_nothing(battle, caplog):
     caplog.set_level(logging.INFO)
     game = battle([3000], card=None)
-    assert darkrun.zap(game, Config(), [A, B]).cast == 0
+    assert darkrun.zap(game, one(), [A, B]).cast == 0
     assert battle.casts == [] and battle.device.taps == []
     assert "no Lightning" in caplog.text
 
@@ -453,14 +475,14 @@ def bar(make_game, monkeypatch):
 
 def test_lightning_past_the_edge_of_the_bar_is_found_and_the_bar_put_back(bar):
     game = bar({RAGES: "rage_spell"}, {ZAPS: "lightning_spell"})
-    assert darkrun.zap(game, Config(), [A]).cast == 1
+    assert darkrun.zap(game, one(), [A]).cast == 1
     assert bar.swipes == ["on", (ZAPS, A), "back"]
     assert game.bar_page == 0
 
 
 def test_a_bar_without_lightning_is_put_back_too(bar):
     game = bar({RAGES: "rage_spell"}, {RAGES: "rage_spell"})
-    assert darkrun.zap(game, Config(), [A]).cast == 0
+    assert darkrun.zap(game, one(), [A]).cast == 0
     assert bar.swipes == ["on", "on", "back"]
     assert game.bar_page == 0
 
@@ -468,7 +490,7 @@ def test_a_bar_without_lightning_is_put_back_too(bar):
 def test_a_failure_puts_the_bar_back_too(bar, monkeypatch):
     game = bar({RAGES: "rage_spell"}, {ZAPS: "lightning_spell"})
     monkeypatch.setattr(attack, "loot_left", lambda game, cfg: fails() if len(bar.swipes) > 1 else Loot(1, 1, 3000))
-    assert darkrun.zap(game, Config(), [A]) == darkrun.Zapped(1, ZAPS, 1, True)
+    assert darkrun.zap(game, one(), [A]) == darkrun.Zapped(1, ZAPS, 1, True)
     assert bar.swipes == ["on", (ZAPS, A), "back", "back"]  # (the last one shows it's at its start)
     assert game.bar_page == 0
 
@@ -486,13 +508,13 @@ def test_a_swipe_that_failed_half_way_is_put_back(bar, monkeypatch):
         return moved
 
     monkeypatch.setattr(attack, "scroll_bar", scroll)
-    assert darkrun.zap(game, Config(), [A]) == darkrun.Zapped() and at == [0]
+    assert darkrun.zap(game, one(), [A]) == darkrun.Zapped() and at == [0]
 
 
 @pytest.mark.parametrize("name, casts", [("lightning_spell", 1), ("rage_spell", 0), (None, 0)])
 def test_a_bar_all_on_show_isnt_swiped(bar, name, casts):
     game = bar({ZAPS: name}, fits=True)
-    assert darkrun.zap(game, Config(), [A]).cast == casts
+    assert darkrun.zap(game, one(), [A]).cast == casts
     assert bar.swipes == [(ZAPS, A)] * casts
 
 
@@ -500,7 +522,7 @@ def test_no_drills_touches_neither_the_bar_nor_the_map(battle, monkeypatch):
     game = battle()
     monkeypatch.setattr(darkrun, "_lightning_card", lambda game, cfg: pytest.fail("the bar was looked at"))
     monkeypatch.setattr(attack, "scroll_bar", lambda *args, **kw: pytest.fail("the bar was swiped"))
-    assert darkrun.zap(game, Config(), []).cast == 0
+    assert darkrun.zap(game, one(), []).cast == 0
     assert battle.casts == [] and battle.device.taps == []
 
 
@@ -637,6 +659,7 @@ class Raid:
         self.cfg = Config()
         self.cfg.human.enabled = False
         self.cfg.attack.dark_run, self.cfg.attack.spells = dark, spells
+        self.cfg.attack.dark_lightning = 0
         for name, value in settings.items():
             setattr(self.cfg.attack, name, value)
 
@@ -837,12 +860,12 @@ def test_what_zap_says_of_its_card(battle, monkeypatch, count, grey, left):
     # (By the card itself, whatever its count was read as.)
     game = battle([3000, 2600, 2600], count=count)
     monkeypatch.setattr(armybar, "is_spent", lambda screen, card, cfg: grey and len(battle.casts) == 2)
-    assert darkrun.zap(game, Config(), [A]) == darkrun.Zapped(2, ZAPS, 0, left)
+    assert darkrun.zap(game, one(), [A]) == darkrun.Zapped(2, ZAPS, 0, left)
 
 
 def test_zap_says_which_screenful_its_card_was_on(bar):
     game = bar({RAGES: "rage_spell"}, {ZAPS: "lightning_spell"})
-    assert darkrun.zap(game, Config(), [A]) == darkrun.Zapped(1, ZAPS, 1, True)
+    assert darkrun.zap(game, one(), [A]) == darkrun.Zapped(1, ZAPS, 1, True)
 
 
 def test_earthquakes_past_the_edge_are_found_with_a_card_selected(raid, monkeypatch):
@@ -950,7 +973,7 @@ def test_dark_elixir_taken_before_the_first_look_does_not_cut_the_battle_short(r
 def test_leaving_after_the_drills_keeps_the_army(raid, monkeypatch, caplog):
     caplog.set_level(logging.INFO)
     r = raid([ARCHERS, LIGHTNING, RAGE], found=[drill(), storage()], stand_ins=False, ends=False,
-             dark_lightning="four", dark_leave=True)
+             dark_lightning=4, dark_leave=True)
     monkeypatch.setattr(attack, "loot_left", lambda game, cfg: Loot(1, 1, 3000 - 400 * len(r.of("lightning_spell"))))
     monkeypatch.setattr(attack, "_wait_for_result", lambda *args: attack.HOME)
     r.fight()
