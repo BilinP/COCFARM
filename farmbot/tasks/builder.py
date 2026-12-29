@@ -53,7 +53,8 @@ from farmbot.builderparts.heroes import (_close_picker, _hero_art, _likeness, _o
                                          BAR_LEFT, BAR_LENGTH, CHARGE_BARS, CHARGE_FULL, CHARGE_ROW, CHARGE_THIRD,
                                          CHARGES_TO_FIRE,
                                          choose_hero, current_hero, hero_charges, hero_health, HERO_MATCH, HERO_NAMES,
-                                         hero_out, HEROES, PICKER_SLOTS, SWAP_BUTTON, switch_hero, without_hero)
+                                         hero_out, hero_waits, HEROES, PICKER_SLOTS, SWAP_BUTTON, switch_hero,
+                                         without_hero)
 from farmbot.builderparts.timings import (BATTLE_BUTTON_TIMEOUT, BATTLE_POLL, BOOST_CONFIRM_WAIT, BUILD_LIST_WAIT,
                                           BUTTONS_FADE_IN, CART_CLOSE_WAIT, CART_FLY_WAIT, COLLECT_TAP_WAIT,
                                           COUNTERS_SETTLE, DRAG_SETTLE, FIND_NOW_TIMEOUT, GLIDE_SETTLE, HERO_TAP_WAIT,
@@ -843,6 +844,12 @@ def deploy_stage(game: Game, cfg: BuilderConfig, first: bool = False) -> tuple[f
             game.stop_fast_taps()
     if troops:
         log.warning("%d troop card(s) couldn't be placed", len(troops))
+    if cfg.use_hero and hero_waits(game.refresh(), cfg):
+        # Refused every time, or taken for out when it wasn't: where the troops went in, the game takes it too.
+        found = place_first(game, hero, point, centre, lambda s: hero_out(s, cfg), cfg)
+        log.info("The hero was still waiting: %s", f"placed at {found}, where the troops went in" if found == point
+                 else f"placed at {found}" if found else "refused again")
+        landed = game.clock()
     return landed, sorted({s.index: s for s in sent}.values(), key=lambda s: s.index)
 
 
