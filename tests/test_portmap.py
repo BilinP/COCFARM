@@ -8,7 +8,7 @@ import pytest
 from farmbot import bluestacks, claims, portmap
 from farmbot.config import DeviceConfig
 from farmbot.instances import Choice
-from farmbot.mumu import _end_rivals  # (the real one: conftest swaps it out for every test)
+from farmbot.mumu import _end_rivals, _ldplayer_in_use  # (the real ones: conftest swaps them out for every test)
 
 from tests.test_bluestacks import Clock, FakeAdb, make_install
 
@@ -174,6 +174,7 @@ def test_ldplayers_service_is_ended_only_when_no_ldplayer_instance_runs():
 def test_ldplayers_service_is_left_while_an_ldplayer_farm_starts(monkeypatch):
     from farmbot import instances, ldplayer
 
+    monkeypatch.setattr("farmbot.mumu._ldplayer_in_use", _ldplayer_in_use)
     monkeypatch.setattr(ldplayer, "find_installs", lambda: [])
     monkeypatch.setattr(instances, "active", {1: mumu(0), 2: ld(1)})
     monkeypatch.setattr(instances, "current", lambda: 1)

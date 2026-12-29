@@ -263,6 +263,9 @@ class SettingsPageMixin:
             self.bindings["device.launch_emulator"].set(True)
             self._autosave()
             retry()
+        elif action == "which_account":
+            if self._pick_account():
+                retry()
         elif action == "pictures":
             self.show_page("Settings", "pictures")
         elif action == "logs":

@@ -103,6 +103,18 @@ class UnknownAccount(SameAccount):
     account's settings on it, so the farm stops (restarting won't help)."""
 
 
+class WhichAccount(UnknownAccount):
+    """The account's name can't be read (all emoji) and its player tag,
+    ``tag``, is no profile's, but there are profiles whose tag isn't known
+    yet: only the player knows whether it's one of theirs. The window asks,
+    once: the tag is kept with the profile picked."""
+
+    def __init__(self, tag: str):
+        super().__init__("can't tell which of your profiles this account is for: its name can't be read, and not every "
+                         "profile's player tag is known yet")
+        self.tag = tag
+
+
 def targets_reached(cfg: BotConfig, held: Loot | None) -> list[str]:
     """bot.stop_at_*: the resources with a target, once every one of them
     is reached (else, or with none set or nothing read, empty)."""

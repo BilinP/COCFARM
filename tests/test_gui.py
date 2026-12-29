@@ -4049,6 +4049,45 @@ def test_the_bot_asks_the_window_for_an_account_by_its_player_tag(app, tmp_path)
         window.close()
 
 
+@pytest.mark.parametrize("pick, plays", [("Ava", "Ava"), (None, "Account 1"), ("cancel", None)])
+def test_an_account_with_no_name_is_picked_once_in_the_window(app, tmp_path, monkeypatch, pick, plays):
+    from farmbot import gui
+    from farmbot.config import Config
+    from farmbot.gui import FarmbotWindow
+
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        for name in ("Ava", "Max", "Kit"):
+            window.profiles.create(name, Config())
+        window.profiles.player_tags.link("#9QJ8", "Max")
+        started, offered = [], []
+        monkeypatch.setattr(window, "start", lambda: started.append(1))
+        window.events.put(("which_account", "#2PP"))
+        window.events.put(("error", "can't tell which of your profiles this account is for: its name can't be read"))
+        window._poll()
+        assert window.problem.action == "which_account" and window.big_primary.text() == "Choose profile"
+
+        def answer(box):
+            offered.extend(box.names)
+            assert not box.yesButton.isEnabled()  # (nothing picked for you)
+            if pick == "cancel":
+                return False
+            box.choice.setCurrentIndex(box.names.index(pick) if pick else len(box.names))
+            assert box.yesButton.isEnabled()
+            return True
+
+        monkeypatch.setattr(gui.WhichAccountDialog, "exec", answer)
+        window._big_primary_clicked()
+        assert offered == ["Ava", "Kit"]  # (Max is known to be another account)
+        assert window.profiles.player_tags.get("#2PP") == plays
+        assert started == ([1] if plays else [])
+        assert len(window.profiles.names()) == (4 if pick is None else 3)
+        if plays:  # known from now on: not asked again
+            assert window._account_seen(None, None, create=False, tag="#2PP") == plays
+    finally:
+        window.close()
+
+
 def test_the_window_picks_an_account_by_its_switch_id_card(app, tmp_path):
     # Names with emoji (Discord ticket, Dec): the bot switched with a card and couldn't read
     # the name in the village. The window picks the profile by the card, makes one once, and a

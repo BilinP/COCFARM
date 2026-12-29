@@ -313,13 +313,30 @@ def test_with_no_clipboard_it_plays_on_and_stops_asking(make_game, monkeypatch, 
     assert not farm.bot._reads_tags()
 
 
+def test_a_name_only_late_to_show_is_not_asked_about(make_game, monkeypatch, profiles):
+    farm = Farm(make_game, monkeypatch, profiles, CARDS, {"avaid": ("", "Ava")})
+    profiles.create("Ava", Config(), accounts.name_mask(village("Ava")))
+    copy = farm.copy
+
+    def shows_meanwhile(game):
+        farm.shown["avaid"] = 1
+        return copy(game)
+
+    monkeypatch.setattr(export, "copy_village", shows_meanwhile)
+    assert farm.bot.check_account() and farm.bot._account == "Ava"
+    assert profiles.names() == ["Ava"] and profiles.player_tags.kept("Ava") == AVA
+
+
 def test_an_account_with_no_name_to_read_is_told_by_its_tag(make_game, monkeypatch, profiles):
+    from farmbot.bot import Bot, WhichAccount
+
     farm = Farm(make_game, monkeypatch, profiles, CARDS, {"avaid": ("",)})
     profiles.create("Ava", Config())
-    farm.bot.check_account()
-    assert farm.bot._account is None and profiles.names() == ["Ava"]  # (it may be Ava's: no copy made)
-    profiles.player_tags.link(AVA, "Ava")
-    farm.bot._said_no_name = False
+    with pytest.raises(WhichAccount) as asked:  # (it may be Ava's: no copy made, and not played with the settings in use)
+        farm.bot.check_account()
+    assert asked.value.tag == AVA and farm.bot._account is None and profiles.names() == ["Ava"]
+    profiles.player_tags.link(AVA, "Ava")  # (picked in the window, then started again)
+    farm.start(Bot)
     assert farm.bot.check_account() and farm.bot._account == "Ava"
     farm.bot._account, farm.bot._said_no_name, farm.at = None, False, 1  # another account, its name unreadable too
     farm.looks["maxid"] = ("",)

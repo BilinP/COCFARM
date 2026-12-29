@@ -420,6 +420,26 @@ def test_an_emulator_that_does_not_answer_is_closed_and_started_again():
     assert len(opened) == 3 and len(closed) == 2
 
 
+def test_an_emulators_connection_is_waited_for_only_once_its_open(monkeypatch):
+    from farmbot import instances
+    from farmbot.device import AdbDevice
+
+    device = AdbDevice("127.0.0.1:5555", "adb", lambda cmd: b"")
+    seen, stopped = [], [False]
+    monkeypatch.setattr(instances, "hooks", {1: {"stopped": lambda: stopped[0]}})
+    monkeypatch.setattr(instances, "current", lambda: 1)
+
+    def opener(cfg, sleep):
+        seen.append(device.patient)
+        return device
+
+    assert bluestacks.open_device_retrying(DeviceConfig(mode="ldplayer"), sleep=lambda s: None, opener=opener) is device
+    assert seen == [False] and device.patient
+    assert not device.stop_asked()
+    stopped[0] = True
+    assert device.stop_asked()
+
+
 def test_three_starts_without_an_answer_give_up():
     closed = []
 

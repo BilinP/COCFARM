@@ -1288,7 +1288,8 @@
       "closed_until_until_windows_opens_2": "Closed until {until}: Windows opens COCFARM for the clan war",
       "read_it_s_in_the": "Read: it's in the list and picked now",
       "read_for_profile_profile_and": "Read for profile {profile} and kept (it has no name picture to check the account by)",
-      "cocfarm_couldn_t_save_your": "COCFARM couldn't save your settings. Close any program that has its files open, and make sure the disk isn't full, then press Start again."
+      "cocfarm_couldn_t_save_your": "COCFARM couldn't save your settings. Close any program that has its files open, and make sure the disk isn't full, then press Start again.",
+      "couldn_t_save_it": "Couldn't save it"
     },
     "farms_page": {
       "farms": "Farms",
@@ -1655,6 +1656,13 @@
       "emulator_settings": "Emulator settings",
       "a_setting_has_a_mistake": "A setting has a mistake: look for the red text, fix it, then check again.",
       "the_emulator_didn_t_answer": "The emulator didn't answer. Wait until its home screen shows, then check again."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "Use it and start",
+      "which_account_is_this": "Which account is this?",
+      "none_of_these_make_a": "None of these: make a new profile",
+      "choose_a_profile": "Choose a profile",
+      "look_at_the_village_open": "Look at the village open in the emulator, then choose its profile. COCFARM remembers it by the account's player tag, so you're only asked once."
     }
   },
   "tour": {
@@ -1892,7 +1900,10 @@
       "android_didn_t_let_cocfarm": "Android didn't let COCFARM in",
       "android_asks_before_a_pc": "Android asks before a PC may control it. Tap Allow where it asks about USB debugging, in the emulator or on the phone, then try again.",
       "it_needs_the_village_showing_2": "It needs the village showing to carry on. Close whatever is open in the game, and on a new account play the tutorial to its end, then try again.",
-      "it_never_farms_an_account_2": "It never farms an account with another one's settings, so it stopped. Try again. If this account has no profile yet, press New profile on the Farms page and type the account's exact name first."
+      "it_never_farms_an_account_2": "It never farms an account with another one's settings, so it stopped. Try again. If this account has no profile yet, press New profile on the Farms page and type the account's exact name first.",
+      "both_are_open_and_ldplayer": "Both are open, and LDPlayer can keep MuMu Player from starting. Close LDPlayer, then try again.",
+      "cocfarm_can_t_read_this": "COCFARM can't read this account's name, and it never farms an account with another one's settings, so it stopped. Choose the account's profile: you're only asked once.",
+      "choose_profile": "Choose profile"
     },
     "describe_status": {
       "attacking_builder_base": "Attacking (builder base)",

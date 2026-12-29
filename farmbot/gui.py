@@ -91,7 +91,7 @@ from farmbot.guiparts.controls import ControlsMixin
 from farmbot.guiparts.dashboard import DashboardMixin
 from farmbot.guiparts.dialogs import (_review_text, ArmyDialog, BelowTitleBar, Confirm, DevicesDialog, HistoryDialog,
                                       NameDialog, review_rows, REVIEW_TEXT_MAX, ReviewDialog, SECTION_TITLES,
-                                      ShareDialog, SuggestedDialog, VillageDialog, WhatsNewDialog)
+                                      ShareDialog, SuggestedDialog, VillageDialog, WhatsNewDialog, WhichAccountDialog)
 from farmbot.guiparts.form_state import FormStateMixin, MOVED_PAGES, place_now
 from farmbot.guiparts.history import _battle_tip, HistoryMixin
 from farmbot.guiparts.home_village import (EQUIPMENT_HELP, FIRST_HELP, HomeVillageMixin, NO_BUILDERS, ONLY_HELP,
@@ -1206,6 +1206,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self.farm, self.hub = farm, hub
         self.children: dict[int, FarmbotWindow] = {}  # the hub's: the other farms' windows
         self._closing = False
+        self._which_tag = ""  # the player tag of the account it stopped at, not knowing whose it is
         self._copies_said: set[str] = set()  # profiles whose likely copies were named
         self._names_read_again: set[str] = set()  # "Account 1" profiles whose name was read again
         self.full_accounts: set[str] = set()  # Switch accounts when full: the accounts found full this run
@@ -2636,6 +2637,27 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self._say_copies(name)
         return name
 
+    def _pick_account(self) -> bool:
+        """The farm stopped at an account whose name can't be read: ask which
+        profile it's for (those whose player tag isn't known, or a new one)
+        and keep its tag with it. False if nothing was picked."""
+        tag, tags = self._which_tag, self.profiles.player_tags
+        if not tag or tags.get(tag):  # (told meanwhile: it's known at the next start)
+            return True
+        box = WhichAccountDialog([n for n in self.profiles.names() if not tags.of(n)], self)
+        if not box.exec():
+            return False
+        self._flush_save()
+        try:
+            name = box.picked or accounts.new_profile(self.profiles, self.config, "", None)
+            tags.link(tag, name)
+        except (OSError, ValueError) as exc:
+            notice(InfoBarIcon.ERROR, "Couldn't save it", str(exc), duration=6000, parent=self)
+            return False
+        self._which_tag = ""
+        (self.hub or self).refresh_farm_pages()
+        return True
+
     def _say_copies(self, name: str) -> None:
         """Once a session: other profiles that look made for the same account
         (up to 1.15 one could get several). Said, never deleted here: only
@@ -3830,7 +3852,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         go.clicked.connect(lambda: (self.show_page("Settings", "pictures"), bar.close()))
 
     def _run_bot(self, stop_event: threading.Event) -> None:
-        from farmbot.bot import Bot
+        from farmbot.bot import Bot, WhichAccount
         from farmbot.bluestacks import (close_emulator, emulator_closed, no_unowned_players,
                                        open_device_retrying, restart_emulator)
         from farmbot.platform import open_device
@@ -4036,6 +4058,8 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                     diag.traceback_to_file(log, exc, "bot stopped")
                     wait = restart_wait(exc, restarts, time.monotonic(), played)
                     if wait is None:
+                        if isinstance(exc, WhichAccount):
+                            self.events.put(("which_account", exc.tag))
                         self.events.put(("error", str(exc)))
                         break
                     if holding and farms.limit:  # (a queued farm can play while this one waits)
@@ -4333,6 +4357,8 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                         done.set()
                 elif kind == "call":  # a worker's result, handled on the window's thread
                     data()
+                elif kind == "which_account":  # (its error comes next, with the button that asks)
+                    self._which_tag = data
                 elif kind == "error":
                     self._show_problem(explain(data, self._emulator_name()))
                 elif kind == "play_next":

@@ -630,6 +630,17 @@ def close_emulator(cfg: DeviceConfig, sleep: Callable[[float], None] = time.slee
         raise DeviceError(f"Could not confirm BlueStacks instance {verify_instance!r} closed")
 
 
+def _be_patient(device: AdbDevice) -> None:
+    """The emulator is open: a connection it drops from now on is waited for
+    (``device.RECONNECT_FOR``), until this farm's Stop."""
+    from farmbot import instances
+
+    stopped = instances.hooks.get(instances.current() or 1, {}).get("stopped")
+    if stopped is not None:
+        device.stop_asked = stopped
+    device.patient = True
+
+
 def open_device_retrying(cfg: DeviceConfig, sleep: Callable[[float], None] = time.sleep,
                          opener: Callable[..., Device] = open_device,
                          closer: Callable[..., None] = close_emulator) -> Device:
@@ -641,6 +652,8 @@ def open_device_retrying(cfg: DeviceConfig, sleep: Callable[[float], None] = tim
             device = opener(cfg, sleep=sleep)
             if cfg.mute and cfg.mode in EMULATORS:  # (not a phone given by its address)
                 mute(device)
+            if isinstance(device, AdbDevice):
+                _be_patient(device)
             return device
         except NoAnswer as exc:
             if cfg.mode not in EMULATORS or not cfg.launch_emulator:

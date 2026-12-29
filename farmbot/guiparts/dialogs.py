@@ -12,7 +12,7 @@ import numpy as np
 from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
 from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
-from qfluentwidgets import (BodyLabel, CaptionLabel, FluentIcon as FIF, LineEdit, MessageBox, MessageBoxBase,
+from qfluentwidgets import (BodyLabel, CaptionLabel, ComboBox, FluentIcon as FIF, LineEdit, MessageBox, MessageBoxBase,
                             PushButton, SmoothScrollArea, StrongBodyLabel, SubtitleLabel, SwitchButton)
 
 from farmbot import townhall
@@ -111,6 +111,35 @@ class NameDialog(BelowTitleBar, MessageBoxBase):
         self.viewLayout.addWidget(self.edit)
         self.yesButton.setText("Rename")
         self.widget.setMinimumWidth(360)
+
+
+class WhichAccountDialog(BelowTitleBar, MessageBoxBase):
+    """Which profile the account in the game is for: one of ``names``, or
+    (``picked`` "") a new one. Nothing is picked beforehand."""
+
+    def __init__(self, names: list[str], parent: QWidget):
+        super().__init__(parent)
+        self.names = names
+        self.viewLayout.addWidget(SubtitleLabel("Which account is this?"))
+        self.viewLayout.addWidget(_wrapping(tint(CaptionLabel(
+            "Look at the village open in the emulator, then choose its profile. COCFARM remembers it by the account's "
+            "player tag, so you're only asked once."), MUTED)))
+        self.choice = ComboBox()
+        for name in names:
+            self.choice.addItem(name)
+        self.choice.addItem(tr("None of these: make a new profile"))
+        self.choice.setPlaceholderText(tr("Choose a profile"))
+        self.choice.setCurrentIndex(-1)
+        self.choice.currentIndexChanged.connect(lambda i: self.yesButton.setEnabled(i >= 0))
+        self.viewLayout.addWidget(self.choice)
+        self.yesButton.setText("Use it and start")
+        self.yesButton.setEnabled(False)
+        self.widget.setMinimumWidth(420)
+
+    @property
+    def picked(self) -> str:
+        i = self.choice.currentIndex()
+        return self.names[i] if 0 <= i < len(self.names) else ""
 
 
 class DevicesDialog(BelowTitleBar, MessageBoxBase):

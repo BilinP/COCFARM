@@ -160,12 +160,20 @@ class AccountsMixin:
     def _told_by_tag_alone(self) -> bool:
         """The run's first look, with no name to read in the village (emoji):
         the account told by its tag. One no profile is kept for gets its own,
-        unless it may be a profile's whose tag isn't known yet."""
+        unless it may be a profile's whose tag isn't known yet: then the farm
+        stops and the window asks (:class:`farmbot.bot.WhichAccount`)."""
         if not self._reads_tags():
             return False
         self._said_no_name = True  # (once a run)
         tag, text = self._read_tag()
         name = self._on_account(None, None, create=not self._player_tags.missing(), tag=tag) if tag else None
+        if name is None and tag and self._player_tags.missing():
+            mask, picture = self._name_at_rest(False)  # (a name that was only late to show)
+            if mask is None:
+                from farmbot.bot import WhichAccount
+
+                raise WhichAccount(tag)
+            name = self._on_account(mask, picture, tag=tag)
         if name is None:
             self._said_no_name = False
             return False

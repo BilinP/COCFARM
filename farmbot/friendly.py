@@ -160,6 +160,10 @@ RULES = [
     (r"instance .* not found|has no instance",
      "The emulator instance picked doesn't exist",
      "COCFARM doesn't know which emulator window to play in.", "setup", "Emulator settings"),
+    (r"can't tell which of your .* this account is",
+     "Which account is this?",
+     "COCFARM can't read this account's name, and it never farms an account with another one's settings, so it stopped. "
+     "Choose the account's profile: you're only asked once.", "which_account", "Choose profile"),
     (r"can't tell which account's village",
      "COCFARM can't tell whose village this is",
      "It never farms an account with another one's settings, so it stopped. Try again. If this account has no profile "
@@ -190,6 +194,10 @@ RULES = [
      "The bot kept getting stuck",
      "Three rounds in a row failed, though COCFARM closed the game and opened it again after each, so the bot "
      "stopped. The last screens it saw are in the screens\\errors folder.", "retry", "Try again"),
+    (r"LDPlayer is open, which can stop .* starting",
+     "LDPlayer may be stopping {emulator} from starting",
+     "Both are open, and LDPlayer can keep MuMu Player from starting. Close LDPlayer, then try again.",
+     "retry", "Try again"),
     (r"started \d+ times",
      "{emulator} stopped answering",
      "COCFARM closed it and started it again three times, but it still didn't answer, so the bot stopped. "

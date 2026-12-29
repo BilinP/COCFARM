@@ -188,6 +188,19 @@ def test_a_hang_names_ldplayers_leftover_service():
     assert mumu._rival_hint(lambda: '"explorer.exe","1","Console","1","9 K"\n') == ""
 
 
+@pytest.mark.parametrize("in_use, said, unsaid", [
+    (True, "LDPlayer is open, which can stop MuMu Player starting: close LDPlayer", "Task Manager"),
+    (False, "Task Manager", "close LDPlayer"),
+    (None, "Task Manager", "close LDPlayer"),  # (can't tell)
+])
+def test_a_hang_with_ldplayer_open_says_to_close_it(monkeypatch, in_use, said, unsaid):
+    hint = mumu._rival_hint(lambda: '"Ld9BoxSVC.exe","1","Console","1","9 K"\n')
+    monkeypatch.setattr(mumu, "_rival_hint", lambda: hint)
+    monkeypatch.setattr(mumu, "_ldplayer_in_use", lambda: in_use)
+    message, _ = _stalled(["starting_vm"], FakeAdb, timeout=600)
+    assert said in message and unsaid not in message
+
+
 class NeverInFront(FakeAdb):
     def foreground_package(self):
         return ""

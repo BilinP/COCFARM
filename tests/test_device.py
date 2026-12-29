@@ -407,3 +407,150 @@ def test_an_adb_server_two_farms_start_at_once_is_waited_for(monkeypatch):
         with pytest.raises(device.DeviceError):
             device._run(["adb", "connect"])
         assert not answers and len(waits) == tries - 1
+
+
+# --- a connection that stays away for a while (LDPlayer, now and then over a night) ---
+
+LOST = "adb failed (1): error: device '127.0.0.1:5555' not found"
+
+
+class Away:
+    """adb, with the emulator's connection gone until ``back`` (s on ``now``)."""
+
+    def __init__(self, monkeypatch, back, lost=LOST):
+        import farmbot.device
+
+        self.now, self.back, self.lost, self.calls = 0.0, back, lost, []
+        monkeypatch.setattr(farmbot.device, "_clock", lambda: self.now)
+        monkeypatch.setattr(farmbot.device.time, "sleep", self.sleep)
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+    def __call__(self, cmd):
+        what = next(c for c in cmd if c in ("connect", "disconnect", "shell"))
+        self.calls.append(what)
+        if self.now >= self.back:
+            return b"connected to 127.0.0.1:5555" if what == "connect" else b"ok"
+        if what == "shell":
+            raise DeviceError(self.lost)
+        return b"cannot connect to 127.0.0.1:5555: refused (10061)"
+
+    def device(self, patient=True):
+        device = AdbDevice("127.0.0.1:5555", "adb", self)
+        device.patient = patient
+        return device
+
+
+def test_a_connection_away_for_a_while_is_waited_for(monkeypatch):
+    away = Away(monkeypatch, back=20)
+    assert away.device().shell("echo") == "ok"
+    assert 20 <= away.now < 25
+    assert away.calls.count("shell") == 2  # sent again once, when the connection was back
+
+
+def test_a_connection_that_stays_away_fails_after_about_30_seconds_and_then_at_once(monkeypatch):
+    import pytest
+
+    away = Away(monkeypatch, back=10_000)
+    device = away.device()
+    with pytest.raises(DeviceError, match="not found"):  # (what was said first: a burst of taps knows it as passing)
+        device.shell("echo")
+    assert 30 <= away.now < 36
+    before = away.now
+    for _ in range(3):  # (the recovery's own commands: the wait is once an outage, not once a command)
+        with pytest.raises(DeviceError):
+            device.shell("echo")
+    assert away.now - before <= 3
+    away.back = 0
+    assert device.shell("echo") == "ok"
+    away.back = away.now + 10  # a later outage is waited for again
+    assert device.shell("echo") == "ok"
+
+
+def test_an_emulator_still_starting_isnt_waited_for(monkeypatch):
+    import pytest
+
+    away = Away(monkeypatch, back=10_000)
+    with pytest.raises(DeviceError):
+        away.device(patient=False).shell("echo")
+    assert away.now <= 1
+
+
+def test_a_command_android_hasnt_isnt_a_lost_connection(monkeypatch):
+    import pytest
+
+    away = Away(monkeypatch, back=10_000, lost="adb failed (127): sh: monkey: not found")
+    device = away.device()
+    connect = device.connect
+    device.connect = lambda afresh=False: None
+    with pytest.raises(DeviceError, match="monkey"):
+        device.shell("monkey")
+    assert away.now <= 1 and connect
+
+
+def test_a_command_that_may_have_run_is_sent_again_only_once(monkeypatch):
+    import pytest
+
+    away = Away(monkeypatch, back=10_000, lost="adb failed: connection closed (reset)")
+    device = away.device()
+    device.connect = lambda afresh=False: None
+    with pytest.raises(DeviceError, match="closed"):
+        device.tap(1, 2)
+    assert away.calls == ["shell", "shell"]
+
+
+def test_stop_ends_the_wait_for_the_connection(monkeypatch):
+    import pytest
+
+    away = Away(monkeypatch, back=10_000)
+    device = away.device()
+    device.stop_asked = lambda: away.now >= 6
+    with pytest.raises(DeviceError):
+        device.shell("echo")
+    assert away.now < 10
+
+
+def test_a_payment_tap_is_never_sent_again(monkeypatch):
+    import pytest
+
+    away = Away(monkeypatch, back=5)
+    with pytest.raises(DeviceError):
+        away.device().tap_once(1, 2)
+    assert away.calls == ["shell"] and away.now == 0
+
+
+def test_after_a_wait_the_command_goes_to_the_server_moved_to(monkeypatch):
+    away = Away(monkeypatch, back=5)
+    device, sent = away.device(), []
+
+    def runner(cmd):
+        sent.append(cmd)
+        return away(cmd)
+
+    device._run = runner
+    connect = device.connect
+
+    def moved(afresh=False):
+        device._server = ["-P", "15099"]
+        connect(afresh)
+
+    device.connect = moved
+    assert device.shell("echo") == "ok"
+    assert sent[-1][:3] == ["adb", "-P", "15099"]
+
+
+def test_a_push_waits_for_the_connection_too(monkeypatch):
+    import farmbot.device
+
+    away = Away(monkeypatch, back=12)
+
+    def push(port, serial, data, remote):
+        if away.now < away.back:
+            raise DeviceError("adb failed: device '127.0.0.1:5555' not found")
+
+    monkeypatch.setattr(farmbot.device, "_server_push", push)
+    device = away.device()
+    device._direct = True
+    device.push_bytes(b"x", "/data/local/tmp/x")
+    assert 12 <= away.now < 17

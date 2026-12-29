@@ -75,23 +75,26 @@ def _taskkill(exe: str) -> bool:
     return out.returncode == 0
 
 
+def _ldplayer_in_use() -> bool | None:
+    """Whether an LDPlayer instance runs, starts, or is a farm's (here or in
+    another COCFARM); None when it can't be told."""
+    from farmbot import claims, instances, ldplayer
+
+    if instances.farm_playing("ldplayer") is not None or claims.played_elsewhere("ldplayer") is not None:
+        return True  # (a farm starting it: not listed as running until Android is up)
+    try:
+        return any(i.running or i.pid > 0 or i.vm_pid > 0
+                   for install in ldplayer.find_installs() for i in ldplayer.instances(install))
+    except DeviceError:
+        return None
+
+
 def _end_rivals(running=None, kill=_taskkill) -> bool:
     """End the other emulators' leftover services (RIVAL_SERVICES) when none
     of their instances runs or starts (LDPlayer's serves its instances: then
-    it's left alone). ``running``: whether an LDPlayer instance runs, starts,
-    or is a farm's (here or in another COCFARM). True if one was ended."""
-    if running is None:
-        def running() -> bool:
-            from farmbot import claims, instances, ldplayer
-
-            if instances.farm_playing("ldplayer") is not None or claims.played_elsewhere("ldplayer") is not None:
-                return True  # (a farm starting it: not listed as running until Android is up)
-            return any(i.running or i.pid > 0 or i.vm_pid > 0
-                       for install in ldplayer.find_installs() for i in ldplayer.instances(install))
-    try:
-        if running():
-            return False
-    except DeviceError:
+    it's left alone, as when that can't be told). ``running``: see
+    :func:`_ldplayer_in_use`. True if one was ended."""
+    if (running or _ldplayer_in_use)() is not False:
         return False
     ended = False
     for exe, app in RIVAL_SERVICES.items():
@@ -346,7 +349,10 @@ def open_device(cfg: DeviceConfig, run: Runner = _run, sleep: Callable[[float], 
                 vm_since = clock()
             if vm_since is not None and clock() - vm_since >= VM_STUCK:
                 hint = _rival_hint()
-                if hint and _end_rivals():  # (it's started again: see open_device_retrying)
+                if hint and _ldplayer_in_use():  # (its service is needed: not one to end)
+                    hint = (f". LDPlayer is open, which can stop {install.name} starting: close LDPlayer, "
+                            "then start again")
+                elif hint and _end_rivals():  # (it's started again: see open_device_retrying)
                     hint = ". LDPlayer's leftover background service was in the way: it's ended, so MuMu can start"
                 raise NoAnswer(f"{install.name}'s virtual machine hung while starting "
                                f"(still starting after {VM_STUCK}s){hint}")

@@ -57,6 +57,8 @@ def test_storage_full_says_what_to_do():
      "BlueStacks is set to run as administrator", "retry"),
     ("can't tell which account's village this is, so it isn't farmed with another one's settings",
      "COCFARM can't tell whose village this is", "retry"),
+    ("can't tell which of your profiles this account is for: its name can't be read",
+     "Which account is this?", "which_account"),
     ("couldn't get back to a village (saw: unknown, unknown)",
      "The game is stuck on a screen COCFARM doesn't recognise", "retry"),
     ("find-a-match button did not appear", "COCFARM lost its way in the game", "retry"),
@@ -67,6 +69,9 @@ def test_storage_full_says_what_to_do():
     ("the BlueStacks window Pie did not open within 90s", "BlueStacks took too long to open", "retry"),
     ("MuMu Player's virtual machine hung while starting (still starting after 120s)",
      "BlueStacks didn't finish starting", "retry"),
+    ("MuMu Player's virtual machine hung while starting (still starting after 90s). LDPlayer is open, which can stop "
+     "MuMu Player starting: close LDPlayer, then start again (started 3 times)",
+     "LDPlayer may be stopping BlueStacks from starting", "retry"),
     ("ldconsole failed: [WinError 2]", "BlueStacks didn't respond to COCFARM", "retry"),
     ("com.android.launcher is in front instead of the game (it crashed or closed); not tapping",
      "Clash of Clans closed", "retry"),
@@ -100,3 +105,9 @@ def test_failed_rounds_are_explained_by_what_made_them_fail():
 def test_a_title_inside_a_sentence_keeps_names_capitalised(title, sentence):
     from farmbot.friendly import in_sentence
     assert in_sentence(title) == sentence
+
+
+def test_no_explanation_shows_an_unfilled_placeholder():
+    from farmbot.friendly import RULES
+
+    assert not [why for _, _, why, _, _ in RULES if "{" in why]  # (only titles are filled in)

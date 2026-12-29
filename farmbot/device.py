@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import re
 import socket
 import subprocess
 import tempfile
@@ -163,6 +164,12 @@ def leave_frozen_server(adb_path: str, port: int) -> int:
 TAPS_FILE = "/data/local/tmp/farmbot_taps"
 PINCH_FILE = "/data/local/tmp/farmbot_pinch"
 DROPPED = ("not found", "offline", "closed")  # adb's errors when the connection dropped (reconnect, retry)
+# Of those, the ones where the command never got to the emulator: safe to send again. (Not "sh: monkey: not found",
+# a command its Android hasn't.)
+UNREACHED = re.compile(r"device (?:'[^']*' )?(?:not found|offline)|could not connect to")
+RECONNECT_FOR = 30.0  # s a connection that dropped is tried again, before the round fails (and the emulator restarts)
+RECONNECT_EVERY = 3.0  # s between the tries
+_clock = time.monotonic
 DRAG_FILE = "/data/local/tmp/farmbot_drag"
 RELEASE_FILE = "/data/local/tmp/farmbot_release"
 PINCH_STEPS = 12
@@ -195,20 +202,57 @@ class AdbDevice:
         self._port = server_port or 5037
         self._direct = runner is _run
         self._shell_v2: bool | None = None  # the device's adbd has shell v2 (exit codes); old Android hasn't
+        # A dropped connection is waited for (RECONNECT_FOR). Only once the emulator is open: while it starts, whoever
+        # opens it looks again by itself, and has to see that it doesn't answer.
+        self.patient = False
+        self.stop_asked: Callable[[], bool] = lambda: False  # (ends that wait)
+        self._gone = False  # waited for in vain: not again until it answers
 
     def _adb(self, *args: str) -> bytes:
-        command = [self.adb_path, *self._server, "-s", self.serial, *args]
+        def send() -> bytes:  # (the server's port can change between two tries)
+            return self._call([self.adb_path, *self._server, "-s", self.serial, *args], args)
+
+        return self._reconnecting(send)
+
+    def _reconnecting(self, send: Callable[[], bytes | None]) -> bytes | None:
+        """``send``, and again after reconnecting when the connection dropped
+        (the emulator restarting its network, or an adb server started afresh
+        still finding it). An open emulator (``patient``) is tried for
+        RECONNECT_FOR, once an outage; what may have reached it is sent again
+        once at most."""
         try:
-            return self._call(command, args)
+            out = send()
         except DeviceError as exc:
-            # The connection dropped (the emulator restarting its network, or an
-            # adb server started afresh still finding it): reconnect once and retry.
             if not any(s in str(exc) for s in DROPPED):
                 raise
-            log.info("Lost the connection to %s; reconnecting", self.serial)
-            time.sleep(1 if ":" in self.serial else 3)  # an emulator-NNNN serial is found again by itself
-            self.connect(afresh="offline" in str(exc))
-            return self._call(command, args)
+            lost = exc
+        else:
+            self._gone = False
+            return out
+        log.info("Lost the connection to %s; reconnecting", self.serial)
+        since = _clock()
+        time.sleep(1 if ":" in self.serial else 3)  # an emulator-NNNN serial is found again by itself
+        afresh = "offline" in str(lost)
+        while True:
+            try:
+                self.connect(afresh=afresh)
+                out = send()
+            except DeviceError as exc:
+                if not self.patient or not UNREACHED.search(str(exc)):
+                    raise
+                if self._gone or self.stop_asked():
+                    raise lost from exc
+                if _clock() - since >= RECONNECT_FOR:
+                    self._gone = True
+                    log.warning("No connection to %s for %.0fs", self.serial, _clock() - since)
+                    raise lost from exc
+            else:
+                self._gone = False
+                if _clock() - since >= RECONNECT_EVERY:
+                    log.info("Connected to %s again after %.0fs", self.serial, _clock() - since)
+                return out
+            time.sleep(RECONNECT_EVERY)
+            afresh = True  # (adb can go on calling a dead connection "already connected")
 
     def _call(self, command: list[str], args: tuple[str, ...]) -> bytes:
         if self._direct and args and args[0] in ("shell", "exec-out"):
@@ -452,15 +496,7 @@ class AdbDevice:
             os.unlink(fh.name)
 
     def _push_direct(self, data: bytes, remote: str) -> None:
-        try:
-            _server_push(self._port, self.serial, data, remote)
-        except DeviceError as exc:
-            if not any(s in str(exc) for s in DROPPED):
-                raise
-            log.info("Lost the connection to %s; reconnecting", self.serial)
-            time.sleep(1 if ":" in self.serial else 3)
-            self.connect(afresh="offline" in str(exc))
-            _server_push(self._port, self.serial, data, remote)
+        self._reconnecting(lambda: _server_push(self._port, self.serial, data, remote))
 
     def _write_block(self, source: str, device: str, block: int) -> str:
         """Shell to copy block number ``$i`` of ``source`` into ``device``,

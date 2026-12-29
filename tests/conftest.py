@@ -135,6 +135,7 @@ def _no_ending_services(monkeypatch):
     from farmbot import mumu
 
     monkeypatch.setattr(mumu, "_end_rivals", lambda: False)
+    monkeypatch.setattr(mumu, "_ldplayer_in_use", lambda: False, raising=False)  # (nor ask LDPlayer what's open)
 
 
 @pytest.fixture(autouse=True)
