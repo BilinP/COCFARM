@@ -233,11 +233,18 @@ class Game:
         if look is not None and seconds > WATCH_EVERY:
             # (a popup in battle taken as it shows, not once the wait is over: a reward's at 30% damage
             # came up during the heroes' ability wait and sat there 10 s)
+            # The looks are part of the wait, not on top of it: on a slow device each takes half a second or
+            # more, and the heroes' 3 s before the troops came to 7.
+            until = self.clock() + seconds
             steps = int(seconds // WATCH_EVERY)
             for _ in range(steps):
                 self._pause(WATCH_EVERY)
                 look()
-            seconds -= steps * WATCH_EVERY
+                seconds -= WATCH_EVERY
+                left = until - self.clock()
+                if left < WATCH_EVERY:
+                    seconds = min(seconds, max(left, 0.0))
+                    break
         self._pause(seconds)
 
     def lingered(self, seconds: float) -> float:
