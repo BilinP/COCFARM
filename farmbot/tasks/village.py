@@ -623,13 +623,22 @@ def remove_home_obstacle(game: Game, kind: str, read_bank: Callable[[], Loot | N
     raise Stopped(unresolved)
 
 
+def _on_water(screen: np.ndarray, x: int, y: int) -> bool:
+    """The lake, frozen or not, is what's around (x, y): the airship to the Clan Capital, say."""
+    around = cv2.cvtColor(screen[max(y - 22, 0):y + 23, max(x - 22, 0):x + 23], cv2.COLOR_BGR2HSV)
+    # Around gravestones, and what looks like one in the village: 0.22 at most; by the airship: 0.97.
+    return float(((around[..., 0] >= 85) & (around[..., 0] <= 125)).mean()) > 0.6
+
+
 def clear_gravestones(game: Game) -> bool:
     """Tap a gravestone (left by an attacker's troops) if one shows: one
     tap clears them all. True if one was tapped."""
     if not game.has(T.GRAVESTONE):
         return False
     game.refresh()
-    stone = game.find(T.GRAVESTONE, threshold=COLLECTOR_THRESHOLD)
+    screen = game.screen
+    stone = next((m for m in game.find_all(T.GRAVESTONE, threshold=COLLECTOR_THRESHOLD)
+                  if not _on_water(screen, m.x, m.y)), None)
     if stone is None:
         return False
     game.tap_match(stone)
