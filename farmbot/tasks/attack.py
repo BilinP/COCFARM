@@ -827,7 +827,8 @@ def deploy_card(game: Game, card: Card, points: Iterator[Point], cfg: Config,
                 points.went(side, batch, (left - now) if now and left else len(batch))
             # Unread, it's at most the taps fewer (some may have been refused).
             left = now or (max(left - taps, 1) if left else None)
-        elif side is not None and (points.redraw(side, after, cfg)
+        elif side is not None and (points.again(side) or points.rally(side)
+                                   or points.redraw(side, after, cfg)
                                    or points.further(acfg.hero_step_out, _map_check(game, cfg))
                                    or points.refused(side)):
             continue  # before stays: nothing changed
@@ -1041,6 +1042,7 @@ def place_singles(game: Game, cards: list[Card], points: Iterator[Point], cfg: C
         waiting = [c for c in waiting if c not in out]
         if stepped is not None:
             outs += [home.steps.get(c.left, 0.0) for c in out if c.left in aimed]
+            home.proven += [aimed[c.left] for c in out if c.left in aimed]  # (spots the game takes: DeployPoints.rally)
         if waiting and battle_over(game, cfg):
             log.info("The battle is over: %d hero/siege/Clan Castle card(s) stay", len(waiting))
             return placed

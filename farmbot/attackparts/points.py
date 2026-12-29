@@ -106,6 +106,7 @@ def fixed_lines(width: int, cfg: Config) -> dict[str, list[Point]]:
 
 
 ARMY_OUTS = 2  # times the push's side is tried further out before the others are brought in
+SLIP_LANDED = 0.5  # a batch with fewer of its taps landing than this: a miss after it is no slip (DeployPoints.again)
 
 
 class DeployPoints:
@@ -144,6 +145,9 @@ class DeployPoints:
         self.stepped: dict[int, Point] = {}  # hero/siege cards (by x) the game refused: where to try next
         self.steps: dict[int, float] = {}  # ...and how far out from the base that is, px
         self.points = {s: list(edges[s]) for s in self.streams}
+        self.proven: list[Point] = []  # where heroes went down on the push's side
+        self.slipped: set[str] = set()  # sides troops landed on whose last batch seemed to go nowhere (:meth:`again`)
+        self.patchy: set[str] = set()  # sides whose last batch mostly went nowhere: on the red line's edge
         self.outs = 0  # times the push's one side was moved out for the troops (:meth:`further`)
 
     def __iter__(self) -> DeployPoints:
@@ -203,6 +207,7 @@ class DeployPoints:
     def went(self, side: str, points: list[Point], units: int) -> None:
         """``units`` went out on ``points`` of ``side`` (seen on the card's count)."""
         if units > 0 and points:
+            (self.patchy.add if units < len(points) * SLIP_LANDED else self.patchy.discard)(side)
             self.spots += [(side, point, units / len(points)) for point in points]
 
     def heart(self) -> tuple[str, Point, int] | None:
@@ -249,6 +254,31 @@ class DeployPoints:
         """``count`` taps on ``side`` were refused: they don't count as troops gone there."""
         self.dropped[side] = max(self.dropped.get(side, 0) - count, 0)
 
+    def again(self, side: str) -> bool:
+        """The push's one side took troops, and now a batch seems to have gone
+        nowhere (a count read late, a tap on a wall that fell): the same side
+        once more, not the others at the first miss. False on a second in a row,
+        or when the batch before it mostly went nowhere too (a refusal, not a slip)."""
+        if len(self.live) != 1 or not self.reserve or side not in self.seen_land or side in self.slipped \
+                or side in self.patchy:
+            return False
+        self.slipped.add(side)
+        log.info("Deploy points: a batch on the %s side went nowhere; once more there", side)
+        return True
+
+    def rally(self, side: str) -> bool:
+        """The push's one side refuses the army where the heroes went down: it
+        goes in on their spots, the nearest to the way in first (27 Dec: the
+        heroes and Earthquakes on one side, the Valkyries on the others)."""
+        if len(self.live) != 1 or not self.reserve or not self.proven or not self.points.get(side):
+            return False
+        way_in = middle(self.points[side])
+        at = min(self.proven, key=lambda p: math.dist(p, way_in))
+        self.proven = [p for p in self.proven if p != at]
+        self.streams[side] = itertools.cycle([at])
+        log.info("Deploy points: the %s side is refused; the army goes in where a hero did, %s", side, at)
+        return True
+
     def further(self, px: float, on_map: Callable[[Point], bool]) -> bool:
         """The push's one side took none of the troops: before the other
         sides are brought in, it's tried ``px`` further out, then twice as
@@ -284,6 +314,7 @@ class DeployPoints:
     def landed(self, side: str) -> None:
         """Troops landed on ``side``: its misses are forgotten."""
         self.misses[side] = 0
+        self.slipped.discard(side)
         self.seen_land.add(side)
 
     def redraw(self, side: str, screen: np.ndarray, cfg: Config) -> bool:
