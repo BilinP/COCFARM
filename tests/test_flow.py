@@ -231,6 +231,38 @@ def test_a_refused_hero_steps_out_from_the_base(make_game):
     assert placed == [] and not battle.deployed
 
 
+class MapRing(RedArea):
+    """...and less what lies past the map's edge, ``rim`` from the centre."""
+
+    def __init__(self, center, reach, rim):
+        super().__init__(center, reach)
+        self.rim = rim
+
+    def contains(self, point):
+        return super().contains(point) and math.dist(point, self.center) < self.rim
+
+
+@pytest.mark.parametrize("ends", [((900, 380), (1080, 430)), ((250, 60), (1750, 60))], ids=["on the base", "off the map"])
+def test_heroes_refused_at_the_funnels_ends_still_go_down_first(make_game, ends):
+    # 24 Dec: 12 of 250 battles had an end of the way in on the base or out in the trees. The heroes were tapped
+    # there again and again: 25 s went by, not 7, and in 5 of them none went down before the troops.
+    battle = SimulatedBattle([("troop", 2), ("single", 1), ("single", 1)])
+    game, _ = make_game(lambda device: scout_screen((1, 1), battle), on_tap=battle.tap)
+    screen = game.refresh()
+    height, width = screen.shape[:2]
+    battle.field = MapRing((width / 2, 0.449 * height), 0.28 * height, 0.62 * height)
+    assert not any(battle.field.contains(p) for p in ends)
+    singles = [c for c in attack.armybar.find_cards(screen, Config().bar) if c.kind == "single"]
+    cfg = Config()
+    cfg.human.enabled = False
+    began = game.clock()
+    front = attack.DeployPoints({"front": list(ends)}, ["front"])
+    front.center = (round(width / 2), round(0.449 * height))
+    went = attack.open_funnel(game, cfg, ends, [], singles, {}, front, how="heroes", wait=0)
+    assert len(went) == 2 and [c["count"] for c in battle.cards[1:]] == [0, 0]
+    assert game.clock() - began < 4  # a few steps out from the base, or back to the map's edge
+
+
 def test_heroes_go_down_one_by_one_when_human_like(make_game):
     # Human-like: a beat before the first and a gap between each, still a
     # single check for the lot, and every hero down.

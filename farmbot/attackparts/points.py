@@ -9,7 +9,7 @@ from typing import Callable, Iterator, TYPE_CHECKING
 
 import numpy as np
 
-from farmbot import armybar, deployzone, human, lootspots, redline as rl
+from farmbot import armybar, darkelixir, deployzone, human, lootspots, redline as rl
 from farmbot.armybar import Card
 from farmbot.config import Config
 from farmbot.game import Game, T
@@ -367,6 +367,26 @@ def step_out(point: Point, center: Point, px: float) -> Point:
     dx, dy = point[0] - center[0], point[1] - center[1]
     far = math.hypot(dx, dy) or 1.0
     return round(point[0] + dx / far * px), round(point[1] + dy / far * px)
+
+
+# The map's diamond on a zoomed-out battle screen, as :data:`darkelixir.MIDDLE_Y` and HALF_HEIGHT have it (its half
+# width is 4/3 of its half height), and how far out on it a troop surely may land. (250 battles, 22-24 Dec: with
+# both ends 0.75 to 1.1 of the way out, one in 226 had a hero refused; where none went down, they were 0.43 to 0.72
+# of the way out, on the base, or 1.23 to 1.56, off the map.)
+RIM = 0.93
+AT_RIM = 0.08  # no further past the rim than this counts as on it
+
+
+def back_to_rim(point: Point, size: tuple[int, int]) -> Point | None:
+    """The map's rim, on the line from the map's middle to ``point``, where that's past the rim, out in the trees
+    (further out is no better there). None for a point on the map."""
+    width, height = size
+    middle_x, middle_y, half = 0.5 * width - 1, darkelixir.MIDDLE_Y * height, darkelixir.HALF_HEIGHT * height
+    dx, dy = point[0] - middle_x, point[1] - middle_y
+    out = abs(dx) / (half * 4 / 3) + abs(dy) / half
+    if out <= RIM + AT_RIM:
+        return None
+    return round(middle_x + dx * RIM / out), round(middle_y + dy * RIM / out)
 
 
 def base_center(edges: dict[str, list[Point]]) -> Point:

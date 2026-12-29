@@ -35,8 +35,8 @@ from farmbot.attackparts.opening import (BaseRead, BATTLE_REFOCUS_SETTLE, CONFIR
                                          mend_slid_pinch)
 from farmbot.attackparts.pace import (_beat, _burst, _rhythm, _speed_green, _wait, slow_down, SPEED_GREEN, SPEED_SETTLE,
                                       speed_up)
-from farmbot.attackparts.points import (_landed, base_center, batches_for, BUTTON_ROW_MARGIN, button_row_top,
-                                        cycle_points, DeployPoints, fixed_lines, funnel_ends, FUNNEL_REACH, HEART_REACH,
+from farmbot.attackparts.points import (_landed, back_to_rim, base_center, batches_for, BUTTON_ROW_MARGIN,
+                                        button_row_top, cycle_points, DeployPoints, fixed_lines, funnel_ends, FUNNEL_REACH, HEART_REACH,
                                         in_corner, LINE_POINTS, MAX_BATCHES, on_open_ground, PLAIN_SIDE_MAX,
                                         POINT_MAX_BLOCKED, RIGHT_CORNER, SHADED_SIDE_MAX, SIDE_MAX_BLOCKED,
                                         SIDE_REFUSALS, SKIP_POINT, step_out, TAPS_PER_UNIT, TEXTURE_SIDE_MAX,
@@ -1051,8 +1051,15 @@ def place_singles(game: Game, cards: list[Card], points: Iterator[Point], cfg: C
             for card in waiting:
                 if card.left not in aimed:
                     continue
+                refused = aimed.pop(card.left)
+                # (An end of the way in can be past the map's edge, in the trees: back to the edge, not further out.)
+                rim = back_to_rim(refused, game.size) if home is not points else None
+                if rim is not None:
+                    stepped[card.left] = rim
+                    home.steps.pop(card.left, None)
+                    continue
                 further = step * (attempt + 1)
-                at = step_out(aimed.pop(card.left), home.center, further)
+                at = step_out(refused, home.center, further)
                 if on_map(at):
                     stepped[card.left] = at
                     home.steps[card.left] = home.steps.get(card.left, 0.0) + further
