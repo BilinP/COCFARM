@@ -36,7 +36,8 @@ from farmbot.attackparts.opening import (BaseRead, BATTLE_REFOCUS_SETTLE, CONFIR
 from farmbot.attackparts.pace import (_beat, _burst, _rhythm, _speed_green, _wait, slow_down, SPEED_GREEN, SPEED_SETTLE,
                                       speed_up)
 from farmbot.attackparts.points import (_landed, back_to_rim, base_center, batches_for, BUTTON_ROW_MARGIN,
-                                        button_row_top, cycle_points, DeployPoints, fixed_lines, funnel_ends, FUNNEL_REACH, HEART_REACH,
+                                        button_row_top, cycle_points, DeployPoints, fixed_lines, funnel_ends,
+                                        FUNNEL_REACH, HEART_REACH,
                                         in_corner, LINE_POINTS, MAX_BATCHES, on_open_ground, PLAIN_SIDE_MAX,
                                         POINT_MAX_BLOCKED, RIGHT_CORNER, SHADED_SIDE_MAX, SIDE_MAX_BLOCKED,
                                         SIDE_REFUSALS, SKIP_POINT, step_out, TAPS_PER_UNIT, TEXTURE_SIDE_MAX,
