@@ -198,6 +198,11 @@ def test_bad_answers_still_deploy_everything(make_game, monkeypatch, ollama, tmp
 def test_missing_answers_still_deploy_everything(make_game, monkeypatch, ollama, tmp_path, why):
     ollama["say"] = lambda text: None
     cfg = settings(url=ollama["url"] if why == "an error" else "http://127.0.0.1:9")
+    if why == "not running":  # (Windows takes 2 s to say so, eight times over; test_ai.py asks it for real)
+        def refused(*args, **kwargs):
+            raise ConnectionRefusedError(10061, "refused")
+
+        monkeypatch.setattr("socket.create_connection", refused)
     b = Fought(make_game, monkeypatch, cfg)
     assert b.all_out()
     assert "missing" in log_lines(tmp_path, "plan")[0]["wrong"]

@@ -33,7 +33,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from farmbot import imagefile
+from farmbot import imagefile, winocr
 from farmbot.geometry import Rect
 from farmbot.vision import TemplateLibrary, match_template
 
@@ -190,11 +190,15 @@ def read_text(image: np.ndarray, zoom: float) -> list[tuple[Rect, str]] | None:
     import subprocess
     import tempfile
 
+    bigger = cv2.resize(image, None, fx=zoom, fy=zoom, interpolation=cv2.INTER_CUBIC)
+    seen = winocr.look(bigger, OCR_TIMEOUT)
+    if seen is not None:
+        return [(Rect(*(round(v / zoom) for v in line[:4])), line[4].strip()) for line in seen[1]]
     if not OCR_LINES.exists():
         return None
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "screen.png"
-        if not imagefile.write(str(path), cv2.resize(image, None, fx=zoom, fy=zoom, interpolation=cv2.INTER_CUBIC)):
+        if not imagefile.write(str(path), bigger):
             return None
         try:
             out = subprocess.run(

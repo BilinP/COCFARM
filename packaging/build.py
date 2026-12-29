@@ -3,6 +3,9 @@
     pip install -e . pyinstaller
     python packaging/build.py            # texts may still wait for their translation
     python packaging/build.py --release  # none may: what the workflow runs for a release
+    python packaging/build.py --folder   # only dist/COCFARM/, to try a change: no zips
+
+What didn't change since the last build here (build/) is used again, but for a release.
 
 Run it on Windows to get a Windows exe (PyInstaller can't cross-compile);
 the GitHub Actions "windows-exe" workflow does that on every push, and
@@ -33,6 +36,24 @@ UNUSED_QT = [f"PySide6.{m}" for m in (
     "QtSerialPort", "QtSql", "QtTest", "QtDesigner", "QtHelp", "QtUiTools", "QtTextToSpeech",
     "QtRemoteObjects", "QtScxml", "QtStateMachine", "QtHttpServer", "QtNetworkAuth", "QtOpenGLWidgets",
 )] + ["qfluentwidgets.multimedia", "PIL", "tkinter"]
+
+# PyInstaller, but for one thing: after each of the thousand times it looks into a DLL, the library it does that
+# with has Python go through everything in memory for what can be let go of. That was over half of the build.
+PYINSTALLER = """
+import gc, types, pefile
+pefile.gc = types.SimpleNamespace(collect=lambda: 0)
+gc.freeze()
+from PyInstaller.__main__ import run
+run()
+"""
+
+# Parts of Python and numpy that nothing in COCFARM loads: their own test, debugging and Fortran tools, and
+# what they'd only use for things COCFARM doesn't do (tests/test_build_keeps_imports.py checks that it doesn't).
+UNUSED_PYTHON = [
+    "asyncio", "bdb", "doctest", "ftplib", "multiprocessing", "pdb", "pydoc", "pydoc_data", "unittest", "xmlrpc",
+    "_pydecimal", "yaml", "numpy.ctypeslib", "numpy.f2py", "numpy.fft", "numpy.polynomial",
+    "numpy.random", "numpy.testing", "numpy.typing",
+]
 
 START_HERE = """COCFARM
 =======
@@ -67,6 +88,8 @@ UNUSED_FILES = [
     "PySide6/translations",
     "PySide6/plugins/tls", "PySide6/plugins/networkinformation", "PySide6/plugins/platforminputcontexts",
     "PySide6/plugins/generic", "PySide6/plugins/platforms/qdirect2d.dll",
+    # Windows' own C runtime: Windows 10 and later (Qt runs on nothing older) always use the one they have.
+    "ucrtbase.dll", "api-ms-win-*.dll",
     *(f"PySide6/plugins/imageformats/q{f}.dll" for f in ("pdf", "tiff", "webp", "tga", "wbmp", "icns")),
 ]
 
@@ -151,10 +174,12 @@ def main() -> int:
 
     if not languages_ready(locales.check(), release="--release" in sys.argv[1:]):
         return 1
+    release = "--release" in sys.argv[1:]
     shutil.rmtree(DIST, ignore_errors=True)
-    shutil.rmtree(ROOT / "build", ignore_errors=True)
+    if release:  # (PyInstaller itself sees what changed since the last build; a release takes no chances)
+        shutil.rmtree(ROOT / "build", ignore_errors=True)
     subprocess.run([
-        sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
+        sys.executable, "-c", PYINSTALLER, "--noconfirm", *(["--clean"] if release else []),
         "--name", NAME, "--windowed", "--onedir",
         "--icon", str(ROOT / "packaging" / "cocfarm.ico"),
         "--add-data", f"{ROOT / 'farmbot' / 'assets'}{os.pathsep}farmbot/assets",
@@ -169,9 +194,10 @@ def main() -> int:
         "--collect-submodules", "qfluentwidgets",
         "--collect-submodules", "qframelesswindow",
         "--collect-submodules", "farmbot",
+        # ("__main__" is one PyInstaller adds itself: unsaid, it would think every time that the list had changed.)
         # Qt add-ons the window never uses; Fluent Widgets' optional media
         # player would otherwise pull in half a gigabyte of Qt.
-        *(arg for m in UNUSED_QT for arg in ("--exclude-module", m)),
+        *(arg for m in [*UNUSED_QT, *UNUSED_PYTHON, "__main__"] for arg in ("--exclude-module", m)),
         "--distpath", str(DIST), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build"),
         str(ROOT / "packaging" / "farmbot_app.py"),
     ], check=True, cwd=ROOT)
@@ -191,11 +217,18 @@ def main() -> int:
         print(f"error: test files in the build: {', '.join(str(p.relative_to(APP)) for p in tests[:5])}",
               file=sys.stderr)
         return 1
-    archive = make_zip(APP, DIST / f"{NAME}-windows.zip")
-    # The same files in parts, with their list: an update downloads only the parts that changed.
+    if "--folder" in sys.argv[1:]:
+        print(f"built {APP}")
+        return 0
+    from concurrent.futures import ThreadPoolExecutor
+
     from farmbot.update import write_parts
 
-    listing = write_parts(APP, DIST)
+    with ThreadPoolExecutor(2) as both:  # (packing leaves Python free: the two take as long as one)
+        zipped = both.submit(make_zip, APP, DIST / f"{NAME}-windows.zip")
+        # The same files in parts, with their list: an update downloads only the parts that changed.
+        listing = both.submit(write_parts, APP, DIST).result()
+        archive = zipped.result()
     print(f"built {APP}, {archive} and {listing} with its parts")
     return 0
 

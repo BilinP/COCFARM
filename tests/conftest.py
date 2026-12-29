@@ -165,6 +165,7 @@ def pytest_collection_modifyitems(config, items):
     ``pytest -m "not gui"`` gives a quick check without them."""
     import inspect
 
+    may, known = {}, {}  # (reading every test's source took each test process several seconds)
     for item in items:
         function = getattr(item, "function", None)
         if function is None:
@@ -172,11 +173,17 @@ def pytest_collection_modifyitems(config, items):
         if Path(str(item.fspath)).name in _GUI_FILES or "app" in getattr(item, "fixturenames", ()):
             item.add_marker(pytest.mark.gui)
             continue
-        try:
-            source = inspect.getsource(function)
-        except (OSError, TypeError):
-            continue
-        if any(word in source for word in _GUI_WORDS):
+        path = item.path
+        if path not in may:
+            whole = path.read_text(encoding="utf-8")
+            may[path] = any(word in whole for word in _GUI_WORDS)
+        if may[path] and function not in known:
+            try:
+                source = inspect.getsource(function)
+            except (OSError, TypeError):
+                source = ""
+            known[function] = any(word in source for word in _GUI_WORDS)
+        if known.get(function):
             item.add_marker(pytest.mark.gui)
 
 
@@ -428,3 +435,23 @@ def make_game(vision: Vision):
         game.rng = random.Random(0)  # the same human-like draws every run
         return game, device
     return make
+
+
+@pytest.fixture(autouse=True)
+def _windows_go(_no_network):
+    """COCFARM's windows a test made go with it. Closed only, their 4,000 widgets stay for as long as the test process
+    does: every later test that sets the theme gave each of them its style again."""
+    import sys
+
+    yield
+    gui = sys.modules.get("farmbot.gui")
+    if gui is None or gui.QApplication.instance() is None:
+        return
+    from PySide6.QtCore import QEvent
+
+    app = gui.QApplication.instance()
+    done = [w for w in app.topLevelWidgets() if isinstance(w, gui.FarmbotWindow) and not w.isVisible()]
+    if done:
+        for window in done:
+            window.deleteLater()
+        app.sendPostedEvents(None, QEvent.Type.DeferredDelete)

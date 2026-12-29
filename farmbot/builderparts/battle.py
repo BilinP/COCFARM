@@ -19,8 +19,8 @@ def base_centre(screen: np.ndarray) -> tuple[int, int]:
     """Where the enemy buildings are thickest: bright or warm pixels on the
     dull teal ground, inside the map."""
     hsv = cv2.cvtColor(screen, cv2.COLOR_BGR2HSV)
-    h, s, v = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
-    mask = ((v > 150) | ((s > 120) & ((h < 35) | (h > 130)))).astype(np.uint8) * 255
+    mask = cv2.inRange(hsv, (0, 0, 151), (255, 255, 255))  # bright
+    mask |= cv2.inRange(hsv, (0, 121, 0), (34, 255, 255)) | cv2.inRange(hsv, (131, 121, 0), (255, 255, 255))  # warm
     inside = np.zeros_like(mask)
     cv2.fillPoly(inside, [MAP], 255)
     mask &= inside

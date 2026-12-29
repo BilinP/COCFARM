@@ -19,7 +19,7 @@ from farmbot.device import Device
 from farmbot.timings import Ledger
 from farmbot.geometry import Rect
 from farmbot.text import TextStyle
-from farmbot.vision import Match, Vision, _resized, _scale_pool, _score, best_scale, match_template
+from farmbot.vision import Match, Vision, _resized, _scale_pool, _score, best_scale, match_template, passing_scale
 # (What farmbot/gameparts holds, and what's imported here only for it, stays farmbot.game.<name>)
 from farmbot.gameparts.names import T
 from farmbot.gameparts.scale import (ANCHORS, COARSE_MARGIN, detect_ui_scale, normalize, normalize_screen,
@@ -340,7 +340,7 @@ class Game:
         threshold = self.vision.default_threshold if threshold is None else threshold
         now = self.vision.window_scale
         for tname, image in self.vision.library.get(name):
-            size, score = best_scale(screen, image, list(WINDOW_SIZES), region)
+            size, score = passing_scale(screen, image, list(WINDOW_SIZES), region, threshold)
             if score >= threshold and abs(size - now) >= 0.02:
                 log.info("Windows on this screen are %.2fx the pictures' size; looking for their buttons at it", size)
                 self.window_scale = size
@@ -481,7 +481,8 @@ class Game:
                 found = match_template(screen, _resized(image, last), threshold, region, tname)
                 if found:
                     return found
-            size, score = best_scale(screen, image, list(sizes), region)
+            # (Only a size that passes is of use. Each looked for at full size, eight at once, took 400 MB.)
+            size, score = passing_scale(screen, image, list(sizes), region, threshold)
             if score >= threshold:
                 log.debug("%s found at %.2fx its picture's size", tname, size)
                 self._any_sizes[tname] = size
@@ -761,7 +762,8 @@ class Game:
             for tname, image in self.vision.library.get(name):
                 size = self._selected_sizes.get(tname)
                 if size is None:
-                    size, score = best_scale(self.screen, image, list(ANY_SIZES), below)
+                    size, score = passing_scale(self.screen, image, list(ANY_SIZES), below,
+                                                self.vision.default_threshold)
                     if score < self.vision.default_threshold:
                         continue
                     self._selected_sizes[tname] = size

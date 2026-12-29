@@ -76,13 +76,17 @@ CASTLE_ROOMS = sorted({castle.troops for castle in CASTLES})
 WAR_ARMY = ["1 Ice Golem", "1 Furnace", "1 Ice Golem", "Archer"]
 
 
+# Lower case -> the unit (of two such, the first): looked up thousands of times as a window's settings are checked.
+_BY_LOWER = {u.name.lower(): u for u in reversed(BY_NAME.values())}
+
+
 def parse_entry(entry: str) -> tuple[str, int | None] | None:
     """``"3 Valkyrie"`` → ``("Valkyrie", 3)``, ``"Valkyrie"`` → ``("Valkyrie",
     None)`` (as many as fit); ``None`` for an unknown unit."""
     count, _, name = entry.strip().partition(" ")
     if not count.isdigit():
         count, name = "", entry.strip()
-    unit = next((u for u in BY_NAME.values() if u.name.lower() == name.strip().lower()), None)
+    unit = _BY_LOWER.get(name.strip().lower())
     if unit is None or count == "0":
         return None
     return unit.name, int(count) if count else None

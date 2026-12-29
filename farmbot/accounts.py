@@ -29,7 +29,7 @@ from typing import Callable
 import cv2
 import numpy as np
 
-from farmbot import identity, imagefile
+from farmbot import identity, imagefile, winocr
 from farmbot.config import Config, load_config, save_config
 
 log = logging.getLogger(__name__)
@@ -239,8 +239,11 @@ def read_text(picture: np.ndarray) -> str:
 
 
 def _ocr(picture: np.ndarray, lines: bool = False) -> str | None:
-    """What Windows' OCR reads in ``picture`` (``ocr.ps1``), or None if it
-    couldn't run."""
+    """What Windows' OCR reads in ``picture``, as ``ocr.ps1`` prints it, or
+    None if it couldn't run."""
+    seen = winocr.look(picture)
+    if seen is not None:
+        return "".join(f"{x} {y} {w} {h}\t{text}\r\n" for x, y, w, h, text in seen[1]) if lines else seen[0] + "\r\n"
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "text.png"
         imagefile.write(str(path), picture)

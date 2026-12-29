@@ -789,8 +789,7 @@ def deploy_area(screen: np.ndarray) -> tuple[np.ndarray, tuple[int, int] | None]
     battle starts the ground is lit up (it fades to nearly the base's grass
     after), sometimes only a narrow strip, flecked with flowers."""
     hsv = cv2.cvtColor(screen, cv2.COLOR_BGR2HSV)
-    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
-    zone = ((h >= 40) & (h <= 65) & (s >= 70) & (s <= 125) & (v >= 160) & (v <= 215)).astype(np.uint8)
+    zone = cv2.inRange(hsv, (40, 70, 160), (65, 125, 215)) & 1
     top, bottom = BAR_AREA
     zone[:top], zone[bottom:] = 0, 0
     zone = cv2.morphologyEx(zone, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))  # over the flowers
@@ -802,8 +801,7 @@ def deploy_area(screen: np.ndarray) -> tuple[np.ndarray, tuple[int, int] | None]
 
 def _base_grass(hsv: np.ndarray) -> np.ndarray:
     """The enemy base's darker grass (a mask), the buildings left out."""
-    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
-    base = ((h >= 38) & (h <= 66) & (s >= 120) & (v >= 120) & (v <= 165)).astype(np.uint8)
+    base = cv2.inRange(hsv, (38, 120, 120), (66, 255, 165)) & 1
     top, bottom = BAR_AREA
     base[:top], base[bottom:] = 0, 0
     return cv2.morphologyEx(base, cv2.MORPH_OPEN, np.ones((7, 7), np.uint8))
@@ -825,12 +823,11 @@ def buildings(screen: np.ndarray) -> np.ndarray:
     (grey). Until 1.5.4 only red and gold roofs outside the walls counted:
     the houses on the outskirts, and none of the defences."""
     hsv = cv2.cvtColor(screen, cv2.COLOR_BGR2HSV)
-    h, s, v = (hsv[..., i].astype(np.int16) for i in range(3))
-    green = (h >= 30) & (h <= 90)
-    water = (h >= 95) & (h <= 118) & (s >= 110)
-    wall = (h >= 8) & (h <= 30) & (s >= 25) & (s <= 125) & (v >= 150)
-    grey = s < 40
-    found = (~(green | water | wall | grey) & (base_area(hsv) > 0)).astype(np.uint8)
+    green = cv2.inRange(hsv, (30, 0, 0), (90, 255, 255))
+    water = cv2.inRange(hsv, (95, 110, 0), (118, 255, 255))
+    wall = cv2.inRange(hsv, (8, 25, 150), (30, 125, 255))
+    grey = cv2.inRange(hsv, (0, 0, 0), (255, 39, 255))
+    found = ~(green | water | wall | grey) & base_area(hsv)
     top, bottom = BAR_AREA
     found[:top], found[bottom:] = 0, 0
     return cv2.morphologyEx(found, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)).astype(np.float32)
@@ -858,8 +855,7 @@ def enemy_bars(screen: np.ndarray) -> list[tuple[int, int]]:
 def _bars(screen: np.ndarray) -> list[tuple[int, int]]:
     top, bottom = BAR_AREA
     hsv = cv2.cvtColor(screen[top:bottom], cv2.COLOR_BGR2HSV)
-    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
-    fill = ((h >= 138) & (h <= 162) & (s >= 150) & (v >= 170)).astype(np.uint8)
+    fill = cv2.inRange(hsv, (138, 150, 170), (162, 255, 255)) & 1
     _, _, stats, _ = cv2.connectedComponentsWithStats(fill, connectivity=8)
     return [(int(x + w // 2), int(y + top)) for x, y, w, hh, area in stats[1:]
             if 5 <= w <= 60 and hh <= 4 and area >= w * hh * 0.6]
@@ -968,16 +964,25 @@ def health_bars(screen: np.ndarray) -> list[tuple[int, int, float]]:
     b, g, r = cv2.split(a)
     g_r = cv2.subtract(g, r)
     clean = (g > 165) & (b < 55) & (g_r > 60)
-    above, below = np.zeros_like(clean), np.zeros_like(clean)
-    for d in (1, 2):  # the frame, 1-2 px off after scaling
-        above[d:] |= cv2.subtract(g[d:], g[:-d]) > BAR_EDGE
-        below[:-d] |= cv2.subtract(g[:-d], g[d:]) > BAR_EDGE
-    pale = (g > 130) & (g_r > 20) & above & below
+    # The least green 1 or 2 px above, and below: the frame (1-2 px off after scaling).
+    over, under = np.full_like(g, 255), np.full_like(g, 255)
+    np.minimum(g[1:-1], g[:-2], out=over[2:])
+    np.minimum(g[1:-1], g[2:], out=under[:-2])
+    over[1], under[-2] = g[0], g[-1]
+    edged = np.minimum(cv2.subtract(g, over), cv2.subtract(g, under)) > BAR_EDGE
+    pale = (g > 130) & (g_r > 20) & edged
     ys, xs = np.nonzero(pale)  # few pixels: the blue test only there
     pale[ys, xs] = b[ys, xs].astype(np.int32) * 100 < g[ys, xs].astype(np.int32) * PALE_BLUE
     fill = (clean | pale).view(np.uint8)
     empty = cv2.max(cv2.max(b, g), r) < BAR_LOST  # the lost part: dim and see-through, then the bar's dark end
-    count, _, stats, _ = cv2.connectedComponentsWithStats(fill, connectivity=8)
+    # Only where there is any (from an even spot on: they come in the same order).
+    left, upper, wide, high = cv2.boundingRect(fill)
+    left, upper, wide, high = left & ~1, upper & ~1, wide + (left & 1), high + (upper & 1)
+    if not wide:
+        return []
+    count, _, stats, _ = cv2.connectedComponentsWithStats(fill[upper:upper + high, left:left + wide], connectivity=8)
+    stats[:, 0] += left
+    stats[:, 1] += upper
     found = []
     for i in range(1, count):
         x, y, w, h, area = stats[i]

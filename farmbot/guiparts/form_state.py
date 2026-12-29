@@ -67,7 +67,7 @@ class FormStateMixin:
             return
         self._sync_mirrors()
         form = self.collect()
-        _, errors = validate(form)
+        values, errors = validate(form)
         if any(path in self._pending for path in errors):
             # A mistake on a page not built yet: built now, so its red text and badge show.
             self.build_all_pages()
@@ -77,7 +77,7 @@ class FormStateMixin:
         if (not self._running() and self.status_now.state == "ready" and not errors
                 and self.status_now.headline == "Ready to farm"):
             # What Start will do, so a quick look shows if it's set right.
-            self._show_ready(validate(form)[0])
+            self._show_ready(values)
         for path, card in self.cards.items():
             card.show_error(errors.get(path))
         for path, cards in self.mirror_cards.items():
@@ -86,14 +86,13 @@ class FormStateMixin:
         self._show_human(form)
         self._show_folds(form)
         self._show_battle_end(form)
-        self._show_plan(form, validate(form)[0])
+        self._show_plan(form, values)
         for path, label in self.preset_errors.items():  # (on pages built when first opened)
             label.setText(f"⚠  {errors[path]}" if path in errors else "")
         if hasattr(self, "hours_error"):
             self.hours_error.setText(f"⚠  {errors['schedule.active_hours']}" if "schedule.active_hours" in errors
                                      else "")
             self.hours_error.setVisible("schedule.active_hours" in errors)
-        values = validate(form)[0]
         minimums = used_minimums(values)
         for k, v in unreachable_minimums(minimums).items():
             path = f"search.min_{k}"
