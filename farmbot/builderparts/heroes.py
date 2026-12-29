@@ -21,11 +21,26 @@ def without_hero(cfg: BuilderConfig) -> BuilderConfig:
                    first_troop_x=round(cfg.first_troop_x - cfg.card_step))
 
 
+def hero_waits(screen: np.ndarray, cfg: BuilderConfig) -> bool:
+    """The hero's card has its green swap button: only while the hero is
+    still to be placed (a hero that can't be swapped has none)."""
+    k = cfg.card_step / BuilderConfig.card_step  # (phones draw the bar a little bigger)
+    x, y = round(cfg.hero_x + SWAP_BUTTON[0] * k), round(cfg.card_y + SWAP_BUTTON[1] * k)
+    area = screen[max(y - 10, 0):y + 10, max(x - 20, 0):x + 22]
+    if not area.size:
+        return False
+    h, s, v = cv2.split(cv2.cvtColor(area, cv2.COLOR_BGR2HSV))
+    # Waiting: 0.17 to 0.22 of it (the white arrows take the rest); out: 0 on 67 screens.
+    return float(((h >= 35) & (h <= 60) & (s > 120) & (v > 140)).mean()) > 0.1
+
+
 def hero_out(screen: np.ndarray, cfg: BuilderConfig) -> bool:
     """The hero is on the field: its card pops up and the health bar
     (green, or yellow/red when hurt) shows above it. A hero carried hurt to
     the second base also has a bar, but inside the top of its card (lower
     down), and still has to be placed."""
+    if hero_waits(screen, cfg):
+        return False  # (the map shows through above the card: its reds and yellows passed for a bar)
     x, y = cfg.hero_x, cfg.card_y
     band = cv2.cvtColor(screen[y - 66:y - 40, x - 38:x + 40], cv2.COLOR_BGR2HSV).reshape(-1, 3)
     bar = (band[:, 1] > 160) & (band[:, 2] > 190) & ((band[:, 0] <= 60) | (band[:, 0] >= 170))
