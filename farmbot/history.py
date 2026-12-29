@@ -22,7 +22,7 @@ from bisect import bisect_right
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator
 
 from farmbot.tasks.search import Loot
 
@@ -121,6 +121,69 @@ def _upgrade_header(path: Path) -> None:
     except OSError as exc:  # (open in a spreadsheet, say: tried again at the next attack)
         log.debug("The attack log's header wasn't rewritten: %s", exc)
         temp.unlink(missing_ok=True)
+
+
+def times_of(path: str | Path, accounts: list[str]) -> dict[str, list[str]]:
+    """When each of ``accounts`` attacked, as the log at ``path`` has it."""
+    found: dict[str, list[str]] = {name: [] for name in accounts}
+    header, lines = _lines(Path(path))
+    for line in lines:
+        when, account = _whose(header, line)
+        if account in found:
+            found[account].append(when)
+    return found
+
+
+def rename_accounts(path: str | Path, names: dict[str, str]) -> None:
+    """The attacks of the accounts ``names`` count as those they map to. Raises OSError."""
+    _rewrite(Path(path), lambda when, account: names.get(account))
+
+
+def give_back(path: str | Path, account: str, times: dict[str, list[str]]) -> None:
+    """:func:`rename_accounts` undone: ``account``'s attacks made at ``times`` (:func:`times_of`) are those accounts'."""
+    whose = {when: name for name, listed in times.items() for when in listed}
+    _rewrite(Path(path), lambda when, now: whose.get(when) if now == account else None)
+
+
+def _whose(header: list[str], line: list[str]) -> tuple[str, str | None]:
+    """When the attack on ``line`` was, and whose (None: not kept)."""
+    at = header.index("account")
+    return (line[header.index("time")], line[at]) if len(line) > at else ("", None)
+
+
+def _lines(path: Path) -> tuple[list[str], list[list[str]]]:
+    """The log's columns and lines, or none (no log, or from before it had accounts)."""
+    if not path.is_file():
+        return [], []
+    with path.open(newline="", encoding="utf-8") as f:
+        reader = csv.reader(f)
+        header = next(reader, [])
+        if not {"time", "account"} <= set(header):
+            return [], []
+        return header, list(reader)
+
+
+def _rewrite(path: Path, account_for: Callable[[str, str], str | None]) -> None:
+    """The log with another account where ``account_for`` a line gives one: whole or not at all."""
+    header, lines = _lines(path)
+    changed = False
+    for line in lines:
+        when, account = _whose(header, line)
+        new = account_for(when, account) if account is not None else None
+        if new is not None and new != account:
+            line[header.index("account")], changed = new, True
+    if not changed:
+        return
+    temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        with temp.open("w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(header)
+            writer.writerows(lines)
+        os.replace(temp, path)
+    except OSError:
+        temp.unlink(missing_ok=True)
+        raise
 
 
 def add(a: Loot, b: Loot) -> Loot:

@@ -147,7 +147,7 @@ def save_switching(on: bool, root: Path | None = None) -> None:
 
 
 def detect_accounts(root: Path | None = None) -> bool:
-    """Tell accounts apart by the name the village shows (Farms page; on
+    """Detect accounts automatically (Farms page; on
     unless switched off): each gets its profile, made when first seen. Off,
     a farm plays with the profile picked for it, and none is made."""
     try:

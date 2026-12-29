@@ -55,7 +55,7 @@ from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, Editabl
                             isDarkTheme, qconfig, setCustomStyleSheet, setTheme, setThemeColor)
 from qfluentwidgets.components.widgets.line_edit import CompleterMenu
 
-from farmbot import (__version__, accounts, catalog, diag, fluent, gamedata, history_view, icons, instances, look, motion, onboarding, open_now, skeleton, snapshots, splash, standard,
+from farmbot import (__version__, accounts, catalog, diag, fluent, gamedata, history_view, icons, instances, look, merge, motion, onboarding, open_now, skeleton, snapshots, splash, standard,
                      townhall, upgradable, wakeup)
 from farmbot.config import EMULATORS, Config, DeviceConfig, ProfilesConfig, ensure_config, load_config, save_config, unreachable_minimums, unreachable_note
 from farmbot.form import BY_PATH, apply_form, form_values, parse_amount, plan_facts, plan_summary, plan_warning, validate
@@ -90,7 +90,7 @@ from farmbot.guiparts.checks import ChecksMixin, NO_VILLAGE
 from farmbot.guiparts.controls import ControlsMixin
 from farmbot.guiparts.dashboard import DashboardMixin
 from farmbot.guiparts.dialogs import (_review_text, ArmyDialog, BelowTitleBar, Confirm, DevicesDialog, HistoryDialog,
-                                      NameDialog, review_rows, REVIEW_TEXT_MAX, ReviewDialog, SECTION_TITLES,
+                                      MergeDialog, NameDialog, review_rows, REVIEW_TEXT_MAX, ReviewDialog, SECTION_TITLES,
                                       ShareDialog, SuggestedDialog, VillageDialog, WhatsNewDialog, WhichAccountDialog)
 from farmbot.guiparts.form_state import FormStateMixin, MOVED_PAGES, place_now
 from farmbot.guiparts.history import _battle_tip, HistoryMixin
@@ -237,6 +237,7 @@ class AccountsPanel(QWidget):
         self.folded: set[str | int] = set()  # the groups folded away
         self.groups: dict[str | int, QWidget] = {}  # a farm's by its number
         self._shown: tuple | None = None
+        self.offers: list[tuple[list[str], PushButton]] = []  # the profiles that are one account, each with its Merge
 
     def _farms(self) -> list[int]:
         return list(self.page.rows) if self.page is not None else instances.numbers()
@@ -277,12 +278,15 @@ class AccountsPanel(QWidget):
         switching = instances.switching()
         listed = {n: len(self.main.farm_accounts(n).switch_list) for n in played}
         full = {n: self._full_on(n) for n in played}
+        tags = {name: self._tag(name) for name in names}
+        doubles = merge.groups(self.main.profiles) if len(set(tags.values())) < len(names) else []
         spares = [id(spare) for spare in self.page.spares] if self.page is not None else []
         rows = [id(row) for row in self.page.rows.values()] if self.page is not None else []
         shown = (tuple(names), tuple((k, tuple(v)) for k, v in played.items()), tuple(others),
                  switching, tuple(listed.items()), tuple((n, tuple(sorted(f))) for n, f in full.items()),
                  tuple(sorted(running)), self.main.config.profiles.default,
-                 tuple(spares), tuple(rows), self._here(), tuple(sorted(self.main.open_farms)))
+                 tuple(spares), tuple(rows), self._here(), tuple(sorted(self.main.open_farms)), tuple(tags.values()),
+                 tuple(map(tuple, doubles)))
         if not force and shown == self._shown:
             return
         self._shown = shown
@@ -296,6 +300,9 @@ class AccountsPanel(QWidget):
                 widget.hide()  # gone now, not when Qt gets round to deleting it
                 widget.deleteLater()
         self.groups = {}
+        self.offers = []
+        for double in doubles:
+            self.rows.addWidget(self._offer(double, bool(running)))
         page_rows = self.page.rows if self.page is not None else {}
         users = {name: [n for n in played if self.main.farm_profile(n) == name] for name in names}
         for n, found in played.items():
@@ -324,6 +331,114 @@ class AccountsPanel(QWidget):
                             spare_rows, "")
         self.footer.setText(f"{STAR_ON} Star an account and new accounts start from its settings. A running "
                             "farm's account can't be renamed or deleted.")
+
+    def _tag(self, name: str) -> tuple[str, bool]:
+        """What the profile's row says of its account's player tag, and whether that's a warning."""
+        if any(name in window.tags_unread for window in self.main.farm_windows().values()):
+            return tr("Player tag couldn't be checked: told apart by its name only"), True
+        exact, tag = merge.exact_tag(self.main.profiles, name), self.main.profiles.player_tags.of(name)
+        if exact:
+            return f"{tr('Player tag')} {exact}", False
+        return (tr("Player tag checked") if tag else tr("Player tag not checked yet")), False
+
+    def _offer(self, names: list[str], running: bool) -> QWidget:
+        """These profiles are one account: Merge."""
+        card = SimpleCardWidget()
+        row = QHBoxLayout(card)
+        row.setContentsMargins(16, 10, 10, 10)
+        row.setSpacing(12)
+        icon = IconWidget(FIF.PEOPLE)
+        icon.setFixedSize(18, 18)
+        row.addWidget(icon)
+        about = QVBoxLayout()
+        about.setSpacing(2)
+        title = StrongBodyLabel("These profiles are the same account")
+        about.addWidget(title)
+        about.addWidget(_wrapping(BodyLabel(", ".join(names))))
+        about.addWidget(tint(CaptionLabel("Stop every farm to merge them" if running else
+                                          "They have the same player tag"), MUTED))
+        row.addLayout(about, 1)
+        button = PushButton("Merge")
+        button.setEnabled(not running)
+        button.clicked.connect(lambda _=False: self._merge(names))
+        row.addWidget(button)
+        self.offers.append((names, button))
+        return card
+
+    def _histories(self) -> list[Path]:
+        """Every farm's attack history files (each profile may name its own), once each."""
+        found: dict[Path, None] = {}
+        named = {self.main.profiles.load(name, self.main.config).bot.history for name in self.main.profiles.names()}
+        for n in instances.numbers():
+            window = self.main.farm_window(n, create=False)
+            if window is not None:
+                config = window.config
+            else:
+                config = accounts.load_active(instances.config_path(n))
+                config.home = instances.folder(n)
+            for path in sorted({config.bot.history, *named} - {""}):
+                found[instances.resolve(config, path).resolve()] = None
+        return list(found)
+
+    def _all_stopped(self) -> bool:
+        if not any(self.main.farm_running(n) for n in instances.numbers()):
+            return True
+        notice(InfoBarIcon.WARNING, "Stop every farm first", "Profiles are merged, or a merge undone, while no farm "
+               "is playing.", duration=6000, parent=self.main)
+        return False
+
+    def _merge(self, names: list[str]) -> None:
+        main = self.main
+        box = MergeDialog(names, main)
+        if not self._all_stopped() or not box.exec() or not self._all_stopped():
+            return
+        keep, others = box.keep, box.others
+        for window in main.farm_windows().values():
+            window._flush_save()
+        try:
+            histories = self._histories()
+        except (OSError, ValueError) as exc:
+            notice(InfoBarIcon.ERROR, "Couldn't merge, nothing was lost", str(exc), duration=8000, parent=main)
+            return
+
+        def kept(config: Config) -> None:
+            for key in ("active", "default"):
+                if getattr(config.profiles, key) in others:
+                    setattr(config.profiles, key, keep)
+            config.profiles.switch_list = list(dict.fromkeys(
+                keep if name in others else name for name in config.profiles.switch_list))
+
+        try:
+            # (The windows showing one of them first: saving would make its file again.)
+            for n in instances.numbers():
+                window = main.farm_window(n, create=False)
+                if window is not None and window.config.profiles.active in others:
+                    window._use_profile(keep)
+                main.edit_farm(n, kept)
+            merge.merge(main.profiles, keep, others, histories)
+        except (OSError, ValueError) as exc:
+            log.warning("Couldn't merge %s into %s: %s", ", ".join(others), keep, exc)
+            notice(InfoBarIcon.ERROR, "Couldn't merge, nothing was lost", str(exc), duration=8000, parent=main)
+        else:
+            notice(InfoBarIcon.SUCCESS, "Merged", f"{', '.join(others)} went into {keep}. To undo it, use the "
+                   f"\u22ef menu of {keep}.", duration=8000, parent=main)
+        self._done()
+
+    def _undo_merge(self, name: str) -> None:
+        main = self.main
+        folder = merge.last(main.profiles, name)
+        if folder is None or not self._all_stopped():
+            return
+        for window in main.farm_windows().values():
+            window._flush_save()
+        try:
+            back = merge.undo(main.profiles, folder)
+        except (OSError, ValueError) as exc:
+            notice(InfoBarIcon.ERROR, "Couldn't undo the merge", str(exc), duration=8000, parent=main)
+            return
+        notice(InfoBarIcon.SUCCESS, "Merge undone", f"{', '.join(back)}: back, with the settings and attacks from "
+               "before.", duration=6000, parent=main)
+        self._done()
 
     def _full_on(self, n: int) -> set[str]:
         """The accounts farm ``n`` found full this run (Switch accounts when full)."""
@@ -491,6 +606,8 @@ class AccountsPanel(QWidget):
             seen.addWidget(picture)
         seen.addStretch(1)
         about.addLayout(seen)
+        tag, warn = self._tag(name)
+        about.addWidget(tint(CaptionLabel(tag), WARN if warn else MUTED))
         row.addLayout(about, 1)
         star = TransparentPushButton(STAR_ON if starred else STAR_OFF)
         star.setFixedSize(36, 36)
@@ -541,6 +658,10 @@ class AccountsPanel(QWidget):
         rename.setEnabled(not busy)
         rename.triggered.connect(lambda _=False: self._rename(name))
         menu.addAction(rename)
+        if merge.last(self.main.profiles, name) is not None:
+            undo = Action(FIF.RETURN, "Undo the merge")
+            undo.triggered.connect(lambda _=False: self._undo_merge(name))
+            menu.addAction(undo)
         menu.addSeparator()
         delete = Action(FIF.DELETE, "Delete")
         delete.setEnabled(not busy)
@@ -954,10 +1075,10 @@ class FarmsPage(Page):
         self.detect = SwitchButton()
         self.detect.setChecked(instances.detect_accounts())
         self.detect.checkedChanged.connect(self.hub.set_detect_accounts)
-        self.detect_card = Card(FIF.PEOPLE, "Tell accounts apart by name",
-                                "Each account gets its own profile. Switching accounts needs this on.",
+        self.detect_card = Card(FIF.PEOPLE, "Detect accounts automatically",
+                                "Each account gets its own profile, by its player tag. Switching accounts needs this on.",
                                 self.detect)
-        self.detect_card.setToolTip("Each account gets its own profile, made the first time the bot sees its name. "
+        self.detect_card.setToolTip("Each account gets its own profile, made the first time the bot sees it. "
                                     "Off: a farm plays with the profile you pick for it (at the bottom of the side "
                                     "bar) and makes none. Switching accounts needs this on.")
         shared.addSettingCard(self.detect_card)
@@ -1207,6 +1328,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self.children: dict[int, FarmbotWindow] = {}  # the hub's: the other farms' windows
         self._closing = False
         self._which_tag = ""  # the player tag of the account it stopped at, not knowing whose it is
+        self.tags_unread: set[str] = set()  # profiles told by their names alone this run
         self._copies_said: set[str] = set()  # profiles whose likely copies were named
         self._names_read_again: set[str] = set()  # "Account 1" profiles whose name was read again
         self.full_accounts: set[str] = set()  # Switch accounts when full: the accounts found full this run
@@ -2356,12 +2478,12 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self.refresh_farm_pages()
 
     def set_detect_accounts(self, on: bool) -> None:
-        """Tell accounts apart by name, for every farm (Farms page): farms
+        """Detect accounts automatically, for every farm (Farms page): farms
         started from now on."""
         try:
             instances.save_detect_accounts(on)
         except OSError as exc:
-            log.warning("Couldn't save Tell accounts apart by name: %s", exc)
+            log.warning("Couldn't save Detect accounts automatically: %s", exc)
         if any(w._running() for w in self.farm_windows().values()):
             notice(InfoBarIcon.INFORMATION, "From the next start", "Farms playing now go on as they were till they're "
                    "stopped and started again.", duration=6000, parent=self)
@@ -2616,6 +2738,9 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
             return None
         if name is None or name == accounts.ASK:
             return name
+        if tag and name in self.tags_unread:  # (read after all)
+            self.tags_unread.discard(name)
+            (self.hub or self).refresh_farm_pages()
         if not made and mask is not None and name not in self._names_read_again:
             # Made while its name couldn't be read ("Account 1"): read again,
             # once a session, and named after the account if that works.
@@ -2666,11 +2791,23 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
             return
         self._copies_said.add(name)
         copies = self.profiles.copies(name)
-        if copies:
+        if any(name in names for names in merge.groups(self.profiles)):
+            log.info("Profile %s is the one in use; its account has other profiles too: %s", name, ", ".join(copies))
+            notice(InfoBarIcon.INFORMATION, "This account has several profiles", f"The Farms page can merge them into "
+                   f"{name}, once every farm is stopped.", duration=12000, parent=self)
+        elif copies:
             log.info("Profile %s is the one in use; these look like copies of it: %s", name, ", ".join(copies))
             notice(InfoBarIcon.INFORMATION, "Profiles for one account?", f"{', '.join(copies)} may be the same account as "
                    f"{name}, which this farm uses. If so, you can delete the others on the Farms page.",
                    duration=12000, parent=self)
+
+    def _tag_unread(self, name: str) -> None:
+        """The bot told an account by its name alone: said, and marked on the Farms page till the next start."""
+        self.tags_unread.add(name)
+        notice(InfoBarIcon.WARNING, "Couldn't check the player tag", f"COCFARM is playing with {name}'s settings, going "
+               "by the name alone. If you have accounts with similar names, check that it's the right one. If this "
+               "keeps happening, send a bug report from Settings \u2192 Help.", duration=20000, parent=self)
+        (self.hub or self).refresh_farm_pages()
 
     def _open_history_file(self) -> None:
         import os
@@ -3656,6 +3793,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self.save_timer.stop()
         if not self._running():
             self.full_accounts = set()  # (a new run: they're looked at again)
+            self.tags_unread = set()
         if self._running():
             if self.pause_event.is_set():  # Resume
                 self.pause_event.clear()
@@ -4026,6 +4164,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                       read_army=self.read_army,
                       on_village=lambda name, v: self.events.put(("village", (name, v))),
                       village_path=self.village_file,
+                      on_tag_unread=lambda name: self.events.put(("tag_unread", name)),
                       supercell_ids=profiles.supercell_ids if (profiles := getattr(self, "profiles", None)) else None,
                       player_tags=profiles.player_tags if profiles else None,
                       pause_event=self.pause_event,
@@ -4357,6 +4496,8 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                         done.set()
                 elif kind == "call":  # a worker's result, handled on the window's thread
                     data()
+                elif kind == "tag_unread":
+                    self._tag_unread(data)
                 elif kind == "which_account":  # (its error comes next, with the button that asks)
                     self._which_tag = data
                 elif kind == "error":

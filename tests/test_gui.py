@@ -1,5 +1,6 @@
 """Builds the real window offscreen (needs PySide6-Fluent-Widgets)."""
 
+import json
 import os
 from pathlib import Path
 
@@ -3720,6 +3721,114 @@ def test_profile_copy_is_reviewed_and_undoable(app, tmp_path, monkeypatch):
     assert load_config(profiles.path("Max")).search.min_gold == 100_000
     (snap,) = snapshots.load(history, "Max")
     assert snap.label == "Copied from Ava" and snap.values == {"search.min_gold": 200_000}
+
+
+@pytest.fixture
+def doubles(app, tmp_path):
+    """A window whose farm plays Ava 2, with Ava the same account, and Max and Kit others."""
+    from datetime import datetime
+
+    from farmbot import accounts, gui, history, townhall
+    from farmbot.config import Config, save_config
+    from farmbot.tasks.search import Loot
+
+    main = Config()
+    main.profiles.active, main.profiles.default, main.profiles.switch_list = "Ava 2", "Ava", ["Ava", "Max"]
+    main.bot.history = str(tmp_path / "attacks.csv")
+    save_config(main, tmp_path / "farmbot.toml")
+    profiles = accounts.Profiles.beside(tmp_path / "farmbot.toml")
+    for n, name in enumerate(("Ava", "Ava 2", "Max", "Kit")):
+        config = Config()
+        config.search.min_gold = 100_000 * (n + 1)
+        config.bot.history = str(tmp_path / ("old.csv" if name == "Ava" else "attacks.csv"))  # (each may have its own)
+        profiles.create(name, config)
+        os.utime(profiles.path(name), (1000 + n, 1000 + n))
+    for name, tag in (("Ava", "#2PP"), ("Ava 2", "#2PP"), ("Max", "#9QJ8")):
+        townhall.save(profiles.village_path(name), json.dumps({"tag": tag, "timestamp": 1_793_915_980, "buildings": [
+            {"data": townhall.TOWN_HALL, "lvl": 12}]}), "2026-12-20")
+    window = gui.FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    for n, name in enumerate(("Ava", "Ava 2", "Max")):
+        history.append(tmp_path / "attacks.csv", history.AttackRecord(
+            datetime(2026, 12, 20, 10, n), Loot(1, 2, 3), None, account=name))
+    history.append(tmp_path / "old.csv", history.AttackRecord(datetime(2026, 12, 1), Loot(1, 2, 3), None, account="Ava"))
+    window.farms_page.accounts.refresh()
+    yield window
+    window.close()
+
+
+def _whose_attacks(window) -> list[str]:
+    from farmbot import history
+
+    return [row.account for log in ("attacks.csv", "old.csv") for row in history.read_all(window.config_path.parent / log)]
+
+
+@pytest.mark.parametrize("keep", ["Ava 2", "Ava"])
+def test_profiles_with_one_tag_are_merged_on_the_farms_page_and_back(doubles, monkeypatch, keep):
+    from farmbot import gui
+    from farmbot.config import load_config
+
+    window, panel = doubles, doubles.farms_page.accounts
+    ((names, button),) = panel.offers
+    assert names == ["Ava 2", "Ava"] and button.isEnabled()  # (the one used last first)
+
+    monkeypatch.setattr(gui.MergeDialog, "exec", lambda box: False)
+    button.click()
+    assert window.profiles.names() == ["Ava", "Ava 2", "Kit", "Max"] and len(_whose_attacks(window)) == 4  # (only when told to)
+
+    def answer(box):
+        assert box.keep == "Ava 2" and box.others == ["Ava"]
+        box.choice.setCurrentIndex(box.names.index(keep))
+        other = next(iter(box.others))
+        box.ticks[other].setChecked(False)
+        assert not box.yesButton.isEnabled()
+        box.ticks[other].setChecked(True)
+        return box.yesButton.isEnabled()
+
+    monkeypatch.setattr(gui.MergeDialog, "exec", answer)
+    panel._merge(names)
+    gone = "Ava" if keep == "Ava 2" else "Ava 2"
+    assert window.profiles.names() == sorted([keep, "Kit", "Max"])
+    assert window.config.profiles.active == window.config.profiles.default == keep
+    assert window.config.profiles.switch_list == [keep, "Max"]
+    settings = 200_000 if keep == "Ava 2" else 100_000
+    assert window.config.search.min_gold == settings and load_config(window.profiles.path(keep)).search.min_gold == settings
+    assert _whose_attacks(window) == [keep, keep, "Max", keep] and panel.offers == []
+    window._flush_save()
+    assert gone not in window.profiles.names()  # (saving doesn't make it again)
+
+    panel._undo_merge(keep)
+    assert window.profiles.names() == ["Ava", "Ava 2", "Kit", "Max"] and _whose_attacks(window) == ["Ava", "Ava 2", "Max", "Ava"]
+    assert load_config(window.profiles.path(gone)).search.min_gold == (100_000 if gone == "Ava" else 200_000)
+    assert panel.offers == []
+
+
+def test_nothing_is_merged_while_a_farm_runs(doubles, monkeypatch):
+    from farmbot import gui
+
+    window, panel = doubles, doubles.farms_page.accounts
+    monkeypatch.setattr(gui.MergeDialog, "exec", lambda box: True)
+    monkeypatch.setattr(window, "farm_running", lambda n: True)
+    panel.refresh()
+    ((names, button),) = panel.offers
+    assert not button.isEnabled()
+    panel._merge(names)
+    assert window.profiles.names() == ["Ava", "Ava 2", "Kit", "Max"]
+
+
+def test_each_account_shows_its_tag_and_says_when_it_wasnt_checked(doubles):
+    window, panel = doubles, doubles.farms_page.accounts
+    assert panel._tag("Max") == ("Player tag #9QJ8", False)
+    assert panel._tag("Kit") == ("Player tag not checked yet", False)
+    window.profiles.player_tags.link("~8LLUV0PY", "Kit")
+    assert panel._tag("Kit") == ("Player tag checked", False)  # (read off the screen: a letter may be off, so not shown)
+    window.events.put(("tag_unread", "Kit"))
+    window._poll()
+    assert panel._tag("Kit")[1]
+    assert window._account_seen(None, None, create=False, tag="#8LLUV0PY") == "Kit"
+    assert panel._tag("Kit") == ("Player tag #8LLUV0PY", False)
+    from qfluentwidgets import CaptionLabel
+
+    assert "Player tag #9QJ8" in [label.text() for label in panel.findChildren(CaptionLabel)]
 
 
 def test_a_profile_copy_keeps_what_changed_while_it_was_reviewed(app, tmp_path, monkeypatch):

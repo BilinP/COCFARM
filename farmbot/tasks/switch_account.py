@@ -20,7 +20,7 @@ from typing import Callable
 import cv2
 import numpy as np
 
-from farmbot import accounts
+from farmbot import accounts, identity
 from farmbot.game import Game, T
 from farmbot.tasks.village import close_all_windows
 
@@ -69,12 +69,19 @@ class Card:
     # height), or nothing (a card made without them: its lines in the usual order).
     rows: tuple[float, ...] = ()
     beside: tuple[str, ...] = field(default=(), compare=False)  # the keys of the other cards on that screen
+    twin: bool = field(default=False, compare=False)  # another account's Supercell ID name reads the same
 
     @property
     def key(self) -> str:
-        """What tells it apart across looks: its Supercell ID name (the top
-        line, plain letters), letters OCR mixes up made one (:func:`same_key`).
-        "" if the top line wasn't read."""
+        """What tells it apart across looks: its Supercell ID name, and for a
+        ``twin`` ("CONVEY0R" beside "C0NVEYOR") its village's name too. ""
+        if the top line wasn't read."""
+        return f"{self.scid}{identity.TWIN}{same_key(self.village)}" if self.twin and self.scid else self.scid
+
+    @property
+    def scid(self) -> str:
+        """Its Supercell ID name (the top line, plain letters), letters OCR
+        mixes up made one (:func:`same_key`)."""
         if self.rows:  # (every piece of it, as OCR may split it)
             return same_key("".join(line for line, row in zip(self.lines, self.rows) if row < TOP_ROW))
         return same_key(self.lines[0])
@@ -305,15 +312,38 @@ def switch(game: Game, avoid: Callable[[Card], bool], seen_cards: list[Card] | N
     return _pick(game, avoid, seen_cards)
 
 
+def _tell_twins(cards: list[Card], before: list[Card], twins: set[str]) -> list[Card]:
+    """``cards`` (one screen's), those whose Supercell ID name reads as
+    another account's too marked (``twins``, kept up to date): two on one
+    screen with another village's name each, or one that names another
+    village than the card of that ID ``before``, further up the list."""
+    for i, card in enumerate(cards):
+        if card.scid and (any(c.scid == card.scid and same_key(c.village) != same_key(card.village) for c in cards[:i])
+                          or any(c.scid == card.scid and card.village and c.village
+                                 and not identity.words_alike(c.village, card.village) for c in before)):
+            if card.scid not in twins:
+                log.info("Switch account: two accounts' Supercell IDs read the same (%s): told apart by their villages' names",
+                         card.lines[0])
+            twins.add(card.scid)
+    if not any(c.scid in twins for c in cards):
+        return cards
+    cards = [replace(c, twin=c.scid in twins) for c in cards]
+    return [replace(c, beside=tuple(o.key for o in cards if o is not c and o.key)) for c in cards]
+
+
 def _pick(game: Game, avoid: Callable[[Card], bool], seen_cards: list[Card] | None,
           reading: bool = False) -> Card | None:
     """The list open: taps the first account ``avoid`` doesn't turn down, or
     (none) closes the list. Returns the card tapped."""
     seen: set[str] = set()
+    read: list[Card] = []  # every card so far, once each
     for i in range(MAX_SWIPES + 1):
-        cards = read_cards(game)
+        cards = _tell_twins(read_cards(game), read, game.twin_ids)
+        read = [replace(c, twin=c.scid in game.twin_ids) for c in read]  # (its twin may only show now)
+        seen = {c.key for c in read}
+        read += [c for c in cards if c.key not in seen]
         if seen_cards is not None:
-            seen_cards.extend(c for c in cards if c.key not in {s.key for s in seen_cards})
+            seen_cards[:] = read
         for card in cards:
             if card.key not in seen and not avoid(card):
                 log.info("Switch account: to %s", card.label)

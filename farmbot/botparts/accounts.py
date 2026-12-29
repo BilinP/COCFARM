@@ -105,28 +105,49 @@ class AccountsMixin:
         """The profile for the account playing (``_on_account``), its player
         tag read first where the name and card alone would make a new profile
         or can't tell: a name with emoji reads differently each time, the tag
-        never does. ``create``: whether a profile may still be made if the
-        tag can't be read."""
+        never does. A name known at a glance has it read too, once a run for
+        each account (its emoji isn't compared, so another account may look
+        just the same), or if another farm plays the account of that name.
+        ``create``: whether a profile may still be made if the tag can't be read."""
         self._tag_export, self._by_tag = None, False
         by_name = card if create else {**card, "create": False}
         if not self._reads_tags():
-            return self._on_account(mask, picture, **by_name)
+            return self._by_name_alone(self._on_account(mask, picture, **by_name))
         key = card["card"][2] if card else ""
         name = self._on_account(mask, picture, ask=True, **card)
-        # (No name in the village to hold the card against: its tag, once a run.)
-        if name is None or name != accounts.ASK and not (key and mask is None and key not in self._cards_told):
+        if name is None:
+            return None
+        told = name != accounts.ASK
+        if told and not self._unchecked(key, name) and not instances.account_taken(name):
             return name
         tag, text = self._read_tag()
+        if not tag and told and mask is not None:
+            return self._by_name_alone(name)  # (nothing says it isn't)
         if not tag and self._reads_tags() and self._player_tags.any():
             return None  # (it can be read on this PC: not told, so looked at again)
         if not tag:
             log.warning("The account's player tag couldn't be read, so it's told by its name alone")
-            return self._on_account(mask, picture, **by_name)
+            return self._by_name_alone(self._on_account(mask, picture, **by_name))
         self._cards_told.add(key)
         name = self._on_account(mask, picture, tag=tag, **card)
         if name is not None:
             self._by_tag, self._tag_export = True, (name, text) if text else None
+            self._tags_checked.add(name)
         return name
+
+    def _by_name_alone(self, name: str | None) -> str | None:
+        """``name``, told without the account's tag: the player is told so, once a run."""
+        if name and self._player_tags is not None and not self._said_tag_unread:
+            self._said_tag_unread = True
+            log.warning("Accounts: %s was told by its name alone (its player tag couldn't be read)", name)
+            if self._on_tag_unread is not None:
+                self._on_tag_unread(name)
+        return name
+
+    def _unchecked(self, key: str, name: str | None) -> bool:
+        """The account's tag wasn't read this run: the one the card ``key``
+        loads, or (no card) the one taken for profile ``name``."""
+        return key not in self._cards_told if key else name not in self._tags_checked
 
     def _read_tag(self) -> tuple[str, str]:
         """The player tag of the account playing, and the village export it's
@@ -178,6 +199,7 @@ class AccountsMixin:
             self._said_no_name = False
             return False
         self._by_tag, self._tag_export = True, (name, text) if text else None
+        self._tags_checked.add(name)
         self._account_by_card, self._account_unsure = True, False
         self._became(name)
         return True
@@ -255,7 +277,7 @@ class AccountsMixin:
         same = (mask is not None and self._account_mask is not None and
                 accounts.likeness(mask, self._account_mask) >= accounts.SAME)
         # (Two accounts can have one name: their Supercell IDs tell them apart.)
-        if same and not self._apart(self._account, card):
+        if same and not self._apart(self._account, card) and not (self._reads_tags() and self._unchecked(card.key, self._account)):
             return None  # the same account as before (the card led back to it)
         name = self._tell(mask, picture, card=(linked, card.name, card.key, card.beside))
         if name is None:

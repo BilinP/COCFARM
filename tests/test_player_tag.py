@@ -15,7 +15,8 @@ from farmbot import accounts, identity, instances, logshare, screens, townhall
 from farmbot.config import Config
 from farmbot.tasks import export, player_tag, switch_account
 from farmbot.tasks.switch_account import Card
-from test_accounts import village
+import test_accounts
+from test_accounts import SCALE, village
 
 AVA, MAX, KIT = "#2PP", "#9QJ8", "#LUV0"
 LOOKS = ("AvaeKit", "Ava vKit", "XAva-Kit", "AvaaaKit", "Kit")  # one name with emoji in it, look after look
@@ -140,6 +141,7 @@ class Farm:
 
         self.profiles, self.cards, self.at, self.reads, self.shares = profiles, cards, 0, 0, True
         self.looks = looks or {}
+        self.whole = {}  # names as their cards show them, if not as the village does
         self.config = Config()
         self.shown = {key: 0 for key, _ in cards}
         game, _ = make_game(lambda d: village(self.look()))
@@ -187,8 +189,8 @@ class Farm:
     def switch(self, game, avoid, seen=None):
         for i, (key, _) in enumerate(self.cards):
             self.shown[key] += 1  # (every look at the list, or the village, reads it another way)
-            card = Card(555, 156 + 160 * i, 597, 143, (key, self.looks.get(key, LOOKS)[self.shown[key] % 5 % len(
-                self.looks.get(key, LOOKS))], "Town Hall: 12"), beside=tuple(k for k, _ in self.cards if k != key))
+            name = self.whole.get(key) or self.looks.get(key, LOOKS)[self.shown[key] % 5 % len(self.looks.get(key, LOOKS))]
+            card = Card(555, 156 + 160 * i, 597, 143, (key, name, "Town Hall: 12"), beside=tuple(k for k, _ in self.cards if k != key))
             if not avoid(card):
                 self.at = i
                 return card
@@ -219,7 +221,7 @@ def test_days_of_starting_and_switching_make_one_profile_an_account(make_game, m
     assert len(profiles.names()) == 3 and len(profiles.player_tags.load()) == 3
 
 
-def test_a_known_account_costs_no_trip_to_settings(make_game, monkeypatch, profiles):
+def test_a_known_account_costs_no_second_trip_to_settings(make_game, monkeypatch, profiles):
     farm = Farm(make_game, monkeypatch, profiles, CARDS, {"avaid": ("Ava",)})
     farm.bot.check_account()
     assert farm.reads == 1 and farm.bot._account == "Ava"
@@ -462,3 +464,133 @@ def test_the_account_befores_export_left_on_the_clipboard_is_not_this_ones(tmp_p
     game = FakeGame(clip, copies=exported(MAX))
     text = export.copy_village(game, clip, now=lambda: 1_793_915_990, lock=str(tmp_path / "lock"))
     assert townhall.parse(text).tag == MAX
+
+
+# ---- names that start alike, cut short by an emoji (reported: 11 accounts called "KV", a star, then a name each)
+
+
+def starred(first: str, rest: str) -> np.ndarray:
+    """A village whose name is ``first``, a yellow star, then ``rest``."""
+    screen = test_accounts.village(first)
+    end = 95 * SCALE + cv2.getTextSize(first, cv2.FONT_HERSHEY_DUPLEX, 0.75, 2)[0][0]
+    cv2.circle(screen, (round(end + 16 * SCALE), round(51 * SCALE)), round(7 * SCALE), (30, 200, 250), -1)
+    at = (round(end + 28 * SCALE), round(57 * SCALE))
+    cv2.putText(screen, rest, at, cv2.FONT_HERSHEY_DUPLEX, 0.75, (0, 0, 0), 4)
+    cv2.putText(screen, rest, at, cv2.FONT_HERSHEY_DUPLEX, 0.75, (255, 255, 255), 2)
+    return screen
+
+
+def test_a_name_is_read_whole_past_an_emoji():
+    ava, kit = starred("KV", "Ava"), starred("KV", "Kit")
+    assert accounts.likeness(accounts.name_mask(ava), accounts.name_mask(kit)) >= accounts.SAME  # (all that's compared)
+    alone = accounts.name_picture(village("KV")).shape[1]
+    assert accounts.name_picture(ava).shape[1] > alone + 20 and accounts.name_picture(kit).shape[1] > alone + 20
+    snow = village("KV")
+    snow[:round(90 * SCALE), round(150 * SCALE):] = 255
+    assert accounts.name_picture(snow).shape[1] == alone  # (a white scenery isn't letters)
+
+
+def star_farm(make_game, monkeypatch, profiles):
+    farm = Farm(make_game, monkeypatch, profiles, CARDS, {key: ("KV",) for key, _ in CARDS})
+    rest = {"avaid": "Ava", "maxid": "Max", "kitid": "Kit"}
+    monkeypatch.setitem(globals(), "village", lambda look: starred(look, rest[farm.cards[farm.at][0]]))
+    farm.whole = {key: f"KV {name}" for key, name in rest.items()}  # (black on white: the letters after it are read too)
+    farm.game.refresh()
+    return farm
+
+
+def test_accounts_whose_names_start_alike_get_a_profile_each_when_started(make_game, monkeypatch, profiles):
+    from farmbot.bot import Bot
+
+    farm = star_farm(make_game, monkeypatch, profiles)
+    for day in range(6):
+        farm.at, farm.config.profiles.active = day % 3, ""
+        bot = farm.start(Bot)
+        bot.check_account()
+        assert profiles.player_tags.kept(bot._account) == CARDS[farm.at][1]
+    assert len(profiles.names()) == 3
+
+
+def test_accounts_whose_names_start_alike_get_a_profile_each_when_switched(make_game, monkeypatch, profiles):
+    farm = star_farm(make_game, monkeypatch, profiles)
+    monkeypatch.setattr(farm.bot.notifier, "send", lambda *a, **k: None)
+    farm.bot.check_account()
+    for at in (1, 2):
+        assert farm.bot._switch_when_full() and farm.at == at
+        assert profiles.player_tags.kept(farm.bot._account) == CARDS[at][1]
+    assert len(profiles.names()) == 3
+    assert farm.reads == 4  # (one look each, and one to learn which card the first is)
+
+
+def test_a_cut_name_whose_tag_cant_be_read_still_plays(make_game, monkeypatch, profiles):
+    farm = star_farm(make_game, monkeypatch, profiles)
+    seen(profiles, "KV", AVA)
+    farm.shares = False
+    farm.bot.check_account()
+    assert farm.bot._account == "KV" and profiles.names() == ["KV"]
+
+
+def test_an_account_told_by_its_name_alone_is_said_once_a_run(make_game, monkeypatch, profiles):
+    farm = star_farm(make_game, monkeypatch, profiles)
+    said = []
+    farm.bot._on_tag_unread = said.append
+    farm.bot.check_account()
+    assert said == []  # (its tag was read)
+    farm.shares = False
+    farm.start(type(farm.bot))
+    farm.bot._on_tag_unread = said.append
+    for _ in range(3):
+        farm.bot.check_account()
+    assert said == [farm.bot._account] and said[0]
+
+
+def test_another_farm_playing_the_name_is_checked_by_the_tag_first(make_game, monkeypatch, profiles):
+    """Two accounts really called the same, no emoji: the second farm was stopped."""
+    farm = Farm(make_game, monkeypatch, profiles, CARDS, {key: ("KV",) for key, _ in CARDS})
+    seen(profiles, "KV", AVA)
+    monkeypatch.setattr(instances, "account_taken", lambda name: name == "KV")
+    farm.at = 1
+    farm.game.refresh()
+    farm.bot.check_account()
+    assert farm.bot._account == "KV 2" and profiles.player_tags.kept("KV 2") == MAX
+
+
+def same_named_farm(make_game, monkeypatch, profiles):
+    """Names alike to the last letter: only the emoji after them differs, which isn't compared."""
+    farm = Farm(make_game, monkeypatch, profiles, CARDS, {key: ("Comet",) for key, _ in CARDS})
+    monkeypatch.setattr(farm.bot.notifier, "send", lambda *a, **k: None)
+    return farm
+
+
+def test_names_that_differ_only_by_their_emoji_are_told_apart_when_started(make_game, monkeypatch, profiles):
+    from farmbot.bot import Bot
+
+    farm = same_named_farm(make_game, monkeypatch, profiles)
+    for day in range(6):
+        farm.at, farm.config.profiles.active = day % 3, ""
+        bot = farm.start(Bot)
+        bot.check_account()
+        assert profiles.player_tags.kept(bot._account) == CARDS[farm.at][1]
+    assert sorted(profiles.names()) == ["Comet", "Comet 2", "Comet 3"]
+
+
+def test_names_that_differ_only_by_their_emoji_are_told_apart_when_switched(make_game, monkeypatch, profiles):
+    farm = same_named_farm(make_game, monkeypatch, profiles)
+    farm.whole = {"avaid": "Comet a", "maxid": "Comet b", "kitid": "Comet c"}
+    farm.bot.check_account()
+    for at in (1, 2):
+        assert farm.bot._switch_when_full() and farm.at == at
+        assert profiles.player_tags.kept(farm.bot._account) == CARDS[at][1]
+    assert len(profiles.names()) == 3
+
+
+def test_an_accounts_tag_is_checked_once_a_run(make_game, monkeypatch, profiles):
+    from farmbot.bot import Bot
+
+    farm = Farm(make_game, monkeypatch, profiles, CARDS, {"avaid": ("Ava",)})
+    seen(profiles, "Ava", AVA)
+    for run in (1, 2):
+        bot = farm.start(Bot)
+        for _ in range(4):
+            bot.check_account()
+        assert farm.reads == run and bot._account == "Ava"

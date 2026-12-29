@@ -41,6 +41,9 @@ LEAST_PIXELS = 25  # fewer letter pixels than this: no name in view (a window ov
 MOST_FILL = 0.7  # letters leave gaps; a solid block is something else
 START_SLACK = 12  # the name starts at the left of the area
 WORD_GAP = 9  # wider gaps end the name (scenery further right)
+EMOJI_GAP = 48  # px: letters no further on than this are the name's too, an emoji or a few between
+REST_HEIGHT = 0.6  # ...at least this share of the letters before them tall
+REST_OFF = 3  # px: ...and on their line
 SAME = 0.85  # this alike: the same name (one letter apart in a short name is about 0.7-0.9)
 DIFFERENT = 0.7  # less alike than this: another name (in between: not sure)
 # Names one letter apart ("Ivan 1.0", "Ivan 2.0") are over 0.85 alike as a
@@ -85,7 +88,27 @@ def name_picture(screen: np.ndarray) -> np.ndarray | None:
     return found[1] if found else None
 
 
+def _rest(mask: np.ndarray, end: int, top: int, bottom: int) -> tuple[int, int] | None:
+    """The columns (first, last) of the letters that go on after the name's
+    first ones (which end at column ``end``, rows ``top`` to ``bottom``)."""
+    columns = np.flatnonzero(mask[:, end + 1:].any(axis=0)) + end + 1
+    if not len(columns) or columns[0] - end > EMOJI_GAP:
+        return None
+    last = columns[0]
+    for col in columns[1:]:
+        if col - last > WORD_GAP:
+            break
+        last = col
+    word = mask[:, columns[0]:last + 1]
+    rows = np.flatnonzero(word.any(axis=1))
+    if rows[0] < top - REST_OFF or rows[-1] > bottom + REST_OFF or rows[-1] - rows[0] + 1 < REST_HEIGHT * (bottom - top + 1):
+        return None  # (something white in the scenery)
+    return (columns[0], last) if LEAST_PIXELS <= np.count_nonzero(word) <= MOST_FILL * word.size else None
+
+
 def _name(screen: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+    """The mask of the name's first letters, up to an emoji, and the picture
+    of the whole name, the letters after it too."""
     scale = screen.shape[0] / BASE_HEIGHT
     x, y, w, h = (round(v * scale) for v in NAME_AREA)
     area = screen[y:y + h, x:x + w]
@@ -104,15 +127,19 @@ def _name(screen: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
             break
         end = col
     left, right = columns[0], end + 1
-    mask = mask[:, left:right]
+    whole, mask = mask, mask[:, left:right]
     rows = np.flatnonzero(mask.any(axis=1))
     if rows[0] == 0 or rows[-1] == mask.shape[0] - 1:
         return None  # running off the area: a window or a white wall, not one line of letters
     mask = mask[rows[0]:rows[-1] + 1]
     if not LEAST_PIXELS <= np.count_nonzero(mask) <= MOST_FILL * mask.size:
         return None
-    grey = cv2.cvtColor(area, cv2.COLOR_BGR2GRAY)[:, max(left - NAME_ROOM, 0):right + NAME_ROOM]
-    return mask, grey
+    grey = cv2.cvtColor(area, cv2.COLOR_BGR2GRAY)
+    rest = _rest(whole, end, rows[0], rows[-1])
+    if rest is not None:
+        grey[:, right + 2:rest[0] - 2] = round(float(np.median(grey[whole == 0])))  # (the emoji: read as a stray letter)
+        right = rest[1] + 1
+    return mask, grey[:, max(left - NAME_ROOM, 0):right + NAME_ROOM]
 
 
 def likeness(a: np.ndarray, b: np.ndarray) -> float:
@@ -334,12 +361,17 @@ class Profiles:
         """The bases the account's searches offered (``farmbot/searchlog.py``)."""
         return self.folder / f"{name}.searches.jsonl"
 
+    def files(self, name: str) -> list[Path]:
+        """Every file of the profile's own (there or not), in one order for all."""
+        return [self.path(name), self.picture_path(name), self.village_path(name), self.army_path(name),
+                self.learned_path(name), self.searches_path(name), self.modes_path(name), *self.more_pictures(name)]
+
     def mask(self, name: str) -> np.ndarray | None:
         """The profile's picture as a grey image, or None if it has none."""
-        return self._picture(self.picture_path(name))
+        return self.picture(self.picture_path(name))
 
     @staticmethod
-    def _picture(path: Path) -> np.ndarray | None:
+    def picture(path: Path) -> np.ndarray | None:
         if not path.is_file():
             return None
         picture = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_GRAYSCALE)
@@ -351,7 +383,7 @@ class Profiles:
 
     def pictures(self, name: str) -> list[np.ndarray]:
         """Every picture kept of the account's name, the first one first."""
-        found = (self._picture(path) for path in (self.picture_path(name), *self.more_pictures(name)))
+        found = (self.picture(path) for path in (self.picture_path(name), *self.more_pictures(name)))
         return [picture for picture in found if picture is not None]
 
     def look(self, mask: np.ndarray, name: str) -> tuple[str, float]:
@@ -499,25 +531,28 @@ class Profiles:
         new = _safe(new)
         if not new or new.lower() in {n.lower() for n in self.names() if n != old}:
             raise ValueError(f"there's already a profile called {new}" if new else "give it a name")
-        for path, renamed in ((self.path(old), self.path(new)), (self.picture_path(old), self.picture_path(new)),
-                              (self.village_path(old), self.village_path(new)),
-                              (self.army_path(old), self.army_path(new)),
-                              (self.learned_path(old), self.learned_path(new)),
-                              (self.searches_path(old), self.searches_path(new)),
-                              (self.modes_path(old), self.modes_path(new)),
-                              *zip(self.more_pictures(old), self.more_pictures(new))):
+        for path, renamed in zip(self.files(old), self.files(new)):
             if path.exists():
                 path.rename(renamed)
         self._renamed(old, new)
         self.supercell_ids.rename(old, new)
         self.player_tags.rename(old, new)
+        self._merges_renamed(old, new)
         return new
+
+    def _merges_renamed(self, old: str, new: str) -> None:
+        """A merge into the profile (:mod:`farmbot.merge`) is undone from its new name."""
+        for told in (self.folder / MERGED).glob("*/merge.json"):
+            try:
+                kept = json.loads(told.read_text(encoding="utf-8"))
+                if kept.get("keep") == old:
+                    told.write_text(json.dumps({**kept, "keep": new}, indent=1, ensure_ascii=False), encoding="utf-8")
+            except (OSError, ValueError, AttributeError) as exc:
+                log.info("Couldn't keep up a merge's record: %s", exc)
 
     def delete(self, name: str) -> None:
         """Deletes the profile, its picture, village export and army."""
-        for path in (self.path(name), self.picture_path(name), self.village_path(name),
-                     self.army_path(name), self.learned_path(name), self.searches_path(name), self.modes_path(name),
-                     *self.more_pictures(name)):
+        for path in self.files(name):
             path.unlink(missing_ok=True)
         self._renamed(name, None)
         self.supercell_ids.rename(name, None)
@@ -551,6 +586,7 @@ class Profiles:
 FORMER_NAMES = "former_names.json"
 SUPERCELL_IDS = "supercell_ids.json"
 PLAYER_TAGS = "player_tags.json"
+MERGED = "merged"  # the folder of what merges put away (farmbot/merge.py)
 ASK = "?"  # for_account, for_card: only the player tag can tell (no profile can be called this)
 _LOOK_ALIKE = str.maketrans({"0": "o", "1": "i", "l": "i", "|": "i"})
 
@@ -583,8 +619,19 @@ class SupercellIds:
     def get(self, key: str) -> str | None:
         if not key:
             return None
-        key = supercell_key(key)
-        return next((v for k, v in self.load().items() if supercell_key(k) == key), None)
+        key, links = supercell_key(key), self.load()
+        found = next((v for k, v in links.items() if supercell_key(k) == key), None)
+        key, twin, village = key.partition(identity.TWIN)
+        if found is None and twin:  # (its village's name read a little differently, or kept before its twin was seen)
+            for known, profile in links.items():
+                known, _, theirs = supercell_key(known).partition(identity.TWIN)
+                if known == key and identity.words_alike(village, theirs or profile):
+                    return profile
+        return found
+
+    def twins(self) -> set[str]:
+        """The Supercell IDs (their keys) that more than one account's reads as."""
+        return {k.partition(identity.TWIN)[0] for k in map(supercell_key, self.load()) if identity.TWIN in k}
 
     def key_of(self, profile: str) -> str:
         """The Supercell ID that loads ``profile`` ("": none known)."""
@@ -628,6 +675,14 @@ class SupercellIds:
         os.replace(temp, self.path)
 
 
+@lru_cache(maxsize=256)  # (the Farms page asks for every profile's every second)
+def _tag_in(path: str, _changed: int, _size: int) -> str:
+    from farmbot import townhall
+
+    read = townhall.load_export(path)
+    return identity.player_tag(read[0].get("tag")) if read and isinstance(read[0], dict) else ""
+
+
 class PlayerTags:
     """Which account each profile is for, by its player tag: the one name an
     account has that never changes, is no other's and has no emoji. Exact
@@ -653,7 +708,7 @@ class PlayerTags:
 
     def any(self) -> bool:
         """A profile's account is known by its tag."""
-        return bool(self.load()) or any(self._exported(n) for n in self.profiles.names())
+        return bool(self.load()) or any(self.exported(n) for n in self.profiles.names())
 
     def kept(self, profile: str) -> str:
         """The profile's tag, read while it was played ("": not yet)."""
@@ -661,13 +716,16 @@ class PlayerTags:
 
     def of(self, profile: str) -> str:
         """The profile's tag: the one kept, else the one in its village data."""
-        return self.kept(profile) or self._exported(profile)
+        return self.kept(profile) or self.exported(profile)
 
-    def _exported(self, profile: str) -> str:
-        from farmbot import townhall
-
-        read = townhall.load_export(self.profiles.village_path(profile))
-        return identity.player_tag(read[0].get("tag")) if read and isinstance(read[0], dict) else ""
+    def exported(self, profile: str) -> str:
+        """The tag in the profile's village data ("": none)."""
+        path = self.profiles.village_path(profile)
+        try:
+            is_now = path.stat()
+        except OSError:
+            return ""
+        return _tag_in(str(path), is_now.st_mtime_ns, is_now.st_size)
 
     def get(self, tag: str, active: str = "", mask: np.ndarray | None = None) -> str | None:
         """The profile of the account ``tag``: the one it's kept for, else one
@@ -681,7 +739,7 @@ class PlayerTags:
         if name and self.profiles.path(name).is_file():
             return name
         found = [n for n in self.profiles.names()
-                 if n not in kept.values() and identity.same_tag(self._exported(n), tag)]
+                 if n not in kept.values() and identity.same_tag(self.exported(n), tag)]
         if mask is not None:  # (data saved while another account was taken for this profile's has that one's tag)
             found = [n for n in found if self.profiles.look(mask, n)[0] in ("same", "unsure")] or found
         return active if active in found else max(found, key=self.profiles.used_at) if found else None

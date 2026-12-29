@@ -202,6 +202,7 @@ class Game:
         # Build list rows (resource, price) that wouldn't upgrade (no window,
         # a locked Town Hall), and until when (clock) they're passed over.
         self.unupgradable: dict[tuple, float] = {}  # (resource, price, look) -> until
+        self.twin_ids: set[str] = set()  # Supercell IDs (keys) that two accounts' cards read as (tasks/switch_account.py)
 
     # -- timing ---------------------------------------------------------
     def uses(self, habit: str) -> bool:

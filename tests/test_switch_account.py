@@ -115,6 +115,7 @@ class FakeGame:
 
     def __init__(self):
         self.taps, self.swipes = [], []
+        self.twin_ids = set()
 
     def has(self, name):
         return True
@@ -502,7 +503,7 @@ def test_the_accounts_are_listed_for_the_browser_page_too(make_game, monkeypatch
     assert not bot._wants_list()
     bot._list_accounts = lambda: True
     assert bot._wants_list() and not bot._switching()  # (listed, but it still doesn't switch by itself)
-    bot._on_account = None  # Tell accounts apart by name off: it couldn't tell where a switch led
+    bot._on_account = None  # Detect accounts automatically off: it couldn't tell where a switch led
     assert not bot._wants_list()
 
 
@@ -836,3 +837,77 @@ def test_with_no_dark_run_to_make_the_game_stays_open_for_the_rest(make_game, mo
     bot._busy_until["Max"] = bot._now().timestamp() + 3600
     monkeypatch.setattr(bot, "_leave_until", lambda at: pytest.fail("the game was closed"))
     assert bot._no_dark_run() is False and bot._account == "Ava"
+
+
+# ---- two Supercell IDs that read the same (reported: "CONVEY0R" and "C0NVEYOR"; the second was never switched to)
+
+
+def _twins():
+    return _card("Ava", 156, "CONVEY0R"), _card("Max", 333, "C0NVEYOR")
+
+
+def test_two_ids_that_read_the_same_are_two_accounts(monkeypatch):
+    game = FakeGame()
+    monkeypatch.setattr(switch_account, "open_list", lambda g: True)
+    monkeypatch.setattr(switch_account, "read_cards", lambda g: list(_twins()))
+    seen, asked = [], []
+    picked = switch_account.switch(game, lambda c: asked.append(c.key) or c.names("Ava"), seen)
+    assert picked.names("Max") and len(set(asked)) == 2 and [c.village for c in seen] == ["Ava", "Max"]
+    assert picked.beside == (seen[0].key,)
+
+
+def test_two_ids_that_read_the_same_are_found_a_scroll_apart(monkeypatch):
+    game = FakeGame()
+    ava, max_ = _twins()
+    pages = iter([[ava, *(_card(n, 280 + 160 * i) for i, n in enumerate(("Kit", "Lee", "Sam")))],
+                  [_card("Lee", 120), _card("Sam", 280), max_]])
+    monkeypatch.setattr(switch_account, "open_list", lambda g: True)
+    monkeypatch.setattr(switch_account, "read_cards", lambda g: next(pages))
+    seen = []
+    picked = switch_account.switch(game, lambda c: not c.names("Max"), seen)
+    assert picked is not None and picked.names("Max")
+    assert [c.village for c in seen] == ["Ava", "Kit", "Lee", "Sam", "Max"] and seen[0].key != picked.key
+    monkeypatch.setattr(switch_account, "read_cards", lambda g: [ava])
+    again = switch_account.switch(game, lambda c: False)
+    assert again.key == seen[0].key  # (known to be one of two from now on, seen alone too)
+
+
+def test_one_card_read_a_little_differently_after_a_scroll_is_still_one(monkeypatch):
+    game = FakeGame()
+    pages = iter([[_card(n, 120 + 160 * i, s) for i, (n, s) in enumerate((("Kit", "k"), ("Lee", "l"), ("Sam", "s"), ("Conv oR", "C0NVEYOR")))],
+                  [_card("Conv toR", 120, "CONVEY0R")]])
+    monkeypatch.setattr(switch_account, "open_list", lambda g: True)
+    monkeypatch.setattr(switch_account, "close_list", lambda g: None)
+    monkeypatch.setattr(switch_account, "read_cards", lambda g: next(pages))
+    seen = []
+    assert switch_account.switch(game, lambda c: True, seen) is None
+    assert len(seen) == 4 and not game.twin_ids
+
+
+def test_links_of_two_ids_that_read_the_same_are_kept_apart(tmp_path):
+    ids = accounts.SupercellIds(tmp_path / accounts.SUPERCELL_IDS)
+    ids.link("CONVEY0R", "Ava")  # (kept before the two were told apart)
+    assert ids.twins() == set()
+    assert ids.get("conveyor/ava") == "Ava" and ids.get("conveyor/max") is None
+    ids.link("conveyor/max", "Max")
+    ids.link("conveyor/ava", "Ava")
+    assert ids.load() == {"conveyor/ava": "Ava", "conveyor/max": "Max"} and ids.twins() == {"conveyor"}
+    assert ids.apart("Ava", "conveyor/max") and not ids.apart("Ava", "conveyor/ava")
+    ids.link("conveyor/farmi", "Farm 1")
+    assert ids.get("conveyor/farm2") is None  # (a digit apart: another account)
+
+
+def test_every_account_gets_its_turn_though_two_ids_read_the_same(make_game, monkeypatch, tmp_path):
+    real = switch_account.switch
+    bot, _ = _bot(make_game, monkeypatch, ["Ava"], ["Ava", "Max"])
+    bot._supercell_ids = accounts.SupercellIds(tmp_path / accounts.SUPERCELL_IDS)
+    monkeypatch.setattr(bot.notifier, "send", lambda *a, **k: None)
+    monkeypatch.setattr(switch_account, "open_list", lambda g: True)
+    monkeypatch.setattr(switch_account, "close_list", lambda g: None)
+    monkeypatch.setattr(switch_account, "read_cards", lambda g: list(_twins()))
+    tapped = []
+    monkeypatch.setattr(switch_account, "switch", lambda g, avoid, seen=None: tapped.append(real(g, avoid, seen)) or tapped[-1])
+    monkeypatch.setattr(switch_account, "NEEDED", ())
+    bot._supercell_ids.link("conveyor", "Ava")
+    bot._switch_when_full()
+    assert tapped[0] is not None and tapped[0].names("Max")

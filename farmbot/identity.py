@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from difflib import SequenceMatcher
 
 SAME, MARKS, LOOKS, OTHER = 3, 2, 1, 0  # how alike two names read: see names_alike
 
 # Each digit made the letter it looks like, no two digits the same one.
 _LOOKS = str.maketrans({"0": "o", "1": "i", "l": "i", "|": "i", "!": "i", "2": "z", "5": "s", "8": "b", "9": "g"})
+_LOOKS_01 = str.maketrans({"0": "o", "1": "i", "l": "i"})
 _PAIRS = (("rn", "m"), ("vv", "w"))
 _NUMBER = re.compile(r" \d+$")  # what a name already taken gets: "Ava 2"
 
@@ -28,6 +30,9 @@ TAG_LEAST, TAG_MOST = 6, 12  # letters of a tag read off the screen (fewer: only
 # 6,000 (read just the same: in 450,000; two letters off: in 200), so it only counts with no exact tag to go by.
 TAG_OFF = 1
 _TAG_LETTERS = set("0289PYLRJCV")  # what's left of a tag's letters, look-alikes made one
+
+TWIN = "/"  # in a Supercell ID's key, before its village's name: another account's ID reads the same
+WORDS_ALIKE = 0.6  # a village's name read twice shares at least this much
 
 KEY_PIECE = 4  # a Supercell ID read in part: at least this many of its letters
 
@@ -56,6 +61,17 @@ def names_alike(a: str, b: str) -> int:
     if not marks_a or marks_a != marks_b:
         return OTHER
     return LOOKS if a == b else MARKS
+
+
+def words_alike(a: str, b: str) -> bool:
+    """A village's name read as ``a`` and as ``b`` may be one: letters missed
+    or added, as an emoji in it makes OCR do. Never when a digit differs."""
+    a, b = (re.sub(r"[\W_]+", "", _plain(t)).translate(_LOOKS_01) for t in (a, b))
+    if not a or not b:
+        return False
+    match = SequenceMatcher(None, a, b, autojunk=False)
+    odd = "".join(a[i:j] + b[k:m] for what, i, j, k, m in match.get_opcodes() if what != "equal")
+    return match.ratio() >= WORDS_ALIKE and not any(ch.isdigit() or ch in "io" for ch in odd)
 
 
 def player_tag(text: object) -> str:
@@ -107,8 +123,11 @@ def without_number(name: str) -> str:
 def keys_alike(a: str, b: str) -> bool:
     """Two Supercell IDs (as accounts.supercell_key) may be one, read
     differently: letters mixed up, one letter missed, or only a piece of it
-    read. Never when it's a digit that differs or is missing."""
-    if not a or not b:
+    read. Never when it's a digit that differs or is missing, nor two that
+    read the same with another village's name after each (:data:`TWIN`)."""
+    a, _, village_a = a.partition(TWIN)
+    b, _, village_b = b.partition(TWIN)
+    if not a or not b or village_a and village_b and not words_alike(village_a, village_b):
         return False
     if _folded(a) == _folded(b):
         return True

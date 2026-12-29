@@ -12,7 +12,7 @@ import numpy as np
 from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
 from PySide6.QtGui import QColor, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
-from qfluentwidgets import (BodyLabel, CaptionLabel, ComboBox, FluentIcon as FIF, LineEdit, MessageBox, MessageBoxBase,
+from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, FluentIcon as FIF, LineEdit, MessageBox, MessageBoxBase,
                             PushButton, SmoothScrollArea, StrongBodyLabel, SubtitleLabel, SwitchButton)
 
 from farmbot import townhall
@@ -140,6 +140,49 @@ class WhichAccountDialog(BelowTitleBar, MessageBoxBase):
     def picked(self) -> str:
         i = self.choice.currentIndex()
         return self.names[i] if 0 <= i < len(self.names) else ""
+
+
+class MergeDialog(BelowTitleBar, MessageBoxBase):
+    """The profiles ``names`` are one account: which one's settings to keep
+    (``keep``; the first, last used, unless changed), and which go into it."""
+
+    def __init__(self, names: list[str], parent: QWidget):
+        super().__init__(parent)
+        self.names = names
+        self.viewLayout.addWidget(SubtitleLabel("Merge these profiles?"))
+        self.viewLayout.addWidget(_wrapping(tint(CaptionLabel(
+            "They have the same player tag, so they're one account in the game. One profile stays, with its settings "
+            "and the attack history of all of them. The others are backed up, and you can undo it from the account's \u22ef menu."),
+            MUTED)))
+        self.viewLayout.addWidget(BodyLabel("Keep the settings of"))
+        self.choice = ComboBox()
+        for name in names:
+            self.choice.addItem(name)
+        self.choice.setCurrentIndex(0)
+        self.choice.currentIndexChanged.connect(lambda _i: self._changed())
+        self.viewLayout.addWidget(self.choice)
+        self.viewLayout.addWidget(BodyLabel("Merge into it"))
+        self.ticks = {name: CheckBox(name) for name in names}
+        for tick in self.ticks.values():
+            tick.setChecked(True)
+            tick.stateChanged.connect(lambda _s: self._changed())
+            self.viewLayout.addWidget(tick)
+        self.yesButton.setText("Merge")
+        self.widget.setMinimumWidth(420)
+        self._changed()
+
+    def _changed(self) -> None:
+        for name, tick in self.ticks.items():
+            tick.setVisible(name != self.keep)
+        self.yesButton.setEnabled(bool(self.others))
+
+    @property
+    def keep(self) -> str:
+        return self.names[max(self.choice.currentIndex(), 0)]
+
+    @property
+    def others(self) -> list[str]:
+        return [name for name, tick in self.ticks.items() if name != self.keep and tick.isChecked()]
 
 
 class DevicesDialog(BelowTitleBar, MessageBoxBase):

@@ -1289,7 +1289,11 @@
       "read_it_s_in_the": "Read: it's in the list and picked now",
       "read_for_profile_profile_and": "Read for profile {profile} and kept (it has no name picture to check the account by)",
       "cocfarm_couldn_t_save_your": "COCFARM couldn't save your settings. Close any program that has its files open, and make sure the disk isn't full, then press Start again.",
-      "couldn_t_save_it": "Couldn't save it"
+      "couldn_t_save_it": "Couldn't save it",
+      "couldn_t_check_the_player": "Couldn't check the player tag",
+      "cocfarm_is_playing_with_name": "COCFARM is playing with {name}'s settings, going by the name alone. If you have accounts with similar names, check that it's the right one. If this keeps happening, send a bug report from Settings → Help.",
+      "this_account_has_several_profiles": "This account has several profiles",
+      "the_farms_page_can_merge": "The Farms page can merge them into {name}, once every farm is stopped."
     },
     "farms_page": {
       "farms": "Farms",
@@ -1303,9 +1307,6 @@
       "plays_each_account_this_many": "Plays each account this many attacks, then the next, in turn (for achievements counted per account). 0: only when full.",
       "or_every_so_many_in": "Or every so many in the Builder Base",
       "builder_base_attacks_counted_by": "Builder Base attacks counted by themselves. 0: counted with the others.",
-      "tell_accounts_apart_by_name": "Tell accounts apart by name",
-      "each_account_gets_its_own_2": "Each account gets its own profile. Switching accounts needs this on.",
-      "each_account_gets_its_own": "Each account gets its own profile, made the first time the bot sees its name. Off: a farm plays with the profile you pick for it (at the bottom of the side bar) and makes none. Switching accounts needs this on.",
       "new_instance": "New instance",
       "make_a_new_emulator_instance": "Make a new emulator instance, a copy of one with the game, and a farm for it",
       "new_profile": "New profile",
@@ -1326,7 +1327,10 @@
       "pick_a_farm_with_its": "Pick a farm with its switch first",
       "cocfarm_runs_most_farms_at": "COCFARM runs {MOST} farms at most.",
       "farms_can_mix_emulators_a": "Farms can mix emulators. A new instance is a copy, signed in to the same account: switch it to another account once (Supercell ID) and it stays on it. Each instance needs about 2 CPU cores and 4 GB of memory.",
-      "queued_queued": " · {queued} queued"
+      "queued_queued": " · {queued} queued",
+      "detect_accounts_automatically": "Detect accounts automatically",
+      "each_account_gets_its_own_3": "Each account gets its own profile, by its player tag. Switching accounts needs this on.",
+      "each_account_gets_its_own_4": "Each account gets its own profile, made the first time the bot sees it. Off: a farm plays with the profile you pick for it (at the bottom of the side bar) and makes none. Switching accounts needs this on."
     },
     "summarised": {
       "none_picked": "None picked"
@@ -1518,7 +1522,24 @@
       "last_played": "Last played",
       "not_seen_in_the_game": "Not seen in the game yet",
       "in_game": "In game:",
-      "its_account_shows_here_once": "Its account shows here once it has played."
+      "its_account_shows_here_once": "Its account shows here once it has played.",
+      "these_profiles_are_the_same": "These profiles are the same account",
+      "merge": "Merge",
+      "stop_every_farm_first": "Stop every farm first",
+      "profiles_are_merged_or_a": "Profiles are merged, or a merge undone, while no farm is playing.",
+      "merge_undone": "Merge undone",
+      "join_back_with_the_settings": "{join}: back, with the settings and attacks from before.",
+      "merged": "Merged",
+      "join_went_into_keep_to": "{join} went into {keep}. To undo it, use the ⋯ menu of {keep2}.",
+      "undo_the_merge": "Undo the merge",
+      "player_tag_couldn_t_be": "Player tag couldn't be checked: told apart by its name only",
+      "player_tag_checked": "Player tag checked",
+      "player_tag_not_checked_yet": "Player tag not checked yet",
+      "couldn_t_merge_nothing_was": "Couldn't merge, nothing was lost",
+      "couldn_t_undo_the_merge": "Couldn't undo the merge",
+      "stop_every_farm_to_merge": "Stop every farm to merge them",
+      "they_have_the_same_player": "They have the same player tag",
+      "player_tag": "Player tag"
     },
     "farm_row": {
       "farm_n": "Farm {n}",
@@ -1663,6 +1684,12 @@
       "none_of_these_make_a": "None of these: make a new profile",
       "choose_a_profile": "Choose a profile",
       "look_at_the_village_open": "Look at the village open in the emulator, then choose its profile. COCFARM remembers it by the account's player tag, so you're only asked once."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "Merge these profiles?",
+      "keep_the_settings_of": "Keep the settings of",
+      "merge_into_it": "Merge into it",
+      "they_have_the_same_player_2": "They have the same player tag, so they're one account in the game. One profile stays, with its settings and the attack history of all of them. The others are backed up, and you can undo it from the account's ⋯ menu."
     }
   },
   "tour": {

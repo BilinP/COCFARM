@@ -175,6 +175,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         on_village: Callable[[str | None, townhall.Village], None] | None = None,
         village_path: Callable[[str | None], object] | None = None,
         supercell_ids: object | None = None,
+        on_tag_unread: Callable[[str], None] | None = None,
         player_tags: object | None = None,
         schedule_wake: Callable[[datetime], bool] | None = None,
         hand_off: Callable[[float], bool] | None = None,
@@ -227,12 +228,17 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._on_switch_list = on_switch_list
         # The profile each Supercell ID (a card's first line) loaded before: accounts.SupercellIds, or None.
         self._supercell_ids = supercell_ids
+        if supercell_ids is not None:
+            self.game.twin_ids |= supercell_ids.twins()
         # Which player tag each profile's account has: accounts.PlayerTags, or None (accounts told by name and card).
         self._player_tags = player_tags
+        self._on_tag_unread = on_tag_unread  # told (once a run) the profile an account got by its name alone
+        self._said_tag_unread = False
         self._tag_fails = 0  # times running the tag couldn't be read
         self._by_tag = False  # the account was last told by its tag
         self._tag_export: tuple[str, str] | None = None  # (profile, the village export its tag was read from)
         self._cards_told: set[str] = set()  # the Supercell IDs whose account's tag was read this run
+        self._tags_checked: set[str] = set()  # the profiles whose account's tag was read this run
         self._card_key = ""  # the Supercell ID last switched to
         self._said_no_name = False
         self._account_unsure = False  # just switched, and it couldn't be told to which account
