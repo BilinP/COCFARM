@@ -269,7 +269,8 @@ class AttackConfig:
     end_at_damage: float = 0.0
     end_at_stars: int = 0
     # End once what's taken fills the storages (bot.stop_when_full's, or all of
-    # them): the rest of the battle couldn't bring any more in.
+    # them): the rest of the battle couldn't bring any more in. With every home
+    # storage full no farming attack is started either, until there's room.
     end_when_full: bool = True
     # Farming: with no star yet, the loot rules above (no loot for a while, enough
     # of it taken) don't end the battle while the Overall Damage is near 50% and

@@ -9,7 +9,7 @@
 * Settings save automatically as soon as they are valid, and a running
   bot picks them up at its next step. Light and dark themes.
 
-Keys: F5 start/resume · Esc pause, then Esc again to stop now · Ctrl+1…8 switch page ·
+Keys: F5 start/resume · Esc pause, then Esc again to stop now · Ctrl+1…9 switch page ·
 Tab between controls, Enter presses the focused button.
 """
 
@@ -112,6 +112,7 @@ from farmbot.guiparts.pickers import (ARMY_ROWS, bind_picks, bind_unit_picker, C
                                       LEVEL_PX, LevelTile, NAME_PX, next_count, NumberButton, ORDER_ROW, ORDER_ROWS,
                                       Picks, PriorityList, TILE_HEIGHT, TILE_PAD, toggle_button, UnitTile, WAR_MOST)
 from farmbot.guiparts.pictures import PicturesMixin
+from farmbot.guiparts.rewards import _dates, _picture, _RewardsPage, AGAIN, RewardsMixin
 from farmbot.guiparts.settings_page import emulator_defaults, SettingsPageMixin, THEMES
 from farmbot.guiparts.side_bar import FindSetting, FocusRing, FoundMenu, SideBarMotion
 from farmbot.guiparts.status import StatusMixin
@@ -199,7 +200,8 @@ def _sync_accent() -> None:
 # The modes an account starts with (farmbot/playmodes.py), named here so the languages have them.
 MODE_NAMES = ("Farm", "Dark elixir", "War", "Ranked", "Donate only", "Builder only", "Both villages")
 MODE_HELP = "A saved way to play: farm, war, ranked or donate. Your changes are kept in it."
-PAGES = ("Dashboard", "Home village", "Builder base", "Wars & raids", "How it plays", "History", "Settings", "Farms")
+PAGES = ("Dashboard", "Home village", "Builder base", "Wars & raids", "How it plays", "History", "Settings", "Farms",
+         "Reward links")  # (last, so the others keep their shortcuts; in the side bar it's under History)
 
 
 STAR_ON, STAR_OFF = "\u2605", "\u2606"  # the starred profile: new accounts start from its settings
@@ -1309,7 +1311,7 @@ def _instance_name(choice: instances.Choice) -> str:
 
 class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, HistoryMixin, HomeVillageMixin,
                     ArmyListMixin, WarsRaidsMixin, BuilderBaseMixin, HowItPlaysMixin, PicturesMixin, SettingsPageMixin, BrowserMixin,
-                    UpdatesMixin, ChecksMixin, FormStateMixin, FluentWindow):
+                    RewardsMixin, UpdatesMixin, ChecksMixin, FormStateMixin, FluentWindow):
     """A farm's window. Farm 1's is the hub, which keeps the others (made
     hidden, soon after COCFARM opens). One window at a time is COCFARM's main
     one: View on the Farms page puts another farm's window in its place.
@@ -1479,6 +1481,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self._add_page(self._settings(), FIF.SETTING, "Settings", NavigationItemPosition.BOTTOM)
         self.farms_page = FarmsPage(self)  # every farm, and every account's profile
         self._add_page(self.farms_page, FIF.APPLICATION, "Farms", NavigationItemPosition.BOTTOM)
+        self._lazy_page(self._rewards, "rewards_shell", FIF.TAG, "Reward links")
         # This farm's account; a click lists the accounts (pick one to change its settings) and the
         # Farms page: every farm and every account.
         self.profile_nav = NavigationAvatarWidget("")
@@ -4463,6 +4466,8 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                     self._show_game(*data)
                 elif kind == "update":
                     self._show_update(*data)
+                elif kind == "rewards":
+                    self._show_rewards(data)
                 elif kind == "update_progress":
                     self._show_update_progress(*data)
                 elif kind == "update_ready":

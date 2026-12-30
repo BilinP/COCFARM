@@ -1047,7 +1047,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
                 return self._stop_storage_full(wanted)
             log.info("The storages are full: attacking on for the Clan Games challenge %r",
                      self._games_going[0] or "going")
-        if self.resting_full:
+        if self.resting_full and (waiting or not self._nowhere_for_loot(before)):
             self.resting_full = False
             log.info("Room in the storages again: attacking again")
         reached = [] if waiting else targets_reached(cfg.bot, before)
@@ -1084,6 +1084,10 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         counted = ["dark"] if dark else wanted
         if dark and not self._dark_run_worth(self._room(before, counted)):
             return self._no_dark_run()
+        # (League bonus farming goes on: its bonus goes to the treasury.)
+        if (not dark and bonus is None and not cfg.attack.league_bonus and not self._games_at_home()
+                and self._nowhere_for_loot(before)):
+            return self._rest_nowhere_for_loot()
         self.game.ledger.begin("home", "search")
         self.status("Searching for a base")
         boosts = cfg.attack.super_troops and not self._not_yet("super_troops", "super troop boosts")
@@ -1163,6 +1167,27 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         self._ai_suggest()
         self.status(f"Attack {self.attacks} done")
         return True
+
+    def _nowhere_for_loot(self, before: Loot | None) -> bool:
+        """attack.end_when_full: every home storage is full, so a battle's loot
+        would all be lost. A storage whose size isn't known may have room."""
+        if not self.config.attack.end_when_full or before is None:
+            return False
+        kinds = {"gold", "elixir"} | (set() if "dark" in self.locked() else {"dark"})
+        return kinds <= self.full_storages(loot=before)
+
+    def _rest_nowhere_for_loot(self) -> bool:
+        """Every storage is full: on to the next account (switching on), or no
+        attacks until there's room, the rest going on. False: no attack this round."""
+        self._no_battle()
+        if self._switch_when_full():
+            return False
+        if not self.resting_full:
+            log.info("Every storage is full, so an attack would bring nothing home (Home village → Attacking → End "
+                     "when storages are full; turn it off to keep attacking)",
+                     extra=diag.links(("End when storages are full", "attack.end_when_full")))
+        self.rest_full("every storage")
+        return False
 
     def _dark_has_room(self, before: Loot | None) -> bool:
         """Whether dark elixir brought home has somewhere to go, as

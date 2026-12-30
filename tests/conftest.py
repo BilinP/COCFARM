@@ -147,6 +147,17 @@ def _no_open_instance_looks(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_reward_links(monkeypatch):
+    """Tests never ask the internet for the reward links (their page does when it shows)."""
+    from farmbot import rewards
+
+    def none(url):
+        raise OSError("no internet in tests")
+
+    monkeypatch.setattr(rewards, "_get", none)
+
+
+@pytest.fixture(autouse=True)
 def _no_closing_windows(monkeypatch):
     """Tests never close a window on the PC (LDPlayer's ad windows)."""
     from farmbot import ldplayer

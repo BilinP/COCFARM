@@ -392,7 +392,7 @@ def test_every_setting_has_a_home_and_an_explanation(app, tmp_path):
 
     window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
     try:
-        assert 5 <= len(PAGES) <= 8 and list(window.pages) == list(PAGES)
+        assert 5 <= len(PAGES) <= 9 and list(window.pages) == list(PAGES)
         # ...and the other way round: a switch on a page with no field is never saved (attack.end_when_full
         # was shown off while the bot played with it on, 1.12.2 to 1.13.0)
         unsaved = sorted(set(window.bindings) - {f.path for f in FIELDS})

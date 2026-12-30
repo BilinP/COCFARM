@@ -427,7 +427,8 @@ class HomeVillageMixin:
         _add_expanding(self.attack_group, end)
         yield
         self.switch(end, "attack.end_when_full", FIF.HOME, "End when storages are full",
-                    "Ends the battle once the loot fills your storages. Off: it keeps attacking.")
+                    "Ends the battle once the loot fills your storages. With every storage full it stops attacking "
+                    "until there's room, except for the Star Bonus, Clan Games and league bonus farming.")
         yield
         self.switch(end, "attack.league_bonus", Glyph.TROPHY, "League bonus farming",
                     "Attacks every base, drops the whole army at once and leaves at the damage below, "

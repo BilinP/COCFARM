@@ -3312,6 +3312,67 @@ def test_the_town_halls_rest_is_told_of_a_dark_run_to_make(make_game, monkeypatc
     assert not _searches(bot) and told == [goes]
 
 
+# ------------------------------------------------- every storage full, none picked to stop at
+
+
+ALL_FULL = {**FULL, "held": DARK_HOLDS, "attack__dark_run": False}
+
+
+def test_with_every_storage_full_it_stops_attacking_until_theres_room(make_game, monkeypatch, caplog):
+    """29 December: hundreds of battles that brought nothing home, "End when storages are full" on."""
+    caplog.set_level("INFO")
+    bot = _dark_bot(make_game, monkeypatch, **ALL_FULL)
+    assert not _searches(bot) and not _searches(bot)
+    assert bot.resting_full and not bot.storage_full  # (the bot itself goes on)
+    assert bot.kept == ["village", "war", "ranked"] * 2
+    assert caplog.text.count("not attacking") == 1 and "Room in the storages" not in caplog.text  # said once
+    bot.held = 5_000  # spent on an upgrade
+    assert _searches(bot) and not bot.resting_full
+    assert caplog.text.count("Room in the storages again") == 1
+
+
+@pytest.mark.parametrize("settings", [
+    {"attack__end_when_full": False},
+    {"held": 5_000},
+    {"gold": 100_000},
+    {"held": None},  # (what's held wasn't read)
+    {"storage__dark": 0},  # (what a storage holds isn't known: it may have room)
+    {"storage__gold": 0},
+    {"attack__league_bonus": True},  # (its bonus goes to the treasury)
+])
+def test_it_attacks_on_with_room_or_when_not_sure(make_game, monkeypatch, settings):
+    bot = _dark_bot(make_game, monkeypatch, **{**ALL_FULL, **settings})
+    assert _searches(bot) and not bot.resting_full
+
+
+def test_before_dark_elixir_full_gold_and_elixir_are_every_storage(make_game, monkeypatch):
+    assert not _searches(_dark_bot(make_game, monkeypatch, th=6, **{**ALL_FULL, "held": 0, "storage__dark": 0}))
+
+
+@pytest.mark.parametrize("going", ["star bonus", "stars", "loot"])
+def test_star_bonus_and_clan_games_battles_go_ahead_with_every_storage_full(make_game, monkeypatch, caplog, going):
+    from farmbot import starbonus
+
+    caplog.set_level("INFO")
+    bot = _dark_bot(make_game, monkeypatch, **ALL_FULL)
+    earned = [5]
+    monkeypatch.setattr(starbonus, "read", lambda game: starbonus.Stars(earned[0], 5))
+    monkeypatch.setattr(bot, "_games_at_home", lambda: going != "star bonus" and earned[0] < 5)
+    assert not _searches(bot)
+    earned[0] = 2
+    assert _searches(bot)
+    earned[0] = 5
+    assert not _searches(bot) and bot.resting_full
+    assert "Room in the storages" not in caplog.text  # (there never was any)
+
+
+def test_with_every_storage_full_the_next_account_is_farmed(make_game, monkeypatch):
+    bot = _dark_bot(make_game, monkeypatch, **ALL_FULL)
+    asked = []
+    monkeypatch.setattr(bot, "_switch_when_full", lambda reason="full": asked.append(reason) or True)
+    assert not _searches(bot) and asked == ["full"] and not bot.resting_full
+
+
 def _asked(bot) -> tuple[int, int, int, bool]:
     assert _searches(bot)
     wants = bot.searched_for[-1][0]
@@ -3342,7 +3403,7 @@ def test_with_any_one_minimum_enough_a_full_storages_never_is(make_game, monkeyp
 
 
 @pytest.mark.parametrize("settings", [
-    {"held": DARK_HOLDS, **FULL},  # all full: nothing to go by but your own minimums
+    {"held": DARK_HOLDS, "attack__end_when_full": False, **FULL},  # all full: nothing to go by but your own minimums
     {"search__min_dark": 0, **FULL},  # none set for what has room: any base would do
 ])
 def test_the_minimums_stay_when_none_would_be_left(make_game, monkeypatch, settings):

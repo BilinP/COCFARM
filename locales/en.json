@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans is on a maintenance break. Check again once the game is back.",
       "the_emulator_isn_t_in": "The emulator isn't in English, so the game probably isn't either, and COCFARM reads its English buttons. In the game, tap the gear (Settings), pick Language, then English, and check again.",
       "the_game_s_screen_is": "The game's screen is another size than COCFARM needs. Set the emulator to 860 x 672 at 240 DPI, restart it, then check again.",
-      "open_clash_of_clans_in": "Open Clash of Clans in the emulator and sign in. On a new account, play the tutorial to its end. If the village is there, close any window covering it, then check again."
+      "open_clash_of_clans_in": "Open Clash of Clans in the emulator and sign in. On a new account, play the tutorial to its end. If the village is there, close any window covering it, then check again.",
+      "reward_links": "Reward links"
     },
     "farmbot_window": {
       "ranked": "Ranked",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "Another mode: the day's ranked attacks are fought with its army and attack settings, whatever mode this one is. This mode: they're made only if ranked attacks are on in it.",
       "when_to_end_the_battle": "When to end the battle",
       "end_when_storages_are_full": "End when storages are full",
-      "ends_the_battle_once_the_2": "Ends the battle once the loot fills your storages. Off: it keeps attacking.",
       "league_bonus_farming": "League bonus farming",
       "attacks_every_base_drops_the": "Attacks every base, drops the whole army at once and leaves at the damage below, for the full league bonus.",
       "leave_at_this_damage": "Leave at this damage",
@@ -1635,7 +1635,8 @@
       "ends_the_battle_once_the": "Ends the battle once the Lightning is down. Your army stays home, but the battle is usually lost. With no Lightning dropped, the army attacks as usual.",
       "one_at_a_time": "One at a time",
       "how_many_lightning_spells_each": "How many Lightning Spells each drill gets, all in one go. Low-level Lightning needs more.",
-      "all_the_way_left_they": "All the way left, they go one at a time and stop once a drill gives no more: slower, but an empty drill gets no more. What's left stays for the next battle."
+      "all_the_way_left_they": "All the way left, they go one at a time and stop once a drill gives no more: slower, but an empty drill gets no more. What's left stays for the next battle.",
+      "ends_the_battle_once_the_2": "Ends the battle once the loot fills your storages. With every storage full it stops attacking until there's room, except for the Star Bonus, Clan Games and league bonus farming."
     },
     "label_of": {
       "none_leave_the_army_as": "None: leave the army as it is",
@@ -1690,6 +1691,26 @@
       "keep_the_settings_of": "Keep the settings of",
       "merge_into_it": "Merge into it",
       "they_have_the_same_player_2": "They have the same player tag, so they're one account in the game. One profile stays, with its settings and the attack history of all of them. The others are backed up, and you can undo it from the account's ⋯ menu."
+    },
+    "dates": {
+      "ends_today": "Ends today",
+      "ends_isoformat": "Ends {isoformat}",
+      "added_isoformat": "Added {isoformat}",
+      "no_date_given": "No date given"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Free gifts from Supercell. Open a link on the phone or in the emulator you play on: each works once per account.",
+      "copy_link": "Copy link",
+      "open_it_in_your_browser": "Open it in your browser",
+      "looking_for_reward_links": "Looking for reward links…",
+      "claimed_in_the_game": "Claimed in the game",
+      "claimed_on_the_supercell_store": "Claimed on the Supercell Store",
+      "no_reward_links_right_now": "No reward links right now.",
+      "checked_at_checked_some_may": "Checked at {checked}. Some may be used up already: only the game can tell.",
+      "couldn_t_get_the_reward": "Couldn't get the reward links."
+    },
+    "picture": {
+      "dark_elixir": "dark elixir"
     }
   },
   "tour": {

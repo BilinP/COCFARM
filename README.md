@@ -26,7 +26,7 @@ looks after your village, in **both the home village and the builder base**.
 - ⚔️ **Farms the home village.** It finds bases with the loot you want, sends out every troop, hero and spell in your army, fires the heroes' abilities, and comes home. It can activate your **super troops** before a battle, paying with dark elixir.
 - 🎯 **Deploys right at the red line.** Troops land just outside the red line, or just outside the buildings where it can't be seen, not out at the map's edge.
 - 🏰 **Fits your Town Hall.** The loot a base must have follows suggested amounts for your Town Hall, rising as it goes up (see them all in a table, or type your own). What you haven't unlocked yet is greyed out, and your village (from the game's Data Export) is a click away.
-- 📦 **Knows when to stop.** A battle ends early once your storages are full, and the loot cart is left alone while they are.
+- 📦 **Knows when to stop.** A battle ends early once your storages are full, no new attack starts until there's room, and the loot cart is left alone while they are.
 - 🛠️ **Farms the builder base.** It plays both stages of builder battles with your hero and troops (an all **Night Witch** army works best), fires the hero's ability when it's charged, and uses the **Clock Tower**'s free boost.
 - 🔄 **Switches between villages for you.** With **Auto switch** on, it farms one village until its storages are full, then moves to the other.
 - 🏰 **Raids the Clan Capital (beta).** On Raid Weekends it uses every raid attack with the capital army you set in the game. Super Miners get Healing spells just ahead of where they're digging, and Lightning goes on the defences in their way.
@@ -145,7 +145,7 @@ needs about 2 CPU cores and 4 GB of memory.
 - **Check what the bot sees:** scout a base in the game, then press
   **What the bot sees** under **Settings → Help**.
 - **Can't find a setting?** Type a word of it in **Find a setting**, at the top of the side bar.
-- **Keyboard shortcuts:** F5 starts, Esc pauses, Ctrl+F finds a setting, and Ctrl+1 to Ctrl+8 switch pages.
+- **Keyboard shortcuts:** F5 starts, Esc pauses, Ctrl+F finds a setting, and Ctrl+1 to Ctrl+9 switch pages.
 
 ### Removing Home village obstacles
 
