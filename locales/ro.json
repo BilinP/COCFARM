@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans e în mentenanță. Verifică din nou când jocul revine.",
       "the_emulator_isn_t_in": "Emulatorul nu e în engleză, deci probabil nici jocul, iar COCFARM îi citește butoanele în engleză. În joc, atinge rotița (Setări), alege Limba, apoi English, și verifică din nou.",
       "the_game_s_screen_is": "Ecranul jocului nu are dimensiunea de care are nevoie COCFARM. Setează emulatorul la 860 x 672 la 240 DPI, repornește-l, apoi verifică din nou.",
-      "open_clash_of_clans_in": "Deschide Clash of Clans în emulator și conectează-te. Pe un cont nou, joacă tutorialul până la capăt. Dacă satul se vede, închide orice fereastră care îl acoperă, apoi verifică din nou."
+      "open_clash_of_clans_in": "Deschide Clash of Clans în emulator și conectează-te. Pe un cont nou, joacă tutorialul până la capăt. Dacă satul se vede, închide orice fereastră care îl acoperă, apoi verifică din nou.",
+      "reward_links": "Linkuri cu recompense"
     },
     "farmbot_window": {
       "ranked": "Ranked",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "Alt mod: atacurile ranked ale zilei se dau cu armata și setările lui de atac, indiferent de modul folosit. Acest mod: se dau doar dacă atacurile ranked sunt pornite în el.",
       "when_to_end_the_battle": "Când se încheie lupta",
       "end_when_storages_are_full": "Încheie când depozitele sunt pline",
-      "ends_the_battle_once_the_2": "Încheie lupta când prada umple depozitele. Oprit: continuă să atace.",
       "league_bonus_farming": "Farmare pentru bonusul de ligă",
       "attacks_every_base_drops_the": "Atacă orice bază, pune toată armata odată și pleacă la distrugerea de mai jos, pentru bonusul de ligă întreg.",
       "leave_at_this_damage": "Pleacă la această distrugere",
@@ -896,7 +896,7 @@
       "queen": "Queen",
       "champion": "Champion",
       "like_the_army": "Ca armata",
-      "walks": "Merge",
+      "walks": "Pe jos",
       "flies": "Zboară",
       "king": "King",
       "warden": "Warden",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "Închis până la {until}: Windows deschide COCFARM pentru războiul clanurilor",
       "read_it_s_in_the": "Citită: e în listă și aleasă acum",
       "read_for_profile_profile_and": "Citită pentru profilul {profile} și păstrată (nu are o imagine a numelui pentru verificarea contului)",
-      "cocfarm_couldn_t_save_your": "COCFARM nu ți-a putut salva setările. Închide orice program care are fișierele lui deschise, asigură-te că discul nu e plin, apoi apasă din nou Start."
+      "cocfarm_couldn_t_save_your": "COCFARM nu ți-a putut salva setările. Închide orice program care are fișierele lui deschise, asigură-te că discul nu e plin, apoi apasă din nou Start.",
+      "couldn_t_save_it": "Nu s-a putut salva",
+      "couldn_t_check_the_player": "Nu s-a putut verifica eticheta jucătorului",
+      "cocfarm_is_playing_with_name": "COCFARM joacă cu setările lui {name}, ghidându-se doar după nume. Dacă ai conturi cu nume asemănătoare, verifică dacă e cel corect. Dacă se tot întâmplă, trimite un raport de eroare din Setări → Ajutor.",
+      "this_account_has_several_profiles": "Acest cont are mai multe profiluri",
+      "the_farms_page_can_merge": "Pagina Ferme le poate îmbina în {name}, după ce toate fermele sunt oprite."
     },
     "farms_page": {
       "farms": "Ferme",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "Joacă pe fiecare cont atâtea atacuri, apoi pe următorul, pe rând (pentru realizări numărate pe cont). 0: doar când e plin.",
       "or_every_so_many_in": "Sau la fiecare atâtea atacuri în Builder Base",
       "builder_base_attacks_counted_by": "Atacurile din Builder Base sunt numărate separat. 0: numărate cu celelalte.",
-      "tell_accounts_apart_by_name": "Deosebește conturile după nume",
-      "each_account_gets_its_own_2": "Fiecare cont primește propriul profil. Pentru schimbarea conturilor trebuie să fie pornit.",
-      "each_account_gets_its_own": "Fiecare cont primește propriul profil, creat prima dată când botul îi vede numele. Oprit: o fermă joacă cu profilul pe care i-l alegi (în partea de jos a barei laterale) și nu creează niciunul. Schimbarea conturilor are nevoie de asta pornit.",
       "new_instance": "Instanță nouă",
       "make_a_new_emulator_instance": "Fă o instanță nouă de emulator, o copie a uneia cu jocul, și o fermă pentru ea",
       "new_profile": "Profil nou",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "Alege întâi o fermă cu comutatorul ei",
       "cocfarm_runs_most_farms_at": "COCFARM rulează cel mult {MOST} ferme.",
       "farms_can_mix_emulators_a": "Fermele pot amesteca emulatoare. O instanță nouă e o copie, conectată la același cont: trece-o o dată pe alt cont (Supercell ID) și rămâne pe el. Fiecare instanță are nevoie de vreo 2 nuclee CPU și 4 GB de memorie.",
-      "queued_queued": " · {queued} în coadă"
+      "queued_queued": " · {queued} în coadă",
+      "detect_accounts_automatically": "Detectează conturile automat",
+      "each_account_gets_its_own_3": "Fiecare cont primește propriul profil, după eticheta jucătorului. Pentru schimbarea conturilor trebuie să fie pornit.",
+      "each_account_gets_its_own_4": "Fiecare cont primește propriul profil, creat prima dată când botul îl vede. Oprit: o fermă joacă cu profilul pe care i-l alegi (în partea de jos a barei laterale) și nu creează niciunul. Pentru schimbarea conturilor trebuie să fie pornit."
     },
     "summarised": {
       "none_picked": "Nimic ales"
@@ -1517,7 +1522,24 @@
       "last_played": "Jucat ultima dată",
       "not_seen_in_the_game": "Nevăzut încă în joc",
       "in_game": "În joc:",
-      "its_account_shows_here_once": "Contul ei apare aici după ce a jucat."
+      "its_account_shows_here_once": "Contul ei apare aici după ce a jucat.",
+      "these_profiles_are_the_same": "Aceste profiluri sunt același cont",
+      "merge": "Îmbină",
+      "stop_every_farm_first": "Oprește mai întâi toate fermele",
+      "profiles_are_merged_or_a": "Profilurile se îmbină, sau o îmbinare se anulează, cât timp nicio fermă nu joacă.",
+      "merge_undone": "Îmbinare anulată",
+      "join_back_with_the_settings": "{join}: din nou aici, cu setările și atacurile de dinainte.",
+      "merged": "Îmbinate",
+      "join_went_into_keep_to": "{join} face acum parte din {keep}. Ca să anulezi, folosește meniul ⋯ al lui {keep2}.",
+      "undo_the_merge": "Anulează îmbinarea",
+      "player_tag_couldn_t_be": "Eticheta jucătorului nu a putut fi verificată: recunoscut doar după nume",
+      "player_tag_checked": "Eticheta jucătorului verificată",
+      "player_tag_not_checked_yet": "Eticheta jucătorului încă neverificată",
+      "couldn_t_merge_nothing_was": "Nu s-au putut îmbina, nu s-a pierdut nimic",
+      "couldn_t_undo_the_merge": "Îmbinarea nu a putut fi anulată",
+      "stop_every_farm_to_merge": "Oprește toate fermele ca să le îmbini",
+      "they_have_the_same_player": "Au aceeași etichetă de jucător",
+      "player_tag": "Eticheta jucătorului"
     },
     "farm_row": {
       "farm_n": "Ferma {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "Ce a învățat",
       "no_longer_used": "Nu mai e folosită",
       "forgotten": "Uitat",
-      "when_farming_lightning_spells_destroy": "La farmare: vrăjile Lightning distrug Air Defense înainte să intre armata ta, pentru o armată zburătoare. Atacurile de război și ranked cu o armată aeriană fac mereu asta. O apărare aleasă mai sus are prioritate."
+      "when_farming_lightning_spells_destroy": "La farmare: vrăjile Lightning distrug Air Defense înainte să intre armata ta, pentru o armată zburătoare. Atacurile de război și ranked cu o armată aeriană fac mereu asta. O apărare aleasă mai sus are prioritate.",
+      "lightning_on_each_drill": "Lightning pe fiecare foreză",
+      "leave_after_the_drills": "Pleacă după foreze",
+      "ends_the_battle_once_the": "Încheie lupta după ce a căzut Lightning. Armata ta rămâne acasă, dar lupta e de obicei pierdută. Dacă nu s-a folosit niciun Lightning, armata atacă la fel ca de obicei.",
+      "one_at_a_time": "Pe rând",
+      "how_many_lightning_spells_each": "Câte vrăji Lightning primește fiecare foreză, toate odată. La nivel mic e nevoie de mai multe.",
+      "all_the_way_left_they": "Complet la stânga, cad pe rând și se opresc când o foreză nu mai dă nimic: mai lent, dar o foreză goală nu mai primește altele. Ce rămâne e pentru lupta următoare.",
+      "ends_the_battle_once_the_2": "Încheie lupta când prada umple depozitele. Cu toate depozitele pline, nu mai atacă până nu e loc, cu excepția Star Bonus, Clan Games și a farmării pentru bonusul de ligă."
     },
     "label_of": {
       "none_leave_the_army_as": "Niciuna: lasă armata cum este",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "Setări emulator",
       "a_setting_has_a_mistake": "O setare are o greșeală: caută textul roșu, corectează-l, apoi verifică din nou.",
       "the_emulator_didn_t_answer": "Emulatorul nu a răspuns. Așteaptă să apară ecranul lui principal, apoi verifică din nou."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "Folosește-l și pornește",
+      "which_account_is_this": "Ce cont este acesta?",
+      "none_of_these_make_a": "Niciunul dintre acestea: creează un profil nou",
+      "choose_a_profile": "Alege un profil",
+      "look_at_the_village_open": "Uită-te la satul deschis în emulator, apoi alege-i profilul. COCFARM îl ține minte după eticheta de jucător a contului, așa că ești întrebat o singură dată."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "Îmbini aceste profiluri?",
+      "keep_the_settings_of": "Păstrează setările lui",
+      "merge_into_it": "Îmbină cu el",
+      "they_have_the_same_player_2": "Au aceeași etichetă de jucător, deci sunt un singur cont în joc. Rămâne un profil, cu setările lui și istoricul atacurilor tuturor. Celelalte sunt salvate ca rezervă și poți anula din meniul ⋯ al contului."
+    },
+    "dates": {
+      "ends_today": "Se încheie azi",
+      "ends_isoformat": "Se încheie pe {isoformat}",
+      "added_isoformat": "Adăugat pe {isoformat}",
+      "no_date_given": "Nicio dată indicată"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Cadouri gratuite de la Supercell. Deschide un link pe telefonul sau în emulatorul pe care joci: fiecare merge o dată pe cont.",
+      "copy_link": "Copiază linkul",
+      "open_it_in_your_browser": "Deschide-l în browser",
+      "looking_for_reward_links": "Se caută linkuri cu recompense…",
+      "claimed_in_the_game": "De revendicat în joc",
+      "claimed_on_the_supercell_store": "De revendicat în Supercell Store",
+      "no_reward_links_right_now": "Momentan nu sunt linkuri cu recompense.",
+      "checked_at_checked_some_may": "Verificat la {checked}. Unele pot fi deja epuizate: doar jocul știe.",
+      "couldn_t_get_the_reward": "Nu s-au putut obține linkurile cu recompense."
+    },
+    "picture": {
+      "dark_elixir": "elixir negru"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Android nu a lăsat COCFARM să intre",
       "android_asks_before_a_pc": "Android întreabă înainte ca un PC să-l poată controla. Atinge Permite unde te întreabă despre depanarea USB, în emulator sau pe telefon, apoi încearcă din nou.",
       "it_needs_the_village_showing_2": "Are nevoie să se vadă satul ca să continue. Închide ce e deschis în joc, iar pe un cont nou joacă tutorialul până la capăt, apoi încearcă din nou.",
-      "it_never_farms_an_account_2": "Nu farmează niciodată un cont cu setările altuia, așa că s-a oprit. Încearcă din nou. Dacă acest cont nu are încă profil, apasă Profil nou pe pagina Ferme și scrie întâi numele exact al contului."
+      "it_never_farms_an_account_2": "Nu farmează niciodată un cont cu setările altuia, așa că s-a oprit. Încearcă din nou. Dacă acest cont nu are încă profil, apasă Profil nou pe pagina Ferme și scrie întâi numele exact al contului.",
+      "both_are_open_and_ldplayer": "Ambele sunt deschise, iar LDPlayer poate împiedica pornirea MuMu Player. Închide LDPlayer, apoi încearcă din nou.",
+      "cocfarm_can_t_read_this": "COCFARM nu poate citi numele acestui cont și nu joacă niciodată un cont cu setările altuia, așa că s-a oprit. Alege profilul contului: ești întrebat o singură dată.",
+      "choose_profile": "Alege profilul"
     },
     "describe_status": {
       "attacking_builder_base": "Atac (Builder Base)",

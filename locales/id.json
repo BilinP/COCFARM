@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans sedang pemeliharaan. Cek lagi setelah game kembali.",
       "the_emulator_isn_t_in": "Emulator tidak berbahasa Inggris, jadi game mungkin juga tidak, padahal COCFARM membaca tombol bahasa Inggris. Di game, ketuk roda gigi (Pengaturan), pilih Bahasa, lalu English, dan cek lagi.",
       "the_game_s_screen_is": "Ukuran layar game berbeda dari yang dibutuhkan COCFARM. Atur emulator ke 860 x 672 pada 240 DPI, mulai ulang, lalu cek lagi.",
-      "open_clash_of_clans_in": "Buka Clash of Clans di emulator dan masuk. Di akun baru, mainkan tutorial sampai selesai. Jika desa sudah tampil, tutup jendela yang menutupinya, lalu cek lagi."
+      "open_clash_of_clans_in": "Buka Clash of Clans di emulator dan masuk. Di akun baru, mainkan tutorial sampai selesai. Jika desa sudah tampil, tutup jendela yang menutupinya, lalu cek lagi.",
+      "reward_links": "Tautan hadiah"
     },
     "farmbot_window": {
       "ranked": "Peringkat",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "Mode lain: serangan peringkat hari itu dilakukan dengan pasukan dan pengaturan serangannya, apa pun mode yang dipakai. Mode ini: hanya dilakukan jika serangan peringkat aktif di dalamnya.",
       "when_to_end_the_battle": "Kapan mengakhiri pertempuran",
       "end_when_storages_are_full": "Akhiri saat gudang penuh",
-      "ends_the_battle_once_the_2": "Mengakhiri pertempuran begitu jarahan memenuhi gudangmu. Mati: terus menyerang.",
       "league_bonus_farming": "Farming bonus liga",
       "attacks_every_base_drops_the": "Menyerang tiap markas, menurunkan seluruh pasukan sekaligus dan keluar pada damage di bawah, demi bonus liga penuh.",
       "leave_at_this_damage": "Keluar pada kerusakan ini",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "Ditutup sampai {until}: Windows membuka COCFARM untuk perang klan",
       "read_it_s_in_the": "Terbaca: ada di daftar dan sekarang dipilih",
       "read_for_profile_profile_and": "Terbaca dan disimpan untuk profil {profile} (tidak punya gambar nama untuk memeriksa akunnya)",
-      "cocfarm_couldn_t_save_your": "COCFARM tidak bisa menyimpan pengaturanmu. Tutup program yang membuka filenya, pastikan disk tidak penuh, lalu tekan Mulai lagi."
+      "cocfarm_couldn_t_save_your": "COCFARM tidak bisa menyimpan pengaturanmu. Tutup program yang membuka filenya, pastikan disk tidak penuh, lalu tekan Mulai lagi.",
+      "couldn_t_save_it": "Tidak bisa menyimpannya",
+      "couldn_t_check_the_player": "Tidak bisa memeriksa tag pemain",
+      "cocfarm_is_playing_with_name": "COCFARM bermain dengan pengaturan {name}, hanya berpatokan pada nama. Kalau kamu punya akun dengan nama mirip, periksa apakah ini yang benar. Kalau terus terjadi, kirim laporan bug dari Pengaturan → Bantuan.",
+      "this_account_has_several_profiles": "Akun ini punya beberapa profil",
+      "the_farms_page_can_merge": "Halaman Farm bisa menggabungkannya ke {name}, setelah semua farm dihentikan."
     },
     "farms_page": {
       "farms": "Farm",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "Memainkan tiap akun sebanyak ini serangan, lalu akun berikutnya, bergiliran (untuk pencapaian yang dihitung per akun). 0: hanya saat penuh.",
       "or_every_so_many_in": "Atau setiap sekian serangan di Markas Tukang",
       "builder_base_attacks_counted_by": "Serangan Markas Tukang dihitung tersendiri. 0: dihitung bersama yang lain.",
-      "tell_accounts_apart_by_name": "Bedakan akun dari namanya",
-      "each_account_gets_its_own_2": "Setiap akun punya profil sendiri. Untuk berganti akun, ini harus aktif.",
-      "each_account_gets_its_own": "Tiap akun punya profil sendiri, dibuat saat bot pertama kali melihat namanya. Mati: farm bermain dengan profil yang kamu pilih untuknya (di bagian bawah bilah samping) dan tidak membuat profil. Ganti akun butuh ini menyala.",
       "new_instance": "Instance baru",
       "make_a_new_emulator_instance": "Buat instance emulator baru, salinan dari yang ada game-nya, dan farm untuknya",
       "new_profile": "Profil baru",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "Pilih farm dengan sakelarnya dulu",
       "cocfarm_runs_most_farms_at": "COCFARM menjalankan paling banyak {MOST} farm.",
       "farms_can_mix_emulators_a": "Farm boleh memakai emulator berbeda. Instance baru adalah salinan, masuk ke akun yang sama: alihkan sekali ke akun lain (Supercell ID) dan ia tetap di sana. Tiap instance butuh sekitar 2 inti CPU dan memori 4 GB.",
-      "queued_queued": " · {queued} antre"
+      "queued_queued": " · {queued} antre",
+      "detect_accounts_automatically": "Kenali akun secara otomatis",
+      "each_account_gets_its_own_3": "Setiap akun punya profil sendiri, berdasarkan tag pemainnya. Untuk berganti akun, ini harus aktif.",
+      "each_account_gets_its_own_4": "Tiap akun punya profil sendiri, dibuat saat bot pertama kali melihatnya. Mati: farm bermain dengan profil yang kamu pilih untuknya (di bagian bawah bilah samping) dan tidak membuat profil. Untuk berganti akun, ini harus aktif."
     },
     "summarised": {
       "none_picked": "Tidak ada yang dipilih"
@@ -1517,7 +1522,24 @@
       "last_played": "Terakhir dimainkan",
       "not_seen_in_the_game": "Belum terlihat di game",
       "in_game": "Di game:",
-      "its_account_shows_here_once": "Akunnya muncul di sini setelah ia bermain."
+      "its_account_shows_here_once": "Akunnya muncul di sini setelah ia bermain.",
+      "these_profiles_are_the_same": "Profil-profil ini adalah akun yang sama",
+      "merge": "Gabungkan",
+      "stop_every_farm_first": "Hentikan semua farm dulu",
+      "profiles_are_merged_or_a": "Profil digabungkan, atau penggabungan dibatalkan, saat tidak ada farm yang bermain.",
+      "merge_undone": "Penggabungan dibatalkan",
+      "join_back_with_the_settings": "{join}: kembali, dengan pengaturan dan serangan sebelumnya.",
+      "merged": "Digabungkan",
+      "join_went_into_keep_to": "{join} masuk ke {keep}. Untuk membatalkannya, pakai menu ⋯ milik {keep2}.",
+      "undo_the_merge": "Batalkan penggabungan",
+      "player_tag_couldn_t_be": "Tag pemain tidak bisa diperiksa: dikenali dari namanya saja",
+      "player_tag_checked": "Tag pemain sudah diperiksa",
+      "player_tag_not_checked_yet": "Tag pemain belum diperiksa",
+      "couldn_t_merge_nothing_was": "Tidak bisa menggabungkan, tidak ada yang hilang",
+      "couldn_t_undo_the_merge": "Tidak bisa membatalkan penggabungan",
+      "stop_every_farm_to_merge": "Hentikan semua farm untuk menggabungkannya",
+      "they_have_the_same_player": "Tag pemainnya sama",
+      "player_tag": "Tag pemain"
     },
     "farm_row": {
       "farm_n": "Farm {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "Yang dipelajari",
       "no_longer_used": "Tidak dipakai lagi",
       "forgotten": "Dilupakan",
-      "when_farming_lightning_spells_destroy": "Saat farming: Mantra Petir menghancurkan Pertahanan Udara sebelum pasukanmu masuk, untuk pasukan terbang. Serangan perang dan peringkat dengan pasukan udara selalu begitu. Pertahanan yang dipilih di atas didahulukan."
+      "when_farming_lightning_spells_destroy": "Saat farming: Mantra Petir menghancurkan Pertahanan Udara sebelum pasukanmu masuk, untuk pasukan terbang. Serangan perang dan peringkat dengan pasukan udara selalu begitu. Pertahanan yang dipilih di atas didahulukan.",
+      "lightning_on_each_drill": "Petir ke tiap bor",
+      "leave_after_the_drills": "Pergi setelah bor",
+      "ends_the_battle_once_the": "Mengakhiri pertempuran begitu Petir dijatuhkan. Pasukanmu tetap di rumah, tapi pertempuran biasanya kalah. Kalau tidak ada Petir yang dijatuhkan, pasukan menyerang seperti biasa.",
+      "one_at_a_time": "Satu per satu",
+      "how_many_lightning_spells_each": "Berapa Mantra Petir untuk tiap bor, semuanya sekaligus. Petir level rendah butuh lebih banyak.",
+      "all_the_way_left_they": "Paling kiri, dijatuhkan satu per satu dan berhenti begitu bor tidak memberi apa-apa lagi: lebih lambat, tapi bor kosong tidak kena lagi. Sisanya disimpan untuk pertempuran berikutnya.",
+      "ends_the_battle_once_the_2": "Mengakhiri pertempuran begitu jarahan memenuhi gudangmu. Kalau semua gudang penuh, berhenti menyerang sampai ada ruang, kecuali untuk Bonus Bintang, Permainan Klan, dan farming bonus liga."
     },
     "label_of": {
       "none_leave_the_army_as": "Tidak ada: biarkan pasukan apa adanya",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "Pengaturan emulator",
       "a_setting_has_a_mistake": "Ada pengaturan yang salah: cari teks merah, perbaiki, lalu cek lagi.",
       "the_emulator_didn_t_answer": "Emulator tidak menjawab. Tunggu sampai layar utamanya muncul, lalu cek lagi."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "Pakai dan mulai",
+      "which_account_is_this": "Ini akun yang mana?",
+      "none_of_these_make_a": "Bukan semuanya: buat profil baru",
+      "choose_a_profile": "Pilih profil",
+      "look_at_the_village_open": "Lihat desa yang terbuka di emulator, lalu pilih profilnya. COCFARM mengingatnya dari tag pemain akun itu, jadi kamu hanya ditanya sekali."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "Gabungkan profil-profil ini?",
+      "keep_the_settings_of": "Pertahankan pengaturan dari",
+      "merge_into_it": "Gabungkan ke dalamnya",
+      "they_have_the_same_player_2": "Tag pemainnya sama, jadi di game mereka satu akun. Satu profil dipertahankan, dengan pengaturannya dan riwayat serangan semuanya. Yang lain dicadangkan, dan kamu bisa membatalkannya dari menu ⋯ akun itu."
+    },
+    "dates": {
+      "ends_today": "Berakhir hari ini",
+      "ends_isoformat": "Berakhir {isoformat}",
+      "added_isoformat": "Ditambahkan {isoformat}",
+      "no_date_given": "Tanpa tanggal"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Hadiah gratis dari Supercell. Buka tautan di ponsel atau emulator tempat kamu bermain: masing-masing berlaku sekali per akun.",
+      "copy_link": "Salin tautan",
+      "open_it_in_your_browser": "Buka di browser",
+      "looking_for_reward_links": "Mencari tautan hadiah…",
+      "claimed_in_the_game": "Diklaim di dalam game",
+      "claimed_on_the_supercell_store": "Diklaim di Supercell Store",
+      "no_reward_links_right_now": "Belum ada tautan hadiah saat ini.",
+      "checked_at_checked_some_may": "Diperiksa pukul {checked}. Sebagian mungkin sudah habis: hanya game yang tahu.",
+      "couldn_t_get_the_reward": "Tidak bisa mengambil tautan hadiah."
+    },
+    "picture": {
+      "dark_elixir": "elixir gelap"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Android tidak mengizinkan COCFARM masuk",
       "android_asks_before_a_pc": "Android bertanya dulu sebelum PC boleh mengontrolnya. Ketuk Izinkan pada pertanyaan tentang debugging USB, di emulator atau di ponsel, lalu coba lagi.",
       "it_needs_the_village_showing_2": "Desa perlu terlihat untuk melanjutkan. Tutup apa pun yang terbuka di game, dan di akun baru mainkan tutorial sampai selesai, lalu coba lagi.",
-      "it_never_farms_an_account_2": "Ia tidak pernah farming satu akun dengan pengaturan akun lain, jadi ia berhenti. Coba lagi. Jika akun ini belum punya profil, tekan Profil baru di halaman Farm dan ketik nama akunnya persis dulu."
+      "it_never_farms_an_account_2": "Ia tidak pernah farming satu akun dengan pengaturan akun lain, jadi ia berhenti. Coba lagi. Jika akun ini belum punya profil, tekan Profil baru di halaman Farm dan ketik nama akunnya persis dulu.",
+      "both_are_open_and_ldplayer": "Keduanya terbuka, dan LDPlayer bisa membuat MuMu Player gagal dimulai. Tutup LDPlayer, lalu coba lagi.",
+      "cocfarm_can_t_read_this": "COCFARM tidak bisa membaca nama akun ini, dan tidak pernah memainkan akun dengan pengaturan akun lain, jadi ia berhenti. Pilih profil akunnya: kamu hanya ditanya sekali.",
+      "choose_profile": "Pilih profil"
     },
     "describe_status": {
       "attacking_builder_base": "Menyerang (Markas Tukang)",

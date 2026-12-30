@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "O Clash of Clans está em manutenção. Verifique de novo quando o jogo voltar.",
       "the_emulator_isn_t_in": "O emulador não está em inglês, então o jogo provavelmente também não, e o COCFARM lê os botões em inglês. No jogo, toque na engrenagem (Configurações), escolha Idioma, depois English, e verifique de novo.",
       "the_game_s_screen_is": "A tela do jogo não está no tamanho que o COCFARM precisa. Ajuste o emulador para 860 x 672 a 240 DPI, reinicie-o e verifique de novo.",
-      "open_clash_of_clans_in": "Abra o Clash of Clans no emulador e entre na conta. Em uma conta nova, jogue o tutorial até o fim. Se a vila estiver aparecendo, feche qualquer janela que a cubra e verifique de novo."
+      "open_clash_of_clans_in": "Abra o Clash of Clans no emulador e entre na conta. Em uma conta nova, jogue o tutorial até o fim. Se a vila estiver aparecendo, feche qualquer janela que a cubra e verifique de novo.",
+      "reward_links": "Links de recompensas"
     },
     "farmbot_window": {
       "ranked": "Ranqueadas",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "Outro modo: os ataques ranqueados do dia são feitos com o exército e as configurações de ataque dele, seja qual for o modo em uso. Este modo: só são feitos se os ataques ranqueados estiverem ligados nele.",
       "when_to_end_the_battle": "Quando terminar a batalha",
       "end_when_storages_are_full": "Terminar com os depósitos cheios",
-      "ends_the_battle_once_the_2": "Termina a batalha quando o saque enche seus depósitos. Desligado: continua atacando.",
       "league_bonus_farming": "Farm de bônus de liga",
       "attacks_every_base_drops_the": "Ataca toda base, solta o exército inteiro de uma vez e sai no dano abaixo, para o bônus de liga completo.",
       "leave_at_this_damage": "Sair com este dano",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "Fechado até {until}: o Windows abre o COCFARM para a guerra de clãs",
       "read_it_s_in_the": "Lido: está na lista e escolhido agora",
       "read_for_profile_profile_and": "Lido para o perfil {profile} e guardado (ele não tem imagem do nome para conferir a conta)",
-      "cocfarm_couldn_t_save_your": "O COCFARM não conseguiu salvar suas configurações. Feche qualquer programa que esteja com os arquivos dele abertos, verifique se o disco não está cheio e pressione Começar de novo."
+      "cocfarm_couldn_t_save_your": "O COCFARM não conseguiu salvar suas configurações. Feche qualquer programa que esteja com os arquivos dele abertos, verifique se o disco não está cheio e pressione Começar de novo.",
+      "couldn_t_save_it": "Não foi possível salvar",
+      "couldn_t_check_the_player": "Não foi possível verificar a tag do jogador",
+      "cocfarm_is_playing_with_name": "O COCFARM está jogando com as configurações de {name}, guiando-se só pelo nome. Se você tem contas com nomes parecidos, confira se é a certa. Se isso continuar acontecendo, envie um relatório de erro em Configurações → Ajuda.",
+      "this_account_has_several_profiles": "Esta conta tem vários perfis",
+      "the_farms_page_can_merge": "A página Fazendas pode juntá-los em {name}, quando todas as fazendas estiverem paradas."
     },
     "farms_page": {
       "farms": "Fazendas",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "Joga essa quantidade de ataques em cada conta e depois passa para a próxima, em rodízio (para conquistas contadas por conta). 0: só quando cheia.",
       "or_every_so_many_in": "Ou a cada tantos ataques na Base do Construtor",
       "builder_base_attacks_counted_by": "Ataques na Base do Construtor contados à parte. 0: contados com os outros.",
-      "tell_accounts_apart_by_name": "Distinguir contas pelo nome",
-      "each_account_gets_its_own_2": "Cada conta ganha seu próprio perfil. Para trocar de conta, precisa estar ligado.",
-      "each_account_gets_its_own": "Cada conta tem seu próprio perfil, criado na primeira vez que o bot vê o nome dela. Desligado: uma fazenda joga com o perfil que você escolher para ela (no fim da barra lateral) e não cria nenhum. Trocar de conta precisa disto ligado.",
       "new_instance": "Instância nova",
       "make_a_new_emulator_instance": "Cria uma nova instância do emulador, cópia de uma que tem o jogo, e uma fazenda para ela",
       "new_profile": "Novo perfil",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "Escolha primeiro uma fazenda pelo interruptor",
       "cocfarm_runs_most_farms_at": "O COCFARM roda no máximo {MOST} fazendas.",
       "farms_can_mix_emulators_a": "As fazendas podem misturar emuladores. Uma instância nova é uma cópia, conectada à mesma conta: troque-a para outra conta uma vez (Supercell ID) e ela fica nela. Cada instância precisa de uns 2 núcleos de CPU e 4 GB de memória.",
-      "queued_queued": " · {queued} na fila"
+      "queued_queued": " · {queued} na fila",
+      "detect_accounts_automatically": "Detectar contas automaticamente",
+      "each_account_gets_its_own_3": "Cada conta ganha seu próprio perfil, pela tag do jogador. Para trocar de conta, precisa estar ligado.",
+      "each_account_gets_its_own_4": "Cada conta tem seu próprio perfil, criado na primeira vez que o bot a vê. Desligado: uma fazenda joga com o perfil que você escolher para ela (no fim da barra lateral) e não cria nenhum. Para trocar de conta, precisa estar ligado."
     },
     "summarised": {
       "none_picked": "Nenhum escolhido"
@@ -1517,7 +1522,24 @@
       "last_played": "Jogada por último",
       "not_seen_in_the_game": "Ainda não visto no jogo",
       "in_game": "No jogo:",
-      "its_account_shows_here_once": "A conta dela aparece aqui depois que ela jogar."
+      "its_account_shows_here_once": "A conta dela aparece aqui depois que ela jogar.",
+      "these_profiles_are_the_same": "Estes perfis são a mesma conta",
+      "merge": "Juntar",
+      "stop_every_farm_first": "Pare todas as fazendas primeiro",
+      "profiles_are_merged_or_a": "Os perfis são juntados, ou a junção é desfeita, enquanto nenhuma fazenda está jogando.",
+      "merge_undone": "Junção desfeita",
+      "join_back_with_the_settings": "{join}: de volta, com as configurações e os ataques de antes.",
+      "merged": "Juntados",
+      "join_went_into_keep_to": "{join} agora faz parte de {keep}. Para desfazer, use o menu ⋯ de {keep2}.",
+      "undo_the_merge": "Desfazer a junção",
+      "player_tag_couldn_t_be": "Não foi possível verificar a tag do jogador: reconhecida só pelo nome",
+      "player_tag_checked": "Tag do jogador verificada",
+      "player_tag_not_checked_yet": "Tag do jogador ainda não verificada",
+      "couldn_t_merge_nothing_was": "Não foi possível juntar, nada foi perdido",
+      "couldn_t_undo_the_merge": "Não foi possível desfazer a junção",
+      "stop_every_farm_to_merge": "Pare todas as fazendas para juntá-los",
+      "they_have_the_same_player": "Eles têm a mesma tag do jogador",
+      "player_tag": "Tag do jogador"
     },
     "farm_row": {
       "farm_n": "Fazenda {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "O que ele aprendeu",
       "no_longer_used": "Não é mais usada",
       "forgotten": "Esquecido",
-      "when_farming_lightning_spells_destroy": "Ao farmar: os Feitiços de Relâmpago destroem as Defesas Aéreas antes de o seu exército entrar, se for um exército voador. Ataques de guerra e ranqueados com um exército aéreo sempre fazem isso. Uma defesa escolhida acima vem primeiro."
+      "when_farming_lightning_spells_destroy": "Ao farmar: os Feitiços de Relâmpago destroem as Defesas Aéreas antes de o seu exército entrar, se for um exército voador. Ataques de guerra e ranqueados com um exército aéreo sempre fazem isso. Uma defesa escolhida acima vem primeiro.",
+      "lightning_on_each_drill": "Relâmpagos em cada perfuratriz",
+      "leave_after_the_drills": "Sair depois das perfuratrizes",
+      "ends_the_battle_once_the": "Termina a batalha assim que os relâmpagos caírem. Seu exército fica em casa, mas a batalha costuma ser perdida. Se nenhum relâmpago foi usado, o exército ataca como de costume.",
+      "one_at_a_time": "Um de cada vez",
+      "how_many_lightning_spells_each": "Quantos Feitiços de Relâmpago cada perfuratriz recebe, todos de uma vez. Relâmpagos de nível baixo precisam de mais.",
+      "all_the_way_left_they": "Todo para a esquerda, eles caem um de cada vez e param quando uma perfuratriz não dá mais nada: mais lento, mas uma perfuratriz vazia não recebe mais. O que sobrar fica para a próxima batalha.",
+      "ends_the_battle_once_the_2": "Termina a batalha quando o saque enche seus depósitos. Com todos os depósitos cheios, para de atacar até haver espaço, exceto pelo Bônus de Estrelas, pelos Jogos do Clã e pelo farm de bônus de liga."
     },
     "label_of": {
       "none_leave_the_army_as": "Nenhum: deixar o exército como está",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "Configurações do emulador",
       "a_setting_has_a_mistake": "Uma configuração tem um erro: procure o texto em vermelho, corrija e verifique de novo.",
       "the_emulator_didn_t_answer": "O emulador não respondeu. Espere a tela inicial dele aparecer e verifique de novo."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "Usar e começar",
+      "which_account_is_this": "Que conta é esta?",
+      "none_of_these_make_a": "Nenhum destes: criar um novo perfil",
+      "choose_a_profile": "Escolha um perfil",
+      "look_at_the_village_open": "Olhe a vila aberta no emulador e escolha o perfil dela. O COCFARM se lembra pela tag do jogador da conta, então você só responde uma vez."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "Juntar estes perfis?",
+      "keep_the_settings_of": "Manter as configurações de",
+      "merge_into_it": "Juntar a ele",
+      "they_have_the_same_player_2": "Eles têm a mesma tag do jogador, então são uma só conta no jogo. Fica um perfil, com suas configurações e o histórico de ataques de todos. Os outros ganham uma cópia de segurança, e você pode desfazer no menu ⋯ da conta."
+    },
+    "dates": {
+      "ends_today": "Termina hoje",
+      "ends_isoformat": "Termina em {isoformat}",
+      "added_isoformat": "Adicionado em {isoformat}",
+      "no_date_given": "Sem data informada"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Presentes grátis da Supercell. Abra um link no celular ou no emulador em que você joga: cada um funciona uma vez por conta.",
+      "copy_link": "Copiar link",
+      "open_it_in_your_browser": "Abrir no seu navegador",
+      "looking_for_reward_links": "Procurando links de recompensas…",
+      "claimed_in_the_game": "Resgatados no jogo",
+      "claimed_on_the_supercell_store": "Resgatados na Supercell Store",
+      "no_reward_links_right_now": "Nenhum link de recompensa no momento.",
+      "checked_at_checked_some_may": "Verificado às {checked}. Alguns podem já ter se esgotado: só o jogo sabe dizer.",
+      "couldn_t_get_the_reward": "Não foi possível obter os links de recompensas."
+    },
+    "picture": {
+      "dark_elixir": "elixir negro"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "O Android não deixou o COCFARM entrar",
       "android_asks_before_a_pc": "O Android pergunta antes de um PC poder controlá-lo. Toque em Permitir onde ele perguntar sobre a depuração USB, no emulador ou no celular, e tente de novo.",
       "it_needs_the_village_showing_2": "Ele precisa ver a vila para continuar. Feche o que estiver aberto no jogo, e em uma conta nova jogue o tutorial até o fim, e tente de novo.",
-      "it_never_farms_an_account_2": "Ele nunca farma uma conta com as configurações de outra, por isso parou. Tente de novo. Se esta conta ainda não tem perfil, pressione Novo perfil na página Fazendas e digite primeiro o nome exato da conta."
+      "it_never_farms_an_account_2": "Ele nunca farma uma conta com as configurações de outra, por isso parou. Tente de novo. Se esta conta ainda não tem perfil, pressione Novo perfil na página Fazendas e digite primeiro o nome exato da conta.",
+      "both_are_open_and_ldplayer": "Os dois estão abertos, e o LDPlayer pode impedir o MuMu Player de iniciar. Feche o LDPlayer e tente de novo.",
+      "cocfarm_can_t_read_this": "O COCFARM não consegue ler o nome desta conta, e nunca joga uma conta com as configurações de outra, então parou. Escolha o perfil da conta: você só responde uma vez.",
+      "choose_profile": "Escolher perfil"
     },
     "describe_status": {
       "attacking_builder_base": "Atacando (Base do Construtor)",

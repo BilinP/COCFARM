@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans 正在維護。等遊戲恢復後再檢查一次。",
       "the_emulator_isn_t_in": "模擬器不是英文，遊戲很可能也不是，而 COCFARM 是靠英文按鈕辨識的。在遊戲中點齒輪（設定），選擇語言，再選 English，然後再檢查一次。",
       "the_game_s_screen_is": "遊戲畫面尺寸與 COCFARM 需要的不同。把模擬器設為 860 x 672、240 DPI，重新啟動模擬器，然後再檢查一次。",
-      "open_clash_of_clans_in": "在模擬器中開啟 Clash of Clans 並登入。若是新帳號，請把教學玩到結束。若村莊已經顯示，請關閉遮住它的視窗，然後再檢查一次。"
+      "open_clash_of_clans_in": "在模擬器中開啟 Clash of Clans 並登入。若是新帳號，請把教學玩到結束。若村莊已經顯示，請關閉遮住它的視窗，然後再檢查一次。",
+      "reward_links": "獎勵連結"
     },
     "farmbot_window": {
       "ranked": "排位賽",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "其他模式：當天的排位賽攻擊使用該模式的軍隊和攻擊設定，無論目前是哪個模式。此模式：只有在此模式中開啟排位賽攻擊時才會打。",
       "when_to_end_the_battle": "何時結束戰鬥",
       "end_when_storages_are_full": "倉庫滿時結束",
-      "ends_the_battle_once_the_2": "戰利品裝滿倉庫時結束戰鬥。關閉：繼續進攻。",
       "league_bonus_farming": "聯賽獎勵掛機",
       "attacks_every_base_drops_the": "攻擊每個基地，一次放出整支軍隊，達到下方摧毀率就撤退，以拿滿聯賽獎勵。",
       "leave_at_this_damage": "達到此摧毀率時撤退",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "關閉至 {until}：Windows 會為部落戰開啟 COCFARM",
       "read_it_s_in_the": "已讀取：已加入清單並選取",
       "read_for_profile_profile_and": "已為設定檔 {profile} 讀取並儲存（它沒有用來核對帳號的名字圖片）",
-      "cocfarm_couldn_t_save_your": "COCFARM 無法儲存你的設定。請關閉開著其檔案的程式，確認磁碟沒滿，然後再按「開始」。"
+      "cocfarm_couldn_t_save_your": "COCFARM 無法儲存你的設定。請關閉開著其檔案的程式，確認磁碟沒滿，然後再按「開始」。",
+      "couldn_t_save_it": "無法儲存",
+      "couldn_t_check_the_player": "無法檢查玩家標籤",
+      "cocfarm_is_playing_with_name": "COCFARM 正在使用 {name} 的設定，僅憑名字判斷。如果你有名字相似的帳號，請確認是否正確。如果一直這樣，請從「設定 → 說明」傳送錯誤回報。",
+      "this_account_has_several_profiles": "這個帳號有多個設定檔",
+      "the_farms_page_can_merge": "所有農場停止後，可以在「農場」頁面把它們合併到 {name}。"
     },
     "farms_page": {
       "farms": "農場",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "每個帳號打這麼多次攻擊，然後輪到下一個帳號（用於按帳號計算的成就）。0：只在滿了時。",
       "or_every_so_many_in": "或在建築大師基地每隔這麼多場",
       "builder_base_attacks_counted_by": "建築大師基地的攻擊單獨計算。0：與其他攻擊一起計算。",
-      "tell_accounts_apart_by_name": "依名字區分帳號",
-      "each_account_gets_its_own_2": "每個帳號都有自己的設定檔。切換帳號需要開啟此項。",
-      "each_account_gets_its_own": "每個帳號都有自己的設定檔，在機器人第一次看到它的名字時建立。關閉：農場使用你為它選的設定檔（側邊欄底部），不會新建。切換帳號需要開啟此項。",
       "new_instance": "新執行個體",
       "make_a_new_emulator_instance": "建立新的模擬器執行個體（複製一個裝有遊戲的執行個體），並為它建立農場",
       "new_profile": "新增設定檔",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "請先用開關選擇一個農場",
       "cocfarm_runs_most_farms_at": "COCFARM 最多執行 {MOST} 個農場。",
       "farms_can_mix_emulators_a": "農場可以混用不同模擬器。新執行個體是副本，登入同一個帳號：換到另一個帳號一次（Supercell ID）後就會保持在那個帳號。每個執行個體約需 2 個 CPU 核心和 4 GB 記憶體。",
-      "queued_queued": " · {queued} 個排隊中"
+      "queued_queued": " · {queued} 個排隊中",
+      "detect_accounts_automatically": "自動辨識帳號",
+      "each_account_gets_its_own_3": "每個帳號都依玩家標籤擁有自己的設定檔。切換帳號需要開啟此項。",
+      "each_account_gets_its_own_4": "每個帳號都有自己的設定檔，在機器人第一次看到它時建立。關閉：農場使用你為它選的設定檔（側邊欄底部），不會新建。切換帳號需要開啟此項。"
     },
     "summarised": {
       "none_picked": "未選擇"
@@ -1517,7 +1522,24 @@
       "last_played": "上次玩",
       "not_seen_in_the_game": "尚未在遊戲中看到",
       "in_game": "遊戲中：",
-      "its_account_shows_here_once": "玩過之後，它的帳號會顯示在這裡。"
+      "its_account_shows_here_once": "玩過之後，它的帳號會顯示在這裡。",
+      "these_profiles_are_the_same": "這些設定檔是同一個帳號",
+      "merge": "合併",
+      "stop_every_farm_first": "請先停止所有農場",
+      "profiles_are_merged_or_a": "只有在沒有農場執行時，才能合併設定檔或復原合併。",
+      "merge_undone": "已復原合併",
+      "join_back_with_the_settings": "{join}：已恢復，包括先前的設定和進攻紀錄。",
+      "merged": "已合併",
+      "join_went_into_keep_to": "{join} 已合併到 {keep}。要復原，請使用 {keep2} 的 ⋯ 選單。",
+      "undo_the_merge": "復原合併",
+      "player_tag_couldn_t_be": "無法檢查玩家標籤：僅依名字區分",
+      "player_tag_checked": "已檢查玩家標籤",
+      "player_tag_not_checked_yet": "尚未檢查玩家標籤",
+      "couldn_t_merge_nothing_was": "無法合併，沒有遺失任何內容",
+      "couldn_t_undo_the_merge": "無法復原合併",
+      "stop_every_farm_to_merge": "停止所有農場後才能合併",
+      "they_have_the_same_player": "它們的玩家標籤相同",
+      "player_tag": "玩家標籤"
     },
     "farm_row": {
       "farm_n": "農場 {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "學到了什麼",
       "no_longer_used": "已不再使用",
       "forgotten": "已忘記",
-      "when_farming_lightning_spells_destroy": "掛機時：若是空軍部隊，先用雷電法術摧毀防空火箭，再下兵。空軍的部落戰和排位賽攻擊一律如此。上面選的防禦建築優先。"
+      "when_farming_lightning_spells_destroy": "掛機時：若是空軍部隊，先用雷電法術摧毀防空火箭，再下兵。空軍的部落戰和排位賽攻擊一律如此。上面選的防禦建築優先。",
+      "lightning_on_each_drill": "每個鑽井的雷電數量",
+      "leave_after_the_drills": "打完鑽井就離開",
+      "ends_the_battle_once_the": "雷電法術放完後結束戰鬥。你的軍隊留在家裡，但這場戰鬥通常會輸。如果沒有放出雷電，軍隊照常進攻。",
+      "one_at_a_time": "一次一個",
+      "how_many_lightning_spells_each": "每個鑽井使用多少個雷電法術，一次全部放下。等級低的雷電需要更多。",
+      "all_the_way_left_they": "拉到最左邊時，雷電一個一個放，鑽井不再產出就停止：較慢，但不會再轟空的鑽井。剩下的留給下一場戰鬥。",
+      "ends_the_battle_once_the_2": "戰利品裝滿倉庫時結束戰鬥。所有倉庫都滿時停止進攻，直到有空間為止，星星獎勵、部落競賽和聯賽獎勵掛機除外。"
     },
     "label_of": {
       "none_leave_the_army_as": "無：軍隊維持不變",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "模擬器設定",
       "a_setting_has_a_mistake": "有設定錯誤：找到紅字並修正，然後再檢查一次。",
       "the_emulator_didn_t_answer": "模擬器沒有回應。等它顯示主畫面後再檢查一次。"
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "使用它並開始",
+      "which_account_is_this": "這是哪個帳號？",
+      "none_of_these_make_a": "都不是：新增設定檔",
+      "choose_a_profile": "選擇一個設定檔",
+      "look_at_the_village_open": "看看模擬器中開啟的村莊，然後選擇它的設定檔。COCFARM 會依帳號的玩家標籤記住它，所以只會問你一次。"
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "合併這些設定檔？",
+      "keep_the_settings_of": "保留以下設定檔的設定",
+      "merge_into_it": "合併到它",
+      "they_have_the_same_player_2": "它們的玩家標籤相同，所以在遊戲裡是同一個帳號。會保留一個設定檔，包括它的設定和所有設定檔的進攻紀錄。其他設定檔會備份，你可以從帳號的 ⋯ 選單復原。"
+    },
+    "dates": {
+      "ends_today": "今天結束",
+      "ends_isoformat": "{isoformat} 結束",
+      "added_isoformat": "{isoformat} 新增",
+      "no_date_given": "未註明日期"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "來自 Supercell 的免費禮物。請在你玩遊戲的手機或模擬器上開啟連結：每個連結每個帳號只能用一次。",
+      "copy_link": "複製連結",
+      "open_it_in_your_browser": "在瀏覽器中開啟",
+      "looking_for_reward_links": "正在尋找獎勵連結…",
+      "claimed_in_the_game": "在遊戲內領取",
+      "claimed_on_the_supercell_store": "在 Supercell Store 領取",
+      "no_reward_links_right_now": "目前沒有獎勵連結。",
+      "checked_at_checked_some_may": "檢查時間：{checked}。有些可能已被領完：只有遊戲才知道。",
+      "couldn_t_get_the_reward": "無法取得獎勵連結。"
+    },
+    "picture": {
+      "dark_elixir": "暗黑重油"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Android 不讓 COCFARM 連線",
       "android_asks_before_a_pc": "Android 在電腦控制它之前會先詢問。請在模擬器或手機上詢問 USB 偵錯時點「允許」，然後再試一次。",
       "it_needs_the_village_showing_2": "需要顯示村莊才能繼續。請關閉遊戲中開啟的任何畫面，新帳號請把教學玩到結束，然後再試一次。",
-      "it_never_farms_an_account_2": "它絕不會用另一個帳號的設定來農某個帳號，所以停下來了。請再試一次。若此帳號還沒有設定檔，請先在「農場」頁面按「新增設定檔」，輸入帳號的確切名稱。"
+      "it_never_farms_an_account_2": "它絕不會用另一個帳號的設定來農某個帳號，所以停下來了。請再試一次。若此帳號還沒有設定檔，請先在「農場」頁面按「新增設定檔」，輸入帳號的確切名稱。",
+      "both_are_open_and_ldplayer": "兩者都開著，LDPlayer 可能會讓 MuMu Player 無法啟動。請關閉 LDPlayer，然後再試一次。",
+      "cocfarm_can_t_read_this": "COCFARM 讀不出這個帳號的名字，而它絕不會用別的帳號的設定來玩，所以停止了。請選擇這個帳號的設定檔：只會問你一次。",
+      "choose_profile": "選擇設定檔"
     },
     "describe_status": {
       "attacking_builder_base": "攻擊中（建築大師基地）",

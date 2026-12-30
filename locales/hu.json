@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "A Clash of Clans karbantartás alatt áll. Ellenőrizd újra, ha a játék visszatért.",
       "the_emulator_isn_t_in": "Az emulátor nem angol nyelvű, így valószínűleg a játék sem, a COCFARM pedig az angol gombjait olvassa. A játékban érintsd meg a fogaskereket (Settings), válaszd a Language, majd az English lehetőséget, és ellenőrizd újra.",
       "the_game_s_screen_is": "A játék képernyője más méretű, mint amire a COCFARM-nak szüksége van. Állítsd az emulátort 860 x 672 méretre, 240 DPI-n, indítsd újra, majd ellenőrizd újra.",
-      "open_clash_of_clans_in": "Nyisd meg a Clash of Clanst az emulátorban, és jelentkezz be. Új fióknál játszd végig az oktatót. Ha látszik a falu, zárd be az azt takaró ablakokat, majd ellenőrizd újra."
+      "open_clash_of_clans_in": "Nyisd meg a Clash of Clanst az emulátorban, és jelentkezz be. Új fióknál játszd végig az oktatót. Ha látszik a falu, zárd be az azt takaró ablakokat, majd ellenőrizd újra.",
+      "reward_links": "Jutalomlinkek"
     },
     "farmbot_window": {
       "ranked": "Rangsorolt",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "Másik mód: a nap rangsorolt támadásai annak seregével és támadási beállításaival folynak, bármelyik mód van használatban. Ez a mód: csak akkor történnek meg, ha a rangsorolt támadások be vannak kapcsolva benne.",
       "when_to_end_the_battle": "Mikor érjen véget a csata",
       "end_when_storages_are_full": "Befejezés teli raktáraknál",
-      "ends_the_battle_once_the_2": "Befejezi a csatát, amint a zsákmány megtölti a raktáraidat. Ki: tovább támad.",
       "league_bonus_farming": "Ligabónusz-farmolás",
       "attacks_every_base_drops_the": "Minden bázist megtámad, egyszerre lerakja az egész sereget, és az alábbi rombolásnál kilép a teljes ligabónuszért.",
       "leave_at_this_damage": "Kilépés ennyi rombolásnál",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "Bezárva eddig: {until}: a Windows a klánháborúhoz megnyitja a COCFARM-ot",
       "read_it_s_in_the": "Beolvasva: bent van a listában, és ki is van választva",
       "read_for_profile_profile_and": "Beolvasva és elmentve a(z) {profile} profilhoz (nincs névképe a fiók ellenőrzéséhez)",
-      "cocfarm_couldn_t_save_your": "A COCFARM nem tudta menteni a beállításaidat. Zárj be minden programot, amely megnyitva tartja a fájljait, ellenőrizd, hogy nincs-e tele a lemez, majd nyomd meg újra a Start gombot."
+      "cocfarm_couldn_t_save_your": "A COCFARM nem tudta menteni a beállításaidat. Zárj be minden programot, amely megnyitva tartja a fájljait, ellenőrizd, hogy nincs-e tele a lemez, majd nyomd meg újra a Start gombot.",
+      "couldn_t_save_it": "Nem sikerült menteni",
+      "couldn_t_check_the_player": "Nem sikerült ellenőrizni a játékoscímkét",
+      "cocfarm_is_playing_with_name": "A COCFARM {name} beállításaival játszik, csak a név alapján. Ha vannak hasonló nevű fiókjaid, ellenőrizd, hogy ez a megfelelő-e. Ha ez ismétlődik, küldj hibajelentést innen: Beállítások → Súgó.",
+      "this_account_has_several_profiles": "Ennek a fióknak több profilja van",
+      "the_farms_page_can_merge": "A Farmok oldalon egyesíthetők ebbe: {name}, ha minden farm leállt."
     },
     "farms_page": {
       "farms": "Farmok",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "Minden fiókkal ennyi támadást játszik, aztán sorban a következővel (fiókonként számolt eredményekhez). 0: csak ha tele van.",
       "or_every_so_many_in": "Vagy váltás az Építőbázison ennyi után",
       "builder_base_attacks_counted_by": "Az építőbázis támadásai külön számolva. 0: a többivel együtt számolva.",
-      "tell_accounts_apart_by_name": "Fiókok megkülönböztetése név alapján",
-      "each_account_gets_its_own_2": "Minden fiók saját profilt kap. A fiókváltáshoz ennek bekapcsolva kell lennie.",
-      "each_account_gets_its_own": "Minden fiók saját profilt kap, amikor a bot először látja a nevét. Ki: a farm a neki kiválasztott profillal játszik (az oldalsáv alján), és nem hoz létre újat. A fiókváltáshoz ennek bekapcsolva kell lennie.",
       "new_instance": "Új példány",
       "make_a_new_emulator_instance": "Új emulátorpéldány készítése egy játékot tartalmazó másolataként, és hozzá egy farm",
       "new_profile": "Új profil",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "Előbb válassz ki egy farmot a kapcsolójával",
       "cocfarm_runs_most_farms_at": "A COCFARM legfeljebb {MOST} farmot futtat.",
       "farms_can_mix_emulators_a": "A farmok vegyesen használhatnak emulátorokat. Az új példány másolat, ugyanabba a fiókba bejelentkezve: válts át egyszer másik fiókra (Supercell ID), és azon marad. Minden példánynak kb. 2 CPU-mag és 4 GB memória kell.",
-      "queued_queued": " · {queued} sorban"
+      "queued_queued": " · {queued} sorban",
+      "detect_accounts_automatically": "Fiókok automatikus felismerése",
+      "each_account_gets_its_own_3": "Minden fiók saját profilt kap a játékoscímkéje alapján. A fiókváltáshoz ennek bekapcsolva kell lennie.",
+      "each_account_gets_its_own_4": "Minden fiók saját profilt kap, amikor a bot először látja. Ki: a farm a neki kiválasztott profillal játszik (az oldalsáv alján), és nem hoz létre újat. A fiókváltáshoz ennek bekapcsolva kell lennie."
     },
     "summarised": {
       "none_picked": "Nincs kiválasztva"
@@ -1517,7 +1522,24 @@
       "last_played": "Legutóbb játszott",
       "not_seen_in_the_game": "Még nem látta a játékban",
       "in_game": "A játékban:",
-      "its_account_shows_here_once": "A fiókja itt jelenik meg, miután játszott."
+      "its_account_shows_here_once": "A fiókja itt jelenik meg, miután játszott.",
+      "these_profiles_are_the_same": "Ezek a profilok ugyanahhoz a fiókhoz tartoznak",
+      "merge": "Egyesítés",
+      "stop_every_farm_first": "Előbb állíts le minden farmot",
+      "profiles_are_merged_or_a": "Profilokat egyesíteni vagy az egyesítést visszavonni akkor lehet, ha egyik farm sem játszik.",
+      "merge_undone": "Egyesítés visszavonva",
+      "join_back_with_the_settings": "{join}: újra itt, a korábbi beállításokkal és támadásokkal.",
+      "merged": "Egyesítve",
+      "join_went_into_keep_to": "{join} beolvadt ide: {keep}. Visszavonni a ⋯ menüben lehet: {keep2}.",
+      "undo_the_merge": "Egyesítés visszavonása",
+      "player_tag_couldn_t_be": "A játékoscímke nem ellenőrizhető: csak a neve alapján felismerve",
+      "player_tag_checked": "Játékoscímke ellenőrizve",
+      "player_tag_not_checked_yet": "Játékoscímke még nincs ellenőrizve",
+      "couldn_t_merge_nothing_was": "Nem sikerült egyesíteni, semmi sem veszett el",
+      "couldn_t_undo_the_merge": "Nem sikerült visszavonni az egyesítést",
+      "stop_every_farm_to_merge": "Az egyesítéshez állíts le minden farmot",
+      "they_have_the_same_player": "Ugyanaz a játékoscímkéjük",
+      "player_tag": "Játékoscímke"
     },
     "farm_row": {
       "farm_n": "{n}. farm",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "Amit megtanult",
       "no_longer_used": "Már nem használja",
       "forgotten": "Elfelejtve",
-      "when_farming_lightning_spells_destroy": "Farmolásnál: a Villám-varázslatok lerombolják a légvédelmeket, mielőtt a sereged bemegy, ha a sereg repül. A légi sereggel indított háborús és rangsorolt támadások mindig ezt teszik. A fent választott védelem az első."
+      "when_farming_lightning_spells_destroy": "Farmolásnál: a Villám-varázslatok lerombolják a légvédelmeket, mielőtt a sereged bemegy, ha a sereg repül. A légi sereggel indított háborús és rangsorolt támadások mindig ezt teszik. A fent választott védelem az első.",
+      "lightning_on_each_drill": "Villámok minden fúróra",
+      "leave_after_the_drills": "Kilépés a fúrók után",
+      "ends_the_battle_once_the": "Befejezi a csatát, amint a villámok lecsaptak. A sereged otthon marad, de a csata általában elveszik. Ha egy villám sem ment le, a sereg a szokásos módon támad.",
+      "one_at_a_time": "Egyesével",
+      "how_many_lightning_spells_each": "Hány Villám-varázslatot kap minden fúró, egyszerre. Alacsony szintű villámból több kell.",
+      "all_the_way_left_they": "Teljesen balra húzva egyesével csapnak le, és megállnak, ha egy fúró már nem ad többet: lassabb, de az üres fúró nem kap többet. A maradék a következő csatára marad.",
+      "ends_the_battle_once_the_2": "Befejezi a csatát, amint a zsákmány megtölti a raktáraidat. Ha minden raktár tele van, nem támad, amíg nincs hely, kivéve a Csillagbónuszért, a Klánjátékokért és ligabónusz-farmoláskor."
     },
     "label_of": {
       "none_leave_the_army_as": "Egyik sem: a sereg maradjon",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "Emulátor beállításai",
       "a_setting_has_a_mistake": "Az egyik beállításban hiba van: keresd meg a piros szöveget, javítsd ki, majd ellenőrizd újra.",
       "the_emulator_didn_t_answer": "Az emulátor nem válaszolt. Várd meg, hogy megjelenjen a kezdőképernyője, majd ellenőrizd újra."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "Ezt használja, és indulhat",
+      "which_account_is_this": "Melyik fiók ez?",
+      "none_of_these_make_a": "Egyik sem: új profil létrehozása",
+      "choose_a_profile": "Válassz profilt",
+      "look_at_the_village_open": "Nézd meg az emulátorban megnyitott falut, majd válaszd ki a profilját. A COCFARM a fiók játékoscímkéjéről jegyzi meg, így csak egyszer kérdezi meg."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "Egyesíted ezeket a profilokat?",
+      "keep_the_settings_of": "Ennek a beállításai maradjanak",
+      "merge_into_it": "Egyesítés ezzel",
+      "they_have_the_same_player_2": "Ugyanaz a játékoscímkéjük, tehát a játékban egyetlen fiók. Egy profil marad, a saját beállításaival és mindegyik támadási előzményeivel. A többiről biztonsági mentés készül, és a fiók ⋯ menüjében visszavonhatod."
+    },
+    "dates": {
+      "ends_today": "Ma jár le",
+      "ends_isoformat": "Lejár: {isoformat}",
+      "added_isoformat": "Hozzáadva: {isoformat}",
+      "no_date_given": "Nincs megadva dátum"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Ingyenes ajándékok a Supercelltől. Nyisd meg a linket azon a telefonon vagy emulátoron, amelyen játszol: mindegyik fiókonként egyszer működik.",
+      "copy_link": "Link másolása",
+      "open_it_in_your_browser": "Megnyitás a böngészőben",
+      "looking_for_reward_links": "Jutalomlinkek keresése…",
+      "claimed_in_the_game": "A játékban váltható be",
+      "claimed_on_the_supercell_store": "A Supercell Store-ban váltható be",
+      "no_reward_links_right_now": "Most nincsenek jutalomlinkek.",
+      "checked_at_checked_some_may": "Ellenőrizve: {checked}. Néhány már elfogyhatott: ezt csak a játék tudja.",
+      "couldn_t_get_the_reward": "Nem sikerült lekérni a jutalomlinkeket."
+    },
+    "picture": {
+      "dark_elixir": "sötét elixír"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Az Android nem engedte be a COCFARM-ot",
       "android_asks_before_a_pc": "Az Android megkérdezi, mielőtt egy gép vezérelhetné. Érintsd meg az Engedélyezés gombot, ahol az USB-hibakeresésről kérdez, az emulátorban vagy a telefonon, majd próbáld újra.",
       "it_needs_the_village_showing_2": "A folytatáshoz a falunak látszania kell. Zárd be, ami a játékban nyitva van, új fióknál pedig játszd végig az oktatót, majd próbáld újra.",
-      "it_never_farms_an_account_2": "Soha nem farmol egy fiókot másik fiók beállításaival, ezért leállt. Próbáld újra. Ha ennek a fióknak még nincs profilja, nyomd meg az Új profil gombot a Farmok oldalon, és előbb írd be a fiók pontos nevét."
+      "it_never_farms_an_account_2": "Soha nem farmol egy fiókot másik fiók beállításaival, ezért leállt. Próbáld újra. Ha ennek a fióknak még nincs profilja, nyomd meg az Új profil gombot a Farmok oldalon, és előbb írd be a fiók pontos nevét.",
+      "both_are_open_and_ldplayer": "Mindkettő nyitva van, és az LDPlayer megakadályozhatja a MuMu Player indulását. Zárd be az LDPlayert, majd próbáld újra.",
+      "cocfarm_can_t_read_this": "A COCFARM nem tudja elolvasni ennek a fióknak a nevét, és soha nem játszik egy fiókkal egy másik beállításaival, ezért leállt. Válaszd ki a fiók profilját: csak egyszer kérdezi meg.",
+      "choose_profile": "Profil kiválasztása"
     },
     "describe_status": {
       "attacking_builder_base": "Támadás (építőbázis)",

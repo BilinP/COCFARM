@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans đang bảo trì. Kiểm tra lại khi game hoạt động trở lại.",
       "the_emulator_isn_t_in": "Trình giả lập không dùng tiếng Anh nên game có lẽ cũng vậy, mà COCFARM đọc các nút tiếng Anh. Trong game, bấm bánh răng (Cài đặt), chọn Ngôn ngữ, rồi English, sau đó kiểm tra lại.",
       "the_game_s_screen_is": "Màn hình game có kích thước khác với COCFARM cần. Đặt trình giả lập thành 860 x 672 ở 240 DPI, khởi động lại nó, rồi kiểm tra lại.",
-      "open_clash_of_clans_in": "Mở Clash of Clans trong trình giả lập và đăng nhập. Với tài khoản mới, chơi hết phần hướng dẫn. Nếu làng đã hiện, đóng mọi cửa sổ che nó, rồi kiểm tra lại."
+      "open_clash_of_clans_in": "Mở Clash of Clans trong trình giả lập và đăng nhập. Với tài khoản mới, chơi hết phần hướng dẫn. Nếu làng đã hiện, đóng mọi cửa sổ che nó, rồi kiểm tra lại.",
+      "reward_links": "Liên kết phần thưởng"
     },
     "farmbot_window": {
       "ranked": "Xếp hạng",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "Chế độ khác: các đợt tấn công xếp hạng trong ngày dùng đội quân và cài đặt tấn công của chế độ đó, dù đang dùng chế độ nào. Chế độ này: chỉ thực hiện nếu tấn công xếp hạng được bật trong đó.",
       "when_to_end_the_battle": "Khi nào kết thúc trận",
       "end_when_storages_are_full": "Kết thúc khi kho đầy",
-      "ends_the_battle_once_the_2": "Kết thúc trận khi chiến lợi phẩm làm đầy kho. Tắt: tiếp tục tấn công.",
       "league_bonus_farming": "Farm thưởng giải đấu",
       "attacks_every_base_drops_the": "Tấn công mọi căn cứ, thả cả đội quân cùng lúc và rời trận ở mức sát thương bên dưới, để nhận đủ thưởng giải đấu.",
       "leave_at_this_damage": "Rời khi đạt mức phá hủy này",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "Đóng đến {until}: Windows mở COCFARM cho chiến tranh clan",
       "read_it_s_in_the": "Đã đọc: đã có trong danh sách và đang được chọn",
       "read_for_profile_profile_and": "Đã đọc và lưu cho hồ sơ {profile} (không có ảnh tên để kiểm tra tài khoản)",
-      "cocfarm_couldn_t_save_your": "COCFARM không lưu được cài đặt. Đóng chương trình đang mở các tệp của nó, kiểm tra ổ đĩa chưa đầy, rồi bấm Bắt đầu lại."
+      "cocfarm_couldn_t_save_your": "COCFARM không lưu được cài đặt. Đóng chương trình đang mở các tệp của nó, kiểm tra ổ đĩa chưa đầy, rồi bấm Bắt đầu lại.",
+      "couldn_t_save_it": "Không lưu được",
+      "couldn_t_check_the_player": "Không kiểm tra được thẻ người chơi",
+      "cocfarm_is_playing_with_name": "COCFARM đang chơi với cài đặt của {name}, chỉ dựa vào tên. Nếu bạn có các tài khoản tên gần giống nhau, hãy kiểm tra xem có đúng không. Nếu việc này cứ lặp lại, hãy gửi báo cáo lỗi từ Cài đặt → Trợ giúp.",
+      "this_account_has_several_profiles": "Tài khoản này có nhiều hồ sơ",
+      "the_farms_page_can_merge": "Trang Farm có thể gộp chúng vào {name}, khi mọi farm đã dừng."
     },
     "farms_page": {
       "farms": "Farm",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "Chơi mỗi tài khoản số trận tấn công này, rồi đến tài khoản kế tiếp, lần lượt (cho thành tựu tính theo tài khoản). 0: chỉ khi đầy.",
       "or_every_so_many_in": "Hoặc cứ chừng này trận ở Căn cứ Thợ xây",
       "builder_base_attacks_counted_by": "Các trận Căn cứ Thợ xây được đếm riêng. 0: đếm chung với các trận khác.",
-      "tell_accounts_apart_by_name": "Phân biệt tài khoản theo tên",
-      "each_account_gets_its_own_2": "Mỗi tài khoản có hồ sơ riêng. Muốn đổi tài khoản thì phải bật mục này.",
-      "each_account_gets_its_own": "Mỗi tài khoản có hồ sơ riêng, được tạo lần đầu bot thấy tên của nó. Tắt: một farm chơi với hồ sơ bạn chọn cho nó (ở cuối thanh bên) và không tạo hồ sơ nào. Đổi tài khoản cần bật mục này.",
       "new_instance": "Phiên bản mới",
       "make_a_new_emulator_instance": "Tạo phiên bản trình giả lập mới, bản sao của một phiên bản có game, và một farm cho nó",
       "new_profile": "Hồ sơ mới",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "Chọn một farm bằng công tắc của nó trước",
       "cocfarm_runs_most_farms_at": "COCFARM chạy tối đa {MOST} farm.",
       "farms_can_mix_emulators_a": "Các farm có thể dùng trình giả lập khác nhau. Phiên bản mới là bản sao, đăng nhập cùng tài khoản: chuyển nó sang tài khoản khác một lần (Supercell ID) và nó sẽ giữ tài khoản đó. Mỗi phiên bản cần khoảng 2 nhân CPU và 4 GB bộ nhớ.",
-      "queued_queued": " · {queued} đang xếp hàng"
+      "queued_queued": " · {queued} đang xếp hàng",
+      "detect_accounts_automatically": "Tự động nhận biết tài khoản",
+      "each_account_gets_its_own_3": "Mỗi tài khoản có hồ sơ riêng, theo thẻ người chơi. Muốn đổi tài khoản thì phải bật mục này.",
+      "each_account_gets_its_own_4": "Mỗi tài khoản có hồ sơ riêng, được tạo lần đầu bot thấy nó. Tắt: một farm chơi với hồ sơ bạn chọn cho nó (ở cuối thanh bên) và không tạo hồ sơ nào. Muốn đổi tài khoản thì phải bật mục này."
     },
     "summarised": {
       "none_picked": "Chưa chọn gì"
@@ -1517,7 +1522,24 @@
       "last_played": "Chơi gần nhất",
       "not_seen_in_the_game": "Chưa thấy trong game",
       "in_game": "Trong game:",
-      "its_account_shows_here_once": "Tài khoản của nó hiện ở đây sau khi chơi."
+      "its_account_shows_here_once": "Tài khoản của nó hiện ở đây sau khi chơi.",
+      "these_profiles_are_the_same": "Các hồ sơ này là cùng một tài khoản",
+      "merge": "Gộp",
+      "stop_every_farm_first": "Hãy dừng mọi farm trước",
+      "profiles_are_merged_or_a": "Chỉ gộp hồ sơ hoặc hoàn tác việc gộp khi không có farm nào đang chơi.",
+      "merge_undone": "Đã hoàn tác việc gộp",
+      "join_back_with_the_settings": "{join}: đã trở lại, với cài đặt và các trận tấn công trước đây.",
+      "merged": "Đã gộp",
+      "join_went_into_keep_to": "{join} đã gộp vào {keep}. Để hoàn tác, dùng menu ⋯ của {keep2}.",
+      "undo_the_merge": "Hoàn tác việc gộp",
+      "player_tag_couldn_t_be": "Không kiểm tra được thẻ người chơi: chỉ nhận ra theo tên",
+      "player_tag_checked": "Đã kiểm tra thẻ người chơi",
+      "player_tag_not_checked_yet": "Chưa kiểm tra thẻ người chơi",
+      "couldn_t_merge_nothing_was": "Không gộp được, không mất gì cả",
+      "couldn_t_undo_the_merge": "Không hoàn tác được việc gộp",
+      "stop_every_farm_to_merge": "Dừng mọi farm để gộp chúng",
+      "they_have_the_same_player": "Chúng có cùng thẻ người chơi",
+      "player_tag": "Thẻ người chơi"
     },
     "farm_row": {
       "farm_n": "Farm {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "Những gì đã học",
       "no_longer_used": "Không còn dùng",
       "forgotten": "Đã quên",
-      "when_farming_lightning_spells_destroy": "Khi farm: với đội quân trên không, phép Sét phá Phòng Không trước khi quân vào. Trận chiến tranh và xếp hạng bằng quân trên không luôn làm vậy. Công trình chọn ở trên được đánh trước."
+      "when_farming_lightning_spells_destroy": "Khi farm: với đội quân trên không, phép Sét phá Phòng Không trước khi quân vào. Trận chiến tranh và xếp hạng bằng quân trên không luôn làm vậy. Công trình chọn ở trên được đánh trước.",
+      "lightning_on_each_drill": "Sét cho mỗi máy khoan",
+      "leave_after_the_drills": "Rời đi sau các máy khoan",
+      "ends_the_battle_once_the": "Kết thúc trận ngay khi đã thả Sét. Quân của bạn ở lại nhà, nhưng trận đấu thường thua. Nếu không thả Sét nào, quân tấn công như thường lệ.",
+      "one_at_a_time": "Từng cái một",
+      "how_many_lightning_spells_each": "Mỗi máy khoan nhận bao nhiêu phép Sét, thả cùng một lượt. Sét cấp thấp cần nhiều hơn.",
+      "all_the_way_left_they": "Kéo hết sang trái, chúng được thả từng cái một và dừng khi máy khoan không cho thêm gì: chậm hơn, nhưng máy khoan đã cạn không bị đánh nữa. Phần còn lại để dành cho trận sau.",
+      "ends_the_battle_once_the_2": "Kết thúc trận khi chiến lợi phẩm làm đầy kho. Khi mọi kho đều đầy, bot ngừng tấn công cho đến khi có chỗ, trừ Thưởng Sao, Trò chơi Clan và farm thưởng giải đấu."
     },
     "label_of": {
       "none_leave_the_army_as": "Không: giữ nguyên đội quân",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "Cài đặt trình giả lập",
       "a_setting_has_a_mistake": "Một cài đặt bị sai: tìm chữ đỏ, sửa nó, rồi kiểm tra lại.",
       "the_emulator_didn_t_answer": "Trình giả lập không phản hồi. Chờ màn hình chính của nó hiện ra, rồi kiểm tra lại."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "Dùng hồ sơ này và bắt đầu",
+      "which_account_is_this": "Đây là tài khoản nào?",
+      "none_of_these_make_a": "Không phải các hồ sơ này: tạo hồ sơ mới",
+      "choose_a_profile": "Chọn một hồ sơ",
+      "look_at_the_village_open": "Xem ngôi làng đang mở trong trình giả lập, rồi chọn hồ sơ của nó. COCFARM ghi nhớ theo thẻ người chơi của tài khoản, nên bạn chỉ bị hỏi một lần."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "Gộp các hồ sơ này?",
+      "keep_the_settings_of": "Giữ cài đặt của",
+      "merge_into_it": "Gộp vào đó",
+      "they_have_the_same_player_2": "Chúng có cùng thẻ người chơi, nên trong game là một tài khoản. Một hồ sơ được giữ lại, với cài đặt của nó và lịch sử tấn công của tất cả. Các hồ sơ khác được sao lưu, và bạn có thể hoàn tác từ menu ⋯ của tài khoản."
+    },
+    "dates": {
+      "ends_today": "Kết thúc hôm nay",
+      "ends_isoformat": "Kết thúc {isoformat}",
+      "added_isoformat": "Đã thêm {isoformat}",
+      "no_date_given": "Không có ngày"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Quà miễn phí từ Supercell. Mở liên kết trên điện thoại hoặc trong trình giả lập bạn đang chơi: mỗi liên kết dùng được một lần cho mỗi tài khoản.",
+      "copy_link": "Sao chép liên kết",
+      "open_it_in_your_browser": "Mở trong trình duyệt",
+      "looking_for_reward_links": "Đang tìm liên kết phần thưởng…",
+      "claimed_in_the_game": "Nhận trong game",
+      "claimed_on_the_supercell_store": "Nhận trên Supercell Store",
+      "no_reward_links_right_now": "Hiện không có liên kết phần thưởng nào.",
+      "checked_at_checked_some_may": "Đã kiểm tra lúc {checked}. Một số có thể đã hết lượt: chỉ game mới biết.",
+      "couldn_t_get_the_reward": "Không lấy được liên kết phần thưởng."
+    },
+    "picture": {
+      "dark_elixir": "dầu đen"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Android không cho COCFARM vào",
       "android_asks_before_a_pc": "Android hỏi trước khi PC được điều khiển nó. Bấm Cho phép khi nó hỏi về gỡ lỗi USB, trong trình giả lập hoặc trên điện thoại, rồi thử lại.",
       "it_needs_the_village_showing_2": "Cần hiện làng để tiếp tục. Đóng thứ đang mở trong game, với tài khoản mới thì chơi hết phần hướng dẫn, rồi thử lại.",
-      "it_never_farms_an_account_2": "Nó không bao giờ farm một tài khoản bằng cài đặt của tài khoản khác, nên đã dừng. Hãy thử lại. Nếu tài khoản này chưa có hồ sơ, trước hết bấm Hồ sơ mới ở trang Farm và nhập chính xác tên tài khoản."
+      "it_never_farms_an_account_2": "Nó không bao giờ farm một tài khoản bằng cài đặt của tài khoản khác, nên đã dừng. Hãy thử lại. Nếu tài khoản này chưa có hồ sơ, trước hết bấm Hồ sơ mới ở trang Farm và nhập chính xác tên tài khoản.",
+      "both_are_open_and_ldplayer": "Cả hai đang mở, và LDPlayer có thể khiến MuMu Player không khởi động được. Hãy đóng LDPlayer rồi thử lại.",
+      "cocfarm_can_t_read_this": "COCFARM không đọc được tên của tài khoản này, và nó không bao giờ chơi một tài khoản với cài đặt của tài khoản khác, nên đã dừng. Hãy chọn hồ sơ của tài khoản: bạn chỉ bị hỏi một lần.",
+      "choose_profile": "Chọn hồ sơ"
     },
     "describe_status": {
       "attacking_builder_base": "Đang tấn công (Căn cứ Thợ xây)",

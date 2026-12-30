@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans 正在维护。等游戏恢复后再检查。",
       "the_emulator_isn_t_in": "模拟器不是英语，游戏很可能也不是，而 COCFARM 是靠英文按钮识别的。在游戏中点齿轮（设置），选择语言，再选 English，然后再检查。",
       "the_game_s_screen_is": "游戏画面尺寸与 COCFARM 需要的不同。把模拟器设为 860 x 672、240 DPI，重启模拟器，然后再检查。",
-      "open_clash_of_clans_in": "在模拟器中打开 Clash of Clans 并登录。如果是新账号，请把教程玩到结束。如果村庄已经显示，关闭遮挡它的窗口，然后再检查。"
+      "open_clash_of_clans_in": "在模拟器中打开 Clash of Clans 并登录。如果是新账号，请把教程玩到结束。如果村庄已经显示，关闭遮挡它的窗口，然后再检查。",
+      "reward_links": "奖励链接"
     },
     "farmbot_window": {
       "ranked": "排名赛",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "其他模式：当天的排名赛进攻使用该模式的军队和进攻设置，无论当前是哪个模式。此模式：只有在此模式中开启排名赛进攻时才会打。",
       "when_to_end_the_battle": "何时结束战斗",
       "end_when_storages_are_full": "储存库满时结束",
-      "ends_the_battle_once_the_2": "战利品装满储存库时结束战斗。关闭：继续进攻。",
       "league_bonus_farming": "联赛奖励刷法",
       "attacks_every_base_drops_the": "进攻每个基地，一次下完整支军队，达到下面的伤害就离开，拿满联赛奖励。",
       "leave_at_this_damage": "达到此摧毁率时离开",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "关闭至 {until}：Windows 会为部落战打开 COCFARM",
       "read_it_s_in_the": "已读取：已加入列表并被选中",
       "read_for_profile_profile_and": "已为档案 {profile} 读取并保存（它没有用来核对账号的名字图片）",
-      "cocfarm_couldn_t_save_your": "COCFARM 无法保存你的设置。关闭打开了其文件的程序，确保磁盘没满，然后再按开始。"
+      "cocfarm_couldn_t_save_your": "COCFARM 无法保存你的设置。关闭打开了其文件的程序，确保磁盘没满，然后再按开始。",
+      "couldn_t_save_it": "无法保存",
+      "couldn_t_check_the_player": "无法检查玩家标签",
+      "cocfarm_is_playing_with_name": "COCFARM 正在使用 {name} 的设置，仅凭名字判断。如果你有名字相似的账号，请确认是否正确。如果一直这样，请从“设置 → 帮助”发送错误报告。",
+      "this_account_has_several_profiles": "这个账号有多个档案",
+      "the_farms_page_can_merge": "所有农场停止后，可以在农场页面把它们合并到 {name}。"
     },
     "farms_page": {
       "farms": "农场",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "每个账号打这么多次进攻，然后轮到下一个账号（用于按账号计算的成就）。0：仅在满了时。",
       "or_every_so_many_in": "或在建筑大师基地每隔这么多场",
       "builder_base_attacks_counted_by": "建筑大师基地的进攻单独计数。0：与其他进攻一起计数。",
-      "tell_accounts_apart_by_name": "按名字区分账号",
-      "each_account_gets_its_own_2": "每个账号都有自己的配置。切换账号需要开启此项。",
-      "each_account_gets_its_own": "每个账号都有自己的档案，在机器人第一次看到它的名字时创建。关闭：农场使用你为它选的档案（侧边栏底部），不会新建。切换账号需要开启此项。",
       "new_instance": "新建实例",
       "make_a_new_emulator_instance": "新建一个模拟器实例（复制自装有游戏的实例），并为它建一个农场",
       "new_profile": "新建档案",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "请先用开关选择一个农场",
       "cocfarm_runs_most_farms_at": "COCFARM 最多运行 {MOST} 个农场。",
       "farms_can_mix_emulators_a": "农场可以混用不同模拟器。新实例是副本，登录的是同一账号：用 Supercell ID 切换一次到另一个账号，之后就会一直使用它。每个实例约需 2 个 CPU 核心和 4 GB 内存。",
-      "queued_queued": " · {queued} 个排队中"
+      "queued_queued": " · {queued} 个排队中",
+      "detect_accounts_automatically": "自动识别账号",
+      "each_account_gets_its_own_3": "每个账号都按玩家标签拥有自己的档案。切换账号需要开启此项。",
+      "each_account_gets_its_own_4": "每个账号都有自己的档案，在机器人第一次看到它时创建。关闭：农场使用你为它选的档案（侧边栏底部），不会新建。切换账号需要开启此项。"
     },
     "summarised": {
       "none_picked": "未选择"
@@ -1517,7 +1522,24 @@
       "last_played": "上次玩",
       "not_seen_in_the_game": "尚未在游戏中见到",
       "in_game": "游戏中：",
-      "its_account_shows_here_once": "玩过之后，它的账号会显示在这里。"
+      "its_account_shows_here_once": "玩过之后，它的账号会显示在这里。",
+      "these_profiles_are_the_same": "这些档案是同一个账号",
+      "merge": "合并",
+      "stop_every_farm_first": "请先停止所有农场",
+      "profiles_are_merged_or_a": "只有在没有农场运行时，才能合并档案或撤销合并。",
+      "merge_undone": "已撤销合并",
+      "join_back_with_the_settings": "{join}：已恢复，包括之前的设置和进攻记录。",
+      "merged": "已合并",
+      "join_went_into_keep_to": "{join} 已合并到 {keep}。要撤销，请使用 {keep2} 的 ⋯ 菜单。",
+      "undo_the_merge": "撤销合并",
+      "player_tag_couldn_t_be": "无法检查玩家标签：仅按名字区分",
+      "player_tag_checked": "已检查玩家标签",
+      "player_tag_not_checked_yet": "尚未检查玩家标签",
+      "couldn_t_merge_nothing_was": "无法合并，没有丢失任何内容",
+      "couldn_t_undo_the_merge": "无法撤销合并",
+      "stop_every_farm_to_merge": "停止所有农场后才能合并",
+      "they_have_the_same_player": "它们的玩家标签相同",
+      "player_tag": "玩家标签"
     },
     "farm_row": {
       "farm_n": "农场 {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "学到了什么",
       "no_longer_used": "已不再使用",
       "forgotten": "已忘记",
-      "when_farming_lightning_spells_destroy": "刷资源时：对空军军队，先用雷电法术摧毁防空火箭，再放兵。空军的部落战和排名赛进攻总是这么做。上面选定的防御建筑优先。"
+      "when_farming_lightning_spells_destroy": "刷资源时：对空军军队，先用雷电法术摧毁防空火箭，再放兵。空军的部落战和排名赛进攻总是这么做。上面选定的防御建筑优先。",
+      "lightning_on_each_drill": "每个钻井的雷电数量",
+      "leave_after_the_drills": "打完钻井就离开",
+      "ends_the_battle_once_the": "雷电法术放完后结束战斗。你的军队留在家里，但这场战斗通常会输。如果没有放出雷电，军队照常进攻。",
+      "one_at_a_time": "一次一个",
+      "how_many_lightning_spells_each": "每个钻井使用多少个雷电法术，一次全部放下。等级低的雷电需要更多。",
+      "all_the_way_left_they": "拉到最左边时，雷电一个一个放，钻井不再产出就停止：较慢，但不会再劈空的钻井。剩下的留给下一场战斗。",
+      "ends_the_battle_once_the_2": "战利品装满储存库时结束战斗。所有储存库都满时停止进攻，直到有空间为止，星级奖励、部落竞赛和联赛奖励刷法除外。"
     },
     "label_of": {
       "none_leave_the_army_as": "无：军队保持不变",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "模拟器设置",
       "a_setting_has_a_mistake": "有设置出错：找到红字，修正后再检查。",
       "the_emulator_didn_t_answer": "模拟器没有响应。等它显示主屏幕后再检查。"
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "使用它并开始",
+      "which_account_is_this": "这是哪个账号？",
+      "none_of_these_make_a": "都不是：新建档案",
+      "choose_a_profile": "选择一个档案",
+      "look_at_the_village_open": "看看模拟器中打开的村庄，然后选择它的档案。COCFARM 会按账号的玩家标签记住它，所以只会问你一次。"
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "合并这些档案？",
+      "keep_the_settings_of": "保留以下档案的设置",
+      "merge_into_it": "合并到它",
+      "they_have_the_same_player_2": "它们的玩家标签相同，所以在游戏里是同一个账号。会保留一个档案，包括它的设置和所有档案的进攻记录。其他档案会备份，你可以从账号的 ⋯ 菜单撤销。"
+    },
+    "dates": {
+      "ends_today": "今天结束",
+      "ends_isoformat": "{isoformat} 结束",
+      "added_isoformat": "{isoformat} 添加",
+      "no_date_given": "未注明日期"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "来自 Supercell 的免费礼物。请在你玩游戏的手机或模拟器上打开链接：每个链接每个账号只能用一次。",
+      "copy_link": "复制链接",
+      "open_it_in_your_browser": "在浏览器中打开",
+      "looking_for_reward_links": "正在查找奖励链接…",
+      "claimed_in_the_game": "在游戏内领取",
+      "claimed_on_the_supercell_store": "在 Supercell Store 领取",
+      "no_reward_links_right_now": "目前没有奖励链接。",
+      "checked_at_checked_some_may": "检查时间：{checked}。有些可能已被领完：只有游戏才知道。",
+      "couldn_t_get_the_reward": "无法获取奖励链接。"
+    },
+    "picture": {
+      "dark_elixir": "暗黑重油"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Android 不让 COCFARM 连接",
       "android_asks_before_a_pc": "Android 在电脑控制它之前会先询问。请在模拟器或手机上询问 USB 调试时点“允许”，然后重试。",
       "it_needs_the_village_showing_2": "需要显示村庄才能继续。关闭游戏中打开的任何东西，新账号请把教程玩到结束，然后重试。",
-      "it_never_farms_an_account_2": "它绝不会用另一个账号的设置来刷某个账号，所以停止了。请重试。如果此账号还没有档案，请先在农场页面按“新建档案”并输入账号的准确名称。"
+      "it_never_farms_an_account_2": "它绝不会用另一个账号的设置来刷某个账号，所以停止了。请重试。如果此账号还没有档案，请先在农场页面按“新建档案”并输入账号的准确名称。",
+      "both_are_open_and_ldplayer": "两者都开着，LDPlayer 可能会让 MuMu Player 无法启动。请关闭 LDPlayer，然后重试。",
+      "cocfarm_can_t_read_this": "COCFARM 读不出这个账号的名字，而它绝不会用别的账号的设置来玩，所以停止了。请选择这个账号的档案：只会问你一次。",
+      "choose_profile": "选择档案"
     },
     "describe_status": {
       "attacking_builder_base": "进攻中（建筑大师基地）",

@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans はメンテナンス中です。ゲームが戻ってからもう一度確認してください。",
       "the_emulator_isn_t_in": "エミュレーターが英語ではないため、ゲームもおそらく英語ではありません。COCFARM はゲームの英語のボタンを読み取ります。ゲームで歯車（設定）をタップし、言語、English の順に選んでから、もう一度確認してください。",
       "the_game_s_screen_is": "ゲームの画面サイズが COCFARM の必要なサイズと違います。エミュレーターを 860 x 672、240 DPI に設定して再起動してから、もう一度確認してください。",
-      "open_clash_of_clans_in": "エミュレーターで Clash of Clans を開いてログインしてください。新しいアカウントはチュートリアルを最後まで進めてください。村が表示されていれば、覆っているウィンドウを閉じてから、もう一度確認してください。"
+      "open_clash_of_clans_in": "エミュレーターで Clash of Clans を開いてログインしてください。新しいアカウントはチュートリアルを最後まで進めてください。村が表示されていれば、覆っているウィンドウを閉じてから、もう一度確認してください。",
+      "reward_links": "報酬リンク"
     },
     "farmbot_window": {
       "ranked": "ランク戦",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "別のモード：その日のランク戦の攻撃は、使用中のモードに関係なく、そのモードの編成と攻撃設定で行います。このモード：ランク戦の攻撃がオンのときだけ行います。",
       "when_to_end_the_battle": "バトルを終えるタイミング",
       "end_when_storages_are_full": "貯蔵庫が満杯で終了",
-      "ends_the_battle_once_the_2": "戦利品で貯蔵庫が満杯になったらバトルを終了。オフ：攻撃を続けます。",
       "league_bonus_farming": "リーグボーナス・ファーム",
       "attacks_every_base_drops_the": "すべての村を攻撃し、軍隊全体を一度に出し、下の破壊率で抜けて、リーグボーナスを全額得ます。",
       "leave_at_this_damage": "この破壊率で抜ける",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "{until} まで終了中：クラン対戦のために Windows が COCFARM を開きます",
       "read_it_s_in_the": "読み取り完了：一覧に入り、選択されました",
       "read_for_profile_profile_and": "プロファイル {profile} 用に読み取って保存しました（アカウントを確かめる名前の画像がありません）",
-      "cocfarm_couldn_t_save_your": "COCFARM は設定を保存できませんでした。そのファイルを開いているプログラムを閉じ、ディスクに空きがあることを確認してから、もう一度「開始」を押してください。"
+      "cocfarm_couldn_t_save_your": "COCFARM は設定を保存できませんでした。そのファイルを開いているプログラムを閉じ、ディスクに空きがあることを確認してから、もう一度「開始」を押してください。",
+      "couldn_t_save_it": "保存できませんでした",
+      "couldn_t_check_the_player": "プレイヤータグを確認できませんでした",
+      "cocfarm_is_playing_with_name": "COCFARM は名前だけを頼りに、{name} の設定でプレイしています。似た名前のアカウントがある場合は、正しいアカウントか確認してください。何度も起きる場合は、設定 → ヘルプ からバグ報告を送ってください。",
+      "this_account_has_several_profiles": "このアカウントには複数のプロファイルがあります",
+      "the_farms_page_can_merge": "すべてのファームを止めると、ファームのページで {name} に統合できます。"
     },
     "farms_page": {
       "farms": "ファーム",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "各アカウントでこの回数攻撃したら、次のアカウントへ順番に替えます（アカウントごとの実績のため）。0：満タンのときだけ。",
       "or_every_so_many_in": "またはナイトモードでこの回数ごと",
       "builder_base_attacks_counted_by": "ナイトモードの攻撃は別に数えます。0：他と一緒に数えます。",
-      "tell_accounts_apart_by_name": "名前でアカウントを見分ける",
-      "each_account_gets_its_own_2": "アカウントごとに専用のプロフィールを持ちます。アカウントの切り替えにはオンが必要です。",
-      "each_account_gets_its_own": "アカウントごとに専用のプロファイルを、ボットが初めて名前を見たときに作ります。オフ：ファームはあなたが選んだプロファイル（サイドバー下部）でプレイし、新しく作りません。アカウント切り替えにはオンが必要です。",
       "new_instance": "新しいインスタンス",
       "make_a_new_emulator_instance": "ゲームの入ったインスタンスをコピーして新しいエミュレーターのインスタンスとファームを作ります",
       "new_profile": "新しいプロファイル",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "まずスイッチでファームを選んでください",
       "cocfarm_runs_most_farms_at": "COCFARM が動かせるファームは最大 {MOST} 個です。",
       "farms_can_mix_emulators_a": "ファームごとに違うエミュレーターも使えます。新しいインスタンスはコピーで、同じアカウントにログインしています：一度別のアカウント（Supercell ID）に切り替えれば、そのままになります。各インスタンスに CPU コア約2つとメモリ約 4 GB が必要です。",
-      "queued_queued": " · 待機 {queued}"
+      "queued_queued": " · 待機 {queued}",
+      "detect_accounts_automatically": "アカウントを自動で見分ける",
+      "each_account_gets_its_own_3": "プレイヤータグをもとに、アカウントごとに専用のプロファイルを持ちます。アカウントの切り替えにはオンが必要です。",
+      "each_account_gets_its_own_4": "アカウントごとに専用のプロファイルを、ボットが初めて見たときに作ります。オフ：ファームはあなたが選んだプロファイル（サイドバー下部）でプレイし、新しく作りません。アカウントの切り替えにはオンが必要です。"
     },
     "summarised": {
       "none_picked": "未選択"
@@ -1517,7 +1522,24 @@
       "last_played": "前回プレイ",
       "not_seen_in_the_game": "ゲーム内でまだ見ていません",
       "in_game": "ゲーム内：",
-      "its_account_shows_here_once": "プレイするとアカウントがここに表示されます。"
+      "its_account_shows_here_once": "プレイするとアカウントがここに表示されます。",
+      "these_profiles_are_the_same": "これらのプロファイルは同じアカウントです",
+      "merge": "統合",
+      "stop_every_farm_first": "先にすべてのファームを止めてください",
+      "profiles_are_merged_or_a": "プロファイルの統合や統合の取り消しは、どのファームもプレイしていないときに行えます。",
+      "merge_undone": "統合を取り消しました",
+      "join_back_with_the_settings": "{join}：以前の設定と攻撃とともに元に戻りました。",
+      "merged": "統合しました",
+      "join_went_into_keep_to": "{join} を {keep} に統合しました。元に戻すには {keep2} の ⋯ メニューを使ってください。",
+      "undo_the_merge": "統合を取り消す",
+      "player_tag_couldn_t_be": "プレイヤータグを確認できず、名前だけで見分けています",
+      "player_tag_checked": "プレイヤータグ確認済み",
+      "player_tag_not_checked_yet": "プレイヤータグは未確認",
+      "couldn_t_merge_nothing_was": "統合できませんでした。失われたものはありません",
+      "couldn_t_undo_the_merge": "統合を取り消せませんでした",
+      "stop_every_farm_to_merge": "統合するにはすべてのファームを止めてください",
+      "they_have_the_same_player": "プレイヤータグが同じです",
+      "player_tag": "プレイヤータグ"
     },
     "farm_row": {
       "farm_n": "ファーム {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "学んだこと",
       "no_longer_used": "使用をやめました",
       "forgotten": "忘れました",
-      "when_farming_lightning_spells_destroy": "ファーム時：飛行軍隊の場合、軍隊を出す前にライトニングの呪文で対空砲を壊します。飛行軍隊の対戦とランク戦の攻撃では常に行います。上で選んだ防衛施設が優先です。"
+      "when_farming_lightning_spells_destroy": "ファーム時：飛行軍隊の場合、軍隊を出す前にライトニングの呪文で対空砲を壊します。飛行軍隊の対戦とランク戦の攻撃では常に行います。上で選んだ防衛施設が優先です。",
+      "lightning_on_each_drill": "ドリルごとのライトニング",
+      "leave_after_the_drills": "ドリルのあとに退出",
+      "ends_the_battle_once_the": "ライトニングを落としたらバトルを終了します。軍隊は村に残りますが、バトルはたいてい負けになります。ライトニングを使わなかった場合は、いつもどおり軍隊が攻撃します。",
+      "one_at_a_time": "1つずつ",
+      "how_many_lightning_spells_each": "ドリル1つに使うライトニングの呪文の数です。まとめて落とします。レベルの低いライトニングほど多く必要です。",
+      "all_the_way_left_they": "左端にすると1つずつ落とし、ドリルから何も取れなくなったら止めます。時間はかかりますが、空のドリルにはそれ以上使いません。残りは次のバトルに回します。",
+      "ends_the_battle_once_the_2": "戦利品で貯蔵庫が満杯になったらバトルを終了します。すべての貯蔵庫が満杯のときは、空きができるまで攻撃を止めます（スターボーナス、クランイベント、リーグボーナス・ファームは除く）。"
     },
     "label_of": {
       "none_leave_the_army_as": "なし：軍隊はそのまま",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "エミュレーター設定",
       "a_setting_has_a_mistake": "設定に誤りがあります：赤い文字を探して直し、もう一度確認してください。",
       "the_emulator_didn_t_answer": "エミュレーターが応答しませんでした。ホーム画面が表示されてから、もう一度確認してください。"
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "これを使って開始",
+      "which_account_is_this": "これはどのアカウントですか？",
+      "none_of_these_make_a": "どれでもない：新しいプロファイルを作る",
+      "choose_a_profile": "プロファイルを選択",
+      "look_at_the_village_open": "エミュレーターで開いている村を見て、そのプロファイルを選んでください。COCFARM はアカウントのプレイヤータグで覚えるので、聞かれるのは一度だけです。"
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "これらのプロファイルを統合しますか？",
+      "keep_the_settings_of": "設定を残すプロファイル",
+      "merge_into_it": "ここに統合する",
+      "they_have_the_same_player_2": "プレイヤータグが同じなので、ゲームでは1つのアカウントです。1つのプロファイルが、その設定と全員分の攻撃履歴とともに残ります。ほかはバックアップされ、アカウントの ⋯ メニューから元に戻せます。"
+    },
+    "dates": {
+      "ends_today": "今日まで",
+      "ends_isoformat": "{isoformat} まで",
+      "added_isoformat": "{isoformat} に追加",
+      "no_date_given": "日付の記載なし"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Supercell からの無料ギフトです。プレイしているスマートフォンかエミュレーターでリンクを開いてください。それぞれ1アカウントにつき1回使えます。",
+      "copy_link": "リンクをコピー",
+      "open_it_in_your_browser": "ブラウザで開く",
+      "looking_for_reward_links": "報酬リンクを探しています…",
+      "claimed_in_the_game": "ゲーム内で受け取り",
+      "claimed_on_the_supercell_store": "Supercell Store で受け取り",
+      "no_reward_links_right_now": "今は報酬リンクがありません。",
+      "checked_at_checked_some_may": "{checked} に確認しました。すでに使い切られたものもあるかもしれません。それが分かるのはゲームだけです。",
+      "couldn_t_get_the_reward": "報酬リンクを取得できませんでした。"
+    },
+    "picture": {
+      "dark_elixir": "ダークエリクサー"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Android が COCFARM の接続を許可しませんでした",
       "android_asks_before_a_pc": "Android は PC に操作させる前に確認します。エミュレーターかスマホで USB デバッグの確認が出たら「許可」をタップして、再試行してください。",
       "it_needs_the_village_showing_2": "続けるには村が表示されている必要があります。ゲームで開いているものを閉じ、新しいアカウントはチュートリアルを最後まで進めてから、再試行してください。",
-      "it_never_farms_an_account_2": "別のアカウントの設定でファームすることはないので、停止しました。再試行してください。このアカウントのプロファイルがまだない場合は、先にファームのページで「新しいプロファイル」を押し、アカウントの正確な名前を入力してください。"
+      "it_never_farms_an_account_2": "別のアカウントの設定でファームすることはないので、停止しました。再試行してください。このアカウントのプロファイルがまだない場合は、先にファームのページで「新しいプロファイル」を押し、アカウントの正確な名前を入力してください。",
+      "both_are_open_and_ldplayer": "両方が開いていて、LDPlayer が MuMu Player の起動を妨げることがあります。LDPlayer を閉じて、もう一度お試しください。",
+      "cocfarm_can_t_read_this": "COCFARM はこのアカウントの名前を読み取れません。別のアカウントの設定でプレイすることはないため、停止しました。アカウントのプロファイルを選んでください。聞かれるのは一度だけです。",
+      "choose_profile": "プロファイルを選ぶ"
     },
     "describe_status": {
       "attacking_builder_base": "攻撃中（ナイトモード）",

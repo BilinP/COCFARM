@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans heeft onderhoud. Controleer opnieuw zodra het spel weer terug is.",
       "the_emulator_isn_t_in": "De emulator staat niet in het Engels, dus het spel waarschijnlijk ook niet, en COCFARM leest de Engelse knoppen. Tik in het spel op het tandwiel (Instellingen), kies Taal, dan English, en controleer opnieuw.",
       "the_game_s_screen_is": "Het spelscherm heeft een ander formaat dan COCFARM nodig heeft. Zet de emulator op 860 x 672 bij 240 DPI, herstart hem en controleer dan opnieuw.",
-      "open_clash_of_clans_in": "Open Clash of Clans in de emulator en meld je aan. Speel op een nieuw account de tutorial helemaal uit. Is het dorp er, sluit dan elk venster dat eroverheen staat en controleer opnieuw."
+      "open_clash_of_clans_in": "Open Clash of Clans in de emulator en meld je aan. Speel op een nieuw account de tutorial helemaal uit. Is het dorp er, sluit dan elk venster dat eroverheen staat en controleer opnieuw.",
+      "reward_links": "Beloningslinks"
     },
     "farmbot_window": {
       "ranked": "Ranked",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "Andere modus: de ranked aanvallen van de dag worden gedaan met het leger en de aanvalsinstellingen ervan, welke modus er ook in gebruik is. Deze modus: ze worden alleen gedaan als ranked aanvallen erin aan staan.",
       "when_to_end_the_battle": "Wanneer het gevecht eindigt",
       "end_when_storages_are_full": "Stoppen als de opslagen vol zijn",
-      "ends_the_battle_once_the_2": "Beëindigt het gevecht zodra de buit je opslagen vult. Uit: blijft aanvallen.",
       "league_bonus_farming": "Competitiebonus farmen",
       "attacks_every_base_drops_the": "Valt elke basis aan, zet het hele leger in één keer in en vertrekt bij de schade hieronder, voor de volledige competitiebonus.",
       "leave_at_this_damage": "Vertrek bij deze schade",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "Gesloten tot {until}: Windows opent COCFARM voor de clanoorlog",
       "read_it_s_in_the": "Gelezen: staat in de lijst en is nu gekozen",
       "read_for_profile_profile_and": "Gelezen en bewaard voor profiel {profile} (het heeft geen naamplaatje om het account mee te controleren)",
-      "cocfarm_couldn_t_save_your": "COCFARM kon je instellingen niet opslaan. Sluit elk programma dat de bestanden open heeft, zorg dat de schijf niet vol is en druk dan opnieuw op Start."
+      "cocfarm_couldn_t_save_your": "COCFARM kon je instellingen niet opslaan. Sluit elk programma dat de bestanden open heeft, zorg dat de schijf niet vol is en druk dan opnieuw op Start.",
+      "couldn_t_save_it": "Kon het niet opslaan",
+      "couldn_t_check_the_player": "Kon de spelertag niet controleren",
+      "cocfarm_is_playing_with_name": "COCFARM speelt met de instellingen van {name} en gaat daarbij alleen op de naam af. Heb je accounts met gelijkende namen, controleer dan of het de juiste is. Blijft dit gebeuren, stuur dan een foutmelding via Instellingen → Hulp.",
+      "this_account_has_several_profiles": "Dit account heeft meerdere profielen",
+      "the_farms_page_can_merge": "De pagina Farms kan ze samenvoegen in {name}, zodra elke farm gestopt is."
     },
     "farms_page": {
       "farms": "Farms",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "Speelt elk account zoveel aanvallen, dan het volgende, om de beurt (voor prestaties die per account tellen). 0: alleen als vol.",
       "or_every_so_many_in": "Of in de bouwmeesterbasis elke",
       "builder_base_attacks_counted_by": "Aanvallen in de bouwmeesterbasis, apart geteld. 0: samen met de andere geteld.",
-      "tell_accounts_apart_by_name": "Accounts op naam uit elkaar houden",
-      "each_account_gets_its_own_2": "Elk account krijgt een eigen profiel. Voor het wisselen van account moet dit aan staan.",
-      "each_account_gets_its_own": "Elk account krijgt een eigen profiel, gemaakt de eerste keer dat de bot zijn naam ziet. Uit: een farm speelt met het profiel dat je ervoor kiest (onderaan de zijbalk) en maakt er geen. Van account wisselen heeft dit aan nodig.",
       "new_instance": "Nieuwe instantie",
       "make_a_new_emulator_instance": "Maak een nieuwe emulatorinstantie, een kopie van een met het spel, en een farm ervoor",
       "new_profile": "Nieuw profiel",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "Kies eerst een farm met de schakelaar",
       "cocfarm_runs_most_farms_at": "COCFARM draait hoogstens {MOST} farms.",
       "farms_can_mix_emulators_a": "Farms kunnen emulators mengen. Een nieuwe instantie is een kopie, aangemeld bij hetzelfde account: zet hem één keer op een ander account (Supercell ID) en hij blijft erop. Elke instantie heeft ongeveer 2 CPU-kernen en 4 GB geheugen nodig.",
-      "queued_queued": " · {queued} in de wachtrij"
+      "queued_queued": " · {queued} in de wachtrij",
+      "detect_accounts_automatically": "Accounts automatisch herkennen",
+      "each_account_gets_its_own_3": "Elk account krijgt een eigen profiel, op basis van de spelertag. Voor het wisselen van account moet dit aan staan.",
+      "each_account_gets_its_own_4": "Elk account krijgt een eigen profiel, gemaakt de eerste keer dat de bot het ziet. Uit: een farm speelt met het profiel dat je ervoor kiest (onderaan de zijbalk) en maakt er geen. Voor het wisselen van account moet dit aan staan."
     },
     "summarised": {
       "none_picked": "Niets gekozen"
@@ -1517,7 +1522,24 @@
       "last_played": "Laatst gespeeld",
       "not_seen_in_the_game": "Nog niet gezien in het spel",
       "in_game": "In het spel:",
-      "its_account_shows_here_once": "Het account verschijnt hier zodra de farm heeft gespeeld."
+      "its_account_shows_here_once": "Het account verschijnt hier zodra de farm heeft gespeeld.",
+      "these_profiles_are_the_same": "Deze profielen zijn hetzelfde account",
+      "merge": "Samenvoegen",
+      "stop_every_farm_first": "Stop eerst elke farm",
+      "profiles_are_merged_or_a": "Profielen samenvoegen, of dat ongedaan maken, kan terwijl er geen farm speelt.",
+      "merge_undone": "Samenvoegen ongedaan gemaakt",
+      "join_back_with_the_settings": "{join}: terug, met de instellingen en aanvallen van daarvoor.",
+      "merged": "Samengevoegd",
+      "join_went_into_keep_to": "{join} hoort nu bij {keep}. Ongedaan maken kan via het ⋯-menu van {keep2}.",
+      "undo_the_merge": "Samenvoegen ongedaan maken",
+      "player_tag_couldn_t_be": "Spelertag kon niet worden gecontroleerd: alleen op naam herkend",
+      "player_tag_checked": "Spelertag gecontroleerd",
+      "player_tag_not_checked_yet": "Spelertag nog niet gecontroleerd",
+      "couldn_t_merge_nothing_was": "Samenvoegen lukte niet, er is niets verloren",
+      "couldn_t_undo_the_merge": "Kon het samenvoegen niet ongedaan maken",
+      "stop_every_farm_to_merge": "Stop elke farm om ze samen te voegen",
+      "they_have_the_same_player": "Ze hebben dezelfde spelertag",
+      "player_tag": "Spelertag"
     },
     "farm_row": {
       "farm_n": "Farm {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "Wat hij geleerd heeft",
       "no_longer_used": "Niet meer gebruikt",
       "forgotten": "Vergeten",
-      "when_farming_lightning_spells_destroy": "Bij het farmen: Bliksemspreuken vernietigen de luchtafweer voordat je leger naar binnen gaat, bij een vliegend leger. Oorlogs- en ranked aanvallen met een luchtleger doen dit altijd. Een hierboven gekozen verdediging gaat voor."
+      "when_farming_lightning_spells_destroy": "Bij het farmen: Bliksemspreuken vernietigen de luchtafweer voordat je leger naar binnen gaat, bij een vliegend leger. Oorlogs- en ranked aanvallen met een luchtleger doen dit altijd. Een hierboven gekozen verdediging gaat voor.",
+      "lightning_on_each_drill": "Bliksem op elke boor",
+      "leave_after_the_drills": "Vertrekken na de boren",
+      "ends_the_battle_once_the": "Beëindigt het gevecht zodra de Bliksem gevallen is. Je leger blijft thuis, maar het gevecht wordt meestal verloren. Is er geen Bliksem gebruikt, dan valt het leger gewoon aan.",
+      "one_at_a_time": "Eén tegelijk",
+      "how_many_lightning_spells_each": "Hoeveel Bliksemspreuken elke boor krijgt, allemaal in één keer. Bliksem van een laag niveau heeft er meer nodig.",
+      "all_the_way_left_they": "Helemaal links vallen ze één voor één en stoppen ze zodra een boor niets meer geeft: langzamer, maar een lege boor krijgt er geen meer. Wat overblijft is voor het volgende gevecht.",
+      "ends_the_battle_once_the_2": "Beëindigt het gevecht zodra de buit je opslagen vult. Als elke opslag vol is, valt het niet meer aan tot er ruimte is, behalve voor de Sterrenbonus, Clanspellen en het farmen van de competitiebonus."
     },
     "label_of": {
       "none_leave_the_army_as": "Geen: laat het leger zoals het is",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "Emulatorinstellingen",
       "a_setting_has_a_mistake": "Een instelling bevat een fout: zoek de rode tekst, herstel die en controleer dan opnieuw.",
       "the_emulator_didn_t_answer": "De emulator reageerde niet. Wacht tot zijn startscherm verschijnt en controleer dan opnieuw."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "Gebruiken en starten",
+      "which_account_is_this": "Welk account is dit?",
+      "none_of_these_make_a": "Geen van deze: maak een nieuw profiel",
+      "choose_a_profile": "Kies een profiel",
+      "look_at_the_village_open": "Bekijk het dorp dat open is in de emulator en kies het bijbehorende profiel. COCFARM onthoudt het aan de spelertag van het account, dus het wordt maar één keer gevraagd."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "Deze profielen samenvoegen?",
+      "keep_the_settings_of": "Instellingen behouden van",
+      "merge_into_it": "Hiermee samenvoegen",
+      "they_have_the_same_player_2": "Ze hebben dezelfde spelertag, dus in het spel zijn ze één account. Eén profiel blijft, met zijn instellingen en de aanvalsgeschiedenis van allemaal. Van de andere wordt een back-up bewaard, en je kunt het ongedaan maken via het ⋯-menu van het account."
+    },
+    "dates": {
+      "ends_today": "Eindigt vandaag",
+      "ends_isoformat": "Eindigt op {isoformat}",
+      "added_isoformat": "Toegevoegd op {isoformat}",
+      "no_date_given": "Geen datum opgegeven"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Gratis cadeaus van Supercell. Open een link op de telefoon of in de emulator waarop je speelt: elke link werkt één keer per account.",
+      "copy_link": "Link kopiëren",
+      "open_it_in_your_browser": "Openen in je browser",
+      "looking_for_reward_links": "Beloningslinks zoeken…",
+      "claimed_in_the_game": "In het spel op te halen",
+      "claimed_on_the_supercell_store": "In de Supercell Store op te halen",
+      "no_reward_links_right_now": "Er zijn nu geen beloningslinks.",
+      "checked_at_checked_some_may": "Gecontroleerd om {checked}. Sommige zijn misschien al op: dat weet alleen het spel.",
+      "couldn_t_get_the_reward": "Kon de beloningslinks niet ophalen."
+    },
+    "picture": {
+      "dark_elixir": "donker elixer"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Android liet COCFARM niet binnen",
       "android_asks_before_a_pc": "Android vraagt het voordat een pc het mag bedienen. Tik op Toestaan waar om USB-foutopsporing wordt gevraagd, in de emulator of op de telefoon, en probeer dan opnieuw.",
       "it_needs_the_village_showing_2": "Hij heeft het dorp in beeld nodig om verder te gaan. Sluit wat er open staat in het spel, speel op een nieuw account de tutorial helemaal uit en probeer dan opnieuw.",
-      "it_never_farms_an_account_2": "Hij farmt nooit een account met de instellingen van een ander, dus hij is gestopt. Probeer opnieuw. Heeft dit account nog geen profiel, druk dan op de pagina Farms op Nieuw profiel en typ eerst de exacte accountnaam."
+      "it_never_farms_an_account_2": "Hij farmt nooit een account met de instellingen van een ander, dus hij is gestopt. Probeer opnieuw. Heeft dit account nog geen profiel, druk dan op de pagina Farms op Nieuw profiel en typ eerst de exacte accountnaam.",
+      "both_are_open_and_ldplayer": "Beide zijn open, en LDPlayer kan verhinderen dat MuMu Player start. Sluit LDPlayer en probeer het opnieuw.",
+      "cocfarm_can_t_read_this": "COCFARM kan de naam van dit account niet lezen en speelt een account nooit met de instellingen van een ander, dus het is gestopt. Kies het profiel van het account: het wordt maar één keer gevraagd.",
+      "choose_profile": "Profiel kiezen"
     },
     "describe_status": {
       "attacking_builder_base": "Aanvallen (bouwmeesterbasis)",

@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans ma przerwę techniczną. Sprawdź ponownie, gdy gra wróci.",
       "the_emulator_isn_t_in": "Emulator nie jest po angielsku, więc gra pewnie też nie, a COCFARM czyta jej angielskie przyciski. W grze stuknij koło zębate (Ustawienia), wybierz Język, potem English i sprawdź ponownie.",
       "the_game_s_screen_is": "Ekran gry ma inny rozmiar, niż potrzebuje COCFARM. Ustaw w emulatorze 860 x 672 przy 240 DPI, uruchom go ponownie, potem sprawdź ponownie.",
-      "open_clash_of_clans_in": "Otwórz Clash of Clans w emulatorze i zaloguj się. Na nowym koncie przejdź samouczek do końca. Jeśli wioska jest widoczna, zamknij okna, które ją zasłaniają, potem sprawdź ponownie."
+      "open_clash_of_clans_in": "Otwórz Clash of Clans w emulatorze i zaloguj się. Na nowym koncie przejdź samouczek do końca. Jeśli wioska jest widoczna, zamknij okna, które ją zasłaniają, potem sprawdź ponownie.",
+      "reward_links": "Linki z nagrodami"
     },
     "farmbot_window": {
       "ranked": "Rankingowe",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "Inny tryb: rankingowe ataki dnia są toczone jego armią i z jego ustawieniami ataku, niezależnie od używanego trybu. Ten tryb: są wykonywane tylko wtedy, gdy ataki rankingowe są w nim włączone.",
       "when_to_end_the_battle": "Kiedy kończyć bitwę",
       "end_when_storages_are_full": "Kończ przy pełnych magazynach",
-      "ends_the_battle_once_the_2": "Kończy bitwę, gdy łup wypełni magazyny. Wył.: atakuje dalej.",
       "league_bonus_farming": "Farmienie bonusu ligowego",
       "attacks_every_base_drops_the": "Atakuje każdą bazę, zrzuca całą armię naraz i wychodzi przy obrażeniach poniżej, po pełny bonus ligowy.",
       "leave_at_this_damage": "Wyjdź przy tych zniszczeniach",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "Zamknięte do {until}: Windows otworzy COCFARM na wojnę klanów",
       "read_it_s_in_the": "Odczytano: jest na liście i wybrana",
       "read_for_profile_profile_and": "Odczytano dla profilu {profile} i zapisano (nie ma obrazka nazwy do sprawdzenia konta)",
-      "cocfarm_couldn_t_save_your": "COCFARM nie mógł zapisać ustawień. Zamknij programy, które mają otwarte jego pliki, i upewnij się, że dysk nie jest pełny, potem znów naciśnij Start."
+      "cocfarm_couldn_t_save_your": "COCFARM nie mógł zapisać ustawień. Zamknij programy, które mają otwarte jego pliki, i upewnij się, że dysk nie jest pełny, potem znów naciśnij Start.",
+      "couldn_t_save_it": "Nie udało się zapisać",
+      "couldn_t_check_the_player": "Nie udało się sprawdzić tagu gracza",
+      "cocfarm_is_playing_with_name": "COCFARM gra z ustawieniami profilu {name}, kierując się samą nazwą. Jeśli masz konta o podobnych nazwach, sprawdź, czy to właściwe. Jeśli to się powtarza, wyślij zgłoszenie błędu w Ustawienia → Pomoc.",
+      "this_account_has_several_profiles": "To konto ma kilka profili",
+      "the_farms_page_can_merge": "Strona Farmy może je połączyć w {name}, gdy wszystkie farmy będą zatrzymane."
     },
     "farms_page": {
       "farms": "Farmy",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "Gra każdym kontem tyle ataków, potem następnym, po kolei (dla osiągnięć liczonych na konto). 0: tylko gdy pełne.",
       "or_every_so_many_in": "Albo co tyle w Bazie Budowniczego",
       "builder_base_attacks_counted_by": "Ataki w Bazie Budowniczego liczone osobno. 0: liczone razem z pozostałymi.",
-      "tell_accounts_apart_by_name": "Rozróżniaj konta po nazwie",
-      "each_account_gets_its_own_2": "Każde konto ma własny profil. Zmiana kont wymaga włączenia tej opcji.",
-      "each_account_gets_its_own": "Każde konto ma własny profil, tworzony, gdy bot pierwszy raz zobaczy jego nazwę. Wyłączone: farma gra profilem, który dla niej wybierzesz (na dole paska bocznego), i nie tworzy żadnego. Zmiana kont wymaga włączenia tego.",
       "new_instance": "Nowa instancja",
       "make_a_new_emulator_instance": "Utwórz nową instancję emulatora, kopię tej z grą, i farmę dla niej",
       "new_profile": "Nowy profil",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "Najpierw wybierz farmę jej przełącznikiem",
       "cocfarm_runs_most_farms_at": "COCFARM obsługuje najwyżej {MOST} farm.",
       "farms_can_mix_emulators_a": "Farmy mogą mieszać emulatory. Nowa instancja to kopia zalogowana na to samo konto: przełącz ją raz na inne konto (Supercell ID), a na nim zostanie. Każda instancja potrzebuje ok. 2 rdzeni CPU i 4 GB pamięci.",
-      "queued_queued": " · w kolejce: {queued}"
+      "queued_queued": " · w kolejce: {queued}",
+      "detect_accounts_automatically": "Wykrywaj konta automatycznie",
+      "each_account_gets_its_own_3": "Każde konto ma własny profil, według tagu gracza. Zmiana kont wymaga włączenia tej opcji.",
+      "each_account_gets_its_own_4": "Każde konto ma własny profil, tworzony, gdy bot pierwszy raz je zobaczy. Wyłączone: farma gra profilem, który dla niej wybierzesz (na dole paska bocznego), i nie tworzy żadnego. Zmiana kont wymaga włączenia tej opcji."
     },
     "summarised": {
       "none_picked": "Nic nie wybrano"
@@ -1517,7 +1522,24 @@
       "last_played": "Ostatnio grane",
       "not_seen_in_the_game": "Jeszcze niewidziane w grze",
       "in_game": "W grze:",
-      "its_account_shows_here_once": "Jej konto pojawi się tu, gdy zagra."
+      "its_account_shows_here_once": "Jej konto pojawi się tu, gdy zagra.",
+      "these_profiles_are_the_same": "Te profile to jedno konto",
+      "merge": "Połącz",
+      "stop_every_farm_first": "Najpierw zatrzymaj wszystkie farmy",
+      "profiles_are_merged_or_a": "Profile można łączyć lub cofać połączenie, gdy żadna farma nie gra.",
+      "merge_undone": "Połączenie cofnięte",
+      "join_back_with_the_settings": "{join}: z powrotem, z wcześniejszymi ustawieniami i atakami.",
+      "merged": "Połączono",
+      "join_went_into_keep_to": "{join}: połączono z {keep}. Aby to cofnąć, użyj menu ⋯ profilu {keep2}.",
+      "undo_the_merge": "Cofnij połączenie",
+      "player_tag_couldn_t_be": "Nie udało się sprawdzić tagu gracza: rozpoznane tylko po nazwie",
+      "player_tag_checked": "Tag gracza sprawdzony",
+      "player_tag_not_checked_yet": "Tag gracza jeszcze niesprawdzony",
+      "couldn_t_merge_nothing_was": "Nie udało się połączyć, nic nie przepadło",
+      "couldn_t_undo_the_merge": "Nie udało się cofnąć połączenia",
+      "stop_every_farm_to_merge": "Zatrzymaj wszystkie farmy, aby je połączyć",
+      "they_have_the_same_player": "Mają ten sam tag gracza",
+      "player_tag": "Tag gracza"
     },
     "farm_row": {
       "farm_n": "Farma {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "Czego się nauczył",
       "no_longer_used": "Już nieużywane",
       "forgotten": "Zapomniane",
-      "when_farming_lightning_spells_destroy": "Przy farmieniu: Czary Błyskawic niszczą Obronę Przeciwlotniczą, zanim wejdzie armia, gdy armia lata. Ataki wojenne i rankingowe armią powietrzną robią to zawsze. Obrona wybrana powyżej idzie pierwsza."
+      "when_farming_lightning_spells_destroy": "Przy farmieniu: Czary Błyskawic niszczą Obronę Przeciwlotniczą, zanim wejdzie armia, gdy armia lata. Ataki wojenne i rankingowe armią powietrzną robią to zawsze. Obrona wybrana powyżej idzie pierwsza.",
+      "lightning_on_each_drill": "Błyskawice w każde wiertło",
+      "leave_after_the_drills": "Wyjdź po wiertłach",
+      "ends_the_battle_once_the": "Kończy bitwę, gdy spadną błyskawice. Armia zostaje w domu, ale bitwa jest zwykle przegrana. Jeśli nie użyto żadnej błyskawicy, armia atakuje jak zwykle.",
+      "one_at_a_time": "Pojedynczo",
+      "how_many_lightning_spells_each": "Ile Czarów Błyskawic dostaje każde wiertło, wszystkie naraz. Błyskawic niskiego poziomu potrzeba więcej.",
+      "all_the_way_left_they": "Do końca w lewo: spadają pojedynczo i kończą, gdy wiertło nic już nie daje. Wolniej, ale puste wiertło nie dostaje kolejnych. Reszta zostaje na następną bitwę.",
+      "ends_the_battle_once_the_2": "Kończy bitwę, gdy łup wypełni magazyny. Gdy wszystkie magazyny są pełne, przestaje atakować, aż zrobi się miejsce, z wyjątkiem Bonusu Gwiazdek, Igrzysk Klanowych i farmienia bonusu ligowego."
     },
     "label_of": {
       "none_leave_the_army_as": "Brak: zostaw armię bez zmian",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "Ustawienia emulatora",
       "a_setting_has_a_mistake": "Ustawienie ma błąd: znajdź czerwony tekst, popraw go, potem sprawdź ponownie.",
       "the_emulator_didn_t_answer": "Emulator nie odpowiedział. Poczekaj, aż pojawi się jego ekran główny, potem sprawdź ponownie."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "Użyj go i zacznij",
+      "which_account_is_this": "Które to konto?",
+      "none_of_these_make_a": "Żaden z nich: utwórz nowy profil",
+      "choose_a_profile": "Wybierz profil",
+      "look_at_the_village_open": "Spójrz na wioskę otwartą w emulatorze, a potem wybierz jej profil. COCFARM zapamięta go po tagu gracza, więc pytanie pojawi się tylko raz."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "Połączyć te profile?",
+      "keep_the_settings_of": "Zachowaj ustawienia profilu",
+      "merge_into_it": "Połącz z nim",
+      "they_have_the_same_player_2": "Mają ten sam tag gracza, więc w grze to jedno konto. Zostaje jeden profil, ze swoimi ustawieniami i historią ataków wszystkich. Pozostałe trafią do kopii zapasowej, a połączenie możesz cofnąć w menu ⋯ konta."
+    },
+    "dates": {
+      "ends_today": "Kończy się dzisiaj",
+      "ends_isoformat": "Kończy się {isoformat}",
+      "added_isoformat": "Dodano {isoformat}",
+      "no_date_given": "Nie podano daty"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Darmowe prezenty od Supercell. Otwórz link na telefonie lub w emulatorze, na którym grasz: każdy działa raz na konto.",
+      "copy_link": "Kopiuj link",
+      "open_it_in_your_browser": "Otwórz w przeglądarce",
+      "looking_for_reward_links": "Szukam linków z nagrodami…",
+      "claimed_in_the_game": "Do odebrania w grze",
+      "claimed_on_the_supercell_store": "Do odebrania w Supercell Store",
+      "no_reward_links_right_now": "W tej chwili nie ma linków z nagrodami.",
+      "checked_at_checked_some_may": "Sprawdzono o {checked}. Niektóre mogą być już wyczerpane: wie to tylko gra.",
+      "couldn_t_get_the_reward": "Nie udało się pobrać linków z nagrodami."
+    },
+    "picture": {
+      "dark_elixir": "czarny eliksir"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Android nie wpuścił COCFARM",
       "android_asks_before_a_pc": "Android pyta, zanim PC będzie mógł nim sterować. Stuknij Zezwól przy pytaniu o debugowanie USB, w emulatorze lub na telefonie, potem spróbuj ponownie.",
       "it_needs_the_village_showing_2": "Do dalszej pracy potrzebny jest widok wioski. Zamknij to, co jest otwarte w grze, a na nowym koncie przejdź samouczek do końca, potem spróbuj ponownie.",
-      "it_never_farms_an_account_2": "Nigdy nie farmi konta z ustawieniami innego, więc się zatrzymał. Spróbuj ponownie. Jeśli to konto nie ma jeszcze profilu, naciśnij Nowy profil na stronie Farmy i najpierw wpisz dokładną nazwę konta."
+      "it_never_farms_an_account_2": "Nigdy nie farmi konta z ustawieniami innego, więc się zatrzymał. Spróbuj ponownie. Jeśli to konto nie ma jeszcze profilu, naciśnij Nowy profil na stronie Farmy i najpierw wpisz dokładną nazwę konta.",
+      "both_are_open_and_ldplayer": "Oba są otwarte, a LDPlayer może uniemożliwić uruchomienie MuMu Player. Zamknij LDPlayer i spróbuj ponownie.",
+      "cocfarm_can_t_read_this": "COCFARM nie może odczytać nazwy tego konta, a nigdy nie gra kontem z ustawieniami innego, więc się zatrzymał. Wybierz profil konta: pytanie pojawi się tylko raz.",
+      "choose_profile": "Wybierz profil"
     },
     "describe_status": {
       "attacking_builder_base": "Atak (Baza Budowniczego)",

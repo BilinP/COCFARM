@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans har underhållsuppehåll. Kontrollera igen när spelet är tillbaka.",
       "the_emulator_isn_t_in": "Emulatorn är inte på engelska, så spelet är troligen inte det heller, och COCFARM läser dess engelska knappar. Tryck på kugghjulet (Settings) i spelet, välj Language, sedan English, och kontrollera igen.",
       "the_game_s_screen_is": "Spelets skärm har en annan storlek än COCFARM behöver. Ställ in emulatorn på 860 x 672 vid 240 DPI, starta om den och kontrollera sedan igen.",
-      "open_clash_of_clans_in": "Öppna Clash of Clans i emulatorn och logga in. Spela klart introduktionen på ett nytt konto. Om byn syns, stäng alla fönster som täcker den och kontrollera sedan igen."
+      "open_clash_of_clans_in": "Öppna Clash of Clans i emulatorn och logga in. Spela klart introduktionen på ett nytt konto. Om byn syns, stäng alla fönster som täcker den och kontrollera sedan igen.",
+      "reward_links": "Belöningslänkar"
     },
     "farmbot_window": {
       "ranked": "Rankat",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "Ett annat läge: dagens rankade attacker görs med dess armé och attackinställningar, vilket läge som än används. Det här läget: de görs bara om rankade attacker är på i det.",
       "when_to_end_the_battle": "När striden ska avslutas",
       "end_when_storages_are_full": "Avsluta när förråden är fulla",
-      "ends_the_battle_once_the_2": "Avslutar striden när bytet fyller dina förråd. Av: fortsätter attackera.",
       "league_bonus_farming": "Ligabonus-farmning",
       "attacks_every_base_drops_the": "Attackerar varje bas, släpper hela armén på en gång och lämnar vid skadan nedan, för full ligabonus.",
       "leave_at_this_damage": "Lämna vid denna skada",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "Stängt till {until}: Windows öppnar COCFARM för klankriget",
       "read_it_s_in_the": "Inläst: den finns i listan och är nu vald",
       "read_for_profile_profile_and": "Läst och sparad för profilen {profile} (den har ingen namnbild att kontrollera kontot med)",
-      "cocfarm_couldn_t_save_your": "COCFARM kunde inte spara dina inställningar. Stäng alla program som har dess filer öppna, se till att disken inte är full och tryck sedan på Start igen."
+      "cocfarm_couldn_t_save_your": "COCFARM kunde inte spara dina inställningar. Stäng alla program som har dess filer öppna, se till att disken inte är full och tryck sedan på Start igen.",
+      "couldn_t_save_it": "Det gick inte att spara",
+      "couldn_t_check_the_player": "Det gick inte att kontrollera spelartaggen",
+      "cocfarm_is_playing_with_name": "COCFARM spelar med inställningarna för {name} och går bara efter namnet. Har du konton med liknande namn, kontrollera att det är rätt. Om det fortsätter hända, skicka en felrapport från Inställningar → Hjälp.",
+      "this_account_has_several_profiles": "Det här kontot har flera profiler",
+      "the_farms_page_can_merge": "Sidan Farmer kan slå ihop dem till {name}, när alla farmer är stoppade."
     },
     "farms_page": {
       "farms": "Farmer",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "Spelar varje konto så här många attacker, sedan nästa, i tur och ordning (för prestationer som räknas per konto). 0: bara när fullt.",
       "or_every_so_many_in": "Eller i Byggarbasen var",
       "builder_base_attacks_counted_by": "Attacker i Byggarbasen räknade för sig. 0: räknas med de andra.",
-      "tell_accounts_apart_by_name": "Skilj konton åt på namnet",
-      "each_account_gets_its_own_2": "Varje konto får sin egen profil. För att byta konto måste detta vara på.",
-      "each_account_gets_its_own": "Varje konto får en egen profil, skapad första gången boten ser dess namn. Av: en farm spelar med profilen du väljer åt den (längst ner i sidofältet) och skapar ingen. Kontobyte kräver att detta är på.",
       "new_instance": "Ny instans",
       "make_a_new_emulator_instance": "Skapa en ny emulatorinstans, en kopia av en med spelet, och en farm för den",
       "new_profile": "Ny profil",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "Välj en farm med dess reglage först",
       "cocfarm_runs_most_farms_at": "COCFARM kör högst {MOST} farmer.",
       "farms_can_mix_emulators_a": "Farmer kan blanda emulatorer. En ny instans är en kopia, inloggad på samma konto: byt den till ett annat konto en gång (Supercell ID) så stannar den på det. Varje instans behöver cirka 2 CPU-kärnor och 4 GB minne.",
-      "queued_queued": " · {queued} i kö"
+      "queued_queued": " · {queued} i kö",
+      "detect_accounts_automatically": "Känn igen konton automatiskt",
+      "each_account_gets_its_own_3": "Varje konto får sin egen profil, efter sin spelartagg. För att byta konto måste detta vara på.",
+      "each_account_gets_its_own_4": "Varje konto får en egen profil, skapad första gången boten ser det. Av: en farm spelar med profilen du väljer åt den (längst ner i sidofältet) och skapar ingen. För att byta konto måste detta vara på."
     },
     "summarised": {
       "none_picked": "Inga valda"
@@ -1517,7 +1522,24 @@
       "last_played": "Senast spelat",
       "not_seen_in_the_game": "Inte sett i spelet än",
       "in_game": "I spelet:",
-      "its_account_shows_here_once": "Dess konto visas här när den har spelat."
+      "its_account_shows_here_once": "Dess konto visas här när den har spelat.",
+      "these_profiles_are_the_same": "De här profilerna är samma konto",
+      "merge": "Slå ihop",
+      "stop_every_farm_first": "Stoppa alla farmer först",
+      "profiles_are_merged_or_a": "Profiler slås ihop, eller en sammanslagning ångras, medan ingen farm spelar.",
+      "merge_undone": "Sammanslagningen ångrad",
+      "join_back_with_the_settings": "{join}: tillbaka, med inställningarna och attackerna från tidigare.",
+      "merged": "Ihopslagna",
+      "join_went_into_keep_to": "{join} ingår nu i {keep}. Ångra via ⋯-menyn för {keep2}.",
+      "undo_the_merge": "Ångra sammanslagningen",
+      "player_tag_couldn_t_be": "Spelartaggen kunde inte kontrolleras: känns bara igen på namnet",
+      "player_tag_checked": "Spelartagg kontrollerad",
+      "player_tag_not_checked_yet": "Spelartagg inte kontrollerad än",
+      "couldn_t_merge_nothing_was": "Det gick inte att slå ihop, inget gick förlorat",
+      "couldn_t_undo_the_merge": "Det gick inte att ångra sammanslagningen",
+      "stop_every_farm_to_merge": "Stoppa alla farmer för att slå ihop dem",
+      "they_have_the_same_player": "De har samma spelartagg",
+      "player_tag": "Spelartagg"
     },
     "farm_row": {
       "farm_n": "Farm {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "Vad den har lärt sig",
       "no_longer_used": "Används inte längre",
       "forgotten": "Glömt",
-      "when_farming_lightning_spells_destroy": "Vid farmning: Blixtformler förstör luftförsvaren innan din armé går in, för en armé som flyger. Krigs- och rankade attacker med en luftarmé gör alltid det. Ett försvar valt ovan går först."
+      "when_farming_lightning_spells_destroy": "Vid farmning: Blixtformler förstör luftförsvaren innan din armé går in, för en armé som flyger. Krigs- och rankade attacker med en luftarmé gör alltid det. Ett försvar valt ovan går först.",
+      "lightning_on_each_drill": "Blixtar på varje borr",
+      "leave_after_the_drills": "Lämna efter borrarna",
+      "ends_the_battle_once_the": "Avslutar striden när blixtarna har slagit ner. Din armé stannar hemma, men striden förloras oftast. Om ingen blixt användes attackerar armén som vanligt.",
+      "one_at_a_time": "En i taget",
+      "how_many_lightning_spells_each": "Hur många Blixtformler varje borr får, alla på en gång. Blixtar på låg nivå behöver fler.",
+      "all_the_way_left_they": "Längst till vänster faller de en i taget och slutar när en borr inte ger mer: långsammare, men en tom borr får inga fler. Det som blir över sparas till nästa strid.",
+      "ends_the_battle_once_the_2": "Avslutar striden när bytet fyller dina förråd. När alla förråd är fulla slutar den attackera tills det finns plats, utom för Stjärnbonusen, Klanspelen och ligabonus-farmning."
     },
     "label_of": {
       "none_leave_the_army_as": "Ingen: lämna armén som den är",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "Emulatorinställningar",
       "a_setting_has_a_mistake": "En inställning har ett fel: leta efter den röda texten, rätta den och kontrollera sedan igen.",
       "the_emulator_didn_t_answer": "Emulatorn svarade inte. Vänta tills dess startskärm visas och kontrollera sedan igen."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "Använd den och starta",
+      "which_account_is_this": "Vilket konto är det här?",
+      "none_of_these_make_a": "Ingen av dessa: skapa en ny profil",
+      "choose_a_profile": "Välj en profil",
+      "look_at_the_village_open": "Titta på byn som är öppen i emulatorn och välj sedan dess profil. COCFARM minns den genom kontots spelartagg, så du får bara frågan en gång."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "Slå ihop de här profilerna?",
+      "keep_the_settings_of": "Behåll inställningarna från",
+      "merge_into_it": "Slå ihop med den",
+      "they_have_the_same_player_2": "De har samma spelartagg, så de är ett och samma konto i spelet. En profil blir kvar, med sina inställningar och allas attackhistorik. De andra säkerhetskopieras, och du kan ångra det i kontots ⋯-meny."
+    },
+    "dates": {
+      "ends_today": "Slutar i dag",
+      "ends_isoformat": "Slutar {isoformat}",
+      "added_isoformat": "Tillagd {isoformat}",
+      "no_date_given": "Inget datum angivet"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Gratis gåvor från Supercell. Öppna en länk på telefonen eller i emulatorn du spelar på: varje länk fungerar en gång per konto.",
+      "copy_link": "Kopiera länk",
+      "open_it_in_your_browser": "Öppna den i webbläsaren",
+      "looking_for_reward_links": "Letar efter belöningslänkar…",
+      "claimed_in_the_game": "Hämtas i spelet",
+      "claimed_on_the_supercell_store": "Hämtas i Supercell Store",
+      "no_reward_links_right_now": "Inga belöningslänkar just nu.",
+      "checked_at_checked_some_may": "Kontrollerat {checked}. En del kan redan vara slut: bara spelet vet.",
+      "couldn_t_get_the_reward": "Det gick inte att hämta belöningslänkarna."
+    },
+    "picture": {
+      "dark_elixir": "mörkt elixir"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Android släppte inte in COCFARM",
       "android_asks_before_a_pc": "Android frågar innan en dator får styra det. Tryck på Tillåt där det frågar om USB-felsökning, i emulatorn eller på telefonen, och försök sedan igen.",
       "it_needs_the_village_showing_2": "Den behöver se byn för att fortsätta. Stäng det som är öppet i spelet, spela klart introduktionen på ett nytt konto och försök sedan igen.",
-      "it_never_farms_an_account_2": "Den farmar aldrig ett konto med ett annats inställningar, så den stoppade. Försök igen. Om kontot inte har någon profil än, tryck på Ny profil på sidan Farmer och skriv först in kontots exakta namn."
+      "it_never_farms_an_account_2": "Den farmar aldrig ett konto med ett annats inställningar, så den stoppade. Försök igen. Om kontot inte har någon profil än, tryck på Ny profil på sidan Farmer och skriv först in kontots exakta namn.",
+      "both_are_open_and_ldplayer": "Båda är öppna, och LDPlayer kan hindra MuMu Player från att starta. Stäng LDPlayer och försök igen.",
+      "cocfarm_can_t_read_this": "COCFARM kan inte läsa det här kontots namn, och det spelar aldrig ett konto med ett annat kontos inställningar, så det stoppade. Välj kontots profil: du får bara frågan en gång.",
+      "choose_profile": "Välj profil"
     },
     "describe_status": {
       "attacking_builder_base": "Attackerar (byggarbasen)",

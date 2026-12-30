@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans 점검 중입니다. 게임이 돌아오면 다시 확인하세요.",
       "the_emulator_isn_t_in": "에뮬레이터가 영어가 아니라 게임도 아마 영어가 아닐 텐데, COCFARM은 게임의 영어 버튼을 읽습니다. 게임에서 톱니바퀴(설정)를 누르고 언어, English를 차례로 고른 뒤 다시 확인하세요.",
       "the_game_s_screen_is": "게임 화면 크기가 COCFARM에 필요한 크기와 다릅니다. 에뮬레이터를 860 x 672, 240 DPI로 설정하고 다시 시작한 뒤 다시 확인하세요.",
-      "open_clash_of_clans_in": "에뮬레이터에서 Clash of Clans를 열고 로그인하세요. 새 계정이라면 튜토리얼을 끝까지 진행하세요. 마을이 보이면 마을을 가리는 창을 닫은 뒤 다시 확인하세요."
+      "open_clash_of_clans_in": "에뮬레이터에서 Clash of Clans를 열고 로그인하세요. 새 계정이라면 튜토리얼을 끝까지 진행하세요. 마을이 보이면 마을을 가리는 창을 닫은 뒤 다시 확인하세요.",
+      "reward_links": "보상 링크"
     },
     "farmbot_window": {
       "ranked": "랭크 전투",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "다른 모드: 사용 중인 모드와 상관없이 그 모드의 부대와 공격 설정으로 그날의 랭크 공격을 합니다. 이 모드: 이 모드에서 랭크 공격이 켜져 있을 때만 합니다.",
       "when_to_end_the_battle": "전투를 끝낼 때",
       "end_when_storages_are_full": "저장소가 가득 차면 종료",
-      "ends_the_battle_once_the_2": "전리품이 저장소를 채우면 전투를 끝냅니다. 끔: 계속 공격합니다.",
       "league_bonus_farming": "리그 보너스 파밍",
       "attacks_every_base_drops_the": "모든 기지를 공격하고, 군대 전체를 한 번에 내보내고, 아래 파괴율에서 나가 리그 보너스를 전액 받습니다.",
       "leave_at_this_damage": "이 파괴율에서 나가기",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "{until}까지 닫힘: 클랜전을 위해 Windows가 COCFARM을 엽니다",
       "read_it_s_in_the": "읽음: 목록에 추가되어 선택되었습니다",
       "read_for_profile_profile_and": "프로필 {profile}용으로 읽어 저장했습니다(계정을 확인할 이름 그림이 없습니다)",
-      "cocfarm_couldn_t_save_your": "COCFARM이 설정을 저장하지 못했습니다. 그 파일을 열어 둔 프로그램을 닫고 디스크가 가득 차지 않았는지 확인한 뒤 다시 시작을 누르세요."
+      "cocfarm_couldn_t_save_your": "COCFARM이 설정을 저장하지 못했습니다. 그 파일을 열어 둔 프로그램을 닫고 디스크가 가득 차지 않았는지 확인한 뒤 다시 시작을 누르세요.",
+      "couldn_t_save_it": "저장하지 못했습니다",
+      "couldn_t_check_the_player": "플레이어 태그를 확인하지 못했습니다",
+      "cocfarm_is_playing_with_name": "COCFARM이 이름만 보고 {name} 설정으로 플레이하고 있습니다. 이름이 비슷한 계정이 있다면 맞는 계정인지 확인하세요. 계속 이런 일이 생기면 설정 → 도움말에서 버그 신고를 보내세요.",
+      "this_account_has_several_profiles": "이 계정에는 프로필이 여러 개 있습니다",
+      "the_farms_page_can_merge": "모든 농장을 멈추면 농장 페이지에서 {name}(으)로 합칠 수 있습니다."
     },
     "farms_page": {
       "farms": "농장",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "각 계정에서 이만큼 공격한 뒤 다음 계정으로 차례로 넘어갑니다(계정별 업적용). 0: 가득 찼을 때만.",
       "or_every_so_many_in": "또는 장인 기지에서 이만큼마다",
       "builder_base_attacks_counted_by": "장인 기지 공격은 따로 셉니다. 0: 다른 공격과 함께 셉니다.",
-      "tell_accounts_apart_by_name": "이름으로 계정 구별",
-      "each_account_gets_its_own_2": "계정마다 자기 프로필이 있습니다. 계정을 전환하려면 켜져 있어야 합니다.",
-      "each_account_gets_its_own": "계정마다 봇이 처음 이름을 볼 때 자기 프로필이 만들어집니다. 끔: 농장은 직접 고른 프로필(사이드바 아래)로 플레이하고 새로 만들지 않습니다. 계정 전환에는 켜 두어야 합니다.",
       "new_instance": "새 인스턴스",
       "make_a_new_emulator_instance": "게임이 있는 인스턴스를 복사해 새 에뮬레이터 인스턴스와 농장을 만듭니다",
       "new_profile": "새 프로필",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "먼저 스위치로 농장을 고르세요",
       "cocfarm_runs_most_farms_at": "COCFARM은 농장을 최대 {MOST}개 실행합니다.",
       "farms_can_mix_emulators_a": "농장마다 다른 에뮬레이터를 써도 됩니다. 새 인스턴스는 복사본이며 같은 계정에 로그인되어 있습니다: 한 번 다른 계정(Supercell ID)으로 바꾸면 그대로 유지됩니다. 인스턴스마다 CPU 코어 약 2개와 메모리 약 4 GB가 필요합니다.",
-      "queued_queued": " · 대기 {queued}"
+      "queued_queued": " · 대기 {queued}",
+      "detect_accounts_automatically": "계정 자동 인식",
+      "each_account_gets_its_own_3": "플레이어 태그에 따라 계정마다 자기 프로필이 있습니다. 계정을 전환하려면 켜져 있어야 합니다.",
+      "each_account_gets_its_own_4": "계정마다 봇이 처음 볼 때 자기 프로필이 만들어집니다. 끔: 농장은 직접 고른 프로필(사이드바 아래)로 플레이하고 새로 만들지 않습니다. 계정을 전환하려면 켜져 있어야 합니다."
     },
     "summarised": {
       "none_picked": "선택 없음"
@@ -1517,7 +1522,24 @@
       "last_played": "마지막 플레이",
       "not_seen_in_the_game": "아직 게임에서 보지 못함",
       "in_game": "게임 내:",
-      "its_account_shows_here_once": "플레이하고 나면 계정이 여기에 표시됩니다."
+      "its_account_shows_here_once": "플레이하고 나면 계정이 여기에 표시됩니다.",
+      "these_profiles_are_the_same": "이 프로필들은 같은 계정입니다",
+      "merge": "합치기",
+      "stop_every_farm_first": "먼저 모든 농장을 멈추세요",
+      "profiles_are_merged_or_a": "프로필 합치기와 합치기 취소는 플레이 중인 농장이 없을 때 할 수 있습니다.",
+      "merge_undone": "합치기를 취소했습니다",
+      "join_back_with_the_settings": "{join}: 이전 설정과 공격 기록 그대로 돌아왔습니다.",
+      "merged": "합쳤습니다",
+      "join_went_into_keep_to": "{join} 프로필을 {keep}에 합쳤습니다. 되돌리려면 {keep2}의 ⋯ 메뉴를 사용하세요.",
+      "undo_the_merge": "합치기 취소",
+      "player_tag_couldn_t_be": "플레이어 태그를 확인하지 못함: 이름으로만 구별",
+      "player_tag_checked": "플레이어 태그 확인됨",
+      "player_tag_not_checked_yet": "플레이어 태그 아직 확인 안 됨",
+      "couldn_t_merge_nothing_was": "합치지 못했습니다. 잃은 것은 없습니다",
+      "couldn_t_undo_the_merge": "합치기를 취소하지 못했습니다",
+      "stop_every_farm_to_merge": "합치려면 모든 농장을 멈추세요",
+      "they_have_the_same_player": "플레이어 태그가 같습니다",
+      "player_tag": "플레이어 태그"
     },
     "farm_row": {
       "farm_n": "농장 {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "배운 것",
       "no_longer_used": "더 이상 사용하지 않음",
       "forgotten": "모두 잊었습니다",
-      "when_farming_lightning_spells_destroy": "파밍할 때: 공중 군대라면 군대를 투입하기 전에 번개 마법으로 대공포를 파괴합니다. 공중 군대의 클랜전·랭크 공격은 항상 이렇게 합니다. 위에서 고른 방어 시설이 먼저입니다."
+      "when_farming_lightning_spells_destroy": "파밍할 때: 공중 군대라면 군대를 투입하기 전에 번개 마법으로 대공포를 파괴합니다. 공중 군대의 클랜전·랭크 공격은 항상 이렇게 합니다. 위에서 고른 방어 시설이 먼저입니다.",
+      "lightning_on_each_drill": "드릴마다 번개",
+      "leave_after_the_drills": "드릴 후 나가기",
+      "ends_the_battle_once_the": "번개를 떨어뜨리면 전투를 끝냅니다. 군대는 집에 남지만 전투는 대개 집니다. 번개를 쓰지 않았다면 군대가 평소처럼 공격합니다.",
+      "one_at_a_time": "하나씩",
+      "how_many_lightning_spells_each": "드릴마다 번개 마법을 몇 개 쓸지 정합니다. 한꺼번에 떨어집니다. 레벨이 낮은 번개는 더 많이 필요합니다.",
+      "all_the_way_left_they": "맨 왼쪽이면 하나씩 떨어뜨리고, 드릴에서 더 나오는 것이 없으면 멈춥니다. 더 느리지만 빈 드릴에는 더 쓰지 않습니다. 남은 것은 다음 전투에 씁니다.",
+      "ends_the_battle_once_the_2": "전리품이 저장소를 채우면 전투를 끝냅니다. 모든 저장소가 가득 차면 공간이 생길 때까지 공격을 멈춥니다. 별 보너스, 클랜 게임, 리그 보너스 파밍은 예외입니다."
     },
     "label_of": {
       "none_leave_the_army_as": "없음: 군대를 그대로 둠",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "에뮬레이터 설정",
       "a_setting_has_a_mistake": "설정에 오류가 있습니다: 빨간 글씨를 찾아 고친 뒤 다시 확인하세요.",
       "the_emulator_didn_t_answer": "에뮬레이터가 응답하지 않았습니다. 홈 화면이 나올 때까지 기다린 뒤 다시 확인하세요."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "이 프로필로 시작",
+      "which_account_is_this": "어느 계정인가요?",
+      "none_of_these_make_a": "해당 없음: 새 프로필 만들기",
+      "choose_a_profile": "프로필을 고르세요",
+      "look_at_the_village_open": "에뮬레이터에 열린 마을을 보고 해당 프로필을 고르세요. COCFARM이 계정의 플레이어 태그로 기억하므로 한 번만 묻습니다."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "이 프로필들을 합칠까요?",
+      "keep_the_settings_of": "설정을 유지할 프로필",
+      "merge_into_it": "여기에 합치기",
+      "they_have_the_same_player_2": "플레이어 태그가 같으므로 게임에서는 한 계정입니다. 프로필 하나가 자기 설정과 모든 프로필의 공격 기록과 함께 남습니다. 나머지는 백업되며, 계정의 ⋯ 메뉴에서 되돌릴 수 있습니다."
+    },
+    "dates": {
+      "ends_today": "오늘 종료",
+      "ends_isoformat": "{isoformat} 종료",
+      "added_isoformat": "{isoformat} 추가됨",
+      "no_date_given": "날짜 정보 없음"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Supercell의 무료 선물입니다. 플레이하는 휴대폰이나 에뮬레이터에서 링크를 여세요. 계정당 한 번씩 쓸 수 있습니다.",
+      "copy_link": "링크 복사",
+      "open_it_in_your_browser": "브라우저에서 열기",
+      "looking_for_reward_links": "보상 링크를 찾는 중…",
+      "claimed_in_the_game": "게임에서 받기",
+      "claimed_on_the_supercell_store": "Supercell Store에서 받기",
+      "no_reward_links_right_now": "지금은 보상 링크가 없습니다.",
+      "checked_at_checked_some_may": "{checked}에 확인했습니다. 이미 소진된 것도 있을 수 있으며, 게임에서만 알 수 있습니다.",
+      "couldn_t_get_the_reward": "보상 링크를 가져오지 못했습니다."
+    },
+    "picture": {
+      "dark_elixir": "다크 엘릭서"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Android가 COCFARM의 접속을 막았습니다",
       "android_asks_before_a_pc": "Android는 PC가 제어하기 전에 묻습니다. 에뮬레이터나 휴대폰에서 USB 디버깅을 물으면 \"허용\"을 누른 뒤 다시 시도하세요.",
       "it_needs_the_village_showing_2": "계속하려면 마을이 보여야 합니다. 게임에서 열려 있는 것을 닫고, 새 계정이라면 튜토리얼을 끝까지 진행한 뒤 다시 시도하세요.",
-      "it_never_farms_an_account_2": "다른 계정의 설정으로는 절대 파밍하지 않으므로 멈췄습니다. 다시 시도하세요. 이 계정의 프로필이 아직 없다면 먼저 농장 페이지에서 \"새 프로필\"을 누르고 계정 이름을 정확히 입력하세요."
+      "it_never_farms_an_account_2": "다른 계정의 설정으로는 절대 파밍하지 않으므로 멈췄습니다. 다시 시도하세요. 이 계정의 프로필이 아직 없다면 먼저 농장 페이지에서 \"새 프로필\"을 누르고 계정 이름을 정확히 입력하세요.",
+      "both_are_open_and_ldplayer": "둘 다 열려 있으며, LDPlayer 때문에 MuMu Player가 시작되지 않을 수 있습니다. LDPlayer를 닫고 다시 시도하세요.",
+      "cocfarm_can_t_read_this": "COCFARM이 이 계정의 이름을 읽을 수 없습니다. 다른 계정의 설정으로는 절대 플레이하지 않으므로 멈췄습니다. 계정의 프로필을 고르세요. 한 번만 묻습니다.",
+      "choose_profile": "프로필 고르기"
     },
     "describe_status": {
       "attacking_builder_base": "공격 중 (장인 기지)",

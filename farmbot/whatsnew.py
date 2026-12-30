@@ -18,6 +18,43 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.17.0": [
+        ("New", "Reward links in one place",
+         "The new Reward links page, under History, lists the free gifts from Supercell you can claim now. Copy a link "
+         "or open it; the list keeps itself up to date."),
+        ("Fixed", "Accounts told apart by their player tag",
+         "Emoji, similar names or even the same name no longer mix accounts up or make extra profiles. COCFARM reads "
+         "each account's player tag in the game's Settings, once per run."),
+        ("New", "Merge duplicate profiles in one click",
+         "Profiles with the same player tag are shown on the Farms page with a Merge button. You choose whose settings "
+         "stay, the attack histories are put together, and you can undo it."),
+        ("Improved", "You see which account is which",
+         "The Farms page shows each account's player tag. If a tag can't be read you're told, and if COCFARM can't "
+         "tell whose village it is, it asks you instead of playing with the wrong settings."),
+        ("Fixed", "An account skipped when switching",
+         "Two Supercell IDs that differ only by look-alike letters, like O and 0, are no longer taken for one."),
+        ("Improved", "No attacks with every storage full",
+         "With End when storages are full on, COCFARM stops attacking once all your storages are full, and starts again "
+         "when there's room. Star Bonus, Clan Games and league bonus attacks still go ahead."),
+        ("Improved", "A dropped emulator connection is waited for",
+         "COCFARM keeps trying for about 30 seconds before the round fails, and gets past an ADB that froze. If "
+         "LDPlayer keeps MuMu Player from starting, it says so."),
+        ("New", "Choose the Lightning for each drill",
+         "A slider in dark elixir runs sets how many Lightning Spells each drill gets. Leave after the drills ends the "
+         "battle there and keeps your army."),
+        ("Improved", "More dark elixir found",
+         "Drills and storages are found better, also when half hidden. Snow behind a base's dark elixir no longer makes "
+         "it count as none."),
+        ("Improved", "Clan Games challenges that fit your army",
+         "Wall challenges are only taken with troops or spells that break walls, Builder Base challenges for a certain "
+         "troop are left alone, and battles for destroying buildings are fought to the end."),
+        ("Fixed", "Heroes and Earthquakes in battle",
+         "Heroes sent past the map's edge go to the edge at once, the army stays behind its Earthquakes, and a Builder "
+         "Base hero left waiting is sent in."),
+        ("Improved", "Quicker and lighter",
+         "Pictures and text on the screen are read faster, the window opens its pages sooner, and COCFARM needs less "
+         "memory and a smaller download."),
+    ],
     "1.16.0": [
         ("Fixed", "The first tour fits small screens",
          "On a small laptop screen with Windows' scale at 125% or more, the tour's Next button and the window's title "

@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Naka-maintenance break ang Clash of Clans. Suriin ulit kapag bumalik na ang laro.",
       "the_emulator_isn_t_in": "Hindi English ang emulator, kaya malamang hindi rin ang laro, at mga English na button ang binabasa ng COCFARM. Sa laro, i-tap ang gear (Settings), piliin ang Language, saka English, at suriin ulit.",
       "the_game_s_screen_is": "Iba ang laki ng screen ng laro sa kailangan ng COCFARM. Itakda ang emulator sa 860 x 672 sa 240 DPI, i-restart ito, saka suriin ulit.",
-      "open_clash_of_clans_in": "Buksan ang Clash of Clans sa emulator at mag-sign in. Sa bagong account, tapusin ang tutorial. Kung nandoon na ang village, isara ang anumang window na tumatakip dito, saka suriin ulit."
+      "open_clash_of_clans_in": "Buksan ang Clash of Clans sa emulator at mag-sign in. Sa bagong account, tapusin ang tutorial. Kung nandoon na ang village, isara ang anumang window na tumatakip dito, saka suriin ulit.",
+      "reward_links": "Mga reward link"
     },
     "farmbot_window": {
       "ranked": "Ranked",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "Ibang mode: ginagawa ang mga ranked attack sa araw na iyon gamit ang army at attack settings nito, anumang mode ang ginagamit. Mode na ito: ginagawa lang ang mga iyon kung naka-on dito ang ranked attacks.",
       "when_to_end_the_battle": "Kailan tatapusin ang battle",
       "end_when_storages_are_full": "Tapusin kapag puno ang storages",
-      "ends_the_battle_once_the_2": "Tinatapos ang laban kapag napuno ng loot ang storages mo. Off: patuloy na umaatake.",
       "league_bonus_farming": "League bonus farming",
       "attacks_every_base_drops_the": "Inaatake ang bawat base, ibinababa ang buong army nang sabay at umaalis sa damage sa ibaba, para sa buong league bonus.",
       "leave_at_this_damage": "Umalis sa damage na ito",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "Sarado hanggang {until}: bubuksan ng Windows ang COCFARM para sa clan war",
       "read_it_s_in_the": "Nabasa: nasa listahan na ito at napili ngayon",
       "read_for_profile_profile_and": "Nabasa at itinabi para sa profile na {profile} (wala itong larawan ng pangalan para tingnan ang account)",
-      "cocfarm_couldn_t_save_your": "Hindi ma-save ng COCFARM ang settings mo. Isara ang anumang program na nakabukas sa mga file nito, tiyaking hindi puno ang disk, saka pindutin ulit ang Start."
+      "cocfarm_couldn_t_save_your": "Hindi ma-save ng COCFARM ang settings mo. Isara ang anumang program na nakabukas sa mga file nito, tiyaking hindi puno ang disk, saka pindutin ulit ang Start.",
+      "couldn_t_save_it": "Hindi ito na-save",
+      "couldn_t_check_the_player": "Hindi masuri ang player tag",
+      "cocfarm_is_playing_with_name": "Naglalaro ang COCFARM gamit ang settings ng {name}, batay sa pangalan lang. Kung may mga account kang magkakahawig ang pangalan, tingnan kung ito ang tama. Kung paulit-ulit itong nangyayari, magpadala ng bug report mula sa Settings → Tulong.",
+      "this_account_has_several_profiles": "Maraming profile ang account na ito",
+      "the_farms_page_can_merge": "Kayang pagsamahin ng Farms page ang mga ito sa {name}, kapag nakahinto na ang lahat ng farm."
     },
     "farms_page": {
       "farms": "Farms",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "Naglalaro sa bawat account nang ganito karaming attack, saka sa susunod, salitan (para sa achievements na binibilang kada account). 0: kapag puno lang.",
       "or_every_so_many_in": "O tuwing ilang attack sa Builder Base",
       "builder_base_attacks_counted_by": "Hiwalay na binibilang ang attacks sa Builder Base. 0: kasama ng iba.",
-      "tell_accounts_apart_by_name": "Kilalanin ang mga account sa pangalan",
-      "each_account_gets_its_own_2": "May sariling profile ang bawat account. Kailangan itong naka-on para makapagpalit ng account.",
-      "each_account_gets_its_own": "Bawat account ay may sariling profile, ginagawa sa unang beses na makita ng bot ang pangalan nito. Off: naglalaro ang farm gamit ang profile na pinili mo para dito (sa ibaba ng side bar) at walang ginagawang bago. Kailangang naka-on ito para sa paglipat ng account.",
       "new_instance": "Bagong instance",
       "make_a_new_emulator_instance": "Gumawa ng bagong emulator instance, kopya ng isang may game, at farm para dito",
       "new_profile": "Bagong profile",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "Pumili muna ng farm gamit ang switch nito",
       "cocfarm_runs_most_farms_at": "Hanggang {MOST} farms lang ang pinapatakbo ng COCFARM.",
       "farms_can_mix_emulators_a": "Puwedeng magkahalo ang emulators ng farms. Kopya ang bagong instance, naka-sign in sa parehong account: ilipat ito sa ibang account nang isang beses (Supercell ID) at mananatili ito doon. Bawat instance ay nangangailangan ng mga 2 CPU cores at 4 GB na memory.",
-      "queued_queued": " · {queued} nakapila"
+      "queued_queued": " · {queued} nakapila",
+      "detect_accounts_automatically": "Awtomatikong kilalanin ang mga account",
+      "each_account_gets_its_own_3": "May sariling profile ang bawat account, ayon sa player tag nito. Kailangan itong naka-on para makapagpalit ng account.",
+      "each_account_gets_its_own_4": "Bawat account ay may sariling profile, ginagawa sa unang beses na makita ito ng bot. Off: naglalaro ang farm gamit ang profile na pinili mo para dito (sa ibaba ng side bar) at walang ginagawang bago. Kailangan itong naka-on para makapagpalit ng account."
     },
     "summarised": {
       "none_picked": "Walang napili"
@@ -1517,7 +1522,24 @@
       "last_played": "Huling nilaro",
       "not_seen_in_the_game": "Hindi pa nakikita sa game",
       "in_game": "Sa game:",
-      "its_account_shows_here_once": "Lalabas dito ang account nito kapag nakapaglaro na."
+      "its_account_shows_here_once": "Lalabas dito ang account nito kapag nakapaglaro na.",
+      "these_profiles_are_the_same": "Iisang account ang mga profile na ito",
+      "merge": "Pagsamahin",
+      "stop_every_farm_first": "Ihinto muna ang lahat ng farm",
+      "profiles_are_merged_or_a": "Pinagsasama ang mga profile, o ina-undo ang pagsasama, habang walang farm na naglalaro.",
+      "merge_undone": "Na-undo ang pagsasama",
+      "join_back_with_the_settings": "{join}: ibinalik, kasama ang dating settings at mga attack.",
+      "merged": "Pinagsama na",
+      "join_went_into_keep_to": "Napunta ang {join} sa {keep}. Para i-undo, gamitin ang ⋯ menu ng {keep2}.",
+      "undo_the_merge": "I-undo ang pagsasama",
+      "player_tag_couldn_t_be": "Hindi masuri ang player tag: kinilala sa pangalan lang",
+      "player_tag_checked": "Nasuri na ang player tag",
+      "player_tag_not_checked_yet": "Hindi pa nasusuri ang player tag",
+      "couldn_t_merge_nothing_was": "Hindi mapagsama, walang nawala",
+      "couldn_t_undo_the_merge": "Hindi ma-undo ang pagsasama",
+      "stop_every_farm_to_merge": "Ihinto ang lahat ng farm para pagsamahin ang mga ito",
+      "they_have_the_same_player": "Pareho ang player tag nila",
+      "player_tag": "Player tag"
     },
     "farm_row": {
       "farm_n": "Farm {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "Mga natutunan",
       "no_longer_used": "Hindi na ginagamit",
       "forgotten": "Kinalimutan na",
-      "when_farming_lightning_spells_destroy": "Kapag nagfa-farm: sinisira ng Lightning Spells ang mga Air Defense bago pumasok ang army mo, para sa lumilipad na army. Laging ganito sa war at ranked attacks na may air army. Nauuna ang defense na pinili sa itaas."
+      "when_farming_lightning_spells_destroy": "Kapag nagfa-farm: sinisira ng Lightning Spells ang mga Air Defense bago pumasok ang army mo, para sa lumilipad na army. Laging ganito sa war at ranked attacks na may air army. Nauuna ang defense na pinili sa itaas.",
+      "lightning_on_each_drill": "Lightning sa bawat drill",
+      "leave_after_the_drills": "Umalis pagkatapos ng mga drill",
+      "ends_the_battle_once_the": "Tinatapos ang laban kapag naibagsak na ang Lightning. Maiiwan sa bahay ang army mo, pero kadalasang talo ang laban. Kung walang naibagsak na Lightning, aatake ang army gaya ng dati.",
+      "one_at_a_time": "Isa-isa",
+      "how_many_lightning_spells_each": "Ilang Lightning Spell ang para sa bawat drill, sabay-sabay. Mas marami ang kailangan kapag mababa ang level ng Lightning.",
+      "all_the_way_left_they": "Kapag nasa dulong kaliwa, isa-isa silang ibinabagsak at humihinto kapag wala nang maibigay ang drill: mas mabagal, pero hindi na tatamaan ang ubos na drill. Ang matitira ay para sa susunod na laban.",
+      "ends_the_battle_once_the_2": "Tinatapos ang laban kapag napuno ng loot ang storages mo. Kapag puno ang lahat ng storage, hihinto ito sa pag-atake hanggang may espasyo, maliban sa Star Bonus, Clan Games at league bonus farming."
     },
     "label_of": {
       "none_leave_the_army_as": "Wala: hayaan ang army",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "Mga setting ng emulator",
       "a_setting_has_a_mistake": "May mali sa isang setting: hanapin ang pulang text, ayusin ito, saka suriin ulit.",
       "the_emulator_didn_t_answer": "Hindi sumagot ang emulator. Hintaying lumabas ang home screen nito, saka suriin ulit."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "Gamitin ito at magsimula",
+      "which_account_is_this": "Aling account ito?",
+      "none_of_these_make_a": "Wala sa mga ito: gumawa ng bagong profile",
+      "choose_a_profile": "Pumili ng profile",
+      "look_at_the_village_open": "Tingnan ang village na bukas sa emulator, saka piliin ang profile nito. Natatandaan ito ng COCFARM sa player tag ng account, kaya isang beses ka lang tatanungin."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "Pagsamahin ang mga profile na ito?",
+      "keep_the_settings_of": "Panatilihin ang settings ng",
+      "merge_into_it": "Isama rito",
+      "they_have_the_same_player_2": "Pareho ang player tag nila, kaya iisang account sila sa game. Isang profile ang matitira, kasama ang settings nito at ang attack history nilang lahat. Bina-back up ang iba, at puwede mo itong i-undo sa ⋯ menu ng account."
+    },
+    "dates": {
+      "ends_today": "Magtatapos ngayong araw",
+      "ends_isoformat": "Magtatapos sa {isoformat}",
+      "added_isoformat": "Idinagdag noong {isoformat}",
+      "no_date_given": "Walang ibinigay na petsa"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Mga libreng regalo mula sa Supercell. Buksan ang link sa phone o sa emulator na pinaglalaruan mo: isang beses lang gumagana ang bawat isa sa bawat account.",
+      "copy_link": "Kopyahin ang link",
+      "open_it_in_your_browser": "Buksan ito sa browser mo",
+      "looking_for_reward_links": "Naghahanap ng mga reward link…",
+      "claimed_in_the_game": "Kine-claim sa game",
+      "claimed_on_the_supercell_store": "Kine-claim sa Supercell Store",
+      "no_reward_links_right_now": "Walang reward link sa ngayon.",
+      "checked_at_checked_some_may": "Sinuri noong {checked}. Baka ubos na ang ilan: ang game lang ang makakapagsabi.",
+      "couldn_t_get_the_reward": "Hindi makuha ang mga reward link."
+    },
+    "picture": {
+      "dark_elixir": "dark elixir"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Hindi pinapasok ng Android ang COCFARM",
       "android_asks_before_a_pc": "Nagtatanong muna ang Android bago ito makontrol ng PC. I-tap ang Allow kung saan nagtatanong tungkol sa USB debugging, sa emulator o sa phone, saka subukan ulit.",
       "it_needs_the_village_showing_2": "Kailangang nakikita ang village para magpatuloy. Isara ang anumang nakabukas sa game, at sa bagong account ay tapusin ang tutorial, saka subukan ulit.",
-      "it_never_farms_an_account_2": "Hindi nito kailanman fina-farm ang isang account gamit ang settings ng iba, kaya huminto ito. Subukan ulit. Kung wala pang profile ang account na ito, pindutin muna ang Bagong profile sa Farms page at i-type ang eksaktong pangalan ng account."
+      "it_never_farms_an_account_2": "Hindi nito kailanman fina-farm ang isang account gamit ang settings ng iba, kaya huminto ito. Subukan ulit. Kung wala pang profile ang account na ito, pindutin muna ang Bagong profile sa Farms page at i-type ang eksaktong pangalan ng account.",
+      "both_are_open_and_ldplayer": "Parehong bukas, at puwedeng pigilan ng LDPlayer ang pagsisimula ng MuMu Player. Isara ang LDPlayer, saka subukan ulit.",
+      "cocfarm_can_t_read_this": "Hindi mabasa ng COCFARM ang pangalan ng account na ito, at hindi ito kailanman naglalaro ng account gamit ang settings ng iba, kaya huminto ito. Piliin ang profile ng account: isang beses ka lang tatanungin.",
+      "choose_profile": "Pumili ng profile"
     },
     "describe_status": {
       "attacking_builder_base": "Umaatake (builder base)",

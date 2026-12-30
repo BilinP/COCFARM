@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans sedang diselenggara. Semak semula apabila permainan sudah kembali.",
       "the_emulator_isn_t_in": "Emulator bukan dalam bahasa Inggeris, jadi permainan mungkin juga bukan, sedangkan COCFARM membaca butang bahasa Inggeris. Dalam permainan, ketik gear (Tetapan), pilih Bahasa, kemudian English, dan semak semula.",
       "the_game_s_screen_is": "Saiz skrin permainan berbeza daripada yang COCFARM perlukan. Tetapkan emulator kepada 860 x 672 pada 240 DPI, mulakan semula, kemudian semak semula.",
-      "open_clash_of_clans_in": "Buka Clash of Clans dalam emulator dan log masuk. Pada akaun baharu, mainkan tutorial hingga tamat. Jika kampung sudah ada, tutup sebarang tetingkap yang menutupinya, kemudian semak semula."
+      "open_clash_of_clans_in": "Buka Clash of Clans dalam emulator dan log masuk. Pada akaun baharu, mainkan tutorial hingga tamat. Jika kampung sudah ada, tutup sebarang tetingkap yang menutupinya, kemudian semak semula.",
+      "reward_links": "Pautan ganjaran"
     },
     "farmbot_window": {
       "ranked": "Berperingkat",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "Mod lain: serangan berperingkat hari itu dibuat dengan tentera dan tetapan serangannya, walau apa pun mod yang digunakan. Mod ini: hanya dibuat jika serangan berperingkat dihidupkan di dalamnya.",
       "when_to_end_the_battle": "Bila tamatkan pertempuran",
       "end_when_storages_are_full": "Tamatkan bila gudang penuh",
-      "ends_the_battle_once_the_2": "Menamatkan pertempuran sebaik rampasan memenuhi gudang anda. Mati: terus menyerang.",
       "league_bonus_farming": "Bertani bonus liga",
       "attacks_every_base_drops_the": "Menyerang setiap pangkalan, melepaskan seluruh tentera sekali gus dan keluar pada kerosakan di bawah, untuk bonus liga penuh.",
       "leave_at_this_damage": "Keluar pada kerosakan ini",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "Ditutup sehingga {until}: Windows membuka COCFARM untuk perang klan",
       "read_it_s_in_the": "Dibaca: ia ada dalam senarai dan dipilih sekarang",
       "read_for_profile_profile_and": "Dibaca dan disimpan untuk profil {profile} (ia tiada gambar nama untuk menyemak akaun)",
-      "cocfarm_couldn_t_save_your": "COCFARM tidak dapat menyimpan tetapan anda. Tutup sebarang program yang membuka failnya, pastikan cakera tidak penuh, kemudian tekan Mula semula."
+      "cocfarm_couldn_t_save_your": "COCFARM tidak dapat menyimpan tetapan anda. Tutup sebarang program yang membuka failnya, pastikan cakera tidak penuh, kemudian tekan Mula semula.",
+      "couldn_t_save_it": "Tidak dapat menyimpannya",
+      "couldn_t_check_the_player": "Tidak dapat menyemak tag pemain",
+      "cocfarm_is_playing_with_name": "COCFARM sedang bermain dengan tetapan {name}, berdasarkan nama sahaja. Jika anda ada akaun dengan nama yang serupa, semak sama ada ini yang betul. Jika ini terus berlaku, hantar laporan pepijat dari Tetapan → Bantuan.",
+      "this_account_has_several_profiles": "Akaun ini mempunyai beberapa profil",
+      "the_farms_page_can_merge": "Halaman Ladang boleh menggabungkannya ke dalam {name}, setelah semua ladang dihentikan."
     },
     "farms_page": {
       "farms": "Ladang",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "Memainkan setiap akaun sebanyak ini serangan, kemudian akaun seterusnya, bergilir (untuk pencapaian yang dikira setiap akaun). 0: hanya apabila penuh.",
       "or_every_so_many_in": "Atau setiap beberapa serangan di Pangkalan Pembina",
       "builder_base_attacks_counted_by": "Serangan Pangkalan Pembina dikira berasingan. 0: dikira bersama yang lain.",
-      "tell_accounts_apart_by_name": "Bezakan akaun mengikut nama",
-      "each_account_gets_its_own_2": "Setiap akaun mendapat profilnya sendiri. Pertukaran akaun memerlukan ini dihidupkan.",
-      "each_account_gets_its_own": "Setiap akaun mendapat profilnya sendiri, dibuat kali pertama bot melihat namanya. Mati: ladang bermain dengan profil yang anda pilih untuknya (di bahagian bawah bar sisi) dan tidak membuat profil. Tukar akaun memerlukan ini hidup.",
       "new_instance": "Instans baharu",
       "make_a_new_emulator_instance": "Buat instans emulator baharu, salinan instans yang ada permainan, dan ladang untuknya",
       "new_profile": "Profil baharu",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "Pilih ladang dengan suisnya dahulu",
       "cocfarm_runs_most_farms_at": "COCFARM menjalankan paling banyak {MOST} ladang.",
       "farms_can_mix_emulators_a": "Ladang boleh mencampurkan emulator. Instans baharu ialah salinan, log masuk ke akaun yang sama: tukarkannya ke akaun lain sekali (Supercell ID) dan ia kekal di situ. Setiap instans memerlukan lebih kurang 2 teras CPU dan 4 GB memori.",
-      "queued_queued": " · {queued} dalam giliran"
+      "queued_queued": " · {queued} dalam giliran",
+      "detect_accounts_automatically": "Kesan akaun secara automatik",
+      "each_account_gets_its_own_3": "Setiap akaun mendapat profilnya sendiri, mengikut tag pemainnya. Pertukaran akaun memerlukan ini dihidupkan.",
+      "each_account_gets_its_own_4": "Setiap akaun mendapat profilnya sendiri, dibuat kali pertama bot melihatnya. Mati: ladang bermain dengan profil yang anda pilih untuknya (di bahagian bawah bar sisi) dan tidak membuat profil. Pertukaran akaun memerlukan ini dihidupkan."
     },
     "summarised": {
       "none_picked": "Tiada dipilih"
@@ -1517,7 +1522,24 @@
       "last_played": "Terakhir dimainkan",
       "not_seen_in_the_game": "Belum dilihat dalam permainan",
       "in_game": "Dalam permainan:",
-      "its_account_shows_here_once": "Akaunnya muncul di sini selepas ia bermain."
+      "its_account_shows_here_once": "Akaunnya muncul di sini selepas ia bermain.",
+      "these_profiles_are_the_same": "Profil ini ialah akaun yang sama",
+      "merge": "Gabungkan",
+      "stop_every_farm_first": "Hentikan semua ladang dahulu",
+      "profiles_are_merged_or_a": "Profil digabungkan, atau gabungan dibuat asal, semasa tiada ladang sedang bermain.",
+      "merge_undone": "Gabungan dibuat asal",
+      "join_back_with_the_settings": "{join}: kembali, dengan tetapan dan serangan sebelum ini.",
+      "merged": "Digabungkan",
+      "join_went_into_keep_to": "{join} kini dalam {keep}. Untuk membuat asal, guna menu ⋯ bagi {keep2}.",
+      "undo_the_merge": "Buat asal gabungan",
+      "player_tag_couldn_t_be": "Tag pemain tidak dapat disemak: dikenali melalui nama sahaja",
+      "player_tag_checked": "Tag pemain telah disemak",
+      "player_tag_not_checked_yet": "Tag pemain belum disemak",
+      "couldn_t_merge_nothing_was": "Tidak dapat digabungkan, tiada apa yang hilang",
+      "couldn_t_undo_the_merge": "Tidak dapat membuat asal gabungan",
+      "stop_every_farm_to_merge": "Hentikan semua ladang untuk menggabungkannya",
+      "they_have_the_same_player": "Tag pemainnya sama",
+      "player_tag": "Tag pemain"
     },
     "farm_row": {
       "farm_n": "Ladang {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "Apa yang dipelajari",
       "no_longer_used": "Tidak lagi digunakan",
       "forgotten": "Dilupakan",
-      "when_farming_lightning_spells_destroy": "Semasa bertani: Jampi Kilat memusnahkan Pertahanan Udara sebelum tentera anda masuk, untuk tentera yang terbang. Serangan perang dan berperingkat dengan tentera udara sentiasa berbuat begitu. Pertahanan yang dipilih di atas didahulukan."
+      "when_farming_lightning_spells_destroy": "Semasa bertani: Jampi Kilat memusnahkan Pertahanan Udara sebelum tentera anda masuk, untuk tentera yang terbang. Serangan perang dan berperingkat dengan tentera udara sentiasa berbuat begitu. Pertahanan yang dipilih di atas didahulukan.",
+      "lightning_on_each_drill": "Kilat pada setiap gerudi",
+      "leave_after_the_drills": "Keluar selepas gerudi",
+      "ends_the_battle_once_the": "Menamatkan pertempuran sebaik Kilat dijatuhkan. Tentera anda kekal di rumah, tetapi pertempuran biasanya kalah. Jika tiada Kilat dijatuhkan, tentera menyerang seperti biasa.",
+      "one_at_a_time": "Satu demi satu",
+      "how_many_lightning_spells_each": "Berapa banyak Jampi Kilat untuk setiap gerudi, semuanya sekali gus. Kilat tahap rendah memerlukan lebih banyak.",
+      "all_the_way_left_they": "Paling kiri, ia dijatuhkan satu demi satu dan berhenti apabila gerudi tidak memberi apa-apa lagi: lebih perlahan, tetapi gerudi kosong tidak terkena lagi. Bakinya disimpan untuk pertempuran seterusnya.",
+      "ends_the_battle_once_the_2": "Menamatkan pertempuran sebaik rampasan memenuhi gudang anda. Apabila semua gudang penuh, ia berhenti menyerang sehingga ada ruang, kecuali untuk Bonus Bintang, Permainan Klan dan bertani bonus liga."
     },
     "label_of": {
       "none_leave_the_army_as": "Tiada: biarkan tentera seperti sedia ada",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "Tetapan emulator",
       "a_setting_has_a_mistake": "Satu tetapan ada kesilapan: cari teks merah, betulkan, kemudian semak semula.",
       "the_emulator_didn_t_answer": "Emulator tidak menjawab. Tunggu sehingga skrin utamanya muncul, kemudian semak semula."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "Guna dan mula",
+      "which_account_is_this": "Akaun mana ini?",
+      "none_of_these_make_a": "Bukan semua ini: buat profil baharu",
+      "choose_a_profile": "Pilih profil",
+      "look_at_the_village_open": "Lihat kampung yang terbuka dalam emulator, kemudian pilih profilnya. COCFARM mengingatinya melalui tag pemain akaun itu, jadi anda hanya ditanya sekali."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "Gabungkan profil ini?",
+      "keep_the_settings_of": "Kekalkan tetapan",
+      "merge_into_it": "Gabungkan ke dalamnya",
+      "they_have_the_same_player_2": "Tag pemainnya sama, jadi ia satu akaun dalam permainan. Satu profil dikekalkan, dengan tetapannya dan sejarah serangan kesemuanya. Yang lain disandarkan, dan anda boleh membuat asal dari menu ⋯ akaun itu."
+    },
+    "dates": {
+      "ends_today": "Tamat hari ini",
+      "ends_isoformat": "Tamat {isoformat}",
+      "added_isoformat": "Ditambah {isoformat}",
+      "no_date_given": "Tiada tarikh diberikan"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Hadiah percuma daripada Supercell. Buka pautan pada telefon atau emulator tempat anda bermain: setiap satu berfungsi sekali bagi setiap akaun.",
+      "copy_link": "Salin pautan",
+      "open_it_in_your_browser": "Buka dalam pelayar anda",
+      "looking_for_reward_links": "Mencari pautan ganjaran…",
+      "claimed_in_the_game": "Dituntut dalam permainan",
+      "claimed_on_the_supercell_store": "Dituntut di Supercell Store",
+      "no_reward_links_right_now": "Tiada pautan ganjaran buat masa ini.",
+      "checked_at_checked_some_may": "Disemak pada {checked}. Sesetengahnya mungkin sudah habis: hanya permainan yang tahu.",
+      "couldn_t_get_the_reward": "Tidak dapat mengambil pautan ganjaran."
+    },
+    "picture": {
+      "dark_elixir": "eliksir gelap"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Android tidak membenarkan COCFARM masuk",
       "android_asks_before_a_pc": "Android bertanya sebelum PC boleh mengawalnya. Ketik Benarkan pada soalan tentang penyahpepijatan USB, dalam emulator atau pada telefon, kemudian cuba lagi.",
       "it_needs_the_village_showing_2": "Ia perlu kampung dipaparkan untuk meneruskan. Tutup apa sahaja yang terbuka dalam permainan, dan pada akaun baharu mainkan tutorial hingga tamat, kemudian cuba lagi.",
-      "it_never_farms_an_account_2": "Ia tidak sekali-kali bertani satu akaun dengan tetapan akaun lain, jadi ia berhenti. Cuba lagi. Jika akaun ini belum ada profil, tekan Profil baharu di halaman Ladang dan taip nama tepat akaun itu dahulu."
+      "it_never_farms_an_account_2": "Ia tidak sekali-kali bertani satu akaun dengan tetapan akaun lain, jadi ia berhenti. Cuba lagi. Jika akaun ini belum ada profil, tekan Profil baharu di halaman Ladang dan taip nama tepat akaun itu dahulu.",
+      "both_are_open_and_ldplayer": "Kedua-duanya terbuka, dan LDPlayer boleh menghalang MuMu Player daripada bermula. Tutup LDPlayer, kemudian cuba lagi.",
+      "cocfarm_can_t_read_this": "COCFARM tidak dapat membaca nama akaun ini, dan ia tidak pernah bermain akaun dengan tetapan akaun lain, jadi ia berhenti. Pilih profil akaun ini: anda hanya ditanya sekali.",
+      "choose_profile": "Pilih profil"
     },
     "describe_status": {
       "attacking_builder_base": "Menyerang (Pangkalan Pembina)",

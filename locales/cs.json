@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans má údržbu. Zkontroluj znovu, až bude hra zase běžet.",
       "the_emulator_isn_t_in": "Emulátor není v angličtině, takže hra nejspíš taky ne, a COCFARM čte její anglická tlačítka. Ve hře klepni na ozubené kolo (Nastavení), vyber Jazyk, pak English a zkontroluj znovu.",
       "the_game_s_screen_is": "Obrazovka hry má jinou velikost, než COCFARM potřebuje. Nastav emulátor na 860 x 672 při 240 DPI, restartuj ho a pak zkontroluj znovu.",
-      "open_clash_of_clans_in": "Otevři Clash of Clans v emulátoru a přihlas se. Na novém účtu dohraj tutoriál až do konce. Pokud je vesnice vidět, zavři okno, které ji zakrývá, a pak zkontroluj znovu."
+      "open_clash_of_clans_in": "Otevři Clash of Clans v emulátoru a přihlas se. Na novém účtu dohraj tutoriál až do konce. Pokud je vesnice vidět, zavři okno, které ji zakrývá, a pak zkontroluj znovu.",
+      "reward_links": "Odkazy na odměny"
     },
     "farmbot_window": {
       "ranked": "Ranked",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "Jiný režim: denní ranked útoky se bojují s jeho armádou a nastavením útoku, ať je zapnutý jakýkoli režim. Tento režim: provedou se, jen když jsou v něm ranked útoky zapnuté.",
       "when_to_end_the_battle": "Kdy ukončit bitvu",
       "end_when_storages_are_full": "Ukončit při plných skladech",
-      "ends_the_battle_once_the_2": "Ukončí bitvu, jakmile kořist naplní sklady. Vypnuto: útočí dál.",
       "league_bonus_farming": "Farmení ligového bonusu",
       "attacks_every_base_drops_the": "Útočí na každou základnu, vysadí celou armádu najednou a odejde při poškození níže, pro plný ligový bonus.",
       "leave_at_this_damage": "Odejít při tomto poškození",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "Zavřeno do {until}: Windows otevře COCFARM na klanovou válku",
       "read_it_s_in_the": "Načteno: je v seznamu a vybraná",
       "read_for_profile_profile_and": "Načteno pro profil {profile} a uloženo (nemá obrázek jména, podle kterého by se účet ověřil)",
-      "cocfarm_couldn_t_save_your": "COCFARM nemohl uložit nastavení. Zavři programy, které mají otevřené jeho soubory, a ověř, že disk není plný, pak znovu stiskni Start."
+      "cocfarm_couldn_t_save_your": "COCFARM nemohl uložit nastavení. Zavři programy, které mají otevřené jeho soubory, a ověř, že disk není plný, pak znovu stiskni Start.",
+      "couldn_t_save_it": "Nepodařilo se uložit",
+      "couldn_t_check_the_player": "Nepodařilo se ověřit tag hráče",
+      "cocfarm_is_playing_with_name": "COCFARM hraje s nastavením profilu {name} a řídí se jen jménem. Pokud máš účty s podobnými jmény, zkontroluj, že je to ten správný. Pokud se to opakuje, pošli hlášení chyby přes Nastavení → Nápověda.",
+      "this_account_has_several_profiles": "Tento účet má více profilů",
+      "the_farms_page_can_merge": "Stránka Farmy je může sloučit do {name}, jakmile budou všechny farmy zastavené."
     },
     "farms_page": {
       "farms": "Farmy",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "Hraje s každým účtem tolik útoků, pak s dalším, postupně (kvůli úspěchům počítaným na účet). 0: jen když je plno.",
       "or_every_so_many_in": "Nebo po každých tolika v Builder Base",
       "builder_base_attacks_counted_by": "Útoky v Builder Base se počítají zvlášť. 0: počítají se s ostatními.",
-      "tell_accounts_apart_by_name": "Rozlišovat účty podle jména",
-      "each_account_gets_its_own_2": "Každý účet má vlastní profil. Pro přepínání účtů to musí být zapnuté.",
-      "each_account_gets_its_own": "Každý účet má vlastní profil, vytvořený, když bot poprvé uvidí jeho jméno. Vypnuto: farma hraje s profilem, který jí vybereš (dole v postranním panelu), a žádný nevytváří. Přepínání účtů vyžaduje zapnutí.",
       "new_instance": "Nová instance",
       "make_a_new_emulator_instance": "Vytvořit novou instanci emulátoru, kopii jedné se hrou, a farmu pro ni",
       "new_profile": "Nový profil",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "Nejdřív vyber farmu jejím přepínačem",
       "cocfarm_runs_most_farms_at": "COCFARM spustí nejvýš {MOST} farem.",
       "farms_can_mix_emulators_a": "Farmy můžou kombinovat emulátory. Nová instance je kopie přihlášená ke stejnému účtu: jednou ji přepni na jiný účet (Supercell ID) a zůstane na něm. Každá instance potřebuje asi 2 jádra CPU a 4 GB paměti.",
-      "queued_queued": " · {queued} ve frontě"
+      "queued_queued": " · {queued} ve frontě",
+      "detect_accounts_automatically": "Rozpoznávat účty automaticky",
+      "each_account_gets_its_own_3": "Každý účet má vlastní profil podle svého tagu hráče. Pro přepínání účtů to musí být zapnuté.",
+      "each_account_gets_its_own_4": "Každý účet má vlastní profil, vytvořený, když ho bot poprvé uvidí. Vypnuto: farma hraje s profilem, který jí vybereš (dole v postranním panelu), a žádný nevytváří. Pro přepínání účtů to musí být zapnuté."
     },
     "summarised": {
       "none_picked": "Nic vybráno"
@@ -1517,7 +1522,24 @@
       "last_played": "Naposledy hráno",
       "not_seen_in_the_game": "Zatím neviděn ve hře",
       "in_game": "Ve hře:",
-      "its_account_shows_here_once": "Její účet se tu ukáže, jakmile bude hrát."
+      "its_account_shows_here_once": "Její účet se tu ukáže, jakmile bude hrát.",
+      "these_profiles_are_the_same": "Tyto profily jsou stejný účet",
+      "merge": "Sloučit",
+      "stop_every_farm_first": "Nejdřív zastav všechny farmy",
+      "profiles_are_merged_or_a": "Profily jde sloučit nebo sloučení vrátit, jen když žádná farma nehraje.",
+      "merge_undone": "Sloučení vráceno",
+      "join_back_with_the_settings": "{join}: zpět, s dřívějším nastavením a útoky.",
+      "merged": "Sloučeno",
+      "join_went_into_keep_to": "{join}: sloučeno do {keep}. Vrátit to můžeš v nabídce ⋯ profilu {keep2}.",
+      "undo_the_merge": "Vrátit sloučení",
+      "player_tag_couldn_t_be": "Tag hráče se nepodařilo ověřit: rozpoznáno jen podle jména",
+      "player_tag_checked": "Tag hráče ověřen",
+      "player_tag_not_checked_yet": "Tag hráče zatím neověřen",
+      "couldn_t_merge_nothing_was": "Sloučení se nepodařilo, nic se neztratilo",
+      "couldn_t_undo_the_merge": "Sloučení se nepodařilo vrátit",
+      "stop_every_farm_to_merge": "Pro sloučení zastav všechny farmy",
+      "they_have_the_same_player": "Mají stejný tag hráče",
+      "player_tag": "Tag hráče"
     },
     "farm_row": {
       "farm_n": "Farma {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "Co se naučil",
       "no_longer_used": "Už se nepoužívá",
       "forgotten": "Zapomenuto",
-      "when_farming_lightning_spells_destroy": "Při farmení: Lightning Spells zničí Air Defense dřív, než vyrazí armáda, pokud armáda létá. Válečné a ranked útoky se vzdušnou armádou to dělají vždy. Obrana vybraná výše má přednost."
+      "when_farming_lightning_spells_destroy": "Při farmení: Lightning Spells zničí Air Defense dřív, než vyrazí armáda, pokud armáda létá. Válečné a ranked útoky se vzdušnou armádou to dělají vždy. Obrana vybraná výše má přednost.",
+      "lightning_on_each_drill": "Lightning na každý vrt",
+      "leave_after_the_drills": "Odejít po vrtech",
+      "ends_the_battle_once_the": "Ukončí bitvu, jakmile dopadnou blesky. Armáda zůstane doma, ale bitva bývá prohraná. Pokud nebyl použit žádný Lightning, armáda útočí jako obvykle.",
+      "one_at_a_time": "Po jednom",
+      "how_many_lightning_spells_each": "Kolik Lightning Spells dostane každý vrt, všechny najednou. Lightning nízké úrovně jich potřebuje víc.",
+      "all_the_way_left_they": "Úplně vlevo padají po jednom a přestanou, když už vrt nic nedává: pomalejší, ale prázdný vrt další nedostane. Co zbude, zůstane na další bitvu.",
+      "ends_the_battle_once_the_2": "Ukončí bitvu, jakmile kořist naplní sklady. Když jsou všechny sklady plné, přestane útočit, dokud se neuvolní místo, kromě útoků pro Star Bonus, Clan Games a farmení ligového bonusu."
     },
     "label_of": {
       "none_leave_the_army_as": "Žádná: nechat armádu, jak je",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "Nastavení emulátoru",
       "a_setting_has_a_mistake": "Nastavení obsahuje chybu: najdi červený text, oprav ho a pak zkontroluj znovu.",
       "the_emulator_didn_t_answer": "Emulátor neodpověděl. Počkej, až se ukáže jeho domovská obrazovka, a pak zkontroluj znovu."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "Použít a spustit",
+      "which_account_is_this": "Který účet to je?",
+      "none_of_these_make_a": "Žádný z nich: vytvořit nový profil",
+      "choose_a_profile": "Vyber profil",
+      "look_at_the_village_open": "Podívej se na vesnici otevřenou v emulátoru a vyber její profil. COCFARM si ho pamatuje podle tagu hráče, takže se zeptá jen jednou."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "Sloučit tyto profily?",
+      "keep_the_settings_of": "Ponechat nastavení profilu",
+      "merge_into_it": "Sloučit s ním",
+      "they_have_the_same_player_2": "Mají stejný tag hráče, takže jsou ve hře jeden účet. Zůstane jeden profil se svým nastavením a historií útoků všech. Ostatní se zazálohují a vrátit to můžeš v nabídce ⋯ účtu."
+    },
+    "dates": {
+      "ends_today": "Končí dnes",
+      "ends_isoformat": "Končí {isoformat}",
+      "added_isoformat": "Přidáno {isoformat}",
+      "no_date_given": "Datum neuvedeno"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Dárky zdarma od Supercellu. Otevři odkaz v telefonu nebo v emulátoru, kde hraješ: každý funguje jednou na účet.",
+      "copy_link": "Kopírovat odkaz",
+      "open_it_in_your_browser": "Otevřít v prohlížeči",
+      "looking_for_reward_links": "Hledám odkazy na odměny…",
+      "claimed_in_the_game": "K vyzvednutí ve hře",
+      "claimed_on_the_supercell_store": "K vyzvednutí v Supercell Store",
+      "no_reward_links_right_now": "Teď nejsou žádné odkazy na odměny.",
+      "checked_at_checked_some_may": "Zkontrolováno v {checked}. Některé už mohou být vyčerpané: to ví jen hra.",
+      "couldn_t_get_the_reward": "Odkazy na odměny se nepodařilo získat."
+    },
+    "picture": {
+      "dark_elixir": "temný elixír"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Android nepustil COCFARM dovnitř",
       "android_asks_before_a_pc": "Android se ptá, než ho PC smí ovládat. V emulátoru nebo na telefonu klepni u dotazu na ladění USB na Povolit a zkus to znovu.",
       "it_needs_the_village_showing_2": "Pro pokračování potřebuje vidět vesnici. Zavři, co je ve hře otevřené, na novém účtu dohraj tutoriál až do konce a zkus to znovu.",
-      "it_never_farms_an_account_2": "Nikdy nefarmí účet s nastavením jiného, proto se zastavil. Zkus to znovu. Pokud tento účet ještě nemá profil, stiskni na stránce Farmy Nový profil a nejdřív napiš přesné jméno účtu."
+      "it_never_farms_an_account_2": "Nikdy nefarmí účet s nastavením jiného, proto se zastavil. Zkus to znovu. Pokud tento účet ještě nemá profil, stiskni na stránce Farmy Nový profil a nejdřív napiš přesné jméno účtu.",
+      "both_are_open_and_ldplayer": "Oba jsou otevřené a LDPlayer může bránit spuštění MuMu Playeru. Zavři LDPlayer a zkus to znovu.",
+      "cocfarm_can_t_read_this": "COCFARM nedokáže přečíst jméno tohoto účtu a nikdy nehraje účet s nastavením jiného, proto se zastavil. Vyber profil účtu: zeptá se jen jednou.",
+      "choose_profile": "Vybrat profil"
     },
     "describe_status": {
       "attacking_builder_base": "Útok (Builder Base)",

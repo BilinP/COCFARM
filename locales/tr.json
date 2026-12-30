@@ -68,7 +68,8 @@
       "clash_of_clans_is_on_2": "Clash of Clans bakım arasında. Oyun geri gelince yeniden kontrol et.",
       "the_emulator_isn_t_in": "Emülatör İngilizce değil, bu yüzden oyun da büyük ihtimalle değil; COCFARM ise İngilizce düğmeleri okur. Oyunda dişliye (Ayarlar) dokun, Dil'i, ardından İngilizce'yi seç ve yeniden kontrol et.",
       "the_game_s_screen_is": "Oyun ekranının boyutu COCFARM'ın ihtiyaç duyduğundan farklı. Emülatörü 240 DPI'da 860 x 672 yap, yeniden başlat, sonra yeniden kontrol et.",
-      "open_clash_of_clans_in": "Emülatörde Clash of Clans'ı aç ve giriş yap. Yeni hesapta öğreticiyi sonuna kadar oyna. Köy görünüyorsa onu kapatan pencereleri kapat, sonra yeniden kontrol et."
+      "open_clash_of_clans_in": "Emülatörde Clash of Clans'ı aç ve giriş yap. Yeni hesapta öğreticiyi sonuna kadar oyna. Köy görünüyorsa onu kapatan pencereleri kapat, sonra yeniden kontrol et.",
+      "reward_links": "Ödül bağlantıları"
     },
     "farmbot_window": {
       "ranked": "Dereceli",
@@ -278,7 +279,6 @@
       "another_mode_the_day_s": "Başka bir mod: günün dereceli saldırıları, hangi mod kullanılırsa kullanılsın, onun ordusu ve saldırı ayarlarıyla yapılır. Bu mod: yalnızca bu modda dereceli saldırılar açıksa yapılır.",
       "when_to_end_the_battle": "Savaş ne zaman biter",
       "end_when_storages_are_full": "Depolar dolunca bitir",
-      "ends_the_battle_once_the_2": "Ganimet depolarını doldurunca savaşı bitirir. Kapalı: saldırmaya devam eder.",
       "league_bonus_farming": "Lig bonusu farmı",
       "attacks_every_base_drops_the": "Her üsse saldırır, bütün orduyu birden indirir ve aşağıdaki hasarda çıkar, tam lig bonusu için.",
       "leave_at_this_damage": "Bu hasarda çık",
@@ -1288,7 +1288,12 @@
       "closed_until_until_windows_opens_2": "{until} saatine kadar kapalı: Windows klan savaşı için COCFARM'ı açar",
       "read_it_s_in_the": "Okundu: listede ve şu an seçili",
       "read_for_profile_profile_and": "{profile} profili için okundu ve saklandı (hesabı kontrol edecek ad resmi yok)",
-      "cocfarm_couldn_t_save_your": "COCFARM ayarlarını kaydedemedi. Dosyalarını açık tutan programları kapat ve diskin dolu olmadığından emin ol, sonra yeniden Başlat'a bas."
+      "cocfarm_couldn_t_save_your": "COCFARM ayarlarını kaydedemedi. Dosyalarını açık tutan programları kapat ve diskin dolu olmadığından emin ol, sonra yeniden Başlat'a bas.",
+      "couldn_t_save_it": "Kaydedilemedi",
+      "couldn_t_check_the_player": "Oyuncu etiketi kontrol edilemedi",
+      "cocfarm_is_playing_with_name": "COCFARM yalnızca ada bakarak {name} profilinin ayarlarıyla oynuyor. Benzer adlı hesapların varsa doğru hesap olduğunu kontrol et. Bu tekrarlanırsa Ayarlar → Yardım bölümünden hata raporu gönder.",
+      "this_account_has_several_profiles": "Bu hesabın birden fazla profili var",
+      "the_farms_page_can_merge": "Tüm farmlar durunca Farmlar sayfası bunları {name} profilinde birleştirebilir."
     },
     "farms_page": {
       "farms": "Farmlar",
@@ -1302,9 +1307,6 @@
       "plays_each_account_this_many": "Her hesapta bu kadar saldırı oynar, sonra sırayla sonrakine geçer (hesap başına sayılan başarılar için). 0: yalnızca dolunca.",
       "or_every_so_many_in": "Ya da İnşaatçı Üssü'nde her şu kadar saldırıda",
       "builder_base_attacks_counted_by": "İnşaatçı Üssü saldırıları ayrı sayılır. 0: diğerleriyle birlikte sayılır.",
-      "tell_accounts_apart_by_name": "Hesapları adlarından ayırt et",
-      "each_account_gets_its_own_2": "Her hesabın kendi profili olur. Hesap değiştirmek için bunun açık olması gerekir.",
-      "each_account_gets_its_own": "Her hesap kendi profilini alır; bot adını ilk gördüğünde oluşturulur. Kapalı: bir farm onun için seçtiğin profille oynar (kenar çubuğunun altında) ve hiç oluşturmaz. Hesap değiştirme bunun açık olmasını gerektirir.",
       "new_instance": "Yeni örnek",
       "make_a_new_emulator_instance": "Yeni bir emülatör örneği, oyunu olan birinin kopyasını ve onun için bir farm oluştur",
       "new_profile": "Yeni profil",
@@ -1325,7 +1327,10 @@
       "pick_a_farm_with_its": "Önce düğmesiyle bir farm seç",
       "cocfarm_runs_most_farms_at": "COCFARM en fazla {MOST} farm çalıştırır.",
       "farms_can_mix_emulators_a": "Farmlar emülatörleri karıştırabilir. Yeni bir örnek, aynı hesaba giriş yapılmış bir kopyadır: bir kez başka bir hesaba geçir (Supercell ID), orada kalır. Her örnek yaklaşık 2 CPU çekirdeği ve 4 GB bellek ister.",
-      "queued_queued": " · {queued} sırada"
+      "queued_queued": " · {queued} sırada",
+      "detect_accounts_automatically": "Hesapları otomatik algıla",
+      "each_account_gets_its_own_3": "Her hesabın, oyuncu etiketine göre kendi profili olur. Hesap değiştirmek için bunun açık olması gerekir.",
+      "each_account_gets_its_own_4": "Her hesap kendi profilini alır; bot hesabı ilk gördüğünde oluşturulur. Kapalı: bir farm onun için seçtiğin profille oynar (kenar çubuğunun altında) ve hiç oluşturmaz. Hesap değiştirmek için bunun açık olması gerekir."
     },
     "summarised": {
       "none_picked": "Hiçbiri seçilmedi"
@@ -1517,7 +1522,24 @@
       "last_played": "Son oynanan",
       "not_seen_in_the_game": "Henüz oyunda görülmedi",
       "in_game": "Oyunda:",
-      "its_account_shows_here_once": "Hesabı, oynadıktan sonra burada görünür."
+      "its_account_shows_here_once": "Hesabı, oynadıktan sonra burada görünür.",
+      "these_profiles_are_the_same": "Bu profiller aynı hesap",
+      "merge": "Birleştir",
+      "stop_every_farm_first": "Önce tüm farmları durdur",
+      "profiles_are_merged_or_a": "Profiller, hiçbir farm oynamazken birleştirilir veya birleştirme geri alınır.",
+      "merge_undone": "Birleştirme geri alındı",
+      "join_back_with_the_settings": "{join}: önceki ayarları ve saldırılarıyla geri geldi.",
+      "merged": "Birleştirildi",
+      "join_went_into_keep_to": "{join} artık {keep} profilinde. Geri almak için şu profilin ⋯ menüsünü kullan: {keep2}.",
+      "undo_the_merge": "Birleştirmeyi geri al",
+      "player_tag_couldn_t_be": "Oyuncu etiketi kontrol edilemedi: yalnızca adından tanındı",
+      "player_tag_checked": "Oyuncu etiketi kontrol edildi",
+      "player_tag_not_checked_yet": "Oyuncu etiketi henüz kontrol edilmedi",
+      "couldn_t_merge_nothing_was": "Birleştirilemedi, hiçbir şey kaybolmadı",
+      "couldn_t_undo_the_merge": "Birleştirme geri alınamadı",
+      "stop_every_farm_to_merge": "Birleştirmek için tüm farmları durdur",
+      "they_have_the_same_player": "Oyuncu etiketleri aynı",
+      "player_tag": "Oyuncu etiketi"
     },
     "farm_row": {
       "farm_n": "Farm {n}",
@@ -1607,7 +1629,14 @@
       "what_it_learned": "Öğrendikleri",
       "no_longer_used": "Artık kullanılmıyor",
       "forgotten": "Unutuldu",
-      "when_farming_lightning_spells_destroy": "Farm yaparken: uçan bir ordu için, ordun girmeden önce Yıldırım Büyüleri Hava Savunmalarını yok eder. Hava ordusuyla yapılan savaş ve dereceli saldırılar bunu her zaman yapar. Yukarıda seçilen savunma önceliklidir."
+      "when_farming_lightning_spells_destroy": "Farm yaparken: uçan bir ordu için, ordun girmeden önce Yıldırım Büyüleri Hava Savunmalarını yok eder. Hava ordusuyla yapılan savaş ve dereceli saldırılar bunu her zaman yapar. Yukarıda seçilen savunma önceliklidir.",
+      "lightning_on_each_drill": "Her sondaja Yıldırım",
+      "leave_after_the_drills": "Sondajlardan sonra ayrıl",
+      "ends_the_battle_once_the": "Yıldırımlar düşünce savaşı bitirir. Ordun evde kalır ama savaş genellikle kaybedilir. Hiç Yıldırım atılmadıysa ordu her zamanki gibi saldırır.",
+      "one_at_a_time": "Teker teker",
+      "how_many_lightning_spells_each": "Her sondaja kaç Yıldırım Büyüsü atılacağı, hepsi bir seferde. Düşük seviyeli Yıldırımdan daha fazla gerekir.",
+      "all_the_way_left_they": "En solda teker teker düşerler ve sondaj artık bir şey vermeyince dururlar: daha yavaş ama boş sondaja fazlası gitmez. Kalanlar sonraki savaşa kalır.",
+      "ends_the_battle_once_the_2": "Ganimet depolarını doldurunca savaşı bitirir. Tüm depolar doluyken yer açılana kadar saldırmaz; Yıldız Bonusu, Klan Oyunları ve lig bonusu farmı hariç."
     },
     "label_of": {
       "none_leave_the_army_as": "Yok: orduyu olduğu gibi bırak",
@@ -1649,6 +1678,39 @@
       "emulator_settings": "Emülatör ayarları",
       "a_setting_has_a_mistake": "Bir ayarda hata var: kırmızı metni bul, düzelt, sonra yeniden kontrol et.",
       "the_emulator_didn_t_answer": "Emülatör yanıt vermedi. Ana ekranı görünene kadar bekle, sonra yeniden kontrol et."
+    },
+    "which_account_dialog": {
+      "use_it_and_start": "Bunu kullan ve başlat",
+      "which_account_is_this": "Bu hangi hesap?",
+      "none_of_these_make_a": "Hiçbiri: yeni profil oluştur",
+      "choose_a_profile": "Bir profil seç",
+      "look_at_the_village_open": "Emülatörde açık olan köye bak, sonra profilini seç. COCFARM onu hesabın oyuncu etiketinden hatırlar, bu yüzden yalnızca bir kez sorulur."
+    },
+    "merge_dialog": {
+      "merge_these_profiles": "Bu profiller birleştirilsin mi?",
+      "keep_the_settings_of": "Şunun ayarları kalsın",
+      "merge_into_it": "Bununla birleştir",
+      "they_have_the_same_player_2": "Oyuncu etiketleri aynı, yani oyunda tek bir hesaplar. Bir profil, kendi ayarları ve hepsinin saldırı geçmişiyle kalır. Diğerleri yedeklenir ve hesabın ⋯ menüsünden geri alabilirsin."
+    },
+    "dates": {
+      "ends_today": "Bugün bitiyor",
+      "ends_isoformat": "Bitiş: {isoformat}",
+      "added_isoformat": "Eklendi: {isoformat}",
+      "no_date_given": "Tarih belirtilmemiş"
+    },
+    "rewards_mixin": {
+      "free_gifts_from_supercell_open": "Supercell'den ücretsiz hediyeler. Bağlantıyı oynadığın telefonda veya emülatörde aç: her biri hesap başına bir kez çalışır.",
+      "copy_link": "Bağlantıyı kopyala",
+      "open_it_in_your_browser": "Tarayıcında aç",
+      "looking_for_reward_links": "Ödül bağlantıları aranıyor…",
+      "claimed_in_the_game": "Oyunda alınanlar",
+      "claimed_on_the_supercell_store": "Supercell Store'da alınanlar",
+      "no_reward_links_right_now": "Şu anda ödül bağlantısı yok.",
+      "checked_at_checked_some_may": "Kontrol saati: {checked}. Bazıları çoktan tükenmiş olabilir: bunu yalnızca oyun bilir.",
+      "couldn_t_get_the_reward": "Ödül bağlantıları alınamadı."
+    },
+    "picture": {
+      "dark_elixir": "kara iksir"
     }
   },
   "tour": {
@@ -1886,7 +1948,10 @@
       "android_didn_t_let_cocfarm": "Android, COCFARM'ı içeri almadı",
       "android_asks_before_a_pc": "Android, bir PC'nin kendisini kontrol etmesinden önce sorar. Emülatörde ya da telefonda USB hata ayıklama sorusunda İzin ver'e dokun, sonra yeniden dene.",
       "it_needs_the_village_showing_2": "Devam etmek için köyün görünmesi gerekiyor. Oyunda açık olanı kapat, yeni hesapta ise öğreticiyi sonuna kadar oyna, sonra yeniden dene.",
-      "it_never_farms_an_account_2": "Bir hesabı asla başka bir hesabın ayarlarıyla farmlamaz, bu yüzden durdu. Yeniden dene. Bu hesabın henüz profili yoksa önce Farmlar sayfasında Yeni profil'e bas ve hesabın adını birebir yaz."
+      "it_never_farms_an_account_2": "Bir hesabı asla başka bir hesabın ayarlarıyla farmlamaz, bu yüzden durdu. Yeniden dene. Bu hesabın henüz profili yoksa önce Farmlar sayfasında Yeni profil'e bas ve hesabın adını birebir yaz.",
+      "both_are_open_and_ldplayer": "İkisi de açık ve LDPlayer, MuMu Player'ın başlamasını engelleyebilir. LDPlayer'ı kapat, sonra tekrar dene.",
+      "cocfarm_can_t_read_this": "COCFARM bu hesabın adını okuyamıyor ve bir hesabı asla başka birinin ayarlarıyla oynatmaz, bu yüzden durdu. Hesabın profilini seç: yalnızca bir kez sorulur.",
+      "choose_profile": "Profil seç"
     },
     "describe_status": {
       "attacking_builder_base": "Saldırı (İnşaatçı Üssü)",
