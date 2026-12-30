@@ -69,7 +69,8 @@
       "the_emulator_isn_t_in": "The emulator isn't in English, so the game probably isn't either, and COCFARM reads its English buttons. In the game, tap the gear (Settings), pick Language, then English, and check again.",
       "the_game_s_screen_is": "The game's screen is another size than COCFARM needs. Set the emulator to 860 x 672 at 240 DPI, restart it, then check again.",
       "open_clash_of_clans_in": "Open Clash of Clans in the emulator and sign in. On a new account, play the tutorial to its end. If the village is there, close any window covering it, then check again.",
-      "reward_links": "Reward links"
+      "reward_links": "Reward links",
+      "pick_heroes_and_put_them": "Pick heroes and put them in order: the first gets a builder first. None picked: any hero."
     },
     "farmbot_window": {
       "ranked": "Ranked",
@@ -336,7 +337,6 @@
       "upgrade_the_town_hall": "Upgrade the Town Hall",
       "first_among_the_buildings_once": "First among the buildings, once gold is full. While it can't be (the game wants other buildings built first), the next upgrade is started instead.",
       "pick_exact_upgrades": "Pick exact upgrades",
-      "only_the_buildings_research_and": "Only the buildings, research and equipment you choose, and plans by Town Hall level",
       "buildings_this_kind_first": "Buildings: this kind first",
       "more_upgrade_options": "More upgrade options",
       "when_to_start_new_buildings": "When to start, new buildings, the helpers and resting",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Use the Clock Tower's free boost",
       "whenever_its_clock_shows_once": "Whenever its clock shows (once a day). Never the Boost that uses a magic item.",
       "builder_base_builders_upgrades_may": "Builder base builders upgrades may keep busy; the rest stay free. Default: all but one.",
-      "which_buildings_go_first_and": "Which buildings go first, and unlocking B.O.B",
-      "then_the_rest_army_camps": "Then the rest. Army: camps, barracks, the laboratory and the like. Any: the most expensive of any kind.",
       "work_toward_b_o_b": "Work toward B.O.B",
       "upgrades_what_b_o_b_2": "Upgrades what B.O.B, the home village's 6th builder, still needs before anything else.",
       "upgrades_what_b_o_b": "Upgrades what B.O.B, the home village's 6th builder, still needs first: B.O.B Control, a defense to level 9, a troop to 18, heroes to 45 levels together (heroes even if they're off above). Gear Ups are yours to do. Nothing changes once B.O.B is unlocked.",
@@ -1636,7 +1634,9 @@
       "one_at_a_time": "One at a time",
       "how_many_lightning_spells_each": "How many Lightning Spells each drill gets, all in one go. Low-level Lightning needs more.",
       "all_the_way_left_they": "All the way left, they go one at a time and stop once a drill gives no more: slower, but an empty drill gets no more. What's left stays for the next battle.",
-      "ends_the_battle_once_the_2": "Ends the battle once the loot fills your storages. With every storage full it stops attacking until there's room, except for the Star Bonus, Clan Games and league bonus farming."
+      "ends_the_battle_once_the_2": "Ends the battle once the loot fills your storages. With every storage full it stops attacking until there's room, except for the Star Bonus, Clan Games and league bonus farming.",
+      "only_the_buildings_heroes_research": "Only the buildings, heroes, research and equipment you choose, and plans by Town Hall level",
+      "only_these_heroes": "Only these heroes"
     },
     "label_of": {
       "none_leave_the_army_as": "None: leave the army as it is",
@@ -1710,17 +1710,20 @@
       "couldn_t_get_the_reward": "Couldn't get the reward links.",
       "claim_them_automatically": "Claim them automatically",
       "while_farming_this_account_claims": "While farming, this account claims each new link in the game.",
-      "each_account_has_its_own": "Each account has its own switch. Links that are expired or don't work are tried once and marked. Store gifts are claimed on the website, so they're left to you.",
-      "claim_the_shop_s_free": "Claim the Shop's free gift",
-      "while_farming_when_the_game": "While farming, when the game's Shop button says \"Free!\". Nothing with a price is tapped.",
-      "no_longer_working": "No longer working",
+      "claimed": "✓ Claimed",
       "couldn_t_be_claimed": "Couldn't be claimed",
       "not_claimed_yet": "Not claimed yet",
-      "claimed": "✓ Claimed",
+      "claimed_on_join": "Claimed on {join}",
+      "claimed_on_len_of_len2": "Claimed on {len} of {len2} accounts",
+      "each_account_has_its_own_2": "Each account has its own switch. Links that are expired or don't work are tried once and marked. Store gifts are claimed on the website, so they're left to you.",
+      "no_longer_working": "No longer working",
       "expired": "Expired",
       "doesn_t_work": "Doesn't work",
-      "claimed_on_join": "Claimed on {join}",
-      "claimed_on_len_of_len2": "Claimed on {len} of {len2} accounts"
+      "claim_the_shop_s_free": "Claim the Shop's free gift",
+      "while_farming_when_the_game": "While farming, when the game's Shop button says \"Free!\". Nothing with a price is tapped."
+    },
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Which buildings and research go first, and unlocking B.O.B"
     }
   },
   "tour": {

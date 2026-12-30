@@ -202,6 +202,19 @@ class FormStateMixin:
                     shown = {n: (levels.get(n, 0), None) for n in PICKS["research"]} if village else {}
                     pickers[key].set_levels(shown, done & set(levels))
                     pickers[key].show_only(set(levels) if village else None)  # (no level: not unlocked)
+        if "upgrade.heroes_only" in pickers:  # (in the same list as the buildings)
+            picks, heroes = pickers["upgrade.heroes_only"], PICKS["home_heroes"]
+            picks.set_done(upgradable.done(path, village, "buildings", heroes),
+                           f"Nothing left to upgrade of it at Town Hall {th} for now (or every one is upgrading)")
+            picks.set_busy(_busy_notes(village, "buildings", heroes))
+            owned = {n for i, n in gamedata.HEROES.items() if village and i in village.levels}
+            picks.show_only(owned or None)
+        # (The builder base's list isn't read through: only what isn't there yet is left out.)
+        there = {name for i, name in {**upgradable.BUILDER_JOBS, **gamedata.TROOPS}.items()
+                 if village and i in village.bb_levels}
+        for key in ("builder.upgrade_only", "builder.upgrade_research_only"):
+            if key in pickers:
+                pickers[key].show_only(there & set(pickers[key].known) or None)
         self._show_advice(village)
         if "upgrade.equipment_only" in pickers:  # (by the export's levels and each piece's last)
             levels = upgradable.item_levels(village, "equipment", PICKS["equipment"])

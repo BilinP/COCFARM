@@ -172,6 +172,8 @@ FIELDS = [
     Field("builder.upgrade_lab", "bool"),
     Field("builder.upgrade_buildings", "bool"),
     Field("builder.upgrade_first", "text"),
+    Field("builder.upgrade_only", "builder_buildings"),
+    Field("builder.upgrade_research_only", "builder_research"),
     Field("builder.toward_bob", "bool"),
     Field("builder.upgrade_builders", "int", -1, 10),
     Field("walls.enabled", "bool"),
@@ -192,6 +194,7 @@ FIELDS = [
     Field("upgrade.plans", "plans"),
     Field("upgrade.equipment", "bool"),
     Field("upgrade.equipment_only", "equipment"),
+    Field("upgrade.heroes_only", "home_heroes"),
     Field("upgrade.start_gold", "amount"),
     Field("upgrade.start_elixir", "amount"),
     Field("upgrade.start_dark", "amount"),
@@ -337,7 +340,7 @@ def _display(field: Field, value: Any) -> Any:
             return ""  # not known yet; for upgrades, once full; no target
         return f"{value:,}"
     if field.kind in ("sides", "resources", "heroes", "hours", "units", "order", "buildings", "research",
-                      "equipment", "army"):
+                      "equipment", "home_heroes", "builder_buildings", "builder_research", "army"):
         return list(value)
     if field.kind == "presets":  # {"13": ["1 Ice Golem", ...]} → {"13": "1 Ice Golem, ..."}
         return {level: ", ".join(entries) for level, entries in value.items()}
@@ -421,7 +424,7 @@ def _parse(field: Field, raw: Any) -> Any:
         return [name for name in dict.fromkeys(raw) if name in BY_NAME]  # in the order given
     if field.kind == "order":
         return list(dict.fromkeys(str(k) for k in raw))  # first to last
-    if field.kind in ("buildings", "research", "equipment"):
+    if field.kind in ("buildings", "research", "equipment", "home_heroes", "builder_buildings", "builder_research"):
         from farmbot.tasks.row_names import PICKS
 
         return [name for name in dict.fromkeys(raw) if name in PICKS[field.kind]]  # first to last

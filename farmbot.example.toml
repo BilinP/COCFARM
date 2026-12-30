@@ -216,6 +216,7 @@ order = ["pets", "hero", "research", "equipment", "building", "walls"]
 research_only = []  # e.g. ["Bat Spell", "Electro Dragon"]; empty: any research
 equipment = false  # upgrade hero equipment with ore (Shiny, Glowy, Starry), up to 3 a round
 equipment_only = []  # e.g. ["Giant Gauntlet", "Rage Vial"], first to last; empty: any, equipped first
+heroes_only = []  # e.g. ["Archer Queen", "Barbarian King"], first to last; empty: any hero
 wake_up = false  # every builder busy: close COCFARM, Windows opens it when the first upgrade is done
 # Every builder and the laboratory busy (or nothing left to start): stop
 # attacking, close the game until the soonest upgrade is done, then carry on.

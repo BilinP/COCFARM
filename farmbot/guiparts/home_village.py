@@ -34,6 +34,7 @@ ORDER_HELP = ("Top first: each takes what it can before the next. The arrows mov
 FIRST_HELP = ("Then the rest. Army: camps, barracks, the laboratory and the like. Any: the most expensive of any kind. "
               "Off while buildings are picked below.")
 ONLY_HELP = ("Pick buildings and put them in order: the first gets a builder first. None picked: any building.")
+HEROES_HELP = ("Pick heroes and put them in order: the first gets a builder first. None picked: any hero.")
 EQUIPMENT_HELP = ("Pick equipment and put it in order: the Blacksmith upgrades the first your ore covers. "
                   "None picked: any.")
 RESEARCH_HELP = ("Pick units and put them in order: the laboratory researches the first it can pay for. "
@@ -636,7 +637,7 @@ class HomeVillageMixin:
                     "buildings built first), the next upgrade is started instead.")
         yield
         self._when_builders_busy(ups)
-        exact = MoreCard(FIF.CHECKBOX, "Pick exact upgrades", "Only the buildings, research and equipment you choose, and plans by "
+        exact = MoreCard(FIF.CHECKBOX, "Pick exact upgrades", "Only the buildings, heroes, research and equipment you choose, and plans by "
                          "Town Hall level")
         _add_expanding(ups, exact)
         yield
@@ -644,7 +645,7 @@ class HomeVillageMixin:
                       FIRST_HELP,
                       {"none": "Any", "defense": "Defenses", "resource": "Resources", "army": "Army"}, width=90)
         yield
-        from farmbot.tasks.row_names import HOME_BUILDINGS, HOME_EQUIPMENT, HOME_RESEARCH
+        from farmbot.tasks.row_names import HOME_BUILDINGS, HOME_EQUIPMENT, HOME_HEROES, HOME_RESEARCH
 
         self.pickers = getattr(self, "pickers", {})
         # The time left on what's upgrading, kept current.
@@ -654,6 +655,9 @@ class HomeVillageMixin:
         self.busy_timer.start()
         self.pickers["upgrade.only"] = yield from self._picker(exact, "upgrade.only", HOME_BUILDINGS, "Only these buildings",
                                                     ONLY_HELP, "buildings")
+        yield
+        self.pickers["upgrade.heroes_only"] = yield from self._picker(
+            exact, "upgrade.heroes_only", HOME_HEROES, "Only these heroes", HEROES_HELP, "heroes")
         yield
         self.pickers["upgrade.research_only"] = yield from self._picker(
             exact, "upgrade.research_only", HOME_RESEARCH, "Only this research", RESEARCH_HELP,
@@ -685,6 +689,7 @@ class HomeVillageMixin:
         self.shown_when(("upgrade.enabled", "builder.upgrade"), "upgrade.wake_up")
         self.depends("upgrade.only", "upgrade.first", when=[])  # (picked buildings: no kind goes first)
         self.depends("upgrade.buildings", "upgrade.only")
+        self.depends("upgrade.heroes", "upgrade.heroes_only")
         self.depends("upgrade.lab", "upgrade.research_only")
         self.depends("upgrade.equipment", "upgrade.equipment_only")
         # (the tab's note on missing pictures: after the walls, below)
