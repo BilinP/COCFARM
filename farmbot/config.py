@@ -794,12 +794,17 @@ class BotConfig:
     remove_stones: bool = True
     remove_gem_boxes: bool = True
     # Snacks and potions waiting in the box left of Build: each green "Use"
-    # one is used (farmbot/tasks/snacks.py). Off by default: they're spent.
-    use_snacks: bool = False
+    # one is used (farmbot/tasks/snacks.py).
+    use_snacks: bool = True
     # The Clan Castle's treasury (Clan War and Star Bonus loot): off by
     # default, since loot moved from it to the storages can be raided. Needs
     # a picture of your own castle's badge (Settings → Pictures).
     collect_treasury: bool = False
+    # The free gift the Shop has now and then (farmbot/tasks/shop.py).
+    claim_shop_gift: bool = True
+    # Supercell's reward links (farmbot/rewards.py), claimed in the game for
+    # this account as they come out. Off by default.
+    claim_rewards: bool = False
     # Once a day, the game's village export (Settings → More Settings → Data
     # Export): the Town Hall's level and every building's, so what this
     # account can't do yet is left out (farmbot/townhall.py).

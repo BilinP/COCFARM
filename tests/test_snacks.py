@@ -191,3 +191,12 @@ def test_a_window_after_use_is_answered_or_closed_never_swiped_under(monkeypatch
     assert snacks.use_snacks(game) == used
     assert game.pressed == pressed and not game.showing
     assert game.looks == (2 if used else 1)
+
+
+def test_snacks_are_used_unless_switched_off(tmp_path):
+    from farmbot.config import Config, load_config
+
+    assert Config().bot.use_snacks is True
+    path = tmp_path / "farmbot.toml"
+    path.write_text("[bot]\nuse_snacks = false\n")
+    assert load_config(path).bot.use_snacks is False  # (an account that has it off keeps it off)

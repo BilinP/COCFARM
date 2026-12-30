@@ -643,6 +643,7 @@ MAPPING = {
                           "attack.ability_health", "attack.ability_max_wait", "attack.hero_walk",
                           "attack.walk_time", "attack.walk_invisibility_health", "attack.walk_fox",
                           "attack.walk_spear_early", "attack.warden_mode", "attack.revive_heroes"],
+    "Reward links": ["bot.claim_rewards", "bot.claim_shop_gift"],
     "Home village/village": ["bot.collect_resources", "bot.collect_gold", "bot.collect_elixir", "bot.collect_dark", "bot.collect_ice", "bot.collect_every",
                              "bot.collect_minutes_min", "bot.collect_minutes_max", "bot.collect_on_start",
                              "bot.collect_after_break",

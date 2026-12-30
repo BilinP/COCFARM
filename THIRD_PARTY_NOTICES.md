@@ -6,6 +6,14 @@ also contains the libraries below, each under its own license. Their
 license texts are in the [`licenses`](licenses) folder and in `LICENSE`.
 None of them has been modified.
 
+## Clash of Clans item pictures
+
+- `farmbot/assets/rewards`: pictures of the game's items, shown beside reward links.
+- Copyright (C) Supercell Oy. They aren't covered by COCFARM's license.
+- Taken from the Clash of Clans Wiki: <https://clashofclans.fandom.com/>, trimmed and made smaller.
+- This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan
+  Content Policy: <https://www.supercell.com/fan-content-policy>.
+
 ## Qt for Python (PySide6, Shiboken6) and Qt
 
 - Copyright (C) The Qt Company Ltd. and other contributors.

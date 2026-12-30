@@ -538,6 +538,12 @@ class AdbDevice:
             raise GameNotInstalled(package, self.serial)
         self.shell("monkey", "-p", package, "-c", "android.intent.category.LAUNCHER", "1")
 
+    def open_link(self, url: str, package: str) -> None:
+        """Opens ``url`` in the app ``package`` (quoted: the shell would take its & for its own)."""
+        if "'" in url:
+            raise ValueError("a quote in a link")
+        self.shell("am", "start", "-a", "android.intent.action.VIEW", "-d", f"'{url}'", package)
+
     def stop_app(self, package: str) -> None:
         """``am force-stop`` on ``package``."""
         self.shell("am", "force-stop", package)

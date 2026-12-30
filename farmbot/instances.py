@@ -22,6 +22,7 @@ import os
 import re
 import threading
 import time
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
@@ -120,6 +121,28 @@ def pick(n: int, on: bool = True, root: Path | None = None) -> None:
     now = set(picked(root))
     now = now | {n} if on else now - {n}
     _write_json((root or ROOT) / FOLDER / PICKED, sorted(now))
+
+
+LAST = "last.json"  # in the instances folder: the farm that ran last
+
+
+def last_run(root: Path | None = None) -> int:
+    """The farm COCFARM opens on: the one that ran last; with none noted, the
+    first one Start plays."""
+    there = numbers(root)
+    try:
+        n = json.loads(((root or ROOT) / FOLDER / LAST).read_text(encoding="utf-8"))
+        if type(n) is int and n in there:
+            return n
+    except (OSError, ValueError):
+        pass
+    return next(iter(picked(root)), 1)
+
+
+def save_last_run(n: int, root: Path | None = None) -> None:
+    """Notes that farm ``n`` ran (with a single farm there's nothing to tell apart)."""
+    if len(numbers(root)) > 1:
+        _write_json((root or ROOT) / FOLDER / LAST, n)
 
 
 def active_limit(root: Path | None = None) -> int:
@@ -343,6 +366,55 @@ def emulators() -> list[Emulator]:
     if bluestacks.find_install() is not None:
         found.append(Emulator("bluestacks", "BlueStacks"))
     return found
+
+
+def installed_modes() -> list[str]:
+    """The kinds of emulator on this PC (``device.mode``), the recommended one first."""
+    from farmbot import bluestacks, ldplayer, mumu
+
+    looks = (("mumu", mumu.find_install), ("ldplayer", ldplayer.find_installs), ("bluestacks", bluestacks.find_install))
+    found = []
+    for mode, look in looks:
+        try:
+            if look():
+                found.append(mode)
+        except (OSError, DeviceError) as exc:
+            log.debug("Couldn't look for %s: %s", mode, exc)
+    return found
+
+
+def never_used(path: Path) -> bool:
+    """Whether the farm with this settings file still has the starting
+    settings' emulator, not one somebody chose or farmed on. (A file that
+    names none was BlueStacks', which many farm on: any sign of use keeps it.)"""
+    from farmbot import onboarding
+
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return False
+    device, profiles = data.get("device", {}), data.get("profiles", {})
+    if any(key in device for key in ("mode", "serial", "bluestacks_instance")) or profiles.get("active"):
+        return False
+    return not path.with_name("attacks.csv").exists() and not onboarding.finished(path)
+
+
+def first_emulator(n: int, device: DeviceConfig, root: Path | None = None) -> str:
+    """The emulator for farm ``n``, never used: one that's on this PC and whose
+    instance no other farm plays. "" when there's none."""
+    others = []
+    for other in numbers(root):
+        if other != n:
+            try:
+                others.append(device_of(other, root))
+            except (OSError, ValueError) as exc:
+                log.debug("Farm %d's settings can't be read: %s", other, exc)
+    for mode in installed_modes():
+        mine = copy.deepcopy(device)
+        mine.mode = mode
+        if not any(same_instance(mine, other) for other in others):
+            return mode
+    return ""
 
 
 # Where Windows keeps what's installed: each emulator's version (its "DisplayVersion").

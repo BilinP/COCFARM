@@ -110,6 +110,11 @@ class Shell(Protocol):
         """An Android shell command's output."""
 
 
+class OpenLink(Protocol):
+    def open_link(self, url: str, package: str) -> None:
+        """Opens a web link in the app ``package``."""
+
+
 class RefocusApp(Protocol):
     def refocus_app(self, package: str) -> bool:
         """Sends the game to the background and brings it back."""

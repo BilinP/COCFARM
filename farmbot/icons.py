@@ -1,8 +1,11 @@
 """COCFARM's own resource icons, drawn in code: a gold coin, a pink elixir
 drop and a dark elixir drop. Used on the Discord loot card and the "When to
-stop" buttons, so no game artwork ships with COCFARM. Needs Qt."""
+stop" buttons. Beside them, the game's pictures of what a reward link can
+give (:data:`REWARDS`), for the Reward links page. Needs Qt."""
 
 from __future__ import annotations
+
+from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient
@@ -72,3 +75,35 @@ def pixmap(key: str, size: int, ratio: float = 2.0) -> QPixmap:
 
 def icon(key: str, size: int = 32) -> QIcon:
     return QIcon(pixmap(key, size))
+
+
+# ---- what a reward link gives: the game's own pictures of its items
+REWARDS = Path(__file__).parent / "assets" / "rewards"  # Supercell's artwork (see THIRD_PARTY_NOTICES.md)
+
+
+def rewards_icon(keys: list[str], size: int, ratio: float = 3.0) -> QIcon:
+    """One picture for what a reward gives (names of the pictures in
+    :data:`REWARDS`): several share it, four at most."""
+    side = round(size * ratio)
+    image = QPixmap(side, side)
+    image.fill(Qt.transparent)
+    painter = QPainter(image)
+    painter.setRenderHint(QPainter.SmoothPixmapTransform)
+    keys = keys[:4] or ["gift"]
+    across = 1 if len(keys) == 1 else 2
+    cell = side / across
+    for n, key in enumerate(keys):
+        art = QPixmap(str(REWARDS / f"{key}.png"))
+        if art.isNull():
+            continue
+        row, column = divmod(n, across)
+        down = (side - cell) / 2 if len(keys) == 2 else row * cell
+        aside = cell / 2 if len(keys) == 3 and n == 2 else 0  # (the third, in the middle under the two)
+        room = cell * 0.96
+        scale = room / max(art.width(), art.height())
+        w, h = art.width() * scale, art.height() * scale
+        painter.drawPixmap(QRectF(column * cell + aside + (cell - w) / 2, down + (cell - h) / 2, w, h), art,
+                           QRectF(art.rect()))
+    painter.end()
+    image.setDevicePixelRatio(ratio)
+    return QIcon(image)

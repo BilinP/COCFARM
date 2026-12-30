@@ -195,4 +195,4 @@ class UpdatesMixin:
         notes = (whatsnew.latest() if force
                  else whatsnew.unseen(self.config_path.with_name("update.json"), first_run=self.first_run))
         if notes:
-            WhatsNewDialog(notes, self).show()  # not modal: nothing waits on it
+            WhatsNewDialog(notes, self._shown()).show()  # not modal: nothing waits on it

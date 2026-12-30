@@ -361,10 +361,15 @@ class Profiles:
         """The bases the account's searches offered (``farmbot/searchlog.py``)."""
         return self.folder / f"{name}.searches.jsonl"
 
+    def rewards_path(self, name: str) -> Path:
+        """The reward links the account has claimed (``farmbot/rewards.py``)."""
+        return self.folder / f"{name}.rewards.json"
+
     def files(self, name: str) -> list[Path]:
         """Every file of the profile's own (there or not), in one order for all."""
         return [self.path(name), self.picture_path(name), self.village_path(name), self.army_path(name),
-                self.learned_path(name), self.searches_path(name), self.modes_path(name), *self.more_pictures(name)]
+                self.learned_path(name), self.searches_path(name), self.modes_path(name),
+                self.rewards_path(name), *self.more_pictures(name)]
 
     def mask(self, name: str) -> np.ndarray | None:
         """The profile's picture as a grey image, or None if it has none."""

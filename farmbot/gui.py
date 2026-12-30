@@ -112,7 +112,7 @@ from farmbot.guiparts.pickers import (ARMY_ROWS, bind_picks, bind_unit_picker, C
                                       LEVEL_PX, LevelTile, NAME_PX, next_count, NumberButton, ORDER_ROW, ORDER_ROWS,
                                       Picks, PriorityList, TILE_HEIGHT, TILE_PAD, toggle_button, UnitTile, WAR_MOST)
 from farmbot.guiparts.pictures import PicturesMixin
-from farmbot.guiparts.rewards import _dates, _picture, _RewardsPage, AGAIN, RewardsMixin
+from farmbot.guiparts.rewards import _dates, _RewardsPage, AGAIN, MOST_NAMED, PICTURE, RewardsMixin
 from farmbot.guiparts.settings_page import emulator_defaults, SettingsPageMixin, THEMES
 from farmbot.guiparts.side_bar import FindSetting, FocusRing, FoundMenu, SideBarMotion
 from farmbot.guiparts.status import StatusMixin
@@ -1346,6 +1346,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self.last_input = time.monotonic()  # the hub's: when the mouse or keyboard was last used
         self._prebuilding = False  # the hub's: _prebuild has a turn coming
         self._build_overlay: splash.Overlay | None = None  # the hub's: shown while View builds a farm's window
+        self._by_keys = False  # (from the start: the event filter reads it)
         self._app_filter = False  # the hub's: its filter of every event in COCFARM is on
         self._stop_when_paused = False  # switched off: stops at the next safe point
         self._profile_cache: dict[int, tuple[float, ProfilesConfig]] = {}
@@ -1370,6 +1371,13 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
             # The language Windows is in (run_gui picked it): kept, so skipping the tour keeps it too.
             self.config.bot.language = i18n.current()
             save_config(self.config, self.config_path)
+        if not serial and instances.never_used(self.config_path):
+            # Its emulator was never chosen: one that's on this PC, not BlueStacks whatever is installed.
+            mode = instances.first_emulator(farm, self.config.device)
+            if mode and mode != self.config.device.mode:
+                self.config.device.mode = mode
+                save_config(self.config, self.config_path)
+                log.info("Farm %d had no emulator chosen: using %s", farm, instances.EMULATOR_NAMES[mode])
         self.tour_step = 0  # where the tour opens (past its language step once one was picked there)
         if serial:
             self.config.device.serial = serial
@@ -2041,6 +2049,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self.profile_nav.setName(f"Farm {self.farm} · {active}" if several and active else
                                  active or (f"Farm {self.farm}" if several else "No account yet"))
         self._show_modes()
+        self._show_claimed()
 
     # ------------------------------------------------------------ farms (the main window's)
     def farm_window(self, n: int, create: bool = True) -> FarmbotWindow | None:
@@ -2060,6 +2069,18 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                 if busy:
                     QApplication.restoreOverrideCursor()
             hub.children[n] = window
+        return window
+
+    def opens_on(self) -> FarmbotWindow:
+        """The window COCFARM opens with: the farm that ran last, or this
+        (farm 1's) while a new install is being set up."""
+        n = 1 if self.onboarding_due else instances.last_run()
+        try:
+            window = self.farm_window(n)
+        except Exception:  # noqa: BLE001 - its settings can't be read, say: COCFARM opens anyway
+            log.exception("Couldn't open on farm %d", n)
+            return self
+        self.main_view = n
         return window
 
     def farm_windows(self) -> dict[int, FarmbotWindow]:
@@ -3748,7 +3769,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         message = finished_install()
         if message:
             notice(InfoBarIcon.SUCCESS if message.startswith("Updated") else InfoBarIcon.WARNING, "Update", message,
-                   duration=10000, parent=self)
+                   duration=10000, parent=self._shown())
 
     def go_to_card(self, card: QWidget) -> bool:
         """Open the page and tab ``card`` is on, the folds it's in, scroll to
@@ -3828,6 +3849,11 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                                "the game to leave each battle, which takes about 30 s longer.")
         if self.config.upgrade.wake_up and self.farm == 1:
             threading.Thread(target=wakeup.cancel, daemon=True, name="wake-up").start()  # (set again on leaving)
+        if not any(w._running() for w in (self.hub or self).farm_windows().values()):
+            try:  # COCFARM opens on it next time (the first, when several are started)
+                instances.save_last_run(self.farm)
+            except OSError as exc:
+                log.debug("Couldn't note the farm that ran last: %s", exc)
         self.stop_event = threading.Event()
         self._stop_when_paused = False
         self.pause_event.clear()
@@ -4154,6 +4180,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                       on_status=lambda s: self.events.put(("status", s)),
                       on_base=lambda loot, ok: self.events.put(("base", (loot, ok, game.screen))),
                       on_resources=lambda loot: self.events.put(("resources", loot)),
+                      on_rewards=lambda: self.events.put(("rewards_claimed", None)),
                       on_suggestion=lambda found: self.events.put(("ai_suggestion", found)),
                       on_attack=lambda record: self.events.put(("attack", record)),
                       on_builder=lambda battle: self.events.put(("builder", battle)),
@@ -4468,6 +4495,8 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
                     self._show_update(*data)
                 elif kind == "rewards":
                     self._show_rewards(data)
+                elif kind == "rewards_claimed":
+                    self._show_claimed()
                 elif kind == "update_progress":
                     self._show_update_progress(*data)
                 elif kind == "update_ready":
@@ -5031,7 +5060,8 @@ def run_gui(config_path: str, serial: str | None = None, start: bool = False) ->
     splash.message("Building the window…")
     window = FarmbotWindow(config_path, serial)
     window.listen_for_wake()
-    splash.finish(window)  # shows the window
+    # Opened by Windows it starts farm 1 (the one that can wake it), so shows that.
+    splash.finish(window if start else window.opens_on())  # shows the window
     from farmbot import recovery
 
     recovery.started()  # (the next start won't ask what went wrong)

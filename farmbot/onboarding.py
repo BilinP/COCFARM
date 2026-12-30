@@ -103,6 +103,14 @@ def due(config_path: str | Path) -> bool:
         return False  # no file (every update), or one that can't be read: never show it
 
 
+def finished(config_path: str | Path) -> bool:
+    """True when this install's onboarding was finished or skipped."""
+    try:
+        return json.loads(_state(Path(config_path)).read_text(encoding="utf-8")).get("done") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def _write(config_path: str | Path, done: bool) -> None:
     path = _state(Path(config_path))
     try:

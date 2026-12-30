@@ -132,6 +132,16 @@ class T:
     TREASURY_COLLECT = "buttons/treasury_collect"  # its green Collect button
     TREASURY_CONFIRM = "buttons/treasury_confirm"  # "Collect Resources?", the question Collect asks
     TREASURY_OKAY = "buttons/treasury_okay"  # its green Okay
+    SHOP_FREE = "buttons/shop_free"  # "Free!" on the village's Shop button: a gift waits in it
+    SHOP_OFFERS = "buttons/shop_offers"  # the Shop's title on that page: "Offers"
+    SHOP_FREE_GIFT = "buttons/shop_free_gift"  # FREE on a gift's card, where the others have a price
+    VOUCHER_TITLE = "buttons/claim_reward_title"  # "Claim Reward": what a reward link opens in the game
+    VOUCHER_CLAIM = "buttons/claim_reward"  # its green Claim, beside Cancel
+    VOUCHER_RECEIVED = "buttons/reward_received"  # "Reward Received", after Claim
+    VOUCHER_FAILED = "buttons/voucher_failed"  # "Claiming Voucher failed", after Claim
+    VOUCHER_ALREADY = "buttons/voucher_claimed"  # why it failed: "Voucher already claimed"
+    VOUCHER_EXPIRED = "buttons/voucher_expired"  # ...an old event's: "Voucher is expired"
+    VOUCHER_WRONG = "buttons/voucher_wrong"  # ...no such link: "Error in voucher code."
     GRAVESTONE = "collectors/gravestone"  # left by an attacker's troops: tapping one clears them all
     # Full-collector bubbles (one tap empties every collector of that kind)
     COLLECT_GOLD = "collectors/gold"

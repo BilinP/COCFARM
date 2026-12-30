@@ -7,10 +7,10 @@ import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from farmbot import diag, human, screens, townhall, upgradable
+from farmbot import diag, human, rewards, screens, townhall, upgradable
 from farmbot.config import search_minimums_for
 from farmbot.game import T
-from farmbot.tasks import craft, export, search, snacks, village
+from farmbot.tasks import craft, export, search, shop, snacks, village, voucher
 from farmbot.tasks.search import Loot
 
 log = logging.getLogger("farmbot.bot")  # (its lines keep the name they had in bot.py)
@@ -21,6 +21,9 @@ STORAGE_MAX_TRIES = 3  # readings a day of what a village's storages hold, until
 # village's are removed once a day (kept beside the village data, so a
 # restart doesn't bring the run forward).
 OBSTACLES_EVERY = timedelta(days=1)
+SHOP_GIFTS = 5  # free gifts taken in one visit at most (two waited at once on Bix)
+SHOP_AGAIN = timedelta(hours=6)  # after a free gift in the Shop that couldn't be taken
+REWARDS_EVERY = timedelta(minutes=30)  # between looks for new reward links (the list changes at most hourly)
 TREASURY_EVERY = timedelta(hours=6)  # between looks at the Clan Castle's treasury (it fills from wars and Star Bonuses)
 TREASURY_FULL_RETRY = timedelta(hours=1)  # with the storages full, or nothing collected: looked at again after this
 STORAGE_RECHECK = 3600.0  # seconds: a storage that looks full is measured again before spending, at most this often
@@ -187,6 +190,8 @@ class VillageMixin:
         self._extra(self._treasury)  # (after the others: their order stays as it was)
         self._extra(self._craft_orders)
         self._extra(self._army)
+        self._extra(self._shop_gift)
+        self._extra(self._claim_rewards)  # (before the snacks: one may be among them)
         self._extra(self._snacks)
         self.checkpoint()
         for job in human.order(self.game.rng, [self._clan_visit, self._capital, self._clan_games],
@@ -427,6 +432,62 @@ class VillageMixin:
             self._snack_badge = (snacks.badge(game, box) if box is not None else None, now + SNACKS_LOOK)
         else:
             self._snack_badge = None
+
+    def _shop_gift(self) -> None:
+        """Take the Shop's free gifts, one after another while its button says there's one."""
+        now = self._now()
+        after = getattr(self, "_shop_after", None)
+        if not self.config.bot.claim_shop_gift or (after and now < after):
+            return
+        for _ in range(SHOP_GIFTS):
+            self.checkpoint()
+            self.game.refresh()
+            if not shop.waiting(self.game):
+                return
+            self.status("Claiming the Shop's free gift")
+            self._shop_after = now + SHOP_AGAIN  # (failed, or stopped by an error: not at every visit)
+            if not shop.claim_free(self.game):
+                return
+            log.info("Shop: claimed the free gift")
+            self._shop_after = None
+            self.game.wait(shop.CLOSE_WAIT)  # (the village is back, its button up to date)
+
+    def _claim_rewards(self) -> None:
+        """Claim Supercell's reward links this account hasn't had yet, with the
+        storages full too: what a link gives goes in over their size (seen
+        30 Dec 2026), and one left for later may expire."""
+        cfg = self.config
+        now = self._now()
+        if not cfg.bot.claim_rewards or (self._rewards_after and now < self._rewards_after):
+            return
+        self._rewards_after = now + REWARDS_EVERY
+        if not voucher.can_claim(self.game):
+            log.info("Reward links: this emulator is played without ADB, so links can't be opened in the game")
+            self._rewards_after = now + timedelta(days=1)
+            return
+        answer = rewards.latest()
+        if answer.error:
+            log.info("Reward links: %s", answer.error)
+        path = rewards.kept_path(self._village_path(self._account))
+        kept = rewards.load_kept(path) if path is not None else self._rewards_kept.setdefault(self._account, {})
+        due = [r for r in answer.rewards if r.kind == rewards.VOUCHER and rewards.due(kept, r, now)]
+        if not due:
+            return
+        self.status("Claiming reward links")
+        silent = 0
+        for reward in due:
+            self.checkpoint()
+            ended = voucher.claim(self.game, reward, cfg.device.package)
+            log.info("Reward links: %s: %s", reward.label, rewards.ENDS[ended])
+            rewards.note(kept, reward, ended, now)
+            if path is not None:
+                rewards.save_kept(path, kept)
+            if self._on_rewards:
+                self._on_rewards()
+            silent = silent + 1 if ended == rewards.NOTHING else 0
+            if silent == 2:
+                log.info("Reward links: the game doesn't open them now; the rest is left for later")
+                break
 
     def _craft_orders(self) -> None:
         """The Craft Event's free orders, crafted once a material is full

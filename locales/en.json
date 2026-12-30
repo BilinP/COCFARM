@@ -1707,10 +1707,20 @@
       "claimed_on_the_supercell_store": "Claimed on the Supercell Store",
       "no_reward_links_right_now": "No reward links right now.",
       "checked_at_checked_some_may": "Checked at {checked}. Some may be used up already: only the game can tell.",
-      "couldn_t_get_the_reward": "Couldn't get the reward links."
-    },
-    "picture": {
-      "dark_elixir": "dark elixir"
+      "couldn_t_get_the_reward": "Couldn't get the reward links.",
+      "claim_them_automatically": "Claim them automatically",
+      "while_farming_this_account_claims": "While farming, this account claims each new link in the game.",
+      "each_account_has_its_own": "Each account has its own switch. Links that are expired or don't work are tried once and marked. Store gifts are claimed on the website, so they're left to you.",
+      "claim_the_shop_s_free": "Claim the Shop's free gift",
+      "while_farming_when_the_game": "While farming, when the game's Shop button says \"Free!\". Nothing with a price is tapped.",
+      "no_longer_working": "No longer working",
+      "couldn_t_be_claimed": "Couldn't be claimed",
+      "not_claimed_yet": "Not claimed yet",
+      "claimed": "✓ Claimed",
+      "expired": "Expired",
+      "doesn_t_work": "Doesn't work",
+      "claimed_on_join": "Claimed on {join}",
+      "claimed_on_len_of_len2": "Claimed on {len} of {len2} accounts"
     }
   },
   "tour": {

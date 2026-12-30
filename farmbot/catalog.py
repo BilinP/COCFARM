@@ -53,6 +53,8 @@ WAR_DONATING = "Filling war bases"
 APPRENTICE = "Putting the Builder's Apprentice to work"
 LAB_ASSISTANT = "Putting the Lab Assistant to work"
 TREASURY = "Collecting the Clan Castle treasury"
+REWARD_LINKS = "Claiming reward links"
+SHOP_GIFT = "Claiming the Shop's free gift"
 ARMY_SHARING = "Sharing and building armies"
 
 
@@ -201,6 +203,24 @@ PICTURES: list[Picture] = [
             "question's title.", TREASURY),
     Picture(T.TREASURY_OKAY, "Okay (Collect Resources?)", "The same question: the word \"Okay\" on its green "
             "button.", TREASURY),
+    Picture(T.SHOP_FREE, "Free! (Shop)", "Home village with a free gift waiting in the Shop: the word \"Free!\" on "
+            "the Shop button.", SHOP_GIFT),
+    Picture(T.SHOP_OFFERS, "Offers", "The Shop, opened from that button: the title \"Offers\".", SHOP_GIFT),
+    Picture(T.SHOP_FREE_GIFT, "FREE (Free Gift)", "A free gift's card among the offers: the word \"FREE\" where the "
+            "others have a price.", SHOP_GIFT),
+    Picture(T.VOUCHER_TITLE, "Claim Reward", "After opening a reward link in the game: the title \"Claim Reward\".",
+            REWARD_LINKS),
+    Picture(T.VOUCHER_CLAIM, "Claim (reward link)", "The same window: the word \"Claim\" on its green button.",
+            REWARD_LINKS),
+    Picture(T.VOUCHER_RECEIVED, "Reward Received", "After Claim: the title \"Reward Received\".", REWARD_LINKS),
+    Picture(T.VOUCHER_FAILED, "Claiming Voucher failed", "After Claim on a link the account has used: the title "
+            "\"Claiming Voucher failed\".", REWARD_LINKS),
+    Picture(T.VOUCHER_ALREADY, "Voucher already claimed", "The same window: the line \"Voucher already claimed\".",
+            REWARD_LINKS),
+    Picture(T.VOUCHER_EXPIRED, "Voucher is expired", "The same window, for an old link: the line \"Voucher is "
+            "expired\".", REWARD_LINKS),
+    Picture(T.VOUCHER_WRONG, "Error in voucher code", "The same window, for a link that doesn't exist: the words "
+            "\"Error in voucher code.\".", REWARD_LINKS),
     Picture(T.GRAVESTONE, "Gravestone", "Home village, zoomed out, after someone attacked you: one grey "
             "gravestone, tight around the stone.", "Clearing gravestones"),
     Picture(T.SUPER_ACTIVATE, "Activate (super troop)", "Army screen after Find a Match, with a super troop that "

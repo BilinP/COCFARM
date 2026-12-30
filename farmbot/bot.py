@@ -59,6 +59,7 @@ EXTRA_NAMES = {"_collect": "collecting", "_loot_cart": "the loot cart", "_graves
                "_snacks": "snacks and potions",
                "_craft_orders": "Craft Event orders",
                "_treasury": "the Clan Castle treasury",
+               "_claim_rewards": "reward links", "_shop_gift": "the Shop's free gift",
                "_clan_visit": "the clan (donations, requests)", "_capital": "Clan Capital raids",
                "_clan_games": "the Clan Games",
                "_request_troops": "troop requests", "_donate": "donations",
@@ -181,6 +182,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         hand_off: Callable[[float], bool] | None = None,
         sleep_device: Callable[[], None] | None = None,
         on_suggestion: Callable[[object], None] | None = None,
+        on_rewards: Callable[[], None] | None = None,
     ):
         self.game = game
         game.habits = config.human.active()
@@ -196,6 +198,10 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         # The game's village export (what the account has unlocked), kept
         # beside the profile: ``village_path(profile)`` says where.
         self._on_village = on_village
+        self._on_rewards = on_rewards  # a reward link was claimed (or refused): the window shows it
+        self._shop_after: datetime | None = None  # when to try the Shop's free gift again
+        self._rewards_after: datetime | None = None  # when to look for reward links again
+        self._rewards_kept: dict[str | None, dict] = {}  # claimed, per account without a file of its own
         self._village_path = village_path or (
             (lambda name: instances.resolve(config, townhall.VILLAGE_FILE)) if home else (lambda name: None))
         self.village: townhall.Village | None = None

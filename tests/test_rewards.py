@@ -170,3 +170,56 @@ def test_the_page_says_when_there_are_none_or_no_connection(window, monkeypatch)
     window._look_for_rewards()
     window._poll()
     assert "Couldn't get" in window.rewards_note.text() and window.rewards_refresh.isEnabled()
+
+
+def test_the_page_says_which_accounts_have_claimed_a_link(window, monkeypatch):
+    from datetime import datetime
+
+    from farmbot.guiparts.cards import Card
+
+    folder = window.profiles.folder
+    folder.mkdir(exist_ok=True)
+    gold, soup = Reward(VOUCHER, "Gold", LINK), Reward(VOUCHER, "Soup", LINK[:-1] + "0")
+    for name, claimed in (("Ava", rewards.CLAIMED), ("Max", rewards.REFUSED)):
+        (folder / f"{name}.toml").write_text("")
+        kept = {}
+        rewards.note(kept, gold, claimed, datetime(2026, 12, 30))
+        rewards.save_kept(window.profiles.rewards_path(name), kept)
+    monkeypatch.setattr(rewards, "latest",
+                        lambda force=False: rewards.Answer((gold, soup, Reward(STORE, "Cake", GIFT)), 1000.0))
+
+    def shown():
+        return [(c.controls[0].text(), "Claimed on Ava" in c.contentLabel.text())
+                for g in window._reward_groups for c in g.findChildren(Card)]
+
+    window.config.profiles.active = "Ava"
+    window._look_for_rewards()
+    window._poll()
+    assert shown() == [("✓ Claimed", True), ("Not claimed yet", False), ("Copy link", False)]
+    window.config.profiles.active = "Max"
+    window._show_profiles()
+    assert shown()[0] == ("Couldn't be claimed", True)
+    kept = {}
+    rewards.note(kept, soup, rewards.ALREADY, datetime(2026, 12, 30))
+    rewards.save_kept(window.profiles.rewards_path("Max"), kept)
+    window.events.put(("rewards_claimed", None))  # (the bot just claimed it)
+    window._poll()
+    assert [text for text, _ in shown()[:2]] == ["Not claimed yet", "✓ Claimed"]
+    rewards.note(kept, gold, rewards.EXPIRED, datetime(2026, 12, 30))  # (found out by Max: so for everyone who hasn't it)
+    rewards.save_kept(window.profiles.rewards_path("Max"), kept)
+    window.events.put(("rewards_claimed", None))
+    window._poll()
+    assert cards(window) == [["Soup"], ["Cake"], ["Gold"]] and shown()[-1][0] == "Expired"
+    window.config.profiles.active = "Ava"
+    window._show_profiles()
+    assert shown()[-1][0] == "✓ Claimed"
+
+
+def test_every_reward_has_a_picture(window):
+    from farmbot import icons
+
+    names = {name for name, _ in rewards.ITEMS}
+    assert names == {p.stem for p in icons.REWARDS.glob("*.png")}
+    for keys in [[name] for name in names] + [["gold", "gem", "study_soup", "potion", "elixir"], ["gold", "gem"]]:
+        picture = icons.rewards_icon(keys, 44).pixmap(44, 44).toImage()
+        assert any(picture.pixelColor(x, y).alpha() for x in range(0, 44, 4) for y in range(0, 44, 4)), keys

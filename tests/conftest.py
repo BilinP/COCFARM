@@ -147,6 +147,14 @@ def _no_open_instance_looks(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_installed_emulator(monkeypatch):
+    """A new farm's settings never depend on the emulators the PC running the tests has."""
+    from farmbot import instances
+
+    monkeypatch.setattr(instances, "installed_modes", lambda: [], raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _no_reward_links(monkeypatch):
     """Tests never ask the internet for the reward links (their page does when it shows)."""
     from farmbot import rewards
