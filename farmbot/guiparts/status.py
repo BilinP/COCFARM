@@ -123,7 +123,7 @@ class StatusMixin:
         busy.connect(chosen)
         busy.after_set(chosen)  # (set by the program too, as the switch it replaces did)
         card = self._card(group, "upgrade.wake_up", FIF.PAUSE, "When every builder is busy",
-                          "Farm on, fill storages first, or close until the first upgrade is done. Needs the village data.", w)
+                          "Farm on, or close until the first upgrade is done, at once or with full storages. Needs the village data.", w)
         card.setToolTip("Keep farming: it farms on. Fill, then close: keeps farming until your home storages are "
                         "full, then closes the game until the first upgrade is done. Close the game: closes until "
                         "the first upgrade is done. Close COCFARM: the game, the emulator and COCFARM close, and "

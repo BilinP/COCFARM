@@ -53,10 +53,10 @@ class PicturesMixin:
         from farmbot import redact
 
         ask = page.add(Group("Get help"))
-        assistant_btn = PushButton(FIF.WIZARD if hasattr(FIF, "WIZARD") else FIF.HELP, "Open Setup Assistant")
+        assistant_btn = PushButton(FIF.CHECKBOX, "Open the assistant")
         assistant_btn.clicked.connect(self._open_assistant)
-        self._card(ask, None, FIF.HELP, "Setup assistant (no AI)",
-                   "Rule-based setup wizard with preview & undo, conflict checker, and log troubleshooter.",
+        self._card(ask, None, FIF.CHECKBOX, "Setup assistant",
+                   "Suggests settings for your Town Hall and goal, and finds settings and log lines that explain a problem.",
                    assistant_btn)
         yield
         discord = PushButton(Glyph.DISCORD, "Open Discord")

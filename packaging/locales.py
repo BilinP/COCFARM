@@ -32,7 +32,8 @@ from farmbot import i18n  # noqa: E402
 SOURCES = {"gui": [ROOT / "farmbot" / "gui.py", *sorted((ROOT / "farmbot" / "guiparts").glob("*.py"))],
            "tuner": [ROOT / "farmbot" / "tunerparts" / "words.py"],
            "tour": [ROOT / "farmbot" / "tour.py"], "form": [ROOT / "farmbot" / "form.py"],
-           "friendly": [ROOT / "farmbot" / "friendly.py"]}
+           "friendly": [ROOT / "farmbot" / "friendly.py"],
+           "assistant": [ROOT / "farmbot" / "assistant.py"]}
 # Words qfluentwidgets shows itself (its switches, its dialogs' buttons).
 WIDGETS = {"On": "on", "Off": "off", "OK": "ok", "Cancel": "cancel", "Yes": "yes", "No": "no", "Close": "close"}
 LOGGING = {"debug", "info", "warning", "error", "exception", "critical"}

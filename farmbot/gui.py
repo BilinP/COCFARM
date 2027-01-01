@@ -89,9 +89,9 @@ from farmbot.guiparts.cards import (_add_expanding, _fold_of, _folded_in, _hide_
 from farmbot.guiparts.checks import ChecksMixin, NO_VILLAGE
 from farmbot.guiparts.controls import ControlsMixin
 from farmbot.guiparts.dashboard import DashboardMixin
-from farmbot.guiparts.dialogs import (_review_text, ArmyDialog, BelowTitleBar, Confirm, DevicesDialog, HistoryDialog,
+from farmbot.guiparts.dialogs import (_load_unit_icon, _review_text, _UnitTile, ArmyBuilderDialog, ArmyDialog, BelowTitleBar, Confirm, DevicesDialog, HistoryDialog,
                                       MergeDialog, NameDialog, review_rows, REVIEW_TEXT_MAX, ReviewDialog, SECTION_TITLES,
-                                      ShareDialog, SuggestedDialog, VillageDialog, WhatsNewDialog, WhichAccountDialog)
+                                      SetupAssistantDialog, ShareDialog, SuggestedDialog, VillageDialog, WhatsNewDialog, WhichAccountDialog)
 from farmbot.guiparts.form_state import FormStateMixin, MOVED_PAGES, place_now
 from farmbot.guiparts.history import _battle_tip, HistoryMixin
 from farmbot.guiparts.home_village import (EQUIPMENT_HELP, FIRST_HELP, HEROES_HELP, HomeVillageMixin, NO_BUILDERS,
@@ -3116,7 +3116,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         strategy = strategies.bringing(self.config.attack)
         if strategy is not None:
             summary = f"{strategy.name}: {summary}"
-        card.setVisible(True)
+        card.setVisible(bool(wanted))
         card.contentLabel.setText(f"{summary}\nThe Army recipe above isn't used while an army is set." if summary
                                   else "None: the army is left as it is (or the recipe above makes it)")
         if "attack.recipe" in self.bindings:  # (greyed: an army set wins over it)
@@ -3206,19 +3206,22 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
 
     def _pick_army(self, *_) -> None:
         """An army picked in the list: the bot makes it at its next visit home."""
-        from farmbot import army
-
         at = self.army_choice.currentIndex()
         if self._loading or not 0 <= at < len(self._army_choices):
             return
         choice = self._army_choices[at]
         self._use_army(choice)
         if choice.kind in ("army", "unsaved"):  # (the others are this account's own, or sized to it)
-            _, problems = self._army_fit(choice.army or [])
-            problems = [line for line in problems if line not in (army.NOT_READ, army.SPACE_NOT_SEEN)]
-            if problems:
-                notice(InfoBarIcon.WARNING, "This account can't take the whole army",
-                       "\n".join(_army_problem(line) for line in problems), duration=10000, parent=self)
+            self._say_army_problems(choice.army or [])
+
+    def _say_army_problems(self, entries: list) -> None:
+        from farmbot import army
+
+        _, problems = self._army_fit(entries)
+        problems = [line for line in problems if line not in (army.NOT_READ, army.SPACE_NOT_SEEN)]
+        if problems:
+            notice(InfoBarIcon.WARNING, "This account can't take the whole army",
+                   "\n".join(_army_problem(line) for line in problems), duration=10000, parent=self)
 
     def _use_army(self, choice) -> None:
         from farmbot import armylist
@@ -3422,53 +3425,46 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
             self._add_army(armylist.DEFAULT_NAME, entries)
 
     def _open_assistant(self) -> None:
+        """Help → Setup assistant: what it suggests is put in (the old values kept a week in History)."""
         from farmbot import assistant
-        from farmbot.guiparts.dialogs import SetupAssistantDialog
 
-        th = getattr(self, "_known_town_hall", None)
-        if th is None:
-            try:
-                village = self.village_data()
-                th = village.town_hall if village is not None else None
-            except Exception:
-                th = None
-        dialog = SetupAssistantDialog(self.config, th, self)
+        self._flush_save()
+        village = self.current_village()
+        dialog = SetupAssistantDialog(self.config, village.town_hall if village is not None else None, self.cards, self)
         if not dialog.exec() or not dialog.changes:
             return
-        account = self.config.profiles.active
-        snapshot = assistant.apply_changes(self.config, dialog.changes)
-        self._load()
-        self._changed()
-
-        def restore() -> None:
-            if self.config.profiles.active != account:
-                return
-            assistant.restore_snapshot(self.config, snapshot)
-            self._load()
-            self._changed()
-
-        undo_notice(f"Applied {len(dialog.changes)} setting(s)", restore, self)
+        new = assistant.changed(self.config, dialog.changes)
+        self._apply_changes("Setup assistant", new, snapshots.changes(self.config, new))
 
     def _edit_army(self) -> None:
-        from farmbot import strategies
+        """Army → Build army: the army picked now, changed by clicking, kept in the list and picked."""
+        from farmbot import armylist, strategies
         from farmbot.config import clean_army
-        from farmbot.guiparts.dialogs import ArmyBuilderDialog
 
-        initial = strategies.army_in_use(self.config.attack)
-        dialog = ArmyBuilderDialog(initial, self._army_have(), self.config_path.resolve().parent, self)
+        attack = self.config.attack
+        before = list(strategies.army_in_use(attack))
+        dialog = ArmyBuilderDialog(before, self._army_have(), self.library().root, self)
         if not dialog.exec():
             return
-        before, before_name = list(self.config.attack.army), self.config.attack.army_name
-        account = self.config.profiles.active
         chosen = clean_army(dialog.result_army)
+        if not chosen or chosen == before:
+            return
+        # (one from the game or a strategy isn't the account's or the strategy's any more)
+        name = attack.army_name if attack.army_name in self._armies()["armies"] else armylist.DEFAULT_NAME
+        was = copy.deepcopy((attack.army, attack.army_name, attack.recipe))
+        account = self.config.profiles.active
+        self._add_army(name, chosen)
+        self._say_army_problems(chosen)
 
-        def give(army_list: list, name: str) -> None:
-            self.config.attack.army, self.config.attack.army_name = army_list, name
-            self._show_army()
-            self._changed()
+        def back() -> None:
+            if self.config.profiles.active == account:
+                attack_ = self.config.attack
+                attack_.army, attack_.army_name, attack_.recipe = was
+                self._set_value("attack.recipe", attack_.recipe)
+                self._show_army()
+                self._changed()
 
-        give(chosen, self.config.attack.army_name if chosen else "")
-        undo_notice("Army updated", lambda: self.config.profiles.active == account and give(before, before_name), self)
+        undo_notice("Army changed", back, self)
 
     def _clear_army(self) -> None:
         def give(army: list, name: str) -> None:

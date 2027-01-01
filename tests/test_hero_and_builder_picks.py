@@ -17,7 +17,8 @@ from farmbot.tasks.search import Loot
 def shop(monkeypatch):
     """A Build list stand-in: ``rows`` is {(filter's type, resource): [(price, name)]}, dearest first."""
     shop = SimpleNamespace(rows={}, spent=[], looks=[], filter=(None, None))
-    shop.game = SimpleNamespace(has=lambda name: False, clock=lambda: 0.0, refresh=lambda: None)
+    shop.game = SimpleNamespace(has=lambda name: False, clock=lambda: 0.0, refresh=lambda: None,
+                                free_rest_until=1.0)  # (free walls: none looked for)
     resource_of = {b: (lst, r) for lst in (upgrade.HOME, upgrade.BUILDER) for r, b in lst.resource_filter.items()}
     kind_of = {b: k for k, b in upgrade.KIND_FILTER.items()}
 

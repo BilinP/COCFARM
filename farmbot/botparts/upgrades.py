@@ -413,6 +413,10 @@ class UpgradesMixin:
         if (started or self._bb_started) and self._fresh_village(now=True):  # (what was just started: busy now)
             self._bb_started = False
         what, at, needs = decide()
+        if what != "farm" and not self._filled():  # (before the data's read again: that's for closing)
+            self._wake_note("every builder and laboratory is busy, but the storages aren't full yet: farming on to "
+                            "fill them")
+            return self.playing() != "home"
         if what != "farm" and not self._village_recent() and self._fresh_village():
             what, at, needs = decide()  # the time it closes until: from new data
         if what == "farm":
@@ -436,12 +440,18 @@ class UpgradesMixin:
         if what == "stop":
             self._wake_note("nothing is being upgraded and nothing is left to start: farming on")
             return self.playing() != "home"
-        if (self.config.upgrade.fill_then_pause and not self.config.upgrade.wake_up
-                and not self.config.upgrade.pause_when_idle and not self._all_full()):
-            self._wake_note("every builder and laboratory is busy, but the storages aren't full yet: farming on to "
-                            "fill them")
-            return self.playing() != "home"
         return self._close_or_pause_until(at)
+
+    def _filled(self) -> bool:
+        """"Fill, then close": whether the home storages are as full as they
+        get, by what ends the farming here (bot.stop_when_full, else gold and
+        elixir): with dark elixir waited for too, the run stopped first. True
+        with that choice off, or the home village not farmed."""
+        cfg, u = self.config, self.config.upgrade
+        if not u.fill_then_pause or u.wake_up or u.pause_when_idle or cfg.bot.mode == "builder":
+            return True
+        wanted = set(cfg.bot.stop_when_full) - (set() if "dark" not in self.locked() else {"dark"})
+        return (wanted or {"gold", "elixir"}) <= self.full_storages()
 
     def _close_or_pause_until(self, at: float) -> bool:
         """Every slot the upgrades may use is busy until ``at`` (seconds since 1970): close the

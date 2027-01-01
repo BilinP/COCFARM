@@ -19,6 +19,8 @@ LINES = [
     "Zooming out didn't zoom: the village is still 1.30x its zoomed-out size",
     "The donate window is set to pay with gems: not donating (switch it back to elixir)",
     "Upgrades: couldn't read the names in the list (Windows' text reading isn't working): only what's picked",
+    "Cycle failed (1 in a row): StuckError: couldn't get back to a village (saw: unknown screen)",
+    "Storage full (gold, elixir): stopping",
     "Leaving donations alone for 6 hours: it failed 3 rounds in a row (the chat didn't open)",
 ]
 
@@ -37,7 +39,8 @@ def test_the_log_still_says_what_is_looked_for():
                  "COCFARM needs Clash of Clans in English", "adb timed out", "adb failed (", "could not connect to X",
                  "Android wasn't ready after", "Zooming out didn't zoom", "Zooming out still moves the view",
                  "Zooming out stopped working", "The donate window is set to pay with gems",
-                 "Windows' text reading isn't working", "Leaving X alone for X hours: it failed"):
+                 "Windows' text reading isn't working", "Leaving X alone for X hours: it failed",
+                 "couldn't get back to a village", "Storage full (X): stopping"):
         assert part in code, part
 
 

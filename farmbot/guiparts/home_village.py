@@ -278,12 +278,9 @@ class HomeVillageMixin:
         yield
         self._explain("attack.recipe", "One of the game's saved recipes (Battle, Edit Army, Saved Recipes), by its "
                       "name: the bot makes it your army, and a setup keeps it. Empty: the army is left as it is.")
-        edit_army = PushButton(FIF.EDIT, "Edit army…")
-        edit_army.setToolTip("Build an army by clicking troops, spells and siege machines, with space scaling and fill")
-        edit_army.clicked.connect(self._edit_army)
         clear_army = TransparentPushButton(FIF.DELETE, "Clear")
         clear_army.clicked.connect(self._clear_army)
-        self.army_card = self._card(yours, None, FIF.PEOPLE, "Army", "", edit_army, clear_army)
+        self.army_card = self._card(yours, None, FIF.PEOPLE, "Army", "", clear_army)
         self._show_army()
         yield
 
@@ -602,7 +599,7 @@ class HomeVillageMixin:
         every_row.addWidget(CaptionLabel("Check every"))
         every_box = LineEdit()
         every_box.setFixedWidth(64)
-        every_box.setToolTip("Hours between obstacle checks (1–168). Default: 24.")
+        every_box.setToolTip("1 to 168 hours. 24: once a day.")
         self._bind("bot.obstacles_every_hours", bind_line(every_box))
         every_row.addWidget(every_box)
         every_row.addWidget(CaptionLabel("hours"))

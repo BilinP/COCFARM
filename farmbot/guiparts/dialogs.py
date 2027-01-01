@@ -10,8 +10,8 @@ from typing import Any
 
 import numpy as np
 from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
-from PySide6.QtGui import QColor, QPixmap
-from PySide6.QtWidgets import QAbstractButton, QGridLayout, QHBoxLayout, QLabel, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtGui import QColor, QIntValidator, QPixmap
+from PySide6.QtWidgets import QAbstractButton, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 from qfluentwidgets import (BodyLabel, CaptionLabel, CheckBox, ComboBox, FluentIcon as FIF, LineEdit, MessageBox, MessageBoxBase,
                             PlainTextEdit, PushButton, SmoothScrollArea, StrongBodyLabel, SubtitleLabel, SwitchButton)
 
@@ -565,14 +565,16 @@ class ArmyDialog(BelowTitleBar, MessageBoxBase):
 class _UnitTile(QWidget):
     """A clickable unit card in :class:`ArmyBuilderDialog` (left: +1, right: -1, Shift: x5)."""
 
-    def __init__(self, unit_id: int, name: str, cost: int, icon: QPixmap, on_change, parent: QWidget | None = None):
-        super().__init__(parent)
+    def __init__(self, unit_id: int, name: str, cost: int, icon: QPixmap, on_change, missing: bool = False):
+        super().__init__()
         self.unit_id = unit_id
         self.name = name
         self.cost = cost
         self._on_change = on_change
+        self.setObjectName("unitTile")
+        self.setAttribute(Qt.WA_StyledBackground)  # (a plain widget draws no frame of its style sheet without)
         self.setCursor(Qt.PointingHandCursor)
-        self.setFixedSize(98, 108)
+        self.setFixedSize(98, 118)
         self.setToolTip(f"{name} ({cost} space)\nLeft click: +1 · Right click: -1 · Shift: ±5")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 5, 4, 4)
@@ -589,18 +591,23 @@ class _UnitTile(QWidget):
         title.setAlignment(Qt.AlignHCenter)
         title.setWordWrap(True)
         layout.addWidget(title, 0, Qt.AlignHCenter)
+        if missing:  # (it can still be picked, for another account)
+            self.setToolTip(f"{name}: this account doesn't have it")
+            faded = QGraphicsOpacityEffect(self)
+            faded.setOpacity(0.4)
+            self.setGraphicsEffect(faded)
         self.set_count(0)
 
     def set_count(self, count: int) -> None:
         if count > 0:
             self.count_label.setText(f"×{count}")
             tint(self.count_label, ACCENT)
-            self.setStyleSheet(f"_UnitTile {{ border: 2px solid {ACCENT.light}; border-radius: 8px; "
-                               "background: rgba(96, 165, 250, 0.12); }}")
+            self.setStyleSheet(f"#unitTile {{ border: 2px solid {ACCENT.light}; border-radius: 8px; "
+                               "background: rgba(96, 165, 250, 30); }")
         else:
             self.count_label.setText(f"{self.cost} space")
             tint(self.count_label, MUTED)
-            self.setStyleSheet("_UnitTile { border: 1px solid rgba(128, 128, 128, 0.3); border-radius: 8px; }")
+            self.setStyleSheet("#unitTile { border: 1px solid rgba(128, 128, 128, 77); border-radius: 8px; }")
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 (Qt's name)
         step = 5 if event.modifiers() & Qt.ShiftModifier else 1
@@ -621,6 +628,7 @@ def _load_unit_icon(unit_id: int, root: Path, bundled: Path) -> QPixmap:
     name = f"{picture_name(unit_id)}.png"
     for candidate in (
         root / "army" / name,
+        *sorted((root / "army").glob(f"{picture_name(unit_id)}@*.png")),
         bundled / "army" / name,
         bundled / "cards" / "units" / name,
         bundled / "donate" / name,
@@ -630,7 +638,7 @@ def _load_unit_icon(unit_id: int, root: Path, bundled: Path) -> QPixmap:
             if not pix.isNull():
                 return pix
     fallback = QPixmap(52, 52)
-    fallback.fill(QColor("#80808040"))
+    fallback.fill(QColor(128, 128, 128, 64))
     return fallback
 
 
@@ -661,7 +669,7 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
 
         self.viewLayout.addWidget(SubtitleLabel("Army builder"))
         self.viewLayout.addWidget(tint(CaptionLabel(
-            "Left click: +1 · Right click: −1 · Hold Shift: ±5. Set your camp/spell/siege space below."),
+            "Left click adds one, right click takes one away, with Shift five at a time. Faded: this account doesn't have it."),
             MUTED))
 
         # Housing space controls (pre-filled from account if known).
@@ -669,16 +677,16 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
         used_now = army.used_space(initial)
         space_row = QHBoxLayout()
         space_row.setSpacing(10)
-        self._space_boxes: dict[str, QSpinBox] = {}
+        self._space_boxes: dict[str, LineEdit] = {}
         self._used_labels: dict[str, BodyLabel] = {}
         for kind, label, hi in (("troop", "Troops", 500), ("spell", "Spells", 20), ("siege", "Siege", 5)):
             used_lbl = BodyLabel("")
             self._used_labels[kind] = used_lbl
-            box = QSpinBox()
-            box.setRange(0, hi)
-            box.setValue(int(known.get(kind) or max(self.DEFAULT_SPACE[kind], used_now.get(kind, 0))))
+            box = LineEdit()
+            box.setValidator(QIntValidator(0, hi, box))
+            box.setText(str(int(known.get(kind) or max(self.DEFAULT_SPACE[kind], used_now.get(kind, 0)))))
             box.setFixedWidth(68)
-            box.valueChanged.connect(self._refresh)
+            box.textChanged.connect(self._refresh)
             self._space_boxes[kind] = box
             space_row.addWidget(StrongBodyLabel(f"{label}:"))
             space_row.addWidget(used_lbl)
@@ -695,13 +703,13 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
         search_row = QHBoxLayout()
         search_row.setSpacing(8)
         self.search_box = LineEdit()
-        self.search_box.setPlaceholderText("Filter troops, spells, siege…")
+        self.search_box.setPlaceholderText("Search")
         self.search_box.setClearButtonEnabled(True)
         self.search_box.textChanged.connect(self._apply_filter)
         search_row.addWidget(self.search_box, 1)
 
         scale_btn = PushButton(FIF.FULL_SCREEN, "Scale to space")
-        scale_btn.setToolTip("Proportionally scale current troops, spells and siege machines to match the space above")
+        scale_btn.setToolTip("More or fewer of each, so the army fills the space above")
         scale_btn.clicked.connect(self._scale)
         search_row.addWidget(scale_btn)
 
@@ -725,7 +733,7 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
         fill_row.addWidget(self.fill_choice)
 
         self.fill_btn = PushButton(FIF.ADD, "Fill now")
-        self.fill_btn.setToolTip("Adds as many of the selected unit as fit into the remaining free space")
+        self.fill_btn.setToolTip("Adds as many as still fit")
         self.fill_btn.clicked.connect(self._fill)
         fill_row.addWidget(self.fill_btn)
 
@@ -733,11 +741,10 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
         fill_row.addWidget(self.fill_hint, 1)
         self.viewLayout.addLayout(fill_row)
 
-        # Scrollable click grid grouped by kind.
+        units = have.units if have is not None else None
         scroll = SmoothScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setMinimumHeight(350)
-        scroll.setMaximumHeight(460)
+        scroll.setFixedHeight(max(200, min(460, parent.height() - 420)))  # (the window can be small)
         body = QWidget()
         body_layout = QVBoxLayout(body)
         body_layout.setContentsMargins(2, 4, 8, 4)
@@ -756,7 +763,8 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
             tiles: list[_UnitTile] = []
             for uid, name, _k, cost in entries:
                 icon = _load_unit_icon(uid, self._root, self._bundled)
-                tile = _UnitTile(uid, name, cost, icon, self._step)
+                tile = _UnitTile(uid, name, cost, icon, self._step, missing=units is not None and uid not in units
+                                 and uid not in army.UNCHECKABLE)
                 self._tiles[uid] = tile
                 tiles.append(tile)
             self._sections.append((kind, header, wrap, grid, tiles))
@@ -764,6 +772,7 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
 
         body_layout.addStretch()
         scroll.setWidget(body)
+        scroll.enableTransparentBackground()  # (white in the dark theme without)
         self.viewLayout.addWidget(scroll)
 
         self._apply_filter("")
@@ -774,7 +783,7 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
         self.widget.setMinimumWidth(820)
 
     def _space(self) -> dict[str, int]:
-        return {k: b.value() for k, b in self._space_boxes.items()}
+        return {k: int(b.text() or 0) for k, b in self._space_boxes.items()}
 
     def _current_list(self) -> list[dict]:
         items = [{"id": uid, "count": cnt} for uid, cnt in self._counts.items() if cnt > 0]
@@ -955,131 +964,105 @@ class WhatsNewDialog(BelowTitleBar, MessageBoxBase):
 
 
 class SetupAssistantDialog(BelowTitleBar, MessageBoxBase):
-    """Offline, rule-based Setup Assistant: recommends settings from Town Hall
-    and goal with a preview, detects conflicts, and troubleshoots pasted logs."""
+    """Settings suggested for a Town Hall and a goal (``farmbot/assistant.py``),
+    the ones in each other's way, and what a pasted log says went wrong."""
 
-    def __init__(self, config: Config, town_hall: int | None, parent: QWidget):
+    def __init__(self, config: Config, town_hall: int | None, cards: dict, parent: QWidget):
         from farmbot import assistant
         from farmbot.config import MAX_TOWN_HALL
 
         super().__init__(parent)
-        self._assistant = assistant
-        self._config = config
+        self._assistant, self._config, self._cards, self._town_hall = assistant, config, cards, town_hall
         self.changes: list = []
-
-        self.viewLayout.addWidget(SubtitleLabel("Setup assistant (no AI)"))
+        self.viewLayout.addWidget(SubtitleLabel("Setup assistant"))
         self.viewLayout.addWidget(_wrapping(tint(CaptionLabel(
-            "Rule-based helper: choose your Town Hall and goal to preview recommended settings, "
-            "review conflicts, or paste a log snippet for troubleshooting tips."), MUTED)))
+            "Pick your Town Hall and what you want most. Nothing changes until you press Apply, and History can "
+            "undo it."), MUTED)))
 
-        row = QHBoxLayout()
-        row.setSpacing(10)
-        row.addWidget(StrongBodyLabel("Town Hall:"))
-        self.th_box = QSpinBox()
-        self.th_box.setRange(1, MAX_TOWN_HALL)
-        self.th_box.setValue(max(1, min(MAX_TOWN_HALL, int(town_hall or 10))))
-        self.th_box.setFixedWidth(64)
-        row.addWidget(self.th_box)
-
-        row.addWidget(StrongBodyLabel("Goal:"))
-        self.goal_box = ComboBox()
-        self._goal_keys = list(assistant.GOALS.keys())
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(10)
+        self.th_box, self.goal_box, self.busy_box = ComboBox(), ComboBox(), ComboBox()
+        for level in range(1, MAX_TOWN_HALL + 1):
+            self.th_box.addItem(str(level))
+        self.th_box.setCurrentIndex(max(1, min(MAX_TOWN_HALL, town_hall or 10)) - 1)
+        self._goal_keys, self._busy_keys = list(assistant.GOALS), list(assistant.BUSY_MODES)
         for key in self._goal_keys:
-            self.goal_box.addItem(assistant.GOALS[key])
-        self.goal_box.setFixedWidth(180)
-        row.addWidget(self.goal_box)
-
-        self.builder_check = CheckBox("Include Builder Base")
-        self.builder_check.setChecked(config.bot.mode == "auto")
-        row.addWidget(self.builder_check)
-        row.addStretch()
-        self.viewLayout.addLayout(row)
-
-        row2 = QHBoxLayout()
-        row2.setSpacing(10)
-        row2.addWidget(StrongBodyLabel("When builders are busy:"))
-        self.busy_box = ComboBox()
-        self._busy_keys = list(assistant.BUSY_MODES.keys())
+            self.goal_box.addItem(tr(assistant.GOALS[key]))
         for key in self._busy_keys:
-            self.busy_box.addItem(assistant.BUSY_MODES[key])
-        self.busy_box.setFixedWidth(200)
-        row2.addWidget(self.busy_box)
-        preview_btn = PushButton(FIF.SEARCH, "Preview changes")
-        preview_btn.clicked.connect(self._update_preview)
-        row2.addWidget(preview_btn)
-        row2.addStretch()
-        self.viewLayout.addLayout(row2)
+            self.busy_box.addItem(tr(assistant.BUSY_MODES[key]))
+        self.goal_box.setCurrentIndex(0)
+        self.busy_box.setCurrentIndex(self._busy_keys.index(assistant.busy_mode(config)))
+        self.builder_check = CheckBox("Farm the builder base too")
+        self.builder_check.setChecked(config.bot.mode != "home")
+        for row, (label, box) in enumerate((("Town Hall", self.th_box), ("Goal", self.goal_box),
+                                            ("When every builder is busy", self.busy_box))):
+            box.setFixedWidth(220)
+            grid.addWidget(BodyLabel(label), row, 0)
+            grid.addWidget(box, row, 1)
+            box.currentIndexChanged.connect(self._show_changes)
+        grid.addWidget(self.builder_check, 3, 1)
+        grid.setColumnStretch(2, 1)
+        self.builder_check.stateChanged.connect(self._show_changes)
+        self.viewLayout.addLayout(grid)
 
-        self.preview_label = _wrapping(CaptionLabel(""))
-        self.viewLayout.addWidget(StrongBodyLabel("Recommended changes"))
-        self.viewLayout.addWidget(self.preview_label)
-
-        self.conflicts_label = _wrapping(CaptionLabel(""))
-        self.viewLayout.addWidget(StrongBodyLabel("Conflict & completeness check"))
-        self.viewLayout.addWidget(self.conflicts_label)
-
-        self.viewLayout.addWidget(StrongBodyLabel("Log troubleshooter"))
-        log_row = QHBoxLayout()
-        log_row.setSpacing(8)
+        body = QWidget()
+        lines = QVBoxLayout(body)
+        lines.setContentsMargins(0, 0, 8, 0)
+        self.preview_label = _wrapping(BodyLabel(""))
+        self.conflicts_label = _wrapping(BodyLabel(""))
         self.log_input = PlainTextEdit()
-        self.log_input.setPlaceholderText("Paste log lines here to check for known errors…")
+        self.log_input.setPlaceholderText("Paste lines of the log here")
         self.log_input.setFixedHeight(76)
-        log_row.addWidget(self.log_input, 1)
-        check_log_btn = PushButton(FIF.INFO, "Analyze")
-        check_log_btn.clicked.connect(self._analyze_log)
-        log_row.addWidget(check_log_btn, 0, Qt.AlignTop)
-        self.viewLayout.addLayout(log_row)
-        self.log_result = _wrapping(tint(CaptionLabel(""), MUTED))
-        self.viewLayout.addWidget(self.log_result)
+        self.log_result = _wrapping(BodyLabel(""))
+        self.log_input.textChanged.connect(self._read_log)
+        for title, widgets in (("What changes", (self.preview_label,)),
+                               ("Settings that don't go together now", (self.conflicts_label,)),
+                               ("What went wrong?", (self.log_input, self.log_result))):
+            lines.addWidget(StrongBodyLabel(title))
+            for w in widgets:
+                lines.addWidget(w)
+        lines.addStretch()
+        scroll = SmoothScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(body)
+        scroll.setFixedHeight(max(160, min(400, parent.height() - 400)))  # (the window can be small)
+        scroll.enableTransparentBackground()
+        self.viewLayout.addWidget(scroll)
 
-        for w in (self.th_box, self.goal_box, self.builder_check, self.busy_box):
-            if hasattr(w, "valueChanged"):
-                w.valueChanged.connect(self._update_preview)
-            elif hasattr(w, "currentIndexChanged"):
-                w.currentIndexChanged.connect(self._update_preview)
-            elif hasattr(w, "stateChanged"):
-                w.stateChanged.connect(self._update_preview)
-
-        self._update_preview()
-        self._show_conflicts()
-        self.yesButton.setText("Apply changes")
+        found = assistant.check_conflicts(config, town_hall)
+        self.conflicts_label.setText("\n".join(f"•  {tr(title)}. {tr(tip)}" for _, title, tip in found) or tr("None."))
+        tint(self.conflicts_label, WARN if any(how == "warning" for how, _, _ in found) else MUTED)
+        self._show_changes()
+        self.yesButton.setText("Apply")
         self.cancelButton.setText("Close")
         self.setClosableOnMaskClicked(True)
-        self.widget.setMinimumWidth(680)
+        self.widget.setMinimumWidth(640)
 
-    def _update_preview(self) -> None:
-        goal = self._goal_keys[max(0, self.goal_box.currentIndex())]
-        busy = self._busy_keys[max(0, self.busy_box.currentIndex())]
+    def _show_changes(self, *_) -> None:
+        from farmbot import snapshots
+
         self.changes = self._assistant.recommend(
-            self._config,
-            town_hall=self.th_box.value(),
-            goal=goal,
-            include_builder=self.builder_check.isChecked(),
-            close_when_busy=busy,
-        )
-        if not self.changes:
-            self.preview_label.setText("Already matches the recommended settings.")
-            tint(self.preview_label, MUTED)
-        else:
-            lines = [f"• {path}: {old} → {new}  ({reason})" for path, old, new, reason in self.changes]
-            self.preview_label.setText("\n".join(lines))
-            tint(self.preview_label, ACCENT)
+            self._config, self.th_box.currentIndex() + 1, self._goal_keys[self.goal_box.currentIndex()],
+            self.builder_check.isChecked(), self._busy_keys[self.busy_box.currentIndex()], self._town_hall)
+        new = self._assistant.changed(self._config, self.changes)
+        why = {path: reason for path, _, _, reason in self.changes}
+        lines = []
+        modes = self._assistant.BUSY_MODES
+        busy = [modes[self._assistant.busy_mode(c)] for c in (self._config, new)]
+        if busy[0] != busy[1]:  # (one choice in the window, three settings)
+            lines.append(f"•  {tr('When every builder is busy')}: {tr(busy[0])} → {tr(busy[1])}")
+        for change in snapshots.changes(self._config, new):
+            if change.path in self._assistant.BUSY_SETTINGS.values():
+                continue
+            _, name, old, now = review_rows([change], self._cards, self._config, new)[0]
+            lines.append(f"•  {name}: {tr(old)} → {tr(now)}\n     {tr(why[change.path])}")
+        self.preview_label.setText("\n".join(lines) or tr("Nothing: it's set like that already."))
+        self.yesButton.setEnabled(bool(lines))
 
-    def _show_conflicts(self) -> None:
-        findings = self._assistant.check_conflicts(self._config)
-        if not findings:
-            self.conflicts_label.setText("No conflicts or missing settings found.")
-            tint(self.conflicts_label, MUTED)
-        else:
-            lines = [f"• [{sev.upper()}] {title} — {tip}" for sev, title, tip in findings]
-            self.conflicts_label.setText("\n".join(lines))
-            tint(self.conflicts_label, WARN if any(s == "warning" for s, _, _ in findings) else MUTED)
+    def _read_log(self) -> None:
+        from farmbot import knownfixes
 
-    def _analyze_log(self) -> None:
-        found = self._assistant.diagnose_log(self.log_input.toPlainText())
-        if not found:
-            self.log_result.setText("No known error patterns matched.")
-            tint(self.log_result, MUTED)
-        else:
-            self.log_result.setText("\n".join(f"• {issue}: {fix}" for issue, fix in found))
-            tint(self.log_result, ACCENT)
+        text = self.log_input.toPlainText()
+        found = knownfixes.find(text)
+        self.log_result.setText(knownfixes.told(found) if found else
+                                tr("No problem COCFARM knows in these lines.") if text.strip() else "")

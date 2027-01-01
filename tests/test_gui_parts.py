@@ -29,3 +29,24 @@ def test_every_name_a_part_defines_is_on_the_window_module(path):
             [t.id for t in ast.walk(node) if isinstance(t, ast.Name) and isinstance(t.ctx, ast.Store)]
         for name in set(names) - {"log"}:
             assert getattr(gui, name) is getattr(part, name), f"farmbot.gui.{name}"
+
+
+def test_a_tab_moving_after_its_badge_went_is_no_error():
+    """"Internal C++ object (InfoBadge) already deleted", once a mistake was put right."""
+    pytest.importorskip("farmbot.gui")
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QWidget
+    from shiboken6 import delete
+
+    from farmbot.gui import create_app
+    from farmbot.guiparts.pages import TabBadge
+
+    app = create_app()  # noqa: F841 (kept while the test runs)
+    page = QWidget()
+    page.tabs = tabs = QWidget(page)
+    tab = QWidget(tabs)
+    page.show()
+    kept = TabBadge(page, tab)
+    delete(kept.badge)
+    assert kept.eventFilter(tab, QEvent(QEvent.Move)) is False  # (one still on its way to it)
+    page.close()

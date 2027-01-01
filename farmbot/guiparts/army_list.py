@@ -51,7 +51,7 @@ class ArmyListMixin:
         recipe = Binding(lambda: kept[0], lambda v: kept.__setitem__(0, str(v or "")), lambda changed: None, [box])
         self._bind("attack.recipe", recipe)
         self.build_army_button = PushButton(FIF.EDIT, "Build army…")
-        self.build_army_button.setToolTip("Build an army by clicking troops, spells and siege machines, with space scaling and fill")
+        self.build_army_button.setToolTip("Click together an army of troops, spells and siege machines")
         self.build_army_button.clicked.connect(self._edit_army)
         self.save_army_button = PushButton(FIF.SAVE, "Save to the list")
         self.save_army_button.setToolTip("Keep this army in the list, to pick it again later")

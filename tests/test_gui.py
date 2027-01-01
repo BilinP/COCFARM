@@ -654,7 +654,7 @@ MAPPING = {
                              "bot.collect_minutes_min", "bot.collect_minutes_max", "bot.collect_on_start",
                              "bot.collect_after_break",
                              "bot.collect_loot_cart", "bot.craft_event", "bot.clear_gravestones",
-                             "bot.remove_obstacles", "bot.remove_trees", "bot.remove_stones", "bot.remove_gem_boxes",
+                             "bot.remove_obstacles", "bot.obstacles_every_hours", "bot.remove_trees", "bot.remove_stones", "bot.remove_gem_boxes",
                              "bot.remove_bushes", "bot.remove_trunks", "bot.remove_mushrooms",
                              "bot.use_snacks", "bot.collect_treasury", "bot.read_village",
                              "storage.gold", "storage.elixir", "storage.dark",

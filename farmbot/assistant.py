@@ -1,14 +1,13 @@
 """Rule-based (offline, no AI) Setup Assistant for COCFARM.
 
-Recommends existing config values from Town Hall + goal, checks for common
-conflicts or missing prerequisites, diagnoses known log errors, and applies /
-restores snapshots without modifying the config schema.
+Recommends settings from the Town Hall and a goal, and says which of the
+settings there are get in each other's way. Problems in a pasted log are told
+by ``farmbot/knownfixes.py``.
 """
 
 from __future__ import annotations
 
 import copy
-import re
 from typing import Any
 
 from farmbot.config import Config, MAX_TOWN_HALL, town_hall_minimums
@@ -24,13 +23,16 @@ GOALS: dict[str, str] = {
 
 BUSY_MODES: dict[str, str] = {
     "keep": "Keep farming",
-    "fill": "Fill, then close game",
-    "pause": "Close game when busy",
+    "fill": "Fill, then close",
+    "pause": "Close the game",
+    "close": "Close COCFARM",
 }
+
+BUSY_SETTINGS = {"fill": "upgrade.fill_then_pause", "pause": "upgrade.pause_when_idle", "close": "upgrade.wake_up"}
+DARK_FROM = 7  # the Town Hall dark elixir comes with
 
 Change = tuple[str, Any, Any, str]  # (path, old_value, new_value, reason)
 Finding = tuple[str, str, str]     # (severity, title, suggestion)
-Diagnosis = tuple[str, str]        # (issue, fix)
 
 
 def get_path(config: Config, path: str) -> Any:
@@ -48,200 +50,97 @@ def set_path(config: Config, path: str, value: Any) -> None:
     setattr(obj, parts[-1], copy.deepcopy(value))
 
 
-def recommend(
-    config: Config,
-    town_hall: int,
-    goal: str = "balanced",
-    include_builder: bool = True,
-    close_when_busy: str = "keep",
-) -> list[Change]:
-    """Return suggested ``(path, old, new, reason)`` changes that differ from ``config``."""
+def recommend(config: Config, town_hall: int, goal: str = "balanced", include_builder: bool = True,
+              close_when_busy: str = "keep", known_town_hall: int | None = None) -> list[Change]:
+    """The ``(path, old, new, reason)`` changes that differ from ``config``.
+    ``known_town_hall``: the account's own, when it's been read."""
     th = max(1, min(MAX_TOWN_HALL, int(town_hall)))
     base = town_hall_minimums(th)
+    gold, elixir = base["gold"], base["elixir"]
+    dark = 0
     desired: list[tuple[str, Any, str]] = []
-
-    gold, elixir, dark = base.get("gold", 0), base.get("elixir", 0), base.get("dark", 0)
     if goal == "gold":
-        desired.append(("search.min_gold", max(gold, 100_000), f"TH{th} gold farming minimum"))
-        desired.append(("search.min_elixir", 0, "Focus on gold without skipping good gold bases"))
-        desired.append(("search.min_dark", 0, "Focus on gold first"))
-        desired.append(("search.match_any", False, "Require the gold minimum on every base"))
+        gold, elixir = max(gold, 100_000), 0
+        why = "Only gold decides which bases are attacked"
     elif goal == "elixir":
-        desired.append(("search.min_gold", 0, "Focus on elixir without skipping good elixir bases"))
-        desired.append(("search.min_elixir", max(elixir, 100_000), f"TH{th} elixir farming minimum"))
-        desired.append(("search.min_dark", 0, "Focus on elixir first"))
-        desired.append(("search.match_any", False, "Require the elixir minimum on every base"))
-    elif goal == "dark":
-        desired.append(("search.min_gold", 0, "Prioritize dark elixir over gold"))
-        desired.append(("search.min_elixir", 0, "Prioritize dark elixir over elixir"))
-        if th >= 7:
-            desired.append(("search.min_dark", max(dark, 2_000), f"TH{th} dark elixir target"))
-            desired.append(("attack.dark_run", True, "Use fast dark elixir drill runs"))
-        else:
-            desired.append(("search.min_dark", 0, "Dark elixir unlocks at Town Hall 7"))
-            desired.append(("attack.dark_run", False, "Dark elixir unlocks at Town Hall 7"))
+        gold, elixir = 0, max(elixir, 100_000)
+        why = "Only elixir decides which bases are attacked"
+    elif goal == "dark" and th >= DARK_FROM:
+        gold, elixir, dark = 0, 0, 2_000
+        why = "Only dark elixir decides which bases are attacked"
     else:
-        desired.append(("search.min_gold", gold, f"Suggested minimum for Town Hall {th}"))
-        desired.append(("search.min_elixir", elixir, f"Suggested minimum for Town Hall {th}"))
-        desired.append(("search.min_dark", dark if th >= 7 else 0,
-                        f"Suggested dark minimum for Town Hall {th}" if th >= 7 else "Dark elixir unlocks at TH7"))
-        desired.append(("search.match_any", False, "Check all active loot minimums"))
-
-    if goal == "walls":
-        desired.append(("walls.enabled", True, "Enable automatic wall upgrades"))
-        desired.append(("walls.only_when_full", False, "Spend loot on walls right away"))
+        why = f"Suggested for Town Hall {th}"
+    # Set by hand, or the bot fits the minimums to the Town Hall again. Left to follow it
+    # where they're just what it suggests.
+    follows = known_town_hall in (None, th) and {"gold": gold, "elixir": elixir, "dark": dark} == base
+    desired += [("search.min_gold", gold, why), ("search.min_elixir", elixir, why), ("search.min_dark", dark, why),
+                ("search.minimums_by_hand", not follows, "The amounts follow your Town Hall" if follows else
+                 "Keeps these amounts instead of the ones for your Town Hall"),
+                ("search.match_any", False, "A base needs every amount set")]
+    if goal == "dark":
+        desired.append(("attack.dark_run", th >= DARK_FROM, "Quick attacks on the dark elixir drills"
+                        if th >= DARK_FROM else "Dark elixir comes with Town Hall 7"))
+    elif goal == "walls":
+        desired += [("walls.enabled", True, "Spends the loot on walls"),
+                    ("walls.only_when_full", False, "Walls as soon as there's loot for one")]
     elif goal == "balanced":
-        desired.append(("upgrade.enabled", True, "Keep home village builders busy"))
-        desired.append(("walls.only_when_full", True, "Upgrade walls only after storages are full"))
+        desired += [("upgrade.enabled", True, "Keeps your builders busy"),
+                    ("walls.only_when_full", True, "Walls only get what the upgrades leave")]
     elif goal == "casual":
-        desired.append(("human.enabled", True, "Use human-like pacing and breaks"))
+        desired.append(("human.enabled", True, "Plays with pauses, like a person"))
 
     if include_builder:
-        desired.append(("bot.mode", "auto", "Switch to Builder Base when home storages are full"))
-        desired.append(("builder.upgrade", True, "Keep Builder Base upgrades running"))
+        desired.append(("bot.mode", "auto", "Goes to the builder base once the home storages are full"))
+        if not config.bot.stop_when_full:  # (needed by Auto switch: what makes it go)
+            desired.append(("bot.stop_when_full", ["gold", "elixir"], "What makes it go to the other village"))
+        desired.append(("builder.upgrade", True, "Keeps the builder base's builders busy"))
     else:
-        desired.append(("bot.mode", "home", "Stay in Home Village only"))
+        desired.append(("bot.mode", "home", "Stays in the home village"))
 
-    if close_when_busy == "fill":
-        desired.append(("upgrade.fill_then_pause", True, "Fill storages before closing the game when busy"))
-        desired.append(("upgrade.pause_when_idle", False, "Only one busy-builder mode should be active"))
-        desired.append(("upgrade.wake_up", False, "Only one busy-builder mode should be active"))
-        desired.append(("bot.read_village", True, "Needed to know when upgrades finish"))
-        desired.append(("bot.keep_on_when_full", False, "Allow closing the game once storages are full"))
-    elif close_when_busy == "pause":
-        desired.append(("upgrade.pause_when_idle", True, "Close the game until the next upgrade finishes"))
-        desired.append(("upgrade.fill_then_pause", False, "Only one busy-builder mode should be active"))
-        desired.append(("upgrade.wake_up", False, "Only one busy-builder mode should be active"))
-        desired.append(("bot.read_village", True, "Needed to know when upgrades finish"))
-        desired.append(("bot.keep_on_when_full", False, "Allow closing the game while busy"))
-    else:
-        desired.append(("upgrade.fill_then_pause", False, "Keep farming while builders are busy"))
-        desired.append(("upgrade.pause_when_idle", False, "Keep farming while builders are busy"))
+    for key, path in BUSY_SETTINGS.items():
+        desired.append((path, key == close_when_busy, ""))  # (the window says it)
+    if close_when_busy != "keep":
+        desired.append(("bot.read_village", True, "Tells it when the upgrades are done"))
+        if goal != "balanced" and not (config.upgrade.enabled or config.builder.upgrade or include_builder):
+            desired.append(("upgrade.enabled", True, "Without upgrades there's nothing to close for"))
 
-    changes: list[Change] = []
-    for path, new, reason in desired:
-        old = get_path(config, path)
-        if old != new:
-            changes.append((path, old, new, reason))
-    return changes
+    return [(path, old, new, reason) for path, new, reason in desired if (old := get_path(config, path)) != new]
 
 
-def apply_changes(config: Config, changes: list[Change]) -> dict[str, Any]:
-    """Apply ``changes`` and return a snapshot of previous values for restore."""
-    snapshot = {path: copy.deepcopy(get_path(config, path)) for path, _, _, _ in changes}
-    for path, _, new, _ in changes:
-        set_path(config, path, new)
-    return snapshot
+def changed(config: Config, changes: list[Change]) -> Config:
+    """A copy of ``config`` with ``changes`` made."""
+    new = copy.deepcopy(config)
+    for path, _, value, _ in changes:
+        set_path(new, path, value)
+    return new
 
 
-def restore_snapshot(config: Config, snapshot: dict[str, Any]) -> None:
-    """Restore values previously captured by :func:`apply_changes`."""
-    for path, old in snapshot.items():
-        set_path(config, path, old)
+def busy_mode(config: Config) -> str:
+    """Which of BUSY_MODES ``config`` has now."""
+    return next((key for key, path in BUSY_SETTINGS.items() if get_path(config, path)), "keep")
 
 
-def check_conflicts(config: Config) -> list[Finding]:
-    """Detect common conflicting or incomplete settings without AI."""
-    findings: list[Finding] = []
+def check_conflicts(config: Config, town_hall: int | None = None) -> list[Finding]:
+    """The settings that get in each other's way, or miss what they need."""
+    found: list[Finding] = []
     u = config.upgrade
-    active_busy = [name for name, on in (
-        ("fill_then_pause", u.fill_then_pause),
-        ("pause_when_idle", u.pause_when_idle),
-        ("wake_up", u.wake_up),
-    ) if on]
-    if len(active_busy) > 1:
-        findings.append((
-            "warning",
-            "Multiple busy-builder modes enabled",
-            f"Only one of {', '.join(active_busy)} should be active at a time.",
-        ))
-    if (u.fill_then_pause or u.pause_when_idle or u.wake_up) and not config.bot.read_village:
-        findings.append((
-            "warning",
-            "Busy-builder rest needs village data",
-            "Enable bot.read_village so COCFARM can see when upgrades finish.",
-        ))
-    if (u.fill_then_pause or u.pause_when_idle) and config.bot.keep_on_when_full:
-        findings.append((
-            "warning",
-            "keep_on_when_full prevents closing",
-            "Disable bot.keep_on_when_full if you want the game to close when storages are full.",
-        ))
-    if config.walls.enabled and not config.walls.only_when_full and u.enabled:
-        findings.append((
-            "info",
-            "Walls spend loot before storages fill",
-            "Enable walls.only_when_full if you want to prioritize buildings/heroes over walls.",
-        ))
-    if config.schedule.enabled and not config.schedule.active_hours:
-        findings.append((
-            "warning",
-            "Schedule is on with no active hours",
-            "Add at least one hour to schedule.active_hours or turn schedule.enabled off.",
-        ))
-    if config.search.min_gold == 0 and config.search.min_elixir == 0 and config.search.min_dark == 0:
-        findings.append((
-            "info",
-            "All loot minimums are 0",
-            "The bot will attack the very first base it sees. Run the Setup Wizard for Town Hall suggestions.",
-        ))
-    if config.attack.dark_run and config.storage.dark == 0 and config.search.min_dark == 0:
-        findings.append((
-            "info",
-            "Dark elixir run is enabled",
-            "Make sure this account is Town Hall 7+ (dark elixir isn't available earlier).",
-        ))
-    return findings
-
-
-_LOG_RULES: tuple[tuple[str, str, str], ...] = (
-    (
-        r"Android is in German|de-DE",
-        "Emulator Android language is German",
-        "Open Clash of Clans → Settings (gear) → Language → English. COCFARM reads English game buttons.",
-    ),
-    (
-        r"Internal C\+\+ object \(InfoBadge\) already deleted",
-        "Deleted InfoBadge eventFilter error",
-        "Fixed in v1.17.1+ by detaching TabBadge event filters and checking shiboken6.isValid().",
-    ),
-    (
-        r"no attribute '_by_keys'|no attribute '_ring'",
-        "FarmbotWindow focus state initialization error",
-        "Fixed in v1.17.1+ by initializing _by_keys and _ring before installing the event filter.",
-    ),
-    (
-        r"adb timed out|Lost the connection",
-        "ADB connection dropped or timed out",
-        "Restart the emulator instance or reduce simultaneous instances to lower CPU/RAM load.",
-    ),
-    (
-        r"StuckError: couldn't get back to a village",
-        "Bot got stuck on an unrecognized screen",
-        "Check the saved screenshot under screens/errors/. Event popups like 'Tap!' are handled in v1.17.3+.",
-    ),
-    (
-        r"window scale 0\.\d+|screen \d+x\d+",
-        "Possible display scaling mismatch",
-        "Verify the emulator is set to 860×672, DPI 240, and check Windows display scaling.",
-    ),
-    (
-        r"no Data Export in More Settings",
-        "Village data export not found",
-        "Normal on some accounts or lower THs; automatic upgrades/timers work best when Data Export is available.",
-    ),
-    (
-        r"Storage full \(both villages\)",
-        "Both villages have full storages",
-        "Expected while keep_on_when_full is on. Turn it off or enable fill_then_pause to close the game.",
-    ),
-)
-
-
-def diagnose_log(text: str) -> list[Diagnosis]:
-    """Match common COCFARM log lines and return ``(issue, fix)`` suggestions."""
-    results: list[Diagnosis] = []
-    for pattern, issue, fix in _LOG_RULES:
-        if re.search(pattern, text, re.IGNORECASE):
-            results.append((issue, fix))
-    return results
+    closes = u.fill_then_pause or u.pause_when_idle or u.wake_up
+    if closes and not config.bot.read_village:
+        found.append(("warning", "Closing while every builder is busy needs the village data",
+                      "Turn on Read the village data once a day, so COCFARM knows when the upgrades are done."))
+    if closes and not (u.enabled or config.builder.upgrade):
+        found.append(("warning", "It never closes: upgrades are off",
+                      "Turn on upgrades, or pick Keep farming for when every builder is busy."))
+    if config.walls.enabled and not config.walls.only_when_full and u.fill_then_pause:
+        found.append(("warning", "Walls spend the loot that Fill, then close waits for",
+                      "Set walls to wait for full storages."))
+    elif config.walls.enabled and not config.walls.only_when_full and u.enabled:
+        found.append(("info", "Walls and upgrades spend the same loot",
+                      "Set walls to wait for full storages if upgrades should come first."))
+    s = config.search
+    if not s.maintain_only and not (s.min_gold or s.min_elixir or s.min_dark):
+        found.append(("info", "Every loot minimum is 0", "It attacks the first base it sees, rich or poor."))
+    if town_hall is not None and town_hall < DARK_FROM and (config.attack.dark_run or s.min_dark):
+        found.append(("warning", "Your Town Hall has no dark elixir yet",
+                      "Turn off dark elixir runs and set the dark elixir minimum to 0 until Town Hall 7."))
+    return found
