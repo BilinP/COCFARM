@@ -45,7 +45,7 @@ class UpgradesMixin:
             if full and self._recheck_storages("home"):
                 full = self.full_storages()  # bigger now (a storage built or upgraded): maybe not full
             full |= self._upgrade_amounts_reached()  # (or holding the amount set to start at)
-            if cfg.upgrade.wake_up or cfg.upgrade.pause_when_idle:
+            if cfg.upgrade.wake_up or cfg.upgrade.pause_when_idle or cfg.upgrade.fill_then_pause:
                 full = {"gold", "elixir", "dark"}  # tried with the loot held: what it covers starts
             if not full:
                 self._why_no_upgrades()
@@ -300,10 +300,11 @@ class UpgradesMixin:
         return self.village is not None and self.village is not before
 
     def _wake_on(self) -> bool:
-        """Upgrades → "Close COCFARM between upgrades" or "Pause when there's
-        nothing left to upgrade" is on, with upgrades on in either village."""
+        """Upgrades → "Close COCFARM between upgrades", "Fill, then close" or
+        "Close the game" is on, with upgrades on in either village."""
         u = self.config.upgrade
-        return bool((u.wake_up or u.pause_when_idle) and (u.enabled or self.config.builder.upgrade))
+        return bool((u.wake_up or u.pause_when_idle or u.fill_then_pause)
+                    and (u.enabled or self.config.builder.upgrade))
 
     def _home_slots_wanted(self) -> dict[str, bool]:
         """The home village's slots its upgrades use ("builders", "lab");
@@ -427,6 +428,11 @@ class UpgradesMixin:
             return self.playing() != "home"
         if what == "stop":
             self._wake_note("nothing is being upgraded and nothing is left to start: farming on")
+            return self.playing() != "home"
+        if (self.config.upgrade.fill_then_pause and not self.config.upgrade.wake_up
+                and not self.config.upgrade.pause_when_idle and not self._all_full()):
+            self._wake_note("every builder and laboratory is busy, but the storages aren't full yet: farming on to "
+                            "fill them")
             return self.playing() != "home"
         return self._close_or_pause_until(at)
 

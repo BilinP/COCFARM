@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 # Lower case, letters and spaces only. Tried in this order when several show.
-SAFE_WORDS = ("skip", "tap to continue", "continue", "claim reward", "claim", "collect", "return home", "close",
+SAFE_WORDS = ("skip", "tap to continue", "tap", "continue", "claim reward", "claim", "collect", "return home", "close",
               "got it", "not now", "later", "cancel")
 CLOSE_ENOUGH = 0.8  # how alike a read and a word must be: the OCR reads "Battle" as "Baffle"
 OCR_ZOOM = 1.5  # the screen made bigger first: small words read better
@@ -80,6 +80,22 @@ def tap_safe_word(game: Game) -> str | None:
     if hit is None:
         return None
     word, r = hit
+    if word == "tap":
+        # Event banners and chests hide "Tap!" after the very first tap (leaving 2, then 1 lit sword),
+        # so tap the center up to 6 times until Continue or the village returns.
+        from farmbot.gameparts.names import T
+
+        w, h = game.size
+        cx, cy = w // 2, round(h * 0.49)
+        log.info("Unknown screen: tapped center for \"%s\" (up to 6x)", word)
+        for _ in range(6):
+            game.tap(cx, cy, jitter=5)
+            game.wait(0.45, exact=True)
+            game.refresh()
+            if (game.has(T.CONTINUE) and game.find(T.CONTINUE)) or (game.has(T.BATTLE) and game.find(T.BATTLE)):
+                break
+        game.screen = None
+        return word
     log.info("Unknown screen: tapped the words \"%s\" on it (no picture for this screen yet)", word)
     game.tap(r.x + r.w // 2, r.y + r.h // 2)
     game.screen = None

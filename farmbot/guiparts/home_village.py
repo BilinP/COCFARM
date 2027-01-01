@@ -277,9 +277,12 @@ class HomeVillageMixin:
         yield
         self._explain("attack.recipe", "One of the game's saved recipes (Battle, Edit Army, Saved Recipes), by its "
                       "name: the bot makes it your army, and a setup keeps it. Empty: the army is left as it is.")
+        edit_army = PushButton(FIF.EDIT, "Edit army…")
+        edit_army.setToolTip("Build an army by clicking troops, spells and siege machines, with space scaling and fill")
+        edit_army.clicked.connect(self._edit_army)
         clear_army = TransparentPushButton(FIF.DELETE, "Clear")
         clear_army.clicked.connect(self._clear_army)
-        self.army_card = self._card(yours, None, FIF.PEOPLE, "Army", "", clear_army)
+        self.army_card = self._card(yours, None, FIF.PEOPLE, "Army", "", edit_army, clear_army)
         self._show_army()
         yield
 

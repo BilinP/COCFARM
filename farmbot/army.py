@@ -159,3 +159,90 @@ def fit(army: list, have: Have, pictured=None):
         result.append(items)
     order = {e["id"]: i for i, e in enumerate(kept)}
     return sorted((e for items in result for e in items), key=lambda e: order[e["id"]]), problems
+
+
+def catalog(kind: str | None = None) -> list[tuple[int, str, str, int]]:
+    """Every buildable unit with known housing space: (id, name, kind, housing)."""
+    rows: list[tuple[int, str, str, int]] = []
+    for table in (gamedata.TROOPS, gamedata.SPELLS):
+        for uid, name in table.items():
+            k = kind_of(uid)
+            h = housing(uid)
+            if k not in ("troop", "spell", "siege") or not h or h <= 0:
+                continue
+            if kind is not None and k != kind:
+                continue
+            rows.append((uid, name, k, h))
+    order = {k: i for i, k in enumerate(KINDS)}
+    rows.sort(key=lambda r: (order.get(r[2], 9), r[3], r[1].lower()))
+    return rows
+
+
+def used_space(army: list) -> dict[str, int]:
+    """Housing space used by ``army``, grouped by troop / spell / siege."""
+    used = {"troop": 0, "spell": 0, "siege": 0}
+    for e in army:
+        k = kind_of(e["id"])
+        if k in used:
+            used[k] += (housing(e["id"]) or 0) * max(0, int(e.get("count", 1)))
+    return used
+
+
+def scale_to_space(army: list, space: dict[str, int]) -> list:
+    """Proportionally scales troops, spells and siege machines to fill or fit
+    ``space`` (heroes stay untouched)."""
+    out: list[Entry] = []
+    for kind in KINDS:
+        items = [dict(e) for e in army if kind_of(e["id"]) == kind and int(e.get("count", 0)) > 0]
+        if not items:
+            continue
+        if kind == "hero" or kind not in space:
+            out.extend(items)
+            continue
+        target = max(0, int(space[kind]))
+        if target == 0:
+            continue
+        items = [e for e in items if (housing(e["id"]) or 0) <= target]
+        total = _total(items)
+        if total <= 0:
+            continue
+        scaled = []
+        for e in items:
+            count = max(1, round(e["count"] * target / total))
+            scaled.append({"id": e["id"], "count": count})
+        while scaled and _total(scaled) > target:
+            candidates = [e for e in scaled if e["count"] > 1]
+            if candidates:
+                pick = max(candidates, key=lambda e: (housing(e["id"]) or 0, e["count"]))
+                pick["count"] -= 1
+            else:
+                worst = max(scaled, key=lambda e: housing(e["id"]) or 0)
+                scaled.remove(worst)
+        while scaled:
+            room = target - _total(scaled)
+            fits = [e for e in scaled if 0 < (housing(e["id"]) or 0) <= room]
+            if not fits:
+                break
+            smallest = min(fits, key=lambda e: (housing(e["id"]) or 0, e["count"]))
+            smallest["count"] += 1
+        out.extend(scaled)
+    return out
+
+
+def fill_remaining(army: list, unit_id: int, space: dict[str, int]) -> list:
+    """Adds as many of ``unit_id`` as fit in the remaining space of its kind."""
+    k = kind_of(unit_id)
+    h = housing(unit_id) or 0
+    if k not in ("troop", "spell", "siege") or h <= 0 or k not in space:
+        return [dict(e) for e in army]
+    out = [dict(e) for e in army]
+    room = max(0, int(space[k]) - used_space(out)[k])
+    extra = room // h
+    if extra <= 0:
+        return out
+    for e in out:
+        if e["id"] == unit_id:
+            e["count"] = int(e.get("count", 0)) + extra
+            return out
+    out.append({"id": unit_id, "count": extra})
+    return out

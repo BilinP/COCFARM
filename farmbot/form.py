@@ -200,6 +200,7 @@ FIELDS = [
     Field("upgrade.wait_for_town_hall", "bool"),
     Field("upgrade.wake_up", "bool"),
     Field("upgrade.pause_when_idle", "bool"),
+    Field("upgrade.fill_then_pause", "bool"),
     Field("upgrade.apprentice", "bool"),
     Field("upgrade.lab_assistant", "bool"),
     Field("upgrade.builders", "int", -1, 10),

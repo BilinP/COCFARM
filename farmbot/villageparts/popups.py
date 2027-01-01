@@ -23,13 +23,15 @@ POPUP_BUTTONS = (T.TRY_AGAIN, T.RELOAD, T.RETURN_HOME, T.BB_RETURN_HOME, T.BB_OK
                  T.DAILY_REWARD_CLAIM, T.OKAY, T.CLOSE, T.SWITCH_CLOSE)  # (the last: the Switch ID list left open)
 SKIP_AREA = (0.75, 0.70)  # the chest room's Skip is right of and below these shares of the screen
 TAP_AREA = (0.3, 0.1, 0.4, 0.4)  # where "Tap!" over a chest may be: left, top, width, height (shares)
+SWORDS_AREA = (0.25, 0.55, 0.5, 0.4)  # where the 3 swords under the wooden event banner may be
+WOOD_THRESHOLD = 0.70  # wood grain and window scaling shift slightly between screenshots
 
 
 def chest_room(game: Game, refresh: bool = False) -> tuple[Match, bool] | None:
     """The chest room's window picture (the chest is under it), its Skip
-    button or the "Tap!" over its chest, whichever shows: ``(match,
-    is_window)``, or ``None``. Skip and "Tap!" are the same in every room,
-    whatever the event's scenery."""
+    button, the "Tap!" over its chest, or the 3 swords under the wooden event
+    banner, whichever shows: ``(match, is_window)``, or ``None``. Skip, "Tap!"
+    and the swords are the same regardless of the event's scenery."""
     if refresh:
         game.refresh()
     if game.has(T.EVENT_CHEST):
@@ -42,12 +44,22 @@ def chest_room(game: Game, refresh: bool = False) -> tuple[Match, bool] | None:
                                                    w - int(w * SKIP_AREA[0]), h - int(h * SKIP_AREA[1])))
         if skip is not None:
             return skip, False
-    if game.has(T.CHEST_TAP):
-        w, h = game.size
-        tap = game.find(T.CHEST_TAP, region=Rect(int(w * TAP_AREA[0]), int(h * TAP_AREA[1]),
-                                                 int(w * TAP_AREA[2]), int(h * TAP_AREA[3])))
-        if tap is not None:
-            return tap, False
+    for name in (T.CHEST_TAP, T.CHEST_TAP_WOOD):
+        if game.has(name):
+            w, h = game.size
+            thr = WOOD_THRESHOLD if name == T.CHEST_TAP_WOOD else None
+            tap = game.find(name, threshold=thr, region=Rect(int(w * TAP_AREA[0]), int(h * TAP_AREA[1]),
+                                                             int(w * TAP_AREA[2]), int(h * TAP_AREA[3])))
+            if tap is not None:
+                return tap, False
+    for name in (T.CHEST_SWORDS, T.CHEST_SWORD):
+        if game.has(name):
+            w, h = game.size
+            swords = game.find(name, threshold=WOOD_THRESHOLD,
+                               region=Rect(int(w * SWORDS_AREA[0]), int(h * SWORDS_AREA[1]),
+                                           int(w * SWORDS_AREA[2]), int(h * SWORDS_AREA[3])))
+            if swords is not None:
+                return swords, False
     return None
 
 

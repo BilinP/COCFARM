@@ -30,6 +30,9 @@ class T:
     # the events (a hall with an arched window, a kitchen, ...), its Skip doesn't.
     CHEST_SKIP = "buttons/chest_skip"
     CHEST_TAP = "buttons/chest_tap"  # "Tap!" over a chest in a room without Skip (the Star Bonus chest, Nov 2026)
+    CHEST_TAP_WOOD = "buttons/chest_tap_wood"  # "Tap!" over the wooden event banner without Skip
+    CHEST_SWORDS = "buttons/chest_swords"  # 3 swords under the wooden event banner
+    CHEST_SWORD = "buttons/chest_sword"  # 1 lit sword (still matches with 2 or 1 taps left)
     CONTINUE = "buttons/continue"  # under the chest's reward
     PICK_REWARD = "buttons/pick_reward"  # "Pick a Reward!" banner over event reward cards
     # Home village (optional)

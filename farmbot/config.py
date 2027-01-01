@@ -907,6 +907,9 @@ class UpgradeConfig:
     # soonest upgrade under way is done, then farming carries on. Works with
     # any emulator or a phone; needs the village data (bot.read_village).
     pause_when_idle: bool = False
+    # Like pause_when_idle, but when every builder and the laboratory is busy
+    # it keeps farming until the home storages are full before closing the game.
+    fill_then_pause: bool = False
     # An idle Builder's Apprentice is put on the upgrade under way with the most time left (each round's
     # upgrades, after them; kept on it until it's done).
     apprentice: bool = True

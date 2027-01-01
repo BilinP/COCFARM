@@ -98,7 +98,8 @@ def open_event_chests(game: Game, limit: int = 3) -> int:
     """During events a chest can follow the battle result (or show when the
     game opens): tap it until the reward shows, then press Continue. If no
     reward shows, Skip. Returns how many were opened."""
-    if not game.has(T.CONTINUE) or not any(game.has(n) for n in (T.EVENT_CHEST, T.CHEST_SKIP, T.CHEST_TAP)):
+    if not game.has(T.CONTINUE) or not any(game.has(n) for n in (T.EVENT_CHEST, T.CHEST_SKIP, T.CHEST_TAP,
+                                                                 T.CHEST_TAP_WOOD, T.CHEST_SWORDS, T.CHEST_SWORD)):
         return 0
     if disconnected(game):  # (its Reload Game first: see clear_popups)
         return 0

@@ -720,7 +720,6 @@
       "town_hall_th_locked_then": "Town Hall {th}: {locked}. {then}",
       "saved": "✓ Saved",
       "when_every_builder_is_busy": "When every builder is busy",
-      "farm_on_or_close_until": "Farm on, or close until the first upgrade is done. Needs the village data.",
       "resume": "Resume",
       "carry_on_farming_f5": "Carry on farming (F5)",
       "pause_once_the_current_action": "Pause once the current action is done (Esc)",
@@ -1293,7 +1292,9 @@
       "couldn_t_check_the_player": "Couldn't check the player tag",
       "cocfarm_is_playing_with_name": "COCFARM is playing with {name}'s settings, going by the name alone. If you have accounts with similar names, check that it's the right one. If this keeps happening, send a bug report from Settings → Help.",
       "this_account_has_several_profiles": "This account has several profiles",
-      "the_farms_page_can_merge": "The Farms page can merge them into {name}, once every farm is stopped."
+      "the_farms_page_can_merge": "The Farms page can merge them into {name}, once every farm is stopped.",
+      "army_updated": "Army updated",
+      "applied_len_setting_s": "Applied {len} setting(s)"
     },
     "farms_page": {
       "farms": "Farms",
@@ -1636,7 +1637,8 @@
       "one_at_a_time": "One at a time",
       "how_many_lightning_spells_each": "How many Lightning Spells each drill gets, all in one go. Low-level Lightning needs more.",
       "all_the_way_left_they": "All the way left, they go one at a time and stop once a drill gives no more: slower, but an empty drill gets no more. What's left stays for the next battle.",
-      "ends_the_battle_once_the_2": "Ends the battle once the loot fills your storages. With every storage full it stops attacking until there's room, except for the Star Bonus, Clan Games and league bonus farming."
+      "ends_the_battle_once_the_2": "Ends the battle once the loot fills your storages. With every storage full it stops attacking until there's room, except for the Star Bonus, Clan Games and league bonus farming.",
+      "edit_army": "Edit army…"
     },
     "label_of": {
       "none_leave_the_army_as": "None: leave the army as it is",
@@ -1664,13 +1666,17 @@
       "copy_army_code": "Copy army code",
       "paste_army_code": "Paste army code",
       "share_an_army": "Share an army",
-      "the_army_picked_above_as": "The army picked above as one line of text. A pasted one is added to the list."
+      "the_army_picked_above_as": "The army picked above as one line of text. A pasted one is added to the list.",
+      "build_army": "Build army…",
+      "build_an_army_by_clicking": "Build an army by clicking troops, spells and siege machines, with space scaling and fill"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: only bases nobody took a star from yet. 1 or 2: bases with that many stars or fewer may be attacked again. 3: any base. In the last 3 hours the bot plays before the war ends, any base with fewer than 3 stars is attacked if there's no other."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Keep farming: it farms on. Close the game: until the first upgrade is done. Close COCFARM: the game, the emulator and COCFARM close, and Windows opens them again when the first upgrade is done (task \"{TASK}\"); it farms just until it can pay for the next one. Needs the village data. With war attacks on, both also come back when battle day begins, and for the war's last hours if you have attacks left."
+      "farm_on_fill_storages_first": "Farm on, fill storages first, or close until the first upgrade is done. Needs the village data.",
+      "keep_farming_it_farms_on_2": "Keep farming: it farms on. Fill, then close: keeps farming until your home storages are full, then closes the game until the first upgrade is done. Close the game: closes until the first upgrade is done. Close COCFARM: the game, the emulator and COCFARM close, and Windows opens them again when the first upgrade is done (task \"{TASK}\"); it farms just until it can pay for the next one. Needs the village data. With war attacks on, these also come back when battle day begins, and for the war's last hours if you have attacks left.",
+      "fill_then_close": "Fill, then close"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM couldn't save your settings. Close any program that has its files open, and make sure the disk isn't full, then check again.",
@@ -1721,6 +1727,40 @@
       "doesn_t_work": "Doesn't work",
       "claimed_on_join": "Claimed on {join}",
       "claimed_on_len_of_len2": "Claimed on {len} of {len2} accounts"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} space)\nLeft click: +1 · Right click: -1 · Shift: ±5"
+    },
+    "army_builder_dialog": {
+      "filter_troops_spells_siege": "Filter troops, spells, siege…",
+      "scale_to_space": "Scale to space",
+      "proportionally_scale_current_troops_spells": "Proportionally scale current troops, spells and siege machines to match the space above",
+      "fill": "Fill",
+      "fill_remaining_space_with_the": "Fill remaining space with the selected unit",
+      "save_army": "Save army",
+      "army_builder": "Army builder",
+      "left_click_1_right_click": "Left click: +1 · Right click: −1 · Hold Shift: ±5. Adjust camp/spell/siege space below to scale or fill."
+    },
+    "setup_assistant_dialog": {
+      "include_builder_base": "Include Builder Base",
+      "preview_changes": "Preview changes",
+      "paste_log_lines_here_to": "Paste log lines here to check for known errors…",
+      "analyze": "Analyze",
+      "apply_changes": "Apply changes",
+      "setup_assistant_no_ai": "Setup assistant (no AI)",
+      "town_hall": "Town Hall:",
+      "when_builders_are_busy": "When builders are busy:",
+      "recommended_changes": "Recommended changes",
+      "conflict_completeness_check": "Conflict & completeness check",
+      "log_troubleshooter": "Log troubleshooter",
+      "already_matches_the_recommended_settings": "Already matches the recommended settings.",
+      "no_conflicts_or_missing_settings": "No conflicts or missing settings found.",
+      "no_known_error_patterns_matched": "No known error patterns matched.",
+      "rule_based_helper_choose_your": "Rule-based helper: choose your Town Hall and goal to preview recommended settings, review conflicts, or paste a log snippet for troubleshooting tips."
+    },
+    "pictures_mixin": {
+      "open_setup_assistant": "Open Setup Assistant",
+      "rule_based_setup_wizard_with": "Rule-based setup wizard with preview & undo, conflict checker, and log troubleshooter."
     }
   },
   "tour": {

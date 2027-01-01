@@ -9,6 +9,7 @@ from typing import Any, Callable
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QWidget
 from qfluentwidgets import InfoBadge, InfoBadgePosition
+from shiboken6 import isValid
 
 from farmbot import accounts, diag, gamedata, instances, skeleton, townhall, upgradable
 from farmbot.config import unreachable_minimums, unreachable_note
@@ -387,6 +388,11 @@ class FormStateMixin:
             return
         self.error_places = places
         for badge in self.error_badges:
+            if not isValid(badge):
+                continue
+            tab_badge = badge.findChild(TabBadge)
+            if tab_badge is not None:
+                tab_badge.detach()
             badge.hide()
             badge.deleteLater()
         self.error_badges = []

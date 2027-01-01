@@ -656,7 +656,8 @@ MAPPING = {
     "Home village/upgrades": ["walls.enabled", "walls.use", "walls.keep_gold", "walls.keep_elixir",
                               "walls.only_when_full", "walls.save_minutes", "upgrade.enabled", "upgrade.order", "upgrade.pets", "upgrade.heroes",
                               "upgrade.lab", "upgrade.buildings", "upgrade.first", "upgrade.only", "upgrade.research_only", "upgrade.plans",
-                              "upgrade.equipment", "upgrade.equipment_only", "upgrade.pause_when_idle",
+                              "upgrade.equipment", "upgrade.equipment_only", "upgrade.fill_then_pause",
+                              "upgrade.pause_when_idle",
                               "upgrade.start_gold",
                               "upgrade.start_elixir", "upgrade.start_dark", "upgrade.new_buildings",
                               "upgrade.town_hall", "upgrade.wait_for_town_hall", "upgrade.wake_up", "upgrade.apprentice", "upgrade.lab_assistant", "upgrade.builders"],
@@ -3060,17 +3061,22 @@ def test_resting_between_upgrades_is_one_choice(app, tmp_path, monkeypatch):
     window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
     try:
         window.show_page("Home village", "upgrades")
-        pause, wake = window.bindings["upgrade.pause_when_idle"], window.bindings["upgrade.wake_up"]
-        assert not pause.get() and not wake.get()  # Keep farming
+        fill, pause, wake = (window.bindings["upgrade.fill_then_pause"],
+                             window.bindings["upgrade.pause_when_idle"],
+                             window.bindings["upgrade.wake_up"])
+        assert not fill.get() and not pause.get() and not wake.get()  # Keep farming
+        fill.set(True)
+        assert fill.get() and not pause.get() and not wake.get()
         pause.set(True)
-        assert pause.get() and not wake.get()
+        assert pause.get() and not fill.get() and not wake.get()
         wake.set(True)  # one or the other, never both
-        assert wake.get() and not pause.get()
+        assert wake.get() and not pause.get() and not fill.get()
         pause.set(False)  # (not the one picked: nothing changes)
         assert wake.get()
         wake.set(False)
-        assert not pause.get() and not wake.get()
+        assert not fill.get() and not pause.get() and not wake.get()
         assert window.cards["upgrade.wake_up"] is window.cards["upgrade.pause_when_idle"]
+        assert window.cards["upgrade.wake_up"] is window.cards["upgrade.fill_then_pause"]
     finally:
         window.close()
 
