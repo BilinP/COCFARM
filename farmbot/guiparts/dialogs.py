@@ -572,14 +572,14 @@ class _UnitTile(QWidget):
         self.cost = cost
         self._on_change = on_change
         self.setCursor(Qt.PointingHandCursor)
-        self.setFixedSize(92, 100)
+        self.setFixedSize(98, 108)
         self.setToolTip(f"{name} ({cost} space)\nLeft click: +1 · Right click: -1 · Shift: ±5")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setContentsMargins(4, 5, 4, 4)
         layout.setSpacing(2)
         pic = QLabel()
-        pic.setFixedSize(46, 46)
-        pic.setPixmap(icon.scaled(46, 46, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        pic.setFixedSize(52, 52)
+        pic.setPixmap(icon.scaled(52, 52, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         pic.setAlignment(Qt.AlignCenter)
         layout.addWidget(pic, 0, Qt.AlignHCenter)
         self.count_label = StrongBodyLabel("")
@@ -592,10 +592,14 @@ class _UnitTile(QWidget):
         self.set_count(0)
 
     def set_count(self, count: int) -> None:
-        self.count_label.setText(f"×{count}" if count > 0 else f"{self.cost}")
         if count > 0:
-            self.setStyleSheet(f"_UnitTile {{ border: 2px solid {ACCENT.light}; border-radius: 8px; }}")
+            self.count_label.setText(f"×{count}")
+            tint(self.count_label, ACCENT)
+            self.setStyleSheet(f"_UnitTile {{ border: 2px solid {ACCENT.light}; border-radius: 8px; "
+                               "background: rgba(96, 165, 250, 0.12); }}")
         else:
+            self.count_label.setText(f"{self.cost} space")
+            tint(self.count_label, MUTED)
             self.setStyleSheet("_UnitTile { border: 1px solid rgba(128, 128, 128, 0.3); border-radius: 8px; }")
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 (Qt's name)
@@ -611,6 +615,25 @@ class _UnitTile(QWidget):
         super().mousePressEvent(event)
 
 
+def _load_unit_icon(unit_id: int, root: Path, bundled: Path) -> QPixmap:
+    from farmbot.tasks.army import picture_name
+
+    name = f"{picture_name(unit_id)}.png"
+    for candidate in (
+        root / "army" / name,
+        bundled / "army" / name,
+        bundled / "cards" / "units" / name,
+        bundled / "donate" / name,
+    ):
+        if candidate.is_file():
+            pix = QPixmap(str(candidate))
+            if not pix.isNull():
+                return pix
+    fallback = QPixmap(52, 52)
+    fallback.fill(QColor("#80808040"))
+    return fallback
+
+
 class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
     """Interactive CoC-style army builder: click units to add/remove, adjust
     housing space limits, scale proportionally, or fill remaining room."""
@@ -620,11 +643,12 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
 
     def __init__(self, initial: list, have, root: Path, parent: QWidget):
         from farmbot import army
-        from farmbot.tasks.army import picture_name
+        from farmbot.tasks.army import _default_root
 
         super().__init__(parent)
         self._army = army
         self._root = Path(root)
+        self._bundled = _default_root()
         self._counts: dict[int, int] = {
             e["id"]: max(0, int(e.get("count", 1)))
             for e in initial
@@ -637,7 +661,7 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
 
         self.viewLayout.addWidget(SubtitleLabel("Army builder"))
         self.viewLayout.addWidget(tint(CaptionLabel(
-            "Left click: +1 · Right click: −1 · Hold Shift: ±5. Adjust camp/spell/siege space below to scale or fill."),
+            "Left click: +1 · Right click: −1 · Hold Shift: ±5. Set your camp/spell/siege space below."),
             MUTED))
 
         # Housing space controls (pre-filled from account if known).
@@ -664,43 +688,55 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
         space_row.addStretch()
         self.viewLayout.addLayout(space_row)
 
-        # Search + scale/fill parameter actions.
-        tools = QHBoxLayout()
-        tools.setSpacing(8)
+        self.summary_label = _wrapping(tint(CaptionLabel(""), MUTED))
+        self.viewLayout.addWidget(self.summary_label)
+
+        # Row 1: search + clear
+        search_row = QHBoxLayout()
+        search_row.setSpacing(8)
         self.search_box = LineEdit()
         self.search_box.setPlaceholderText("Filter troops, spells, siege…")
         self.search_box.setClearButtonEnabled(True)
         self.search_box.textChanged.connect(self._apply_filter)
-        tools.addWidget(self.search_box, 1)
+        search_row.addWidget(self.search_box, 1)
 
         scale_btn = PushButton(FIF.FULL_SCREEN, "Scale to space")
         scale_btn.setToolTip("Proportionally scale current troops, spells and siege machines to match the space above")
         scale_btn.clicked.connect(self._scale)
-        tools.addWidget(scale_btn)
+        search_row.addWidget(scale_btn)
 
+        clear_btn = PushButton(FIF.DELETE, "Clear")
+        clear_btn.clicked.connect(self._clear)
+        search_row.addWidget(clear_btn)
+        self.viewLayout.addLayout(search_row)
+
+        # Row 2: clear "fill free space" control with live preview
+        fill_row = QHBoxLayout()
+        fill_row.setSpacing(8)
+        fill_row.addWidget(StrongBodyLabel("Fill free space with:"))
         self.fill_choice = ComboBox()
         self._fill_ids: list[int] = []
         for uid, name, kind, cost in army.catalog():
             if kind in ("troop", "spell"):
-                self.fill_choice.addItem(f"{name} ({cost})")
+                self.fill_choice.addItem(f"{name} ({cost} space)")
                 self._fill_ids.append(uid)
-        self.fill_choice.setFixedWidth(180)
-        tools.addWidget(self.fill_choice)
+        self.fill_choice.setFixedWidth(200)
+        self.fill_choice.currentIndexChanged.connect(self._update_fill_hint)
+        fill_row.addWidget(self.fill_choice)
 
-        fill_btn = PushButton(FIF.ADD, "Fill")
-        fill_btn.setToolTip("Fill remaining space with the selected unit")
-        fill_btn.clicked.connect(self._fill)
-        tools.addWidget(fill_btn)
+        self.fill_btn = PushButton(FIF.ADD, "Fill now")
+        self.fill_btn.setToolTip("Adds as many of the selected unit as fit into the remaining free space")
+        self.fill_btn.clicked.connect(self._fill)
+        fill_row.addWidget(self.fill_btn)
 
-        clear_btn = PushButton(FIF.DELETE, "Clear")
-        clear_btn.clicked.connect(self._clear)
-        tools.addWidget(clear_btn)
-        self.viewLayout.addLayout(tools)
+        self.fill_hint = tint(CaptionLabel(""), MUTED)
+        fill_row.addWidget(self.fill_hint, 1)
+        self.viewLayout.addLayout(fill_row)
 
         # Scrollable click grid grouped by kind.
         scroll = SmoothScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setMinimumHeight(360)
+        scroll.setMinimumHeight(350)
         scroll.setMaximumHeight(460)
         body = QWidget()
         body_layout = QVBoxLayout(body)
@@ -719,10 +755,7 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
             grid.setSpacing(6)
             tiles: list[_UnitTile] = []
             for uid, name, _k, cost in entries:
-                icon = QPixmap(str(self._root / "army" / f"{picture_name(uid)}.png"))
-                if icon.isNull():
-                    icon = QPixmap(46, 46)
-                    icon.fill(QColor("#80808040"))
+                icon = _load_unit_icon(uid, self._root, self._bundled)
                 tile = _UnitTile(uid, name, cost, icon, self._step)
                 self._tiles[uid] = tile
                 tiles.append(tile)
@@ -738,7 +771,7 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
         self.yesButton.setText("Save army")
         self.cancelButton.setText("Cancel")
         self.setClosableOnMaskClicked(True)
-        self.widget.setMinimumWidth(780)
+        self.widget.setMinimumWidth(820)
 
     def _space(self) -> dict[str, int]:
         return {k: b.value() for k, b in self._space_boxes.items()}
@@ -780,6 +813,26 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
         self._counts.clear()
         self._refresh()
 
+    def _update_fill_hint(self) -> None:
+        idx = self.fill_choice.currentIndex()
+        if idx < 0 or idx >= len(self._fill_ids):
+            self.fill_hint.setText("")
+            return
+        uid = self._fill_ids[idx]
+        kind = self._army.kind_of(uid)
+        cost = self._army.housing(uid) or 0
+        used = self._army.used_space(self._current_list()).get(kind, 0)
+        free = max(0, self._space().get(kind, 0) - used)
+        add = free // cost if cost > 0 else 0
+        name = self._army.name_of(uid)
+        if add > 0:
+            self.fill_hint.setText(f"→ adds +{add} {name} ({free} free {kind} space)")
+            tint(self.fill_hint, ACCENT)
+        else:
+            self.fill_hint.setText(f"No free {kind} space left for {name}")
+            tint(self.fill_hint, MUTED)
+        self.fill_btn.setEnabled(add > 0)
+
     def _apply_filter(self, text: str) -> None:
         needle = text.strip().lower()
         cols = 7
@@ -799,12 +852,16 @@ class ArmyBuilderDialog(BelowTitleBar, MessageBoxBase):
     def _refresh(self) -> None:
         for uid, tile in self._tiles.items():
             tile.set_count(self._counts.get(uid, 0))
-        used = self._army.used_space(self._current_list())
+        current = self._current_list()
+        used = self._army.used_space(current)
         space = self._space()
         for kind, lbl in self._used_labels.items():
             u, m = used.get(kind, 0), space.get(kind, 0)
             lbl.setText(str(u))
             tint(lbl, BAD if u > m else MUTED if u == 0 else ACCENT)
+        text = self._army.describe(current) if current else "No units selected yet."
+        self.summary_label.setText(f"Current army: {text}")
+        self._update_fill_hint()
 
     def accept(self) -> None:
         self.result_army = self._current_list()

@@ -1729,17 +1729,24 @@
       "claimed_on_len_of_len2": "Claimed on {len} of {len2} accounts"
     },
     "unit_tile": {
-      "name_cost_space_left_click": "{name} ({cost} space)\nLeft click: +1 · Right click: -1 · Shift: ±5"
+      "name_cost_space_left_click": "{name} ({cost} space)\nLeft click: +1 · Right click: -1 · Shift: ±5",
+      "cost_space": "{cost} space"
     },
     "army_builder_dialog": {
       "filter_troops_spells_siege": "Filter troops, spells, siege…",
       "scale_to_space": "Scale to space",
       "proportionally_scale_current_troops_spells": "Proportionally scale current troops, spells and siege machines to match the space above",
-      "fill": "Fill",
-      "fill_remaining_space_with_the": "Fill remaining space with the selected unit",
       "save_army": "Save army",
       "army_builder": "Army builder",
-      "left_click_1_right_click": "Left click: +1 · Right click: −1 · Hold Shift: ±5. Adjust camp/spell/siege space below to scale or fill."
+      "fill_now": "Fill now",
+      "adds_as_many_of_the": "Adds as many of the selected unit as fit into the remaining free space",
+      "no_units_selected_yet": "No units selected yet.",
+      "current_army_text": "Current army: {text}",
+      "fill_free_space_with": "Fill free space with:",
+      "adds_add_name_free_free": "→ adds +{add} {name} ({free} free {kind} space)",
+      "no_free_kind_space_left": "No free {kind} space left for {name}",
+      "left_click_1_right_click_2": "Left click: +1 · Right click: −1 · Hold Shift: ±5. Set your camp/spell/siege space below.",
+      "name_cost_space": "{name} ({cost} space)"
     },
     "setup_assistant_dialog": {
       "include_builder_base": "Include Builder Base",
