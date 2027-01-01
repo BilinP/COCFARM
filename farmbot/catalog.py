@@ -149,13 +149,9 @@ PICTURES: list[Picture] = [
     Picture(T.EVENT_CHEST, "Event chest room", "After some battles during events: the top half of the arched window "
             "above the chest.", "Opening event chests"),
     Picture(T.CHEST_TAP, "Chest room Tap!", "A chest room without Skip (the Star Bonus chest): the word \"Tap!\" "
-            "over the chest.", "Opening event chests"),
-    Picture(T.CHEST_TAP_WOOD, "Event banner Tap!", "The wooden event banner screen without Skip: the word \"Tap!\" "
-            "over the banner.", "Opening event chests"),
-    Picture(T.CHEST_SWORDS, "Event banner swords", "The 3 swords under the wooden event banner screen.",
-            "Opening event chests"),
-    Picture(T.CHEST_SWORD, "Event banner sword (1 lit)", "A single lit sword under the wooden event banner "
-            "(matches when 3, 2, or 1 taps remain).", "Opening event chests"),
+            "over the chest.", "Opening event chests", folder=True),
+    Picture(T.CHEST_SWORD, "Event card's sword", "An event's card to tap open, after a battle: one lit sword of the "
+            "three under it.", "Opening event chests", folder=True),
     Picture(T.CHEST_SKIP, "Chest room Skip", "Any chest room (its scenery changes with events): the word \"Skip\" "
             "at the bottom right.", "Opening event chests"),
     Picture(T.REMOVE_ADS, "Remove Ads", "An ad shown in the game (\"Welcome Back Chief!\" with another game's "

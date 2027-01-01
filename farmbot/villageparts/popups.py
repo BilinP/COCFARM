@@ -23,15 +23,17 @@ POPUP_BUTTONS = (T.TRY_AGAIN, T.RELOAD, T.RETURN_HOME, T.BB_RETURN_HOME, T.BB_OK
                  T.DAILY_REWARD_CLAIM, T.OKAY, T.CLOSE, T.SWITCH_CLOSE)  # (the last: the Switch ID list left open)
 SKIP_AREA = (0.75, 0.70)  # the chest room's Skip is right of and below these shares of the screen
 TAP_AREA = (0.3, 0.1, 0.4, 0.4)  # where "Tap!" over a chest may be: left, top, width, height (shares)
-SWORDS_AREA = (0.25, 0.55, 0.5, 0.4)  # where the 3 swords under the wooden event banner may be
-WOOD_THRESHOLD = 0.70  # wood grain and window scaling shift slightly between screenshots
+SWORD_AREA = (0.33, 0.62, 0.34, 0.28)  # where the swords under an event's card may be, the same way
+SWORD_LIKE = 0.70  # the small picture is from another screen size; no other screen passes 0.6 (850 tried)
+SWORDS_APART = 30  # px between two swords at least (they stand about 70 apart)
 
 
 def chest_room(game: Game, refresh: bool = False) -> tuple[Match, bool] | None:
     """The chest room's window picture (the chest is under it), its Skip
-    button, the "Tap!" over its chest, or the 3 swords under the wooden event
-    banner, whichever shows: ``(match, is_window)``, or ``None``. Skip, "Tap!"
-    and the swords are the same regardless of the event's scenery."""
+    button, the "Tap!" over its chest or card, or a lit sword under the card
+    (its "Tap!" goes with the first tap), whichever shows: ``(match,
+    is_window)``, or ``None``. All but the window are the same in every
+    room, whatever the event's scenery."""
     if refresh:
         game.refresh()
     if game.has(T.EVENT_CHEST):
@@ -44,23 +46,27 @@ def chest_room(game: Game, refresh: bool = False) -> tuple[Match, bool] | None:
                                                    w - int(w * SKIP_AREA[0]), h - int(h * SKIP_AREA[1])))
         if skip is not None:
             return skip, False
-    for name in (T.CHEST_TAP, T.CHEST_TAP_WOOD):
-        if game.has(name):
-            w, h = game.size
-            thr = WOOD_THRESHOLD if name == T.CHEST_TAP_WOOD else None
-            tap = game.find(name, threshold=thr, region=Rect(int(w * TAP_AREA[0]), int(h * TAP_AREA[1]),
-                                                             int(w * TAP_AREA[2]), int(h * TAP_AREA[3])))
-            if tap is not None:
-                return tap, False
-    for name in (T.CHEST_SWORDS, T.CHEST_SWORD):
-        if game.has(name):
-            w, h = game.size
-            swords = game.find(name, threshold=WOOD_THRESHOLD,
-                               region=Rect(int(w * SWORDS_AREA[0]), int(h * SWORDS_AREA[1]),
-                                           int(w * SWORDS_AREA[2]), int(h * SWORDS_AREA[3])))
-            if swords is not None:
-                return swords, False
-    return None
+    if game.has(T.CHEST_TAP):
+        w, h = game.size
+        tap = game.find(T.CHEST_TAP, region=Rect(int(w * TAP_AREA[0]), int(h * TAP_AREA[1]),
+                                                 int(w * TAP_AREA[2]), int(h * TAP_AREA[3])))
+        if tap is not None:
+            return tap, False
+    swords = lit_swords(game)
+    return (swords[0], False) if swords else None
+
+
+def lit_swords(game: Game) -> list[Match]:
+    """The lit swords under an event's card on the current screenshot: how many more taps open it."""
+    if not game.has(T.CHEST_SWORD):
+        return []
+    w, h = game.size
+    swords: list[Match] = []
+    for m in game.find_all(T.CHEST_SWORD, SWORD_LIKE, Rect(int(w * SWORD_AREA[0]), int(h * SWORD_AREA[1]),
+                                                           int(w * SWORD_AREA[2]), int(h * SWORD_AREA[3]))):
+        if all(abs(m.x - s.x) > SWORDS_APART for s in swords):  # (both pictures can match the same one)
+            swords.append(m)
+    return swords
 
 
 DISCONNECTS = (T.RELOAD, T.TRY_AGAIN)  # the windows that cover a game that lost its connection

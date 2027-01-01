@@ -39,7 +39,7 @@ from farmbot.villageparts.obstacles import (_hazy, _in_village, _lowest, _obstac
 from farmbot.villageparts.popups import (_await_reload, _confirm_is_free, AD_CLOSE_RIGHT, another_device,
                                          attack_despite_obstructed_layout, chest_room, close_ad, close_all_windows,
                                          close_rate_dialog, deselect, DIALOG_AREA, disconnected, DISCONNECTS,
-                                         leave_battle, OTHER_DEVICE_LIKE, other_device_reload, OTHER_DEVICE_WORDS,
+                                         leave_battle, lit_swords, OTHER_DEVICE_LIKE, other_device_reload, OTHER_DEVICE_WORDS,
                                          POPUP_BUTTONS, SKIP_AREA, TAP_AREA)
 from farmbot.villageparts.rewards import (_frame_light, _reward_gone, recommended_card, REWARD_CARDS, reward_cards,
                                           reward_choice, REWARD_FRAME_LIGHT, REWARD_FRAME_RUN, REWARD_FRAME_SHARE,
@@ -75,6 +75,9 @@ CHEST_BELOW_WINDOW = 3.0
 CHEST_MAX_TAPS = 6
 CHEST_MAX_REWARDS = 8
 CHEST_TAP_GAP = 0.45  # s between taps on a chest (it shakes for about this long)
+CARD_TAP_GAP = 0.2  # s between taps on an event's card: its lit swords say how many it wants, so no look between
+CARD_OPENS = 1.2  # s for its Continue after the last of them, before it's tapped again
+CARD_POLL = 0.15  # s between looks for it
 CHEST_AFTER = 3.0  # s after a Continue for the next reward, chest or the village
 
 
@@ -99,7 +102,7 @@ def open_event_chests(game: Game, limit: int = 3) -> int:
     game opens): tap it until the reward shows, then press Continue. If no
     reward shows, Skip. Returns how many were opened."""
     if not game.has(T.CONTINUE) or not any(game.has(n) for n in (T.EVENT_CHEST, T.CHEST_SKIP, T.CHEST_TAP,
-                                                                 T.CHEST_TAP_WOOD, T.CHEST_SWORDS, T.CHEST_SWORD)):
+                                                                 T.CHEST_SWORD)):
         return 0
     if disconnected(game):  # (its Reload Game first: see clear_popups)
         return 0
@@ -113,7 +116,7 @@ def open_event_chests(game: Game, limit: int = 3) -> int:
                 # The village back: a chest comes before it, never after it.
                 if game.clock() >= deadline or game.find(T.BATTLE):
                     break
-                game.wait(CHEST_POLL)
+                game.wait(CHEST_POLL, exact=True)
         if found is None:
             break
         room, is_window = found
@@ -122,7 +125,8 @@ def open_event_chests(game: Game, limit: int = 3) -> int:
             x, y = room.x, round(room.y + CHEST_BELOW_WINDOW * room.h)
         else:
             x, y = round(game.size[0] * CHEST_MIDDLE[0]), round(game.size[1] * CHEST_MIDDLE[1])
-        for _ in range(CHEST_MAX_TAPS):
+        _tap_card(game, x, y)
+        for _ in range(0 if game.find(T.CONTINUE) else CHEST_MAX_TAPS):
             game.tap(x, y, jitter=5)
             game.wait(CHEST_TAP_GAP, exact=True)  # (a look between taps: one more once it's open skips its reward)
             game.refresh()
@@ -142,6 +146,24 @@ def open_event_chests(game: Game, limit: int = 3) -> int:
         if not _after_chest(game):
             break
     return opened
+
+
+def _tap_card(game: Game, x: int, y: int) -> None:
+    """An event's card: one quick tap for each lit sword under it, then a
+    short wait for its Continue. Nothing for a chest (no swords): that's
+    tapped with a look after each."""
+    swords = len(lit_swords(game))
+    if not swords:
+        return
+    for _ in range(min(swords, CHEST_MAX_TAPS)):
+        game.tap(x, y, jitter=5)
+        game.wait(CARD_TAP_GAP, exact=True)
+    deadline = game.clock() + CARD_OPENS
+    while True:
+        game.refresh()
+        if game.find(T.CONTINUE) or game.clock() >= deadline:
+            return
+        game.wait(CARD_POLL, exact=True)
 
 
 def _after_chest(game: Game) -> bool:
