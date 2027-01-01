@@ -35,6 +35,7 @@ FIRST_HELP = ("Then the rest. Army: camps, barracks, the laboratory and the like
               "Off while buildings are picked below.")
 ONLY_HELP = ("Pick buildings and put them in order: the first gets a builder first. None picked: any building.")
 HEROES_HELP = ("Pick heroes and put them in order: the first gets a builder first. None picked: any hero.")
+REST_HELP = "Your picks go first, then anything else there's loot for. Off: only your picks are upgraded."
 EQUIPMENT_HELP = ("Pick equipment and put it in order: the Blacksmith upgrades the first your ore covers. "
                   "None picked: any.")
 RESEARCH_HELP = ("Pick units and put them in order: the laboratory researches the first it can pay for. "
@@ -657,7 +658,8 @@ class HomeVillageMixin:
                                                     ONLY_HELP, "buildings")
         yield
         self.pickers["upgrade.heroes_only"] = yield from self._picker(
-            exact, "upgrade.heroes_only", HOME_HEROES, "Only these heroes", HEROES_HELP, "heroes")
+            exact, "upgrade.heroes_only", HOME_HEROES, "Only these heroes", HEROES_HELP, "heroes",
+            then_rest="upgrade.heroes_then_rest")
         yield
         self.pickers["upgrade.research_only"] = yield from self._picker(
             exact, "upgrade.research_only", HOME_RESEARCH, "Only this research", RESEARCH_HELP,
@@ -823,7 +825,7 @@ class HomeVillageMixin:
     def _picker(self, group, path: str, groups: dict[str, tuple[str, ...]], title: str, help_text: str,
                 what: str, tiles: bool | Callable[[str], TogglePushButton] = False, counted: bool = False,
                 empty: str = "", order_hint: str = "The first goes first. Drag to change it.",
-                icon=FIF.CHECKBOX) -> Iterator[None]:
+                icon=FIF.CHECKBOX, then_rest: str = "") -> Iterator[None]:
         """Things to pick, as chips, one group at a time (a tab each, saying
         how many are picked in it, and All and None), beside their order: a
         card that folds away, its header saying what's picked. ``what``:
@@ -831,7 +833,8 @@ class HomeVillageMixin:
         :class:`LevelTile` (its level shown) rather than a plain chip, or
         what it makes for a name. ``counted``: each pick says how many go
         (see :class:`Picks`). ``empty``: what nothing picked means, if not
-        "any of them". Switched off, the card is greyed out and folded away.
+        "any of them". ``then_rest``: the setting that has the rest follow the
+        picks, a switch under them. Switched off, the card is greyed out and folded away.
         Gives back its :class:`Picks` (``yield from``: made in pieces)."""
         card = FoldCard(icon, title)
         _add_expanding(group, card)
@@ -924,6 +927,12 @@ class HomeVillageMixin:
         right.addWidget(none_yet)
         right.addStretch(1)
         columns.addWidget(panel, 0, Qt.AlignTop)
+        rest = None
+        if then_rest:
+            rest = SwitchButton()
+            self._bind(then_rest, bind_switch(rest))
+            self.cards[then_rest] = Card(FIF.RIGHT_ARROW, "Then upgrade the rest", REST_HELP, rest)
+            card.viewLayout.addWidget(self.cards[then_rest])
         yield
 
         def fit() -> None:
@@ -973,7 +982,7 @@ class HomeVillageMixin:
             show_group(shown["group"] if shown["group"] in open_ or not open_ else open_[0])
             for flow in flows.values():
                 flow.invalidate()
-            counted()  # (fewer tabs shown may fit at full length)
+            count_tabs()  # (fewer tabs shown may fit at full length)
 
         picks.show_only = show_only
         card.fill = make_chips
@@ -988,7 +997,7 @@ class HomeVillageMixin:
                 tabs.items[heading].setText(f"{label} ({n})" if n else label)
                 tabs.items[heading].setToolTip(heading if label != heading else "")
 
-        def counted() -> None:
+        def count_tabs() -> None:
             """The tabs' labels (each saying how many are picked in it), as
             short as the card's width needs, and All and None beside them or under."""
             margins = card.viewLayout.contentsMargins()
@@ -1019,7 +1028,7 @@ class HomeVillageMixin:
             if card.width() == last_width["w"]:
                 return
             last_width["w"] = card.width()
-            counted()
+            count_tabs()
             QTimer.singleShot(0, fit)
 
         _on_resize(card, resized_card)
@@ -1029,11 +1038,11 @@ class HomeVillageMixin:
         show_group(shown["group"])
         for b, on in zip(pair, (True, False)):
             b.clicked.connect(lambda _=False, on=on: picks.pick(groups[shown["group"]], on))
-        picks.callbacks.append(counted)
+        picks.callbacks.append(count_tabs)
         binding = picks.binding
         binding.widgets.extend([*pair, tabs])
         picks.extra.extend(pair)
-        binding.after_set(counted)
+        binding.after_set(count_tabs)
 
         def summary(names: list[str]) -> str:
             if not names:
@@ -1048,12 +1057,15 @@ class HomeVillageMixin:
                 more = f" and {len(names) - 4} more" if len(names) > 4 else ""
                 return f"{len(names)} picked, first to last: {', '.join(said)}{more}"
             open_ = [n for n in names if n not in picks.done]
+            after = ", then the rest" if rest is not None and rest.isChecked() else ""
+            if not open_ and after:
+                return f"{len(names)} picked, with nothing left to upgrade of them for now: the rest are upgraded"
             if not open_:
                 return f"{len(names)} picked, with nothing left to upgrade of them for now: none upgraded"
             listed = ", ".join(f"{i}. {n}" for i, n in enumerate(names[:4], 1))
             more = f" and {len(names) - 4} more" if len(names) > 4 else ""
             gone = f" ({len(names) - len(open_)} with nothing left)" if len(open_) < len(names) else ""
-            return f"{len(names)} picked, first to last: {listed}{more}{gone}"
+            return f"{len(names)} picked, first to last: {listed}{more}{gone}{after}"
 
         wrapped = _summarised(binding, card.card, summary=summary)
 
@@ -1069,6 +1081,9 @@ class HomeVillageMixin:
         self._bind(path, wrapped)
         self.fold_cards[path] = card
         picks.on_done.append(lambda: card.card.setContent(summary(picks.names())))
+        if rest is not None:
+            rest.checkedChanged.connect(lambda _: card.card.setContent(summary(picks.names())))
+            self.depends(path, then_rest)  # (nothing picked: there's no rest)
         return picks
 
     def _builders(self, group, path: str, help_text: str) -> Card:

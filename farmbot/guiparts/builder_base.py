@@ -286,10 +286,12 @@ class BuilderBaseMixin:
 
         self.pickers = getattr(self, "pickers", {})
         self.pickers["builder.upgrade_only"] = yield from self._picker(
-            more, "builder.upgrade_only", BUILDER_BUILDINGS, "Only these buildings", ONLY_HELP, "buildings")
+            more, "builder.upgrade_only", BUILDER_BUILDINGS, "Only these buildings", ONLY_HELP, "buildings",
+            then_rest="builder.upgrade_then_rest")
         yield
         self.pickers["builder.upgrade_research_only"] = yield from self._picker(
-            more, "builder.upgrade_research_only", BUILDER_RESEARCH, "Only this research", RESEARCH_HELP, "troops")
+            more, "builder.upgrade_research_only", BUILDER_RESEARCH, "Only this research", RESEARCH_HELP, "troops",
+            then_rest="builder.upgrade_research_then_rest")
         yield
         self.switch(more, "builder.toward_bob", FIF.PEOPLE, "Work toward B.O.B",
                     "Upgrades what B.O.B, the home village's 6th builder, still needs before anything else.")

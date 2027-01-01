@@ -662,7 +662,8 @@ MAPPING = {
     "Home village/upgrades": ["walls.enabled", "walls.use", "walls.keep_gold", "walls.keep_elixir",
                               "walls.only_when_full", "walls.save_minutes", "upgrade.enabled", "upgrade.order", "upgrade.pets", "upgrade.heroes",
                               "upgrade.lab", "upgrade.buildings", "upgrade.first", "upgrade.only", "upgrade.research_only", "upgrade.plans",
-                              "upgrade.equipment", "upgrade.equipment_only", "upgrade.heroes_only", "upgrade.pause_when_idle",
+                              "upgrade.equipment", "upgrade.equipment_only", "upgrade.heroes_only", "upgrade.heroes_then_rest",
+                              "upgrade.pause_when_idle",
                               "upgrade.start_gold",
                               "upgrade.start_elixir", "upgrade.start_dark", "upgrade.new_buildings",
                               "upgrade.town_hall", "upgrade.wait_for_town_hall", "upgrade.wake_up", "upgrade.apprentice", "upgrade.lab_assistant", "upgrade.builders"],
@@ -686,7 +687,8 @@ MAPPING = {
     "Builder base/upgrades": ["builder.walls", "builder.walls_use", "builder.walls_keep_gold", "builder.walls_keep_elixir",
                               "builder.upgrade", "builder.upgrade_order", "builder.upgrade_heroes", "builder.upgrade_lab",
                               "builder.upgrade_buildings", "builder.upgrade_first", "builder.upgrade_only",
-                              "builder.upgrade_research_only", "builder.toward_bob",
+                              "builder.upgrade_then_rest", "builder.upgrade_research_only",
+                              "builder.upgrade_research_then_rest", "builder.toward_bob",
                               "builder.upgrade_builders"],
     "How it plays/hours": ["schedule.enabled", "schedule.active_hours", "schedule.close_emulator", "schedule.breaks", "schedule.break_by",
                      "schedule.break_every_min", "schedule.break_every_max", "schedule.break_play_min",
@@ -2912,10 +2914,28 @@ def test_hero_and_builder_base_picks_offer_what_the_player_has(app, tmp_path):
         window.bindings["builder.upgrade_only"].set(["Roaster"])
         window._changed()
         assert not kind_first.isEnabled()
+        # "Then upgrade the rest" is inside the picker: nothing to follow until something's picked.
+        for path, switch in (("upgrade.heroes_only", "upgrade.heroes_then_rest"),
+                             ("builder.upgrade_only", "builder.upgrade_then_rest"),
+                             ("builder.upgrade_research_only", "builder.upgrade_research_then_rest")):
+            window.bindings[path.split(".")[0] + (".enabled" if path.startswith("upgrade") else ".upgrade")].set(True)
+            box, picks = window.bindings[switch], window.pickers[path]
+            assert picks.card.isAncestorOf(box.widgets[0]), path
+            window.bindings[path].set([])
+            window._changed()
+            assert not box.widgets[0].isEnabled(), path
+            one = sorted(set(picks.known) - picks.hidden)[-1]
+            window.bindings[path].set([one])
+            window._changed()
+            assert box.widgets[0].isEnabled() and "then the rest" not in picks.card.card.contentLabel.text(), path
+            box.set(True)
+            window._changed()
+            assert picks.card.card.contentLabel.text() == f"1 picked, first to last: 1. {one}, then the rest", path
         assert window._autosave()
         from farmbot.config import load_config
 
-        assert load_config(tmp_path / "farmbot.toml").builder.upgrade_only == ["Roaster"]
+        saved = load_config(tmp_path / "farmbot.toml")
+        assert saved.builder.upgrade_only == ["Roaster"] and saved.builder.upgrade_then_rest
         window._grey_done(None)  # (no village data: everything's offered)
         assert not window.pickers["builder.upgrade_only"].hidden
     finally:

@@ -95,7 +95,7 @@ from farmbot.guiparts.dialogs import (_review_text, ArmyDialog, BelowTitleBar, C
 from farmbot.guiparts.form_state import FormStateMixin, MOVED_PAGES, place_now
 from farmbot.guiparts.history import _battle_tip, HistoryMixin
 from farmbot.guiparts.home_village import (EQUIPMENT_HELP, FIRST_HELP, HEROES_HELP, HomeVillageMixin, NO_BUILDERS,
-                                           ONLY_HELP, ORDER_HELP, RESEARCH_HELP, UPGRADE_HELP)
+                                           ONLY_HELP, ORDER_HELP, RESEARCH_HELP, REST_HELP, UPGRADE_HELP)
 from farmbot.guiparts.how_it_plays import HowItPlaysMixin, timings_phases
 from farmbot.guiparts.log_panel import (_LogLinks, _OneLineFormatter, _QueueLogHandler, _Watcher, linked_log_line,
                                         LOG_LINES, LOG_MIN, SETTING_HREF, WATCH_HOLD_MS, WATCH_MARGIN)

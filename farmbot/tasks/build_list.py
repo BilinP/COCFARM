@@ -149,6 +149,7 @@ def forget_filters(game: Game) -> None:
     known (the game may have changed it since), nor which tab is open."""
     game.list_filters = {}
     game.list_tab = None
+    game.list_scrolled = False
 
 
 def _tab_key(game: Game, lst: BuildList):
@@ -293,6 +294,12 @@ def _swiping(fn):
     return run
 
 
+def _page_down(game: Game, x: int, y: int) -> None:
+    """A page further down the list, which stays there (see ``from_top``)."""
+    game.list_scrolled = True
+    game.swipe(x, y, x, y - LIST_PAGE, duration_ms=SLOW_SWIPE_MS)
+
+
 @_swiping
 def town_hall_row(game: Game, kinds: tuple[str, ...] = ("gold",),
                   lst: BuildList = HOME) -> tuple[Row | None, bool]:
@@ -320,7 +327,7 @@ def town_hall_row(game: Game, kinds: tuple[str, ...] = ("gold",),
         if list_ends_here(game):
             return None, seen  # all of it on show: nothing to scroll to
         before = game.screen
-        game.swipe(x, y, x, y - LIST_PAGE, duration_ms=SLOW_SWIPE_MS)
+        _page_down(game, x, y)
         settle_list(game)
         if list_still(before, game.screen):
             return None, seen
@@ -374,14 +381,14 @@ def first_affordable(game: Game, budget: dict[str, int], lst: BuildList = HOME,
         before = game.screen
         (kind, amount), = budget.items() if len(budget) == 1 else ((None, 0),)
         far = bool(kind and on_show and min(r.price for r in on_show) >= FAR_PRICE * max(amount, 1))
-        game.swipe(x, y, x, y - LIST_PAGE, duration_ms=SLOW_SWIPE_MS)
+        _page_down(game, x, y)
         if pages is not None:
             pages.append(2 if far else 1)
         if far:
             log.debug("Upgrades: the page costs %s+ (budget %s): swiping a page past unread",
                       f"{min(r.price for r in on_show):,}", f"{amount:,}")
             game.wait(PAGE_SWIPE_WAIT)
-            game.swipe(x, y, x, y - LIST_PAGE, duration_ms=SLOW_SWIPE_MS)
+            _page_down(game, x, y)
         settle_list(game)  # (looked at for rows on the next turn)
         if list_still(before, game.screen):
             return None  # the list's end
@@ -432,7 +439,7 @@ def dearest_affordable(game: Game, kind: str, amount: int, lst: BuildList = HOME
         if boundary or list_ends_here(game):
             break
         before = game.screen
-        game.swipe(x, y, x, y - LIST_PAGE, duration_ms=SLOW_SWIPE_MS)
+        _page_down(game, x, y)
         if pages is not None:
             pages.append(1)
         settle_list(game)
@@ -545,7 +552,7 @@ def picked_rows(game: Game, budget: dict[str, int], lst: BuildList, picks: tuple
         if list_ends_here(game):
             break
         before = game.screen
-        game.swipe(x, y, x, y - LIST_PAGE, duration_ms=SLOW_SWIPE_MS)
+        _page_down(game, x, y)
         settle_list(game)
         if list_still(before, game.screen):
             break
@@ -577,7 +584,7 @@ def find_row(game: Game, kind: str, price: int, name: str, lst: BuildList = HOME
             if up:
                 game.swipe(x, y - LIST_PAGE, x, y, duration_ms=SLOW_SWIPE_MS)
             else:
-                game.swipe(x, y, x, y - LIST_PAGE, duration_ms=SLOW_SWIPE_MS)
+                _page_down(game, x, y)
             settle_list(game)
             if list_still(before, game.screen):
                 break
@@ -611,7 +618,16 @@ def to_top(game: Game) -> None:
         game.swipe(x, y - LIST_PAGE, x, y, duration_ms=SLOW_SWIPE_MS)
         settle_list(game)
         if list_still(before, game.screen):
+            game.list_scrolled = False
             return
+
+
+def from_top(game: Game) -> None:
+    """Before a look down the list: back to its top if one before it left
+    it scrolled down. The game keeps it where it was, whatever it's
+    filtered to next, and the dearest rows would be passed over."""
+    if getattr(game, "list_scrolled", False):
+        to_top(game)
 
 
 LIST_SCREENS = Path("screens/upgrade_list")  # lists with a row whose name couldn't be read, to learn it from
@@ -651,7 +667,7 @@ def _names_to_the_end(game: Game, lst: BuildList, which: str) -> set[str] | None
         if list_ends_here(game):
             return seen
         before = game.screen
-        game.swipe(x, y, x, y - LIST_PAGE, duration_ms=SLOW_SWIPE_MS)
+        _page_down(game, x, y)
         settle_list(game)
         if list_still(before, game.screen):
             return seen

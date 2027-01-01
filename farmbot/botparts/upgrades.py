@@ -234,7 +234,8 @@ class UpgradesMixin:
         path = upgradable.path_for(self._village_path(self._account))
         now = self._now().timestamp()
         builders: tuple[str, ...] | None = None  # (anything in the list, walls aside)
-        heroes = tuple(u.heroes_only) or tuple(gamedata.HEROES.values())
+        every_hero = tuple(gamedata.HEROES.values())
+        heroes = every_hero if u.heroes_then_rest else tuple(u.heroes_only) or every_hero
         if u.only:  # the buildings picked, and what builders go to besides
             builders = (*u.only, *(("Town Hall",) if u.town_hall else ()),
                         *(heroes if u.heroes and "heroes" not in self.locked() else ()))

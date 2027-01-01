@@ -890,6 +890,7 @@ class UpgradeConfig:
     equipment_only: list[str] = field(default_factory=list)
     # Upgrade only these heroes (first to last); empty: any, the dearest first.
     heroes_only: list[str] = field(default_factory=list)
+    heroes_then_rest: bool = False  # the picked heroes first, then the others (off: only those picked)
     # Buildings not built yet ("New" in the list) are built first, and new
     # walls (free) put down; the Town Hall is upgraded like any building
     # (when it can't be yet, the next upgrade instead).
@@ -988,6 +989,8 @@ class BuilderConfig:
     # last; as UpgradeConfig.only and research_only); empty: any.
     upgrade_only: list[str] = field(default_factory=list)
     upgrade_research_only: list[str] = field(default_factory=list)
+    upgrade_then_rest: bool = False  # the picked buildings first, then the others (off: only those picked)
+    upgrade_research_then_rest: bool = False  # the same for the research
     # Upgrades what B.O.B (the home village's 6th builder) still needs first: B.O.B Control, a defense
     # to 9, a troop to 18, the heroes to 45 levels (bob.py). Heroes then go first even if off.
     # On by default: it does nothing until builder.upgrade is on, nor once B.O.B is unlocked.

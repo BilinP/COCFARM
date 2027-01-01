@@ -46,7 +46,7 @@ from farmbot.diag import FILE_ONLY
 from farmbot.game import Game, T
 from farmbot.tasks.build_list import (BUILDER, FAILED, HOME, HUD_SHIFT_PX, LOCKED, PLACED, BuildList, Row, busy,
                                       find_row, first_affordable, dearest_affordable, picked_rows, forget_filters, passed_over, skip_key,
-                                      upgradable_names, free_builders, free_lab, free_rows, goblins,
+                                      upgradable_names, free_builders, free_lab, free_rows, from_top, goblins,
                                       leaving_town_hall, list_shown, open_tab, place_free, rows, set_filter, started,
                                       tab_free,
                                       top_row_affordable, town_hall_row, upgrade_row)
@@ -176,12 +176,13 @@ def upgrade(game: Game, cfg: Config, read_resources: Reader, full: set[str], las
         equipment_picks = tuple(ucfg.equipment_only) or None
         heroes_only = tuple(ucfg.heroes_only) or None
         if heroes_only and "hero" in kinds:
-            log.info("Upgrades: only these heroes, first to last: %s", ", ".join(heroes_only))
+            _say_picks("heroes", heroes_only, ucfg.heroes_then_rest)
         if research and "research" in kinds:
             log.info("Upgrades: only this research, first to last: %s", ", ".join(research))
         done = _in_order(game, kinds, HOME_SPEND, ucfg.first, ucfg.heroes, budget, builders, read_resources, lst,
                          new=ucfg.new_buildings, left=left, seen=seen, only=only, research=research,
-                         equipment_picks=equipment_picks, heroes_only=heroes_only)
+                         equipment_picks=equipment_picks, heroes_only=heroes_only,
+                         then_rest=("hero",) if ucfg.heroes_then_rest else ())
         if seen is not None:
             report["town_hall"] = bool(seen.get("town_hall"))
             # What's still free to start one (None: not read): the builders it may use, the laboratory.
@@ -326,12 +327,15 @@ def upgrade_builder_base(game: Game, bcfg: BuilderConfig, read_resources: Reader
                 kinds = [k for k in kinds if k not in ("hero", "building")]
         only = tuple(bcfg.upgrade_only) or None  # (in the order they go first)
         if only and "building" in kinds:
-            log.info("Upgrades: only these buildings, first to last: %s", ", ".join(only))
+            _say_picks("buildings", only, bcfg.upgrade_then_rest)
         research = tuple(bcfg.upgrade_research_only) or None
         if research and "research" in kinds:
-            log.info("Upgrades: only this research, first to last: %s", ", ".join(research))
+            _say_picks("research", research, bcfg.upgrade_research_then_rest)
+        then_rest = (*(("building",) if bcfg.upgrade_then_rest else ()),
+                     *(("research",) if bcfg.upgrade_research_then_rest else ()))
         done += _in_order(game, kinds, BUILDER_SPEND, bcfg.upgrade_first, bcfg.upgrade_heroes, budget, builders,
-                          read_resources, BUILDER, left=left, only=only, research=research) if kinds else 0
+                          read_resources, BUILDER, left=left, only=only, research=research,
+                          then_rest=then_rest) if kinds else 0
         if toward is not None and researched:
             left["research"] = researched
         if report is not None:
@@ -351,18 +355,26 @@ def upgrade_builder_base(game: Game, bcfg: BuilderConfig, read_resources: Reader
     return done
 
 
+def _say_picks(what: str, picks: tuple[str, ...], then_rest: bool) -> None:
+    log.info("Upgrades: %s %s, first to last: %s%s", "these" if then_rest else "only these", what, ", ".join(picks),
+             ", then the rest" if then_rest else "")
+
+
 def _in_order(game: Game, kinds: list[str], spend: dict[str, tuple[str, ...]], first: str, heroes: bool,
               budget: dict[str, int], builders: int, read_resources: Reader, lst: BuildList,
               new: bool = False, left: dict | None = None, seen: dict | None = None,
               only: tuple[str, ...] | None = None, research: tuple[str, ...] | None = None,
-              equipment_picks: tuple[str, ...] | None = None, heroes_only: tuple[str, ...] | None = None) -> int:
+              equipment_picks: tuple[str, ...] | None = None, heroes_only: tuple[str, ...] | None = None,
+              then_rest: tuple[str, ...] = ()) -> int:
     """Each kind of upgrade in turn, with the resources it may spend that
     are still in ``budget``; with ``new``, buildings not built yet come
     first among the buildings (free ones, like new walls, before anything).
     With ``only``, buildings (new ones too, free ones aside) are just those:
     looked for unfiltered by type, by their names; with ``research``,
-    research the same; with ``heroes_only``, heroes the same. Returns how
-    many were started."""
+    research the same; with ``heroes_only``, heroes the same. The kinds in
+    ``then_rest`` go on to what isn't picked, once every pick that can be
+    started is (not if the picks' names can't be read: what's a pick isn't
+    known then). Returns how many were started."""
     done = 0
     if new and "building" in kinds:
         done += _free_buildings(game, lst)
@@ -377,7 +389,8 @@ def _in_order(game: Game, kinds: list[str], spend: dict[str, tuple[str, ...]], f
             done += _pets(game, budget, read_resources, **({} if seen is None else {"seen": seen}))
         elif kind == "research":
             started_ = _research(game, money, budget, read_resources, lst, research,
-                                 **({} if seen is None else {"seen": seen}))
+                                 **({} if seen is None else {"seen": seen}),
+                                 **({"then_rest": True} if research and kind in then_rest else {}))
             done += started_
             if left is not None:
                 left["research"] = started_
@@ -394,7 +407,15 @@ def _in_order(game: Game, kinds: list[str], spend: dict[str, tuple[str, ...]], f
             extra = {} if seen is None else {"seen": seen}
             if picked:
                 extra["only"] = picked
+            rest = bool(picked) and kind in then_rest
+            if rest:
+                extra.update(seen={} if seen is None else seen, every_pick=True)
             started = _buildings(game, types, money, budget, builders, read_resources, lst, **extra)
+            if rest and builders > started and not (extra["seen"].get("broken") or extra["seen"].get("unread")):
+                # (No kind goes first among them: the window has that off while buildings are picked.)
+                others = ["hero"] if kind == "hero" else building_kinds("none", heroes and not heroes_only)
+                started += _buildings(game, others, money, budget, builders - started, read_resources, lst,
+                                      seen=extra["seen"])
             builders -= started
             done += started
     if left is not None:
@@ -479,6 +500,7 @@ def _free_buildings(game: Game, lst: BuildList) -> int:
     sort = T.SORT_COST_MIN if game.has(T.SORT_COST_MIN) else T.SORT_COST_MAX
     if not set_filter(game, None, T.FILTER_NEW, sort, lst):
         return 0  # nothing new to build
+    from_top(game)
     placed = stuck = 0
     while placed < MAX_FREE_BUILDINGS and stuck < MAX_FAILED_ROWS:
         game.refresh()
@@ -509,6 +531,7 @@ def _town_hall(game: Game, money: list[str], budget: dict[str, int], read_resour
         return 0
     if not set_filter(game, lst.resource_filter[paid[0]], None, T.SORT_COST_MAX, lst):
         return 0
+    from_top(game)
     row, seen = town_hall_row(game, tuple(paid), lst)
     if row is None:
         log.info("Upgrades: %s", "the Town Hall costs more than the gold there is" if seen else
@@ -529,23 +552,29 @@ def _town_hall(game: Game, money: list[str], budget: dict[str, int], read_resour
 
 def _buildings(game: Game, kinds: list[str | None], money: list[str], budget: dict[str, int], builders: int,
                read_resources: Reader, lst: BuildList, seen: dict | None = None,
-               only: tuple[str, ...] | None = None) -> int:
+               only: tuple[str, ...] | None = None, every_pick: bool = False) -> int:
     """Up to ``builders`` upgrades of the ``kinds`` of building (``None``:
     any), paid with ``money``; with ``only``, of just those buildings, or
-    heroes (the Town Hall aside: it has its own switch). Returns how many were started. ``seen``
+    heroes (the Town Hall aside: it has its own switch); ``every_pick``:
+    those are looked for until none can be started (a look stops at the top
+    pick, and others come after them). Returns how many were started. ``seen``
     gets how it went: "looked" (every kind was looked through), "failed"
     (a row wouldn't upgrade), "broken" (the list was lost), "town_hall"
-    (its upgrade was started)."""
+    (its upgrade was started), "unread" (the picks' names couldn't be read)."""
     seen = {} if seen is None else seen
     open_tab(game, "buildings", lst)
     done = 0
     for kind in kinds:
         if kind in (None, "hero") and only:
-            started_ = _picked(game, money, budget, builders, read_resources, lst, only, seen, kind)
-            builders -= started_
-            done += started_
-            if seen.get("broken"):
-                return done
+            for _ in range(len(only) + builders if every_pick else 1):
+                over = len(_passed_over(game))
+                started_ = _picked(game, money, budget, builders, read_resources, lst, only, seen, kind)
+                builders -= started_
+                done += started_
+                if seen.get("broken"):
+                    return done
+                if builders <= 0 or seen.get("unread") or not started_ and len(_passed_over(game)) == over:
+                    break  # (one that wouldn't start is passed over: the next look finds the one after it)
             continue
         if kind == "town hall":
             if builders > 0:
@@ -589,6 +618,7 @@ def _buildings(game: Game, kinds: list[str | None], money: list[str], budget: di
                 if kind == "hero":
                     _none_picked(game, looked_for, budget)
                 continue  # nothing of that kind to upgrade
+            from_top(game)
             spent = False
             skip = _passed_over(game)  # rows that wouldn't upgrade (lately): the next one
             failed = 0  # of those, the ones that weren't locked (a locked Town Hall doesn't count)
@@ -648,8 +678,10 @@ def _picked(game: Game, money: list[str], budget: dict[str, int], builders: int,
         if not set_filter(game, lst.resource_filter[resource], type_filter, T.SORT_COST_MAX, lst):
             log.info("Upgrades: no upgrades of %s for %s in the list", them, resource)
             continue
+        from_top(game)
         rows_ = picked_rows(game, {resource: budget[resource]}, lst, picks, _passed_over(game))
         if rows_ is None:
+            seen["unread"] = True
             return 0  # the names can't be read (said in the log)
         if not rows_:
             log.info("Upgrades: no upgrade of the %s picked that %s covers", them, resource)
@@ -707,8 +739,9 @@ def _may_afford(game: Game, resource: str, left: int, kind: str | None, lst: Bui
 
 
 def _research(game: Game, money: list[str], budget: dict[str, int], read_resources: Reader, lst: BuildList,
-              picks: tuple[str, ...] | None = None, seen: dict | None = None) -> int:
+              picks: tuple[str, ...] | None = None, seen: dict | None = None, then_rest: bool = False) -> int:
     """The laboratory's research, if it's free: 1 if one was started.
+    ``then_rest``: any other, with none of the ``picks`` to start.
     ``seen`` gets "lab_nothing": it's free, and the list was looked through
     with no row the budget covers (False: busy, a row that wouldn't start,
     names not read, or the list closed)."""
@@ -733,12 +766,16 @@ def _research(game: Game, money: list[str], budget: dict[str, int], read_resourc
         log.info("Upgrades: the laboratory is busy")
         return 0
     if picks:
-        return _picked_research(game, money, budget, read_resources, lst, picks, seen)
+        how: dict = {}
+        started_ = _picked_research(game, money, budget, read_resources, lst, picks, seen, how)
+        if not then_rest or not how.get("none"):
+            return started_
     for resource in money:
         # The Star Laboratory's research is all elixir: its filter only sorts.
         button = None if lst.builder_base else lst.resource_filter[resource]
         if not set_filter(game, button, None, T.SORT_COST_MAX, lst):
             continue
+        from_top(game)
         row = first_affordable(game, {resource: budget[resource]}, lst)
         if row is not None:
             # One researcher: whatever happened, that's it for this round.
@@ -755,10 +792,13 @@ def _lab_nothing(game: Game, seen: dict | None) -> None:
 
 
 def _picked_research(game: Game, money: list[str], budget: dict[str, int], read_resources: Reader,
-                     lst: BuildList, picks: tuple[str, ...], seen: dict | None = None) -> int:
+                     lst: BuildList, picks: tuple[str, ...], seen: dict | None = None,
+                     how: dict | None = None) -> int:
     """The one researcher, on the first of the research picked that what's
     in ``budget`` covers (of one, the dearest). 1 if it was started. (The
-    Star Laboratory's research is all elixir: its filter only sorts.)"""
+    Star Laboratory's research is all elixir: its filter only sorts.)
+    ``how`` gets "none": there was none of them to start (and not that one
+    wouldn't start, or the names couldn't be read)."""
 
     def button(resource: str) -> str | None:
         return None if lst.builder_base else lst.resource_filter[resource]
@@ -770,6 +810,7 @@ def _picked_research(game: Game, money: list[str], budget: dict[str, int], read_
             continue
         if not set_filter(game, button(resource), None, T.SORT_COST_MAX, lst):
             continue
+        from_top(game)
         rows_ = picked_rows(game, {resource: budget[resource]}, lst, picks, which="research")
         if rows_ is None:
             return 0  # the names can't be read (said in the log)
@@ -781,6 +822,8 @@ def _picked_research(game: Game, money: list[str], budget: dict[str, int], read_
     found.sort(key=lambda f: (f[0], -f[1].price))
     if not found:
         log.info("Upgrades: no research of that picked is covered by %s", " or ".join(money))
+        if how is not None:
+            how["none"] = True
         _lab_nothing(game, seen)
         return 0
     for _, row, name in found:

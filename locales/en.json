@@ -70,7 +70,8 @@
       "the_game_s_screen_is": "The game's screen is another size than COCFARM needs. Set the emulator to 860 x 672 at 240 DPI, restart it, then check again.",
       "open_clash_of_clans_in": "Open Clash of Clans in the emulator and sign in. On a new account, play the tutorial to its end. If the village is there, close any window covering it, then check again.",
       "reward_links": "Reward links",
-      "pick_heroes_and_put_them": "Pick heroes and put them in order: the first gets a builder first. None picked: any hero."
+      "pick_heroes_and_put_them": "Pick heroes and put them in order: the first gets a builder first. None picked: any hero.",
+      "your_picks_go_first_then": "Your picks go first, then anything else there's loot for. Off: only your picks are upgraded."
     },
     "farmbot_window": {
       "ranked": "Ranked",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Picked for the bot",
       "all": "All",
       "none": "None",
-      "len_picked_first_to_last": "{len} picked, first to last: {listed}{more}{gone}",
       "builders_to_use": "Builders to use",
       "donate_to_requests": "Donate to requests",
       "fills_every_open_request_in": "Fills every open request in clan chat. Units cost elixir or dark elixir, never gems.",
@@ -1636,7 +1636,11 @@
       "all_the_way_left_they": "All the way left, they go one at a time and stop once a drill gives no more: slower, but an empty drill gets no more. What's left stays for the next battle.",
       "ends_the_battle_once_the_2": "Ends the battle once the loot fills your storages. With every storage full it stops attacking until there's room, except for the Star Bonus, Clan Games and league bonus farming.",
       "only_the_buildings_heroes_research": "Only the buildings, heroes, research and equipment you choose, and plans by Town Hall level",
-      "only_these_heroes": "Only these heroes"
+      "only_these_heroes": "Only these heroes",
+      "len_picked_first_to_last": "{len} picked, first to last: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Then upgrade the rest",
+      "then_the_rest": ", then the rest",
+      "len_picked_with_nothing_left": "{len} picked, with nothing left to upgrade of them for now: the rest are upgraded"
     },
     "label_of": {
       "none_leave_the_army_as": "None: leave the army as it is",
