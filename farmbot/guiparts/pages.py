@@ -9,6 +9,7 @@ from PySide6.QtGui import QFont, QPainter
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout, QWidget
 from qfluentwidgets import (BodyLabel, FluentIcon as FIF, IconWidget, InfoBadge, isDarkTheme, SegmentedWidget,
                             SettingCard, SettingCardGroup, SimpleCardWidget, Slider, SmoothScrollArea, TitleLabel)
+from shiboken6 import isValid
 
 from farmbot import fluent, look, motion
 from farmbot.guiparts.looks import _subtitle, tint
@@ -108,10 +109,18 @@ class TabBadge(QObject):
         self.page, self.tab = page, tab
         for w in (tab, page.tabs):
             w.installEventFilter(self)
+        self.badge.destroyed.connect(self.detach)
         self._place()
         self.badge.show()
 
+    def detach(self) -> None:
+        for w in (self.tab, self.page.tabs):
+            if isValid(w):
+                w.removeEventFilter(self)
+
     def _place(self) -> None:
+        if not (isValid(self.badge) and isValid(self.tab) and isValid(self.page)):
+            return
         corner = self.tab.mapTo(self.page, QPoint(self.tab.width(), 0))
         self.badge.adjustSize()
         self.badge.move(corner.x() - self.badge.width() + 2, corner.y() - self.badge.height() // 2)

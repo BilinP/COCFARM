@@ -76,6 +76,7 @@ TOWN_HALL_MONEY = ("gold",)  # what the Town Hall's upgrade costs
 BUSY_AGAIN = 600.0  # s the list stays closed once everything in it was found busy (a look takes ~7 s a round)
 SURVEY_AGAIN = 3600.0  # s before a list that couldn't be read through is tried again
 FREE_REST = 3600.0  # s before free new buildings are tried again after one wouldn't go down (no room for it)
+BB_FREE_LOOK = 3600.0  # seconds between looks for free walls in the builder base
 MAX_FREE_BUILDINGS = 5  # free new buildings (walls, mostly) put down in a round, a list trip each:
 # the rest wait for later rounds, so the farm keeps attacking
 # What each kind of upgrade may spend, in the order it's tried.
@@ -368,7 +369,8 @@ def _in_order(game: Game, kinds: list[str], spend: dict[str, tuple[str, ...]], f
               then_rest: tuple[str, ...] = ()) -> int:
     """Each kind of upgrade in turn, with the resources it may spend that
     are still in ``budget``; with ``new``, buildings not built yet come
-    first among the buildings (free ones, like new walls, before anything).
+    first among the buildings (free ones, like new walls, before anything;
+    in the builder base always, which has no option for new ones).
     With ``only``, buildings (new ones too, free ones aside) are just those:
     looked for unfiltered by type, by their names; with ``research``,
     research the same; with ``heroes_only``, heroes the same. The kinds in
@@ -376,7 +378,7 @@ def _in_order(game: Game, kinds: list[str], spend: dict[str, tuple[str, ...]], f
     started is (not if the picks' names can't be read: what's a pick isn't
     known then). Returns how many were started."""
     done = 0
-    if new and "building" in kinds:
+    if (new or lst is not None and lst.builder_base) and "building" in kinds:
         done += _free_buildings(game, lst)
     for kind in kinds:
         if kind == "equipment":  # (ore, not the budget's resources; no builder)
@@ -495,6 +497,10 @@ def _free_buildings(game: Game, lst: BuildList) -> int:
     is behind it, and then none is tried for FREE_REST. Returns how many."""
     if not game.has(T.FREE_ROW) or game.clock() < game.free_rest_until:
         return 0
+    if lst is not None and lst.builder_base:  # (a trip of its own there, some 8 s: not each round)
+        if game.clock() < game.bb_free_look:
+            return 0
+        game.bb_free_look = game.clock() + BB_FREE_LOOK
     open_tab(game, "buildings", lst)
     # Free is the cheapest: at the top, sorted Cost Min.
     sort = T.SORT_COST_MIN if game.has(T.SORT_COST_MIN) else T.SORT_COST_MAX

@@ -19,7 +19,7 @@ def shop(monkeypatch):
     """A Build list stand-in: ``rows`` is {(filter's type, resource): [(price, name)]}, dearest first."""
     shop = SimpleNamespace(rows={}, spent=[], looks=[], filter=(None, None), locked=(), unreadable=False)
     shop.game = SimpleNamespace(has=lambda name: False, clock=lambda: 0.0, refresh=lambda: None,
-                                unupgradable={},
+                                unupgradable={}, free_rest_until=1.0,  # (free walls: none looked for)
                                 list_scrolled=False)  # (a look leaves it scrolled down, whatever it's filtered to)
     resource_of = {b: (lst, r) for lst in (upgrade.HOME, upgrade.BUILDER) for r, b in lst.resource_filter.items()}
     kind_of = {b: k for k, b in upgrade.KIND_FILTER.items()}
