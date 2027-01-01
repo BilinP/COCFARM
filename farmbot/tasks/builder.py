@@ -167,7 +167,10 @@ def _home_boat(game: Game) -> tuple[int, int] | None:
     """The home village's boat, clear of the Battle button: the view can
     settle low, with the boat behind the button (a tap there opens the
     battle menu) or off the screen. Then the view is dragged up and right
-    and looked at again."""
+    and looked at again. The event bar is folded first: open, it covers
+    the shore right of the Battle button."""
+    if village.fold_event_bar(game):
+        log.info("Folded the event bar: it can cover the boat")
     for look in range(HOME_BOAT_DRAGS + 1):
         boat = _find_scaled(game, T.BB_HOME_BOAT) or _marked_boat(game)
         if boat is not None and not _behind_battle(game, boat):

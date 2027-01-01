@@ -44,6 +44,7 @@ import numpy as np
 
 from farmbot.game import Game, T
 from farmbot.tasks import capital_army
+from farmbot.tasks.village import fold_event_bar
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -391,11 +392,7 @@ def raid_capital(game: Game, cfg: CapitalConfig, history: Path | None = None) ->
 
 
 def _find_badge(game: Game):
-    game.refresh()
-    fold = game.find(T.CAPITAL_COLLAPSE) if game.has(T.CAPITAL_COLLAPSE) else None
-    if fold is not None:  # the event buttons cover the airship
-        game.tap_match(fold)
-        game.wait(SETTLE)
+    fold_event_bar(game)  # (it covers the airship)
     for _ in range(2):
         game.refresh()
         badge = game.find(T.CAPITAL_BADGE)

@@ -313,6 +313,22 @@ def clear_popups(game: Game, rounds: int = 5) -> int:
 STAR_CHEST_WAIT = 4.0  # s after the Star Bonus's Claim for its chest ("Tap!") to show
 
 
+EVENT_BAR_FOLDS = 1.5  # seconds: the home village's event bar slides shut
+
+
+def fold_event_bar(game: Game) -> bool:
+    """Fold the home village's event bar (bottom left) if it's open: it
+    covers the shore, and a tap on the boat or the airship there opens one
+    of its buttons. True if it was open."""
+    game.refresh()
+    fold = game.find(T.CAPITAL_COLLAPSE) if game.has(T.CAPITAL_COLLAPSE) else None
+    if fold is None:
+        return False
+    game.tap_match(fold)
+    game.wait(EVENT_BAR_FOLDS)
+    return True
+
+
 def _await_star_chest(game: Game) -> None:
     """The Star Bonus chest comes a moment after its window's Claim (the
     village can show in between): looked for a few seconds, so the next

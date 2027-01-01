@@ -203,7 +203,7 @@ class T:
     EXPORT_COPY = "buttons/export_copy"  # its "Copy" (looked for in that row only)
     # Clan Capital raids (Raid Weekends)
     CAPITAL_BADGE = "capital/raid_badge"  # the sword on the red badge over the capital airship: raids left
-    CAPITAL_COLLAPSE = "capital/collapse_bar"  # "<" at the end of the event buttons: folds them off the airship
+    CAPITAL_COLLAPSE = "capital/collapse_bar"  # "<" at the end of the event buttons: folds them off the airship and the boat
     CAPITAL_AIRSHIP = "capital/airship"  # the capital airship's balloons (found without its badge)
     CAPITAL_START_RAID = "capital/start_raid"  # "Start Raid", bottom right of the capital before the raid began
     CAPITAL_NEXT_RAID = "capital/next_raid"  # "Next Raid" under the last raid's summary

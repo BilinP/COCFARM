@@ -369,6 +369,22 @@ def test_the_star_bonus_over_the_boat_is_closed_before_sailing_home(monkeypatch,
     assert tapped == [(916, 110)] and len(swipes) == comes
 
 
+def test_the_event_bar_over_the_boat_is_folded_before_sailing(real_vision):
+    # The open event bar covered the boat, only its marker showing above: the
+    # tap opened the bar's book and the builder base never loaded.
+    from farmbot.game import Game
+
+    from conftest import FakeClock, FakeDevice, fixture
+
+    covered, folded = fixture("home_boat_behind_event_bar.png"), fixture("home_boat_event_bar_folded.png")
+    device, clock = FakeDevice(lambda d: folded if d.taps else covered), FakeClock()
+    game = Game(device, real_vision, sleep=clock.sleep, clock=clock)
+    boat = builder._home_boat(game)
+    taps = _taps_on_screen(game, device)
+    assert len(taps) == 1 and abs(taps[0][0] - 555) <= 15 and abs(taps[0][1] - 868) <= 20  # the bar's "<", once
+    assert boat is not None and abs(boat[0] - 491) <= 6 and abs(boat[1] - 853) <= 10
+
+
 def test_no_boat_however_the_view_is_dragged_gives_up(real_vision):
     from farmbot.game import Game
     from farmbot.tasks import builder
