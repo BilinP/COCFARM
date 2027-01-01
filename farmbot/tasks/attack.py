@@ -571,17 +571,26 @@ REVIVE_TRIES = 3  # taps of a Revive that bring no one back before it's given up
 REVIVE_SETTLE = 1.2  # s at most for a revived hero's card to light again (it flashes green first)
 REVIVE_SELECT = 0.5  # s at most for the Revive's card to show selected
 REVIVE_LOOK = 0.15  # s between looks for either
+HERO_LOOK_AGAIN = 1.0  # s before the bar is read again for a hero a Revive is for who wasn't told on it
+CARD_SHIFTS = (0, -12, 12)  # px a hero's card may be off where it was found (1 Jan: the Queen's, by 12 to 14)
 REVIVE_AGAIN = 3.0  # s before a Revive the game wouldn't select is tried again
 
 
 def name_heroes(screen: np.ndarray, cards: list[Card], pictures: dict[str, list[np.ndarray]]) -> dict[str, Card]:
     """Which hero's card each of ``cards`` is, by its picture. Any card but a
-    spell: a placed Dragon Duke's card is taken for a troop's (12 Dec)."""
+    spell: a placed Dragon Duke's card is taken for a troop's (12 Dec). A
+    card found a little off (``CARD_SHIFTS``) is given where it really is."""
     best: dict[str, tuple[float, Card]] = {}
     for card in cards:
         if card.kind == "spell":
             continue
-        scores = sorted(((hero_likeness(screen, card, pics), hero) for hero, pics in pictures.items()), reverse=True)
+        scores: list[tuple[float, str]] = []
+        found = card
+        for shift in CARD_SHIFTS:
+            card = replace(found, left=found.left + shift, right=found.right + shift)
+            scores = sorted(((hero_likeness(screen, card, pics), hero) for hero, pics in pictures.items()), reverse=True)
+            if not scores or scores[0][0] >= HERO_LIKE:
+                break
         if not scores:
             continue
         top, hero = scores[0]
@@ -634,18 +643,21 @@ def _revive_one(game: Game, cfg: Config, spell: LaterSpell) -> bool:
     if not isinstance(known, dict):
         game.hero_cards = known = {}
     pictures = None
-    if not known.get(page):
+    wanted = cfg.attack.revive_heroes or HEROES
+    missing = any(h not in known.get(page, {}) for h in wanted)
+    if not known.get(page) or missing and game.clock() >= getattr(game, "hero_look", 0.0):
+        game.hero_look = game.clock() + HERO_LOOK_AGAIN
         pictures = hero_pictures(game)
-        known[page] = name_heroes(screen, armybar.find_cards(screen, cfg.bar), pictures)
+        before = known.get(page, {})
+        known[page] = {**name_heroes(screen, armybar.find_cards(screen, cfg.bar), pictures), **before}
         unknown = [HERO_TITLES[h] for h in cfg.attack.revive_heroes if h not in pictures]
         if unknown and not getattr(game, "revive_warned", False):
             game.revive_warned = True
             log.warning("Revive Spells: no card picture of the %s (%s/<hero>.png): they can't be told on the bar",
                         ", ".join(unknown), roles.HERO_DIR,
                         extra=diag.links(("Revive Spells bring back", "attack.revive_heroes")))
-        if known[page]:
+        if len(known[page]) > len(before):
             log.info("Heroes on the bar: %s", ", ".join(f"{HERO_TITLES[h]} at x={c.left}" for h, c in known[page].items()))
-    wanted = cfg.attack.revive_heroes or HEROES
     selected = spell.page == page and armybar.is_selected(screen, spell.card)
     fallen = next((h for h in wanted if h in known[page]
                    and armybar.hero_down(screen, known[page][h], cfg.bar, lit=selected)), None)
@@ -1667,6 +1679,7 @@ def attack(game: Game, cfg: Config, target: Loot | None = None, room: dict[str, 
     commander.new_battle(game, village)
     game.later_spells = []
     game.hero_cards = {}  # (each screenful of the bar: where each hero's card is, read while they're lit)
+    game.hero_look = 0.0  # (when the bar is read again for the heroes not told on it yet)
     game.heroes_out = set()  # (which heroes went out, told while the Clan Games are played)
     game.recharging = []  # (heroes whose ability may come back: ability_again)
     game.frozen_at = -roles.FROZEN_GAP  # (a new battle: nothing frozen yet)

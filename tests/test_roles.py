@@ -525,6 +525,34 @@ def test_a_revive_taps_its_card_then_the_fallen_hero_s(monkeypatch):
     assert taps[2:] == [revive.center, king.center] and game.later_spells == []  # the card's spent
 
 
+def test_a_hero_missed_at_first_is_looked_for_again(monkeypatch):
+    """Max, 1 Jan: the bar was read once a battle, so a hero missed in that one look was never brought back."""
+    king, queen = _card(100, "single"), _card(200, "single")
+    game, revive, down, taps, clock = _revive_battle(monkeypatch, {"king": king, "queen": queen})
+    seen, looks = {"king": king}, []
+    monkeypatch.setattr(attack, "name_heroes", lambda *a: looks.append(1) or dict(seen))
+    attack.cast_due(game, Config())
+    attack.cast_due(game, Config())
+    assert len(looks) == 1  # (not at every look)
+    seen["queen"] = queen
+    clock["now"] += attack.HERO_LOOK_AGAIN
+    down.add("queen")
+    attack.cast_due(game, Config())
+    assert taps == [revive.center, queen.center] and not down
+
+
+def test_the_bar_isnt_read_again_once_every_hero_a_revive_is_for_is_known(monkeypatch):
+    king = _card(100, "single")
+    game, revive, down, taps, clock = _revive_battle(monkeypatch, {"king": king})
+    looks, cfg = [], Config()
+    cfg.attack.revive_heroes = ["king"]
+    monkeypatch.setattr(attack, "name_heroes", lambda *a: looks.append(1) or {"king": king})
+    for _ in range(4):
+        attack.cast_due(game, cfg)
+        clock["now"] += attack.HERO_LOOK_AGAIN
+    assert len(looks) == 1
+
+
 def test_two_heroes_down_are_brought_back_one_after_the_other(monkeypatch):
     king, duke = _card(100, "single"), _card(200, "single")
     game, revive, down, taps, clock = _revive_battle(monkeypatch, {"king": king, "duke": duke}, count=3)

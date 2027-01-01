@@ -847,6 +847,17 @@ def test_the_queen_is_told_by_her_card_once_shes_out(real_vision, name):
     assert "queen" in named and abs(named["queen"].left - 349) < 8
 
 
+def test_a_hero_is_told_when_their_card_is_found_a_little_off(real_vision):
+    # Max, 1 Jan: her crossbow and the glow put the edge of the Queen's card 12 px too far right, her picture no
+    # longer fitted, and no Revive was for her all battle. Her card is put back where it is, not on a neighbour's.
+    screen = fixture("queen_out_edge_off_bob.webp")
+    cards = armybar.find_cards(screen, _bar())
+    assert 461 in [c.left for c in cards]
+    named = attack.name_heroes(screen, cards, attack.hero_pictures(SimpleNamespace(vision=real_vision)))
+    assert set(named) == {"warden", "queen", "king", "duke"}
+    assert abs(named["queen"].left - 449) <= armybar.ART_SLACK and named["king"].left == 546
+
+
 def test_the_minion_prince_is_told_out_grey_and_fallen(real_vision):
     # The same ticket: "no card picture of the Minion Prince". Ava, 1 Jan: lit, grey from his ability, and down.
     lit, pictures = fixture("prince_out.webp"), attack.hero_pictures(SimpleNamespace(vision=real_vision))
