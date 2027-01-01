@@ -369,7 +369,12 @@ class UpgradesMixin:
             return False  # (decided at home since: farming on here)
         self._bb_sent_home = True
         self._wake_visit = "home"
-        log.info("Close between upgrades: every builder base builder busy: sailing home to read when they're done")
+        free_now = self._bb_free()
+        if (free_now.get("bb_builders") or 0) > 0:
+            log.info("Close between upgrades: nothing left to start in the builder base (free builder(s): %d): "
+                     "sailing home to read when they're done", free_now["bb_builders"])
+        else:
+            log.info("Close between upgrades: every builder base builder busy: sailing home to read when they're done")
         return True
 
     def _leave_for_upgrades(self) -> bool:

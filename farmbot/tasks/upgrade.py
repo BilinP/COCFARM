@@ -354,7 +354,7 @@ def _in_order(game: Game, kinds: list[str], spend: dict[str, tuple[str, ...]], f
     looked for unfiltered by type, by their names; with ``research``,
     research the same. Returns how many were started."""
     done = 0
-    if new and "building" in kinds:
+    if (new or lst.builder_base) and "building" in kinds:
         done += _free_buildings(game, lst)
     for kind in kinds:
         if kind == "equipment":  # (ore, not the budget's resources; no builder)
