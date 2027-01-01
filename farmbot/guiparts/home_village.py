@@ -595,7 +595,19 @@ class HomeVillageMixin:
             choices.addWidget(box, index // 3, index % 3)
             yield
         obstacles.viewLayout.addLayout(choices)
-        for path in ("bot.remove_obstacles", *(f"bot.remove_{kind}" for kind in (
+        every_row = QHBoxLayout()
+        every_row.setContentsMargins(24, 0, 24, 12)
+        every_row.setSpacing(8)
+        every_row.addWidget(CaptionLabel("Check every"))
+        every_box = LineEdit()
+        every_box.setFixedWidth(64)
+        every_box.setToolTip("Hours between obstacle checks (1–168). Default: 24.")
+        self._bind("bot.obstacles_every_hours", bind_line(every_box))
+        every_row.addWidget(every_box)
+        every_row.addWidget(CaptionLabel("hours"))
+        every_row.addStretch()
+        obstacles.viewLayout.addLayout(every_row)
+        for path in ("bot.remove_obstacles", "bot.obstacles_every_hours", *(f"bot.remove_{kind}" for kind in (
                 "trees", "bushes", "trunks", "mushrooms", "stones", "gem_boxes"))):
             self.fold_cards[path] = obstacles
         self.switch(village, "bot.collect_treasury", Glyph.CASTLE, "Collect the Clan Castle treasury",

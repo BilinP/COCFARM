@@ -793,6 +793,8 @@ class BotConfig:
     remove_mushrooms: bool = True
     remove_stones: bool = True
     remove_gem_boxes: bool = True
+    # How often to check for obstacles in hours (default: 24, once a day).
+    obstacles_every_hours: int = 24
     # Snacks and potions waiting in the box left of Build: each green "Use"
     # one is used (farmbot/tasks/snacks.py).
     use_snacks: bool = True

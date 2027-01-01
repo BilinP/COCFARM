@@ -116,6 +116,7 @@ FIELDS = [
     Field("bot.craft_event", "bool"),
     Field("bot.clear_gravestones", "bool"),
     Field("bot.remove_obstacles", "bool"),
+    Field("bot.obstacles_every_hours", "int", 1, 168),
     *(Field(f"bot.{name}", "bool") for name in OBSTACLE_KINDS),
     Field("bot.use_snacks", "bool"),
     Field("bot.collect_treasury", "bool"),

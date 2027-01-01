@@ -1638,7 +1638,9 @@
       "how_many_lightning_spells_each": "How many Lightning Spells each drill gets, all in one go. Low-level Lightning needs more.",
       "all_the_way_left_they": "All the way left, they go one at a time and stop once a drill gives no more: slower, but an empty drill gets no more. What's left stays for the next battle.",
       "ends_the_battle_once_the_2": "Ends the battle once the loot fills your storages. With every storage full it stops attacking until there's room, except for the Star Bonus, Clan Games and league bonus farming.",
-      "edit_army": "Edit army…"
+      "edit_army": "Edit army…",
+      "hours_between_obstacle_checks_1": "Hours between obstacle checks (1–168). Default: 24.",
+      "check_every": "Check every"
     },
     "label_of": {
       "none_leave_the_army_as": "None: leave the army as it is",
