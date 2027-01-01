@@ -718,7 +718,6 @@
       "town_hall_th_locked_then": "Town Hall {th}: {locked}. {then}",
       "saved": "✓ Saved",
       "when_every_builder_is_busy": "When every builder is busy",
-      "farm_on_or_close_until": "Farm on, or close until the first upgrade is done. Needs the village data.",
       "resume": "Resume",
       "carry_on_farming_f5": "Carry on farming (F5)",
       "pause_once_the_current_action": "Pause once the current action is done (Esc)",
@@ -1291,7 +1290,9 @@
       "couldn_t_check_the_player": "Couldn't check the player tag",
       "cocfarm_is_playing_with_name": "COCFARM is playing with {name}'s settings, going by the name alone. If you have accounts with similar names, check that it's the right one. If this keeps happening, send a bug report from Settings → Help.",
       "this_account_has_several_profiles": "This account has several profiles",
-      "the_farms_page_can_merge": "The Farms page can merge them into {name}, once every farm is stopped."
+      "the_farms_page_can_merge": "The Farms page can merge them into {name}, once every farm is stopped.",
+      "setup_assistant": "Setup assistant",
+      "army_changed": "Army changed"
     },
     "farms_page": {
       "farms": "Farms",
@@ -1636,7 +1637,9 @@
       "all_the_way_left_they": "All the way left, they go one at a time and stop once a drill gives no more: slower, but an empty drill gets no more. What's left stays for the next battle.",
       "ends_the_battle_once_the_2": "Ends the battle once the loot fills your storages. With every storage full it stops attacking until there's room, except for the Star Bonus, Clan Games and league bonus farming.",
       "only_the_buildings_heroes_research": "Only the buildings, heroes, research and equipment you choose, and plans by Town Hall level",
-      "only_these_heroes": "Only these heroes"
+      "only_these_heroes": "Only these heroes",
+      "1_to_168_hours_24": "1 to 168 hours. 24: once a day.",
+      "check_every": "Check every"
     },
     "label_of": {
       "none_leave_the_army_as": "None: leave the army as it is",
@@ -1664,13 +1667,17 @@
       "copy_army_code": "Copy army code",
       "paste_army_code": "Paste army code",
       "share_an_army": "Share an army",
-      "the_army_picked_above_as": "The army picked above as one line of text. A pasted one is added to the list."
+      "the_army_picked_above_as": "The army picked above as one line of text. A pasted one is added to the list.",
+      "build_army": "Build army…",
+      "click_together_an_army_of": "Click together an army of troops, spells and siege machines"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: only bases nobody took a star from yet. 1 or 2: bases with that many stars or fewer may be attacked again. 3: any base. In the last 3 hours the bot plays before the war ends, any base with fewer than 3 stars is attacked if there's no other."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Keep farming: it farms on. Close the game: until the first upgrade is done. Close COCFARM: the game, the emulator and COCFARM close, and Windows opens them again when the first upgrade is done (task \"{TASK}\"); it farms just until it can pay for the next one. Needs the village data. With war attacks on, both also come back when battle day begins, and for the war's last hours if you have attacks left."
+      "farm_on_or_close_until": "Farm on, or close until the first upgrade is done, at once or with full storages. Needs the village data.",
+      "keep_farming_it_farms_on_2": "Keep farming: it farms on. Fill, then close: keeps farming until your home storages are full, then closes the game until the first upgrade is done. Close the game: closes until the first upgrade is done. Close COCFARM: the game, the emulator and COCFARM close, and Windows opens them again when the first upgrade is done (task \"{TASK}\"); it farms just until it can pay for the next one. Needs the village data. With war attacks on, these also come back when battle day begins, and for the war's last hours if you have attacks left.",
+      "fill_then_close": "Fill, then close"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM couldn't save your settings. Close any program that has its files open, and make sure the disk isn't full, then check again.",
@@ -1724,6 +1731,41 @@
     },
     "builder_base_mixin": {
       "which_buildings_and_research_go": "Which buildings and research go first, and unlocking B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} space)\nLeft click: +1 · Right click: -1 · Shift: ±5",
+      "name_this_account_doesn_t": "{name}: this account doesn't have it",
+      "cost_space": "{cost} space"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Scale to space",
+      "more_or_fewer_of_each": "More or fewer of each, so the army fills the space above",
+      "fill_now": "Fill now",
+      "adds_as_many_as_still": "Adds as many as still fit",
+      "save_army": "Save army",
+      "no_units_selected_yet": "No units selected yet.",
+      "current_army_text": "Current army: {text}",
+      "army_builder": "Army builder",
+      "fill_free_space_with": "Fill free space with:",
+      "adds_add_name_free_free": "→ adds +{add} {name} ({free} free {kind} space)",
+      "no_free_kind_space_left": "No free {kind} space left for {name}",
+      "left_click_adds_one_right": "Left click adds one, right click takes one away, with Shift five at a time. Faded: this account doesn't have it.",
+      "name_cost_space": "{name} ({cost} space)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Farm the builder base too",
+      "paste_lines_of_the_log": "Paste lines of the log here",
+      "what_changes": "What changes",
+      "settings_that_don_t_go": "Settings that don't go together now",
+      "goal": "Goal",
+      "none": "None.",
+      "nothing_it_s_set_like": "Nothing: it's set like that already.",
+      "pick_your_town_hall_and": "Pick your Town Hall and what you want most. Nothing changes until you press Apply, and History can undo it.",
+      "no_problem_cocfarm_knows_in": "No problem COCFARM knows in these lines."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Open the assistant",
+      "suggests_settings_for_your_town": "Suggests settings for your Town Hall and goal, and finds settings and log lines that explain a problem."
     }
   },
   "tour": {
@@ -2059,6 +2101,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "On hold: the attack commander plans your farming battles."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Balanced farming",
+      "focus_on_gold": "Focus on gold",
+      "focus_on_elixir": "Focus on elixir",
+      "focus_on_dark_elixir": "Focus on dark elixir",
+      "upgrade_walls_fast": "Upgrade walls fast",
+      "human_like_casual": "Human-like / casual"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Only gold decides which bases are attacked",
+      "only_elixir_decides_which_bases": "Only elixir decides which bases are attacked",
+      "a_base_needs_every_amount": "A base needs every amount set",
+      "only_dark_elixir_decides_which": "Only dark elixir decides which bases are attacked",
+      "suggested_for_town_hall_th": "Suggested for Town Hall {th}",
+      "the_amounts_follow_your_town": "The amounts follow your Town Hall",
+      "keeps_these_amounts_instead_of": "Keeps these amounts instead of the ones for your Town Hall",
+      "goes_to_the_builder_base": "Goes to the builder base once the home storages are full",
+      "keeps_the_builder_base_s": "Keeps the builder base's builders busy",
+      "stays_in_the_home_village": "Stays in the home village",
+      "tells_it_when_the_upgrades": "Tells it when the upgrades are done",
+      "quick_attacks_on_the_dark": "Quick attacks on the dark elixir drills",
+      "dark_elixir_comes_with_town": "Dark elixir comes with Town Hall 7",
+      "spends_the_loot_on_walls": "Spends the loot on walls",
+      "walls_as_soon_as_there": "Walls as soon as there's loot for one",
+      "what_makes_it_go_to": "What makes it go to the other village",
+      "without_upgrades_there_s_nothing": "Without upgrades there's nothing to close for",
+      "keeps_your_builders_busy": "Keeps your builders busy",
+      "walls_only_get_what_the": "Walls only get what the upgrades leave",
+      "plays_with_pauses_like_a": "Plays with pauses, like a person"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Closing while every builder is busy needs the village data",
+      "turn_on_read_the_village": "Turn on Read the village data once a day, so COCFARM knows when the upgrades are done.",
+      "it_never_closes_upgrades_are": "It never closes: upgrades are off",
+      "turn_on_upgrades_or_pick": "Turn on upgrades, or pick Keep farming for when every builder is busy.",
+      "walls_spend_the_loot_that": "Walls spend the loot that Fill, then close waits for",
+      "set_walls_to_wait_for": "Set walls to wait for full storages.",
+      "every_loot_minimum_is_0": "Every loot minimum is 0",
+      "it_attacks_the_first_base": "It attacks the first base it sees, rich or poor.",
+      "your_town_hall_has_no": "Your Town Hall has no dark elixir yet",
+      "turn_off_dark_elixir_runs": "Turn off dark elixir runs and set the dark elixir minimum to 0 until Town Hall 7.",
+      "walls_and_upgrades_spend_the": "Walls and upgrades spend the same loot",
+      "set_walls_to_wait_for_2": "Set walls to wait for full storages if upgrades should come first."
     }
   }
 }

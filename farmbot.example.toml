@@ -222,3 +222,5 @@ wake_up = false  # every builder busy: close COCFARM, Windows opens it when the 
 # attacking, close the game until the soonest upgrade is done, then carry on.
 # COCFARM stays open (any emulator or phone); needs bot.read_village.
 pause_when_idle = false
+# The same, but it farms on until the home storages are full first.
+fill_then_pause = false

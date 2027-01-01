@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from farmbot import (accounts, army, armydata, diag, display, gamedata, history, human, imagefile, instances, language, screens,
-                     searchlog, starbonus, strategies, townhall, tracker, tuner, upgradable, wakeup)  # noqa: F401
+                     searchlog, starbonus, strategies, townhall, tracker, tuner, upgradable, wakeup, wordbuttons)  # noqa: F401
 from farmbot.timings import Timings
 from farmbot.notify import Notifier
 from farmbot.config import AttackConfig, BotConfig, Config, search_minimums_for, unreachable_minimums, unreachable_note
@@ -86,7 +86,8 @@ APP_START_WAIT = 5  # after starting the game, before the first look
 LOAD_POLL = 1  # between looks while the game loads
 BOOT_POLL = 2  # between looks while Android boots
 STAR_BONUS_POLL = 1  # between looks for the Star Bonus window
-HOME_POLL = 1  # between looks for the village after a battle
+HOME_POLL = 0.3  # between looks for the village after a battle
+HOME_WORDS = 1.0  # s between reads of an unknown screen's words there (an event's new chest or card: "Tap!")
 HOME_CHESTS = 3  # chest rooms opened at most on the way home after a battle (each opens up to 3 chests)
 
 
@@ -531,7 +532,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         """The game's "new version" window over its loading screen: Update
         pressed and installed from the Play Store (``gameupdate``). True if
         the window showed."""
-        from farmbot import gameupdate, wordbuttons
+        from farmbot import gameupdate
 
         try:
             button = gameupdate.find_button(wordbuttons.read(self.game.refresh()))
@@ -1338,7 +1339,7 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
         that stays whatever is tapped (a window over it) is left to the next
         round, which deals with what's on screen."""
         deadline = self.game.clock() + timeout
-        chests = 0
+        chests, read_at = 0, self.game.clock()
         while True:
             self.game.refresh()
             if self.game.find(T.BATTLE):
@@ -1346,6 +1347,12 @@ class Bot(ScheduleMixin, ClanMixin, ClanGamesMixin, WarsMixin, BuilderBaseMixin,
             if chests < HOME_CHESTS and village.in_chest_room(self.game) and village.open_event_chests(self.game):
                 chests += 1
                 continue
+            if chests < HOME_CHESTS and self.game.clock() >= read_at:
+                read_at = self.game.clock() + HOME_WORDS
+                if self.game.screen is not None and wordbuttons.open_if_asked(self.game):
+                    chests += 1
+                    village._after_chest(self.game)  # (Continue until it's gone: a tap while the reward bursts in is lost)
+                    continue
             if self.game.clock() >= deadline:
                 return False
             self.game.wait(HOME_POLL, exact=True)

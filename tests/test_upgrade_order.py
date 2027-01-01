@@ -586,7 +586,7 @@ def _town_hall_game(monkeypatch, outcome, price=6_500_000):
     from types import SimpleNamespace
     from farmbot.tasks import build_list
 
-    game = SimpleNamespace(has=lambda name: True, unupgradable={}, clock=lambda: 0.0)
+    game = SimpleNamespace(has=lambda name: True, unupgradable={}, clock=lambda: 0.0, free_rest_until=1.0)
     monkeypatch.setattr(upgrade, "open_tab", lambda g, tab, lst=None: None, raising=False)
     monkeypatch.setattr(upgrade, "_list_open", lambda g, lst: True)
     filters = []
@@ -780,3 +780,33 @@ def test_a_filter_already_set_this_round_isnt_set_again_and_an_empty_one_is_left
     game.list_tab = (False, "army")  # another tab: its own filter
     build_list.set_filter(game, T.FILTER_GOLD, None, T.SORT_COST_MAX)
     assert len(calls) == 5
+
+
+def test_the_builder_base_puts_down_its_free_walls_too(monkeypatch):
+    calls = []
+    monkeypatch.setattr(upgrade, "_free_buildings", lambda g, lst: calls.append(lst) or 2)
+    monkeypatch.setattr(upgrade, "_buildings", lambda *a, **k: 0)
+    assert upgrade._in_order(None, ["building"], upgrade.BUILDER_SPEND, "none", False, {"gold": 1}, 1, None,
+                             upgrade.BUILDER) == 2
+    assert calls == [upgrade.BUILDER]
+    upgrade._in_order(None, ["research"], upgrade.BUILDER_SPEND, "none", False, {}, 1, None, upgrade.BUILDER)
+    assert len(calls) == 1  # (buildings off: nothing built)
+
+
+def test_free_walls_in_the_builder_base_are_looked_for_once_an_hour(monkeypatch):
+    from types import SimpleNamespace
+
+    now, looks = [100.0], []
+    game = SimpleNamespace(has=lambda name: True, clock=lambda: now[0], free_rest_until=0.0, bb_free_look=0.0,
+                           refresh=lambda: None)
+    monkeypatch.setattr(upgrade, "open_tab", lambda g, tab, lst=None: None)
+    monkeypatch.setattr(upgrade, "set_filter", lambda *a: looks.append(1) or True)
+    monkeypatch.setattr(upgrade, "free_rows", lambda g, lst: [])
+    for _ in range(3):
+        upgrade._free_buildings(game, upgrade.BUILDER)
+    assert len(looks) == 1
+    now[0] += upgrade.BB_FREE_LOOK
+    upgrade._free_buildings(game, upgrade.BUILDER)
+    assert len(looks) == 2
+    upgrade._free_buildings(game, upgrade.HOME), upgrade._free_buildings(game, upgrade.HOME)
+    assert len(looks) == 4  # (at home it's on the way to the new buildings)

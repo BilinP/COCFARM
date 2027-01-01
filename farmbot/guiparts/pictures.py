@@ -53,6 +53,12 @@ class PicturesMixin:
         from farmbot import redact
 
         ask = page.add(Group("Get help"))
+        assistant_btn = PushButton(FIF.CHECKBOX, "Open the assistant")
+        assistant_btn.clicked.connect(self._open_assistant)
+        self._card(ask, None, FIF.CHECKBOX, "Setup assistant",
+                   "Suggests settings for your Town Hall and goal, and finds settings and log lines that explain a problem.",
+                   assistant_btn)
+        yield
         discord = PushButton(Glyph.DISCORD, "Open Discord")
         discord.clicked.connect(self._open_discord)
         self._card(ask, None, Glyph.DISCORD, "COCFARM on Discord",

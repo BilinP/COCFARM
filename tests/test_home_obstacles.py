@@ -640,8 +640,10 @@ def test_obstacles_are_removed_once_a_day_and_the_day_is_kept_beside_the_village
         bot._now = lambda: clock[0]
         bot._account = "Ava"
         bot._village_path = lambda name: tmp_path / f"{name}.village.json"
+        bot.config = cfg
         return bot
 
+    cfg = Config()
     bot = fresh()
     assert bot._obstacles_due("home") and bot._obstacles_due("builder")
     bot._obstacles_done("home")
@@ -649,6 +651,9 @@ def test_obstacles_are_removed_once_a_day_and_the_day_is_kept_beside_the_village
     assert (tmp_path / "Ava.obstacles.json").exists()
     clock[0] += timedelta(hours=23)
     assert not fresh()._obstacles_due("home")  # (a restart doesn't bring it forward)
+    cfg.bot.obstacles_every_hours = 23
+    assert fresh()._obstacles_due("home")  # (as often as set)
+    cfg.bot.obstacles_every_hours = 24
     clock[0] += timedelta(hours=1)
     assert fresh()._obstacles_due("home")
 

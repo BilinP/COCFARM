@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 # Waits, in seconds (timeouts: how long a button may take to show).
-CHEST_POLL = 0.5  # between looks for a chest or the village back
+CHEST_POLL = 0.2  # between looks for a chest or the village back
 CHEST_CONTINUE_WAIT = 1.5  # for Continue once a chest's taps are done
 CHEST_SKIP_SETTLE = 1.5  # after Skip on a chest that didn't open with taps
 CHEST_SKIP_CONTINUE = 10  # for Continue after that Skip

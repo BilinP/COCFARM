@@ -58,6 +58,26 @@ def test_bluestacks_instances_are_the_same_by_name_in_any_case():
     assert not instances.same_instance(DeviceConfig(mode="mumu", mumu_index=0), DeviceConfig(mode="ldplayer"))
 
 
+def test_a_bluestacks_instance_by_its_shown_name_is_the_same(monkeypatch):
+    """Picked by the name BlueStacks shows, it was listed beside itself."""
+    from pathlib import Path
+
+    from farmbot import bluestacks
+
+    conf = ('bst.instance.Pie64.display_name="Main"\nbst.instance.Pie64.adb_port="5555"\n'
+            'bst.instance.Pie64_1.display_name="Second"\nbst.instance.Pie64_1.adb_port="5565"\n')
+    there = bluestacks.Install(Path("."), Path("."), *bluestacks.parse_conf(conf))
+    monkeypatch.setattr(bluestacks, "find_install", lambda: there)
+
+    def farm(name):
+        return DeviceConfig(mode="bluestacks", bluestacks_instance=name)
+
+    assert instances.same_instance(farm("Main"), farm("Pie64"))
+    assert not instances.same_instance(farm("Main"), farm("Pie64_1"))
+    monkeypatch.setattr(bluestacks, "find_install", lambda: None)
+    assert not instances.same_instance(farm("Main"), farm("Pie64"))
+
+
 def test_a_farms_files_are_in_its_folder_and_the_profiles_are_shared(root):
     instances.add("1")
     config = load_config(instances.config_path(2))
