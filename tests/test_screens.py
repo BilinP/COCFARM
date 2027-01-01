@@ -27,6 +27,9 @@ REAL_SCREENS = {
     "chest_room_kitchen.webp": Screen.CHEST,  # November 2026: a kitchen, no window (found by its Skip)
     "chest_reward_kitchen.webp": Screen.CHEST,  # its reward, under a bigger Continue
     "chest_room_star_bonus.webp": Screen.CHEST,  # the Star Bonus chest after Claim: "Tap!", no Skip
+    "event_card_tap.webp": Screen.CHEST,  # January 2027's card event: "Tap!" and three swords, no Skip
+    "event_card_one_sword.webp": Screen.CHEST,  # two taps later: its "Tap!" gone, one sword lit
+    "event_card_reward.webp": Screen.POPUP,  # opened: Continue
     "star_bonus_claim.webp": Screen.POPUP,  # November 2026: "Star Bonus received!" closed by Claim, no Okay
     "daily_reward.webp": Screen.POPUP,  # December 2026: "Daily Reward!" as the game loads (its X brings it back)
     "daily_reward_day7.webp": Screen.POPUP,  # its last day: six days ticked green beside today's Claim

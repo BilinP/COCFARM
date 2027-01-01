@@ -121,7 +121,9 @@ def test_each_picker_group_shows_its_chips_and_the_order_fits(app, tmp_path):
         window.resize(1160, 780)
         window.show()  # (laid out as on screen)
         window.show_page("Home village", "upgrades")
-        for path in ("upgrade.only", "upgrade.research_only", "upgrade.equipment_only"):
+        for path in ("upgrade.only", "upgrade.research_only", "upgrade.equipment_only", "upgrade.heroes_only",
+                     "builder.upgrade_only", "builder.upgrade_research_only"):
+            window.show_page("Builder base" if path.startswith("builder.") else "Home village", "upgrades")
             card = next(w for w in window.pickers[path].binding.widgets if isinstance(w, SegmentedWidget)).parent()
             while not hasattr(card, "setExpand"):
                 card = card.parent()
@@ -132,6 +134,7 @@ def test_each_picker_group_shows_its_chips_and_the_order_fits(app, tmp_path):
                 app.processEvents()
                 shown = [b for b in card.findChildren(TogglePushButton) if b.isVisibleTo(card)]
                 assert shown, item.text()
+        window.show_page("Home village", "upgrades")
         # Picking makes the order longer: the card grows with it (it was a row short, the
         # order's last row cut off at its bottom).
         card = next(w for w in window.pickers["upgrade.only"].binding.widgets
@@ -410,7 +413,10 @@ def test_every_setting_has_a_home_and_an_explanation(app, tmp_path):
                                      "war.donate_presets": "war.donate_by",
                                      "upgrade.only": "upgrade.first",
                                      "upgrade.research_only": "upgrade.lab",
-                                         "upgrade.equipment_only": "upgrade.equipment"}.get(field.path, field.path))
+                                     "upgrade.equipment_only": "upgrade.equipment",
+                                     "upgrade.heroes_only": "upgrade.heroes",
+                                     "builder.upgrade_only": "builder.upgrade_first",
+                                     "builder.upgrade_research_only": "builder.upgrade_lab"}.get(field.path, field.path))
             assert (card is not None and card.help_text.strip()) or widget.toolTip().strip(), (
                 f"{field.path} has no explanation"
             )
@@ -648,7 +654,7 @@ MAPPING = {
                              "bot.collect_minutes_min", "bot.collect_minutes_max", "bot.collect_on_start",
                              "bot.collect_after_break",
                              "bot.collect_loot_cart", "bot.craft_event", "bot.clear_gravestones",
-                             "bot.remove_obstacles", "bot.remove_trees", "bot.remove_stones", "bot.remove_gem_boxes",
+                             "bot.remove_obstacles", "bot.obstacles_every_hours", "bot.remove_trees", "bot.remove_stones", "bot.remove_gem_boxes",
                              "bot.remove_bushes", "bot.remove_trunks", "bot.remove_mushrooms",
                              "bot.use_snacks", "bot.collect_treasury", "bot.read_village",
                              "storage.gold", "storage.elixir", "storage.dark",
@@ -656,7 +662,8 @@ MAPPING = {
     "Home village/upgrades": ["walls.enabled", "walls.use", "walls.keep_gold", "walls.keep_elixir",
                               "walls.only_when_full", "walls.save_minutes", "upgrade.enabled", "upgrade.order", "upgrade.pets", "upgrade.heroes",
                               "upgrade.lab", "upgrade.buildings", "upgrade.first", "upgrade.only", "upgrade.research_only", "upgrade.plans",
-                              "upgrade.equipment", "upgrade.equipment_only", "upgrade.pause_when_idle",
+                              "upgrade.equipment", "upgrade.equipment_only", "upgrade.heroes_only", "upgrade.fill_then_pause",
+                              "upgrade.pause_when_idle",
                               "upgrade.start_gold",
                               "upgrade.start_elixir", "upgrade.start_dark", "upgrade.new_buildings",
                               "upgrade.town_hall", "upgrade.wait_for_town_hall", "upgrade.wake_up", "upgrade.apprentice", "upgrade.lab_assistant", "upgrade.builders"],
@@ -679,7 +686,8 @@ MAPPING = {
                              "storage.builder_read"],
     "Builder base/upgrades": ["builder.walls", "builder.walls_use", "builder.walls_keep_gold", "builder.walls_keep_elixir",
                               "builder.upgrade", "builder.upgrade_order", "builder.upgrade_heroes", "builder.upgrade_lab",
-                              "builder.upgrade_buildings", "builder.upgrade_first", "builder.toward_bob",
+                              "builder.upgrade_buildings", "builder.upgrade_first", "builder.upgrade_only",
+                              "builder.upgrade_research_only", "builder.toward_bob",
                               "builder.upgrade_builders"],
     "How it plays/hours": ["schedule.enabled", "schedule.active_hours", "schedule.close_emulator", "schedule.breaks", "schedule.break_by",
                      "schedule.break_every_min", "schedule.break_every_max", "schedule.break_play_min",
@@ -2875,6 +2883,46 @@ def test_equipment_and_research_tiles_show_levels_and_maxed(app, tmp_path):
         window.close()
 
 
+def test_hero_and_builder_base_picks_offer_what_the_player_has(app, tmp_path):
+    import json
+
+    from farmbot import townhall
+    from farmbot.gui import FarmbotWindow
+
+    export = {"buildings": [{"data": 1000001, "lvl": 14}], "heroes": [{"data": 28000000, "lvl": 60}],
+              "buildings2": [{"data": 1000034, "lvl": 9}, {"data": 1000056, "lvl": 8}],  # Builder Hall, Roaster
+              "units2": [{"data": 4000035, "lvl": 12}]}  # Bomber
+    (tmp_path / townhall.VILLAGE_FILE).write_text(json.dumps({"export": export, "read_on": "2026-12-30"}),
+                                                  encoding="utf-8")
+    window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
+    try:
+        window.show_page("Home village", "upgrades")
+        window.show_page("Builder base", "upgrades")
+        window._village_for = None
+        window._grey_done(window.current_village())
+        for path, has in (("upgrade.heroes_only", {"Barbarian King"}),
+                          ("builder.upgrade_only", {"Builder Hall", "Roaster"}),
+                          ("builder.upgrade_research_only", {"Bomber"})):
+            picks = window.pickers[path]
+            assert set(picks.known) - picks.hidden == has, path
+        # Picked buildings: no kind goes first, there as in the home village.
+        window.bindings["builder.upgrade"].set(True)
+        kind_first = window.bindings["builder.upgrade_first"].widgets[0]
+        window._changed()
+        assert kind_first.isEnabled()
+        window.bindings["builder.upgrade_only"].set(["Roaster"])
+        window._changed()
+        assert not kind_first.isEnabled()
+        assert window._autosave()
+        from farmbot.config import load_config
+
+        assert load_config(tmp_path / "farmbot.toml").builder.upgrade_only == ["Roaster"]
+        window._grey_done(None)  # (no village data: everything's offered)
+        assert not window.pickers["builder.upgrade_only"].hidden
+    finally:
+        window.close()
+
+
 def test_a_switched_off_kind_greys_out_its_picks_card(app, tmp_path):
     from farmbot.gui import FarmbotWindow
 
@@ -2883,7 +2931,7 @@ def test_a_switched_off_kind_greys_out_its_picks_card(app, tmp_path):
         window.show_page("Home village", "upgrades")
         window.bindings["upgrade.enabled"].set(True)
         for switch, path in (("upgrade.equipment", "upgrade.equipment_only"), ("upgrade.lab", "upgrade.research_only"),
-                             ("upgrade.buildings", "upgrade.only")):
+                             ("upgrade.heroes", "upgrade.heroes_only"), ("upgrade.buildings", "upgrade.only")):
             card = window.pickers[path].order
             while not hasattr(card, "setExpand"):
                 card = card.parent()
@@ -3060,17 +3108,22 @@ def test_resting_between_upgrades_is_one_choice(app, tmp_path, monkeypatch):
     window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
     try:
         window.show_page("Home village", "upgrades")
-        pause, wake = window.bindings["upgrade.pause_when_idle"], window.bindings["upgrade.wake_up"]
-        assert not pause.get() and not wake.get()  # Keep farming
+        fill, pause, wake = (window.bindings["upgrade.fill_then_pause"],
+                             window.bindings["upgrade.pause_when_idle"],
+                             window.bindings["upgrade.wake_up"])
+        assert not fill.get() and not pause.get() and not wake.get()  # Keep farming
+        fill.set(True)
+        assert fill.get() and not pause.get() and not wake.get()
         pause.set(True)
-        assert pause.get() and not wake.get()
+        assert pause.get() and not fill.get() and not wake.get()
         wake.set(True)  # one or the other, never both
-        assert wake.get() and not pause.get()
+        assert wake.get() and not pause.get() and not fill.get()
         pause.set(False)  # (not the one picked: nothing changes)
         assert wake.get()
         wake.set(False)
-        assert not pause.get() and not wake.get()
+        assert not fill.get() and not pause.get() and not wake.get()
         assert window.cards["upgrade.wake_up"] is window.cards["upgrade.pause_when_idle"]
+        assert window.cards["upgrade.wake_up"] is window.cards["upgrade.fill_then_pause"]
     finally:
         window.close()
 
@@ -4932,7 +4985,7 @@ def test_what_take_breaks_brings_in_is_centred(app, tmp_path, monkeypatch, movin
 def test_whats_around_a_section_inside_another_moves_with_it(app, tmp_path):
     """At every step: its own title stays put, and the rows below are right
     under it. (They were placed frames later, and jumped about.)"""
-    from farmbot.gui import FarmbotWindow, FoldCard, _outer_fold, _page_of
+    from farmbot.gui import FarmbotWindow, _outer_fold, _page_of
 
     window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
     try:
@@ -4942,7 +4995,7 @@ def test_whats_around_a_section_inside_another_moves_with_it(app, tmp_path):
         window._set_value("upgrade.enabled", True)
         window.show_page("Home village", "upgrades")
         _pump(app, 0.8)
-        inner = next(f for f in window.findChildren(FoldCard) if _outer_fold(f) is not None and f.isEnabled())
+        inner = window.pickers["upgrade.only"].card
         outer, body = _outer_fold(inner), _page_of(inner)
         outer.setExpand(True)
         _pump(app, 0.8)
@@ -5018,7 +5071,7 @@ def test_what_moves_is_drawn_from_a_picture_that_looks_the_same(app, tmp_path, m
     from PySide6.QtCore import QEvent, QObject
     from PySide6.QtGui import QImage
 
-    from farmbot.gui import FarmbotWindow, FoldCard, _outer_fold, _page_of
+    from farmbot.gui import FarmbotWindow, _outer_fold, _page_of
 
     from farmbot import onboarding
 
@@ -5069,7 +5122,7 @@ def test_what_moves_is_drawn_from_a_picture_that_looks_the_same(app, tmp_path, m
         window._set_value("schedule.enabled", True)
         window.show_page("Home village", "upgrades")
         _pump(app, 0.8)
-        inner = next(f for f in window.findChildren(FoldCard) if _outer_fold(f) is not None and f.isEnabled())
+        inner = window.pickers["upgrade.only"].card
         outer, body = _outer_fold(inner), _page_of(inner)
         other = Drawn()
         for fold in (outer, inner, inner, outer):
@@ -5119,7 +5172,7 @@ def test_a_section_turned_back_part_way_keeps_its_picture(app, tmp_path):
 def test_closing_a_section_doesnt_make_the_scroll_bar_jump(app, tmp_path, part):
     """The page was thrown to its closed length at the click, then came back:
     the bar leapt up and slid down. It goes straight to its place."""
-    from farmbot.gui import FarmbotWindow, FoldCard, _outer_fold, _page_of
+    from farmbot.gui import FarmbotWindow, _outer_fold, _page_of
 
     window = FarmbotWindow(str(tmp_path / "farmbot.toml"))
     try:
@@ -5129,7 +5182,7 @@ def test_closing_a_section_doesnt_make_the_scroll_bar_jump(app, tmp_path, part):
         window._set_value("upgrade.enabled", True)
         window.show_page("Home village", "upgrades")
         _pump(app, 0.8)
-        inner = next(f for f in window.findChildren(FoldCard) if _outer_fold(f) is not None and f.isEnabled())
+        inner = window.pickers["upgrade.only"].card
         outer, body = _outer_fold(inner), _page_of(inner)
         bar, handle = body.verticalScrollBar(), body.delegate.vScrollBar.handle
         for fold in (outer, inner):

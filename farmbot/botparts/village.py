@@ -235,10 +235,11 @@ class VillageMixin:
         return _obstacles_file(village) if village else None
 
     def _obstacles_due(self, where: str) -> bool:
-        """Whether ``where``'s ("home", "builder") obstacles are due: once a day."""
+        """Whether ``where``'s ("home", "builder") obstacles are due."""
         last = self._obstacles_ran().get(where)
+        every = timedelta(hours=self.config.bot.obstacles_every_hours)
         try:
-            return last is None or self._now() - last >= OBSTACLES_EVERY
+            return last is None or self._now() - last >= every
         except TypeError:  # (a time saved with or without its zone, the other way now)
             return True
 

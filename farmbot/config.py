@@ -793,6 +793,8 @@ class BotConfig:
     remove_mushrooms: bool = True
     remove_stones: bool = True
     remove_gem_boxes: bool = True
+    # How often to check for obstacles in hours (default: 24, once a day).
+    obstacles_every_hours: int = 24
     # Snacks and potions waiting in the box left of Build: each green "Use"
     # one is used (farmbot/tasks/snacks.py).
     use_snacks: bool = True
@@ -888,6 +890,8 @@ class UpgradeConfig:
     # those equipped first.
     equipment: bool = False
     equipment_only: list[str] = field(default_factory=list)
+    # Upgrade only these heroes (first to last); empty: any, the dearest first.
+    heroes_only: list[str] = field(default_factory=list)
     # Buildings not built yet ("New" in the list) are built first, and new
     # walls (free) put down; the Town Hall is upgraded like any building
     # (when it can't be yet, the next upgrade instead).
@@ -907,6 +911,9 @@ class UpgradeConfig:
     # soonest upgrade under way is done, then farming carries on. Works with
     # any emulator or a phone; needs the village data (bot.read_village).
     pause_when_idle: bool = False
+    # Like pause_when_idle, but when every builder and the laboratory is busy
+    # it keeps farming until the home storages are full before closing the game.
+    fill_then_pause: bool = False
     # An idle Builder's Apprentice is put on the upgrade under way with the most time left (each round's
     # upgrades, after them; kept on it until it's done).
     apprentice: bool = True
@@ -982,6 +989,10 @@ class BuilderConfig:
     upgrade_lab: bool = True
     upgrade_buildings: bool = True
     upgrade_first: str = "none"  # the kind of building that gets builders first
+    # Upgrade only these buildings, and research only these troops (first to
+    # last; as UpgradeConfig.only and research_only); empty: any.
+    upgrade_only: list[str] = field(default_factory=list)
+    upgrade_research_only: list[str] = field(default_factory=list)
     # Upgrades what B.O.B (the home village's 6th builder) still needs first: B.O.B Control, a defense
     # to 9, a troop to 18, the heroes to 45 levels (bob.py). Heroes then go first even if off.
     # On by default: it does nothing until builder.upgrade is on, nor once B.O.B is unlocked.

@@ -40,7 +40,7 @@ WELL = Tone("#292b2e", "#f6f8fa")  # inside an open section: a step down from it
 # An open section's own colour, by its place on the page: whatever is next to
 # it has another, told apart by the colour-blind too. No red: that's a problem.
 SECTIONS = (Tone("#3f8fe8", "#0a62b8"), Tone("#cf7a35", "#b45a14"), Tone("#9a72ea", "#7a45d0"),
-            Tone("#1fa58f", "#0b8a76"))
+            Tone("#1fa58f", "#0b8a76"), Tone("#c040b0", "#8f2468"))
 
 # Buttons and the like: white text on the light theme's accent reads 6:1; the dark theme's carry dark text.
 ACCENT = Tone("#62a8f5", "#0a62b8")

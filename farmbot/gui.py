@@ -89,13 +89,13 @@ from farmbot.guiparts.cards import (_add_expanding, _fold_of, _folded_in, _hide_
 from farmbot.guiparts.checks import ChecksMixin, NO_VILLAGE
 from farmbot.guiparts.controls import ControlsMixin
 from farmbot.guiparts.dashboard import DashboardMixin
-from farmbot.guiparts.dialogs import (_review_text, ArmyDialog, BelowTitleBar, Confirm, DevicesDialog, HistoryDialog,
+from farmbot.guiparts.dialogs import (_load_unit_icon, _review_text, _UnitTile, ArmyBuilderDialog, ArmyDialog, BelowTitleBar, Confirm, DevicesDialog, HistoryDialog,
                                       MergeDialog, NameDialog, review_rows, REVIEW_TEXT_MAX, ReviewDialog, SECTION_TITLES,
-                                      ShareDialog, SuggestedDialog, VillageDialog, WhatsNewDialog, WhichAccountDialog)
+                                      SetupAssistantDialog, ShareDialog, SuggestedDialog, VillageDialog, WhatsNewDialog, WhichAccountDialog)
 from farmbot.guiparts.form_state import FormStateMixin, MOVED_PAGES, place_now
 from farmbot.guiparts.history import _battle_tip, HistoryMixin
-from farmbot.guiparts.home_village import (EQUIPMENT_HELP, FIRST_HELP, HomeVillageMixin, NO_BUILDERS, ONLY_HELP,
-                                           ORDER_HELP, RESEARCH_HELP, UPGRADE_HELP)
+from farmbot.guiparts.home_village import (EQUIPMENT_HELP, FIRST_HELP, HEROES_HELP, HomeVillageMixin, NO_BUILDERS,
+                                           ONLY_HELP, ORDER_HELP, RESEARCH_HELP, UPGRADE_HELP)
 from farmbot.guiparts.how_it_plays import HowItPlaysMixin, timings_phases
 from farmbot.guiparts.log_panel import (_LogLinks, _OneLineFormatter, _QueueLogHandler, _Watcher, linked_log_line,
                                         LOG_LINES, LOG_MIN, SETTING_HREF, WATCH_HOLD_MS, WATCH_MARGIN)
@@ -1347,6 +1347,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         self._prebuilding = False  # the hub's: _prebuild has a turn coming
         self._build_overlay: splash.Overlay | None = None  # the hub's: shown while View builds a farm's window
         self._by_keys = False  # (from the start: the event filter reads it)
+        self._ring: FocusRing | None = None
         self._app_filter = False  # the hub's: its filter of every event in COCFARM is on
         self._stop_when_paused = False  # switched off: stops at the next safe point
         self._profile_cache: dict[int, tuple[float, ProfilesConfig]] = {}
@@ -1537,8 +1538,6 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         if farm == 1:  # one filter for every farm's window: each event passes through all of them
             QApplication.instance().installEventFilter(self)  # Enter presses the focused button
             self._app_filter = True
-            self._by_keys = False  # the keyboard was last used to move about, not the mouse
-            self._ring: FocusRing | None = None
             QApplication.instance().focusChanged.connect(self._show_focus)
         if self.LAZY_PAGES:
             QTimer.singleShot(1500, self._build_pages_idle)
@@ -3207,19 +3206,22 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
 
     def _pick_army(self, *_) -> None:
         """An army picked in the list: the bot makes it at its next visit home."""
-        from farmbot import army
-
         at = self.army_choice.currentIndex()
         if self._loading or not 0 <= at < len(self._army_choices):
             return
         choice = self._army_choices[at]
         self._use_army(choice)
         if choice.kind in ("army", "unsaved"):  # (the others are this account's own, or sized to it)
-            _, problems = self._army_fit(choice.army or [])
-            problems = [line for line in problems if line not in (army.NOT_READ, army.SPACE_NOT_SEEN)]
-            if problems:
-                notice(InfoBarIcon.WARNING, "This account can't take the whole army",
-                       "\n".join(_army_problem(line) for line in problems), duration=10000, parent=self)
+            self._say_army_problems(choice.army or [])
+
+    def _say_army_problems(self, entries: list) -> None:
+        from farmbot import army
+
+        _, problems = self._army_fit(entries)
+        problems = [line for line in problems if line not in (army.NOT_READ, army.SPACE_NOT_SEEN)]
+        if problems:
+            notice(InfoBarIcon.WARNING, "This account can't take the whole army",
+                   "\n".join(_army_problem(line) for line in problems), duration=10000, parent=self)
 
     def _use_army(self, choice) -> None:
         from farmbot import armylist
@@ -3421,6 +3423,48 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
         entries = clean_army(read)
         if entries:
             self._add_army(armylist.DEFAULT_NAME, entries)
+
+    def _open_assistant(self) -> None:
+        """Help → Setup assistant: what it suggests is put in (the old values kept a week in History)."""
+        from farmbot import assistant
+
+        self._flush_save()
+        village = self.current_village()
+        dialog = SetupAssistantDialog(self.config, village.town_hall if village is not None else None, self.cards, self)
+        if not dialog.exec() or not dialog.changes:
+            return
+        new = assistant.changed(self.config, dialog.changes)
+        self._apply_changes("Setup assistant", new, snapshots.changes(self.config, new))
+
+    def _edit_army(self) -> None:
+        """Army → Build army: the army picked now, changed by clicking, kept in the list and picked."""
+        from farmbot import armylist, strategies
+        from farmbot.config import clean_army
+
+        attack = self.config.attack
+        before = list(strategies.army_in_use(attack))
+        dialog = ArmyBuilderDialog(before, self._army_have(), self.library().root, self)
+        if not dialog.exec():
+            return
+        chosen = clean_army(dialog.result_army)
+        if not chosen or chosen == before:
+            return
+        # (one from the game or a strategy isn't the account's or the strategy's any more)
+        name = attack.army_name if attack.army_name in self._armies()["armies"] else armylist.DEFAULT_NAME
+        was = copy.deepcopy((attack.army, attack.army_name, attack.recipe))
+        account = self.config.profiles.active
+        self._add_army(name, chosen)
+        self._say_army_problems(chosen)
+
+        def back() -> None:
+            if self.config.profiles.active == account:
+                attack_ = self.config.attack
+                attack_.army, attack_.army_name, attack_.recipe = was
+                self._set_value("attack.recipe", attack_.recipe)
+                self._show_army()
+                self._changed()
+
+        undo_notice("Army changed", back, self)
 
     def _clear_army(self) -> None:
         def give(army: list, name: str) -> None:

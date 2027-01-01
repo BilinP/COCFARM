@@ -678,3 +678,45 @@ def test_each_helper_is_known_only_by_his_own_face(make_game_real):
         game.refresh()
         assert helpers.idle_bubble(game, helper) is not None, screen
         assert helpers.idle_bubble(game, other) is None, screen
+
+
+# -- "Fill, then close" ------------------------------------------------------------
+
+def _filling(tmp_path, monkeypatch, full, builders_left=0):
+    bot, stopped, rests = _bot(tmp_path, [])
+    bot.config.upgrade.wake_up, bot.config.upgrade.fill_then_pause = False, True
+    bot.full_storages = lambda village="home", loot=None: set(full)
+    reads = []
+    _reads(bot, monkeypatch, lambda: reads.append(1) or _busy_village(NOW + 3600, NOW + 7200, NOW))
+    bot.village = _busy_village(NOW + 3600, NOW + 7200, NOW - 86400)
+    bot._upgrade_report = ({"builders_left": builders_left, "lab_free": 0}, 0)
+    return bot, stopped, rests, reads
+
+
+def test_fill_then_close_farms_on_until_the_storages_are_full(tmp_path, monkeypatch):
+    bot, stopped, rests, reads = _filling(tmp_path, monkeypatch, {"gold"})
+    assert not bot._leave_for_upgrades() and stopped == [] and rests == []
+    assert reads == []  # (and doesn't read the village data again each half hour meanwhile)
+
+
+def test_fill_then_close_closes_once_what_ends_the_farming_is_full(tmp_path, monkeypatch):
+    """Dark elixir not full: with the run set to stop at gold and elixir it stopped, and never closed."""
+    for stop_at in (["gold", "elixir"], []):
+        bot, stopped, rests, _ = _filling(tmp_path, monkeypatch, {"gold", "elixir"})
+        bot.config.bot.stop_when_full = stop_at
+        bot.config.storage.gold = bot.config.storage.elixir = bot.config.storage.dark = 1000
+        assert bot._leave_for_upgrades() and stopped == [bot.config.device.package] and rests == [3660.0]
+    bot, stopped, _, _ = _filling(tmp_path, monkeypatch, {"gold", "elixir"})
+    bot.config.bot.stop_when_full = ["gold", "elixir", "dark"]
+    assert not bot._leave_for_upgrades() and stopped == []
+
+
+def test_fill_then_close_farms_on_while_a_builder_is_free(tmp_path, monkeypatch):
+    bot, stopped, rests, _ = _filling(tmp_path, monkeypatch, {"gold", "elixir"}, builders_left=1)
+    assert not bot._leave_for_upgrades() and stopped == [] and rests == []
+
+
+def test_closing_the_game_wins_over_filling_first(tmp_path, monkeypatch):
+    bot, stopped, _, _ = _filling(tmp_path, monkeypatch, set())
+    bot.config.upgrade.pause_when_idle = True  # (both on in a file edited by hand)
+    assert bot._leave_for_upgrades() and stopped

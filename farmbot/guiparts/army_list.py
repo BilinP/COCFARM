@@ -50,6 +50,9 @@ class ArmyListMixin:
         kept = [""]  # (attack.recipe: a recipe picked here. The army itself isn't on the form: attack.army)
         recipe = Binding(lambda: kept[0], lambda v: kept.__setitem__(0, str(v or "")), lambda changed: None, [box])
         self._bind("attack.recipe", recipe)
+        self.build_army_button = PushButton(FIF.EDIT, "Build army…")
+        self.build_army_button.setToolTip("Click together an army of troops, spells and siege machines")
+        self.build_army_button.clicked.connect(self._edit_army)
         self.save_army_button = PushButton(FIF.SAVE, "Save to the list")
         self.save_army_button.setToolTip("Keep this army in the list, to pick it again later")
         self.save_army_button.clicked.connect(self._save_army)
@@ -57,8 +60,8 @@ class ArmyListMixin:
         self.rename_army_button.clicked.connect(self._rename_army)
         self.delete_army_button = TransparentPushButton(FIF.DELETE, "Delete")
         self.delete_army_button.clicked.connect(self._delete_army)
-        self.army_card = self._card(yours, "attack.recipe", FIF.PEOPLE, "Army", "", box, self.save_army_button,
-                                    self.rename_army_button, self.delete_army_button)
+        self.army_card = self._card(yours, "attack.recipe", FIF.PEOPLE, "Army", "", box, self.build_army_button,
+                                    self.save_army_button, self.rename_army_button, self.delete_army_button)
         self._explain("attack.recipe", "The bot makes the army you pick here at its next visit home. The one you had "
                       "is kept in the list, to go back to.")
         self._show_army()

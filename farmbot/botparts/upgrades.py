@@ -45,7 +45,7 @@ class UpgradesMixin:
             if full and self._recheck_storages("home"):
                 full = self.full_storages()  # bigger now (a storage built or upgraded): maybe not full
             full |= self._upgrade_amounts_reached()  # (or holding the amount set to start at)
-            if cfg.upgrade.wake_up or cfg.upgrade.pause_when_idle:
+            if cfg.upgrade.wake_up or cfg.upgrade.pause_when_idle or cfg.upgrade.fill_then_pause:
                 full = {"gold", "elixir", "dark"}  # tried with the loot held: what it covers starts
             if not full:
                 self._why_no_upgrades()
@@ -234,15 +234,17 @@ class UpgradesMixin:
         path = upgradable.path_for(self._village_path(self._account))
         now = self._now().timestamp()
         builders: tuple[str, ...] | None = None  # (anything in the list, walls aside)
+        heroes = tuple(u.heroes_only) or tuple(gamedata.HEROES.values())
         if u.only:  # the buildings picked, and what builders go to besides
             builders = (*u.only, *(("Town Hall",) if u.town_hall else ()),
-                        *(gamedata.HEROES.values() if u.heroes and "heroes" not in self.locked() else ()))
+                        *(heroes if u.heroes and "heroes" not in self.locked() else ()))
         out = {}
         for slot, which, picks in (("builders", "buildings", builders),
                                    ("lab", "research", tuple(u.research_only) or None)):
             left = upgradable.left_to_start(path, self.village, which, picks, now) if wanted[slot] else set()
             if left is not None and picks is None:
                 left.discard("Wall")  # (walls have settings of their own)
+                left -= set(gamedata.HEROES.values()) - set(heroes)  # (heroes not picked)
             out[slot] = left is not None and not left
         return out
 
@@ -300,10 +302,11 @@ class UpgradesMixin:
         return self.village is not None and self.village is not before
 
     def _wake_on(self) -> bool:
-        """Upgrades → "Close COCFARM between upgrades" or "Pause when there's
-        nothing left to upgrade" is on, with upgrades on in either village."""
+        """Upgrades → "Close COCFARM between upgrades", "Fill, then close" or
+        "Close the game" is on, with upgrades on in either village."""
         u = self.config.upgrade
-        return bool((u.wake_up or u.pause_when_idle) and (u.enabled or self.config.builder.upgrade))
+        return bool((u.wake_up or u.pause_when_idle or u.fill_then_pause)
+                    and (u.enabled or self.config.builder.upgrade))
 
     def _home_slots_wanted(self) -> dict[str, bool]:
         """The home village's slots its upgrades use ("builders", "lab");
@@ -368,7 +371,12 @@ class UpgradesMixin:
             return False  # (decided at home since: farming on here)
         self._bb_sent_home = True
         self._wake_visit = "home"
-        log.info("Close between upgrades: every builder base builder busy: sailing home to read when they're done")
+        free_now = self._bb_free()
+        if (free_now.get("bb_builders") or 0) > 0:
+            log.info("Close between upgrades: nothing left to start in the builder base (free builder(s): %d): "
+                     "sailing home to read when they're done", free_now["bb_builders"])
+        else:
+            log.info("Close between upgrades: every builder base builder busy: sailing home to read when they're done")
         return True
 
     def _leave_for_upgrades(self) -> bool:
@@ -405,6 +413,10 @@ class UpgradesMixin:
         if (started or self._bb_started) and self._fresh_village(now=True):  # (what was just started: busy now)
             self._bb_started = False
         what, at, needs = decide()
+        if what != "farm" and not self._filled():  # (before the data's read again: that's for closing)
+            self._wake_note("every builder and laboratory is busy, but the storages aren't full yet: farming on to "
+                            "fill them")
+            return self.playing() != "home"
         if what != "farm" and not self._village_recent() and self._fresh_village():
             what, at, needs = decide()  # the time it closes until: from new data
         if what == "farm":
@@ -429,6 +441,17 @@ class UpgradesMixin:
             self._wake_note("nothing is being upgraded and nothing is left to start: farming on")
             return self.playing() != "home"
         return self._close_or_pause_until(at)
+
+    def _filled(self) -> bool:
+        """"Fill, then close": whether the home storages are as full as they
+        get, by what ends the farming here (bot.stop_when_full, else gold and
+        elixir): with dark elixir waited for too, the run stopped first. True
+        with that choice off, or the home village not farmed."""
+        cfg, u = self.config, self.config.upgrade
+        if not u.fill_then_pause or u.wake_up or u.pause_when_idle or cfg.bot.mode == "builder":
+            return True
+        wanted = set(cfg.bot.stop_when_full) - (set() if "dark" not in self.locked() else {"dark"})
+        return (wanted or {"gold", "elixir"}) <= self.full_storages()
 
     def _close_or_pause_until(self, at: float) -> bool:
         """Every slot the upgrades may use is busy until ``at`` (seconds since 1970): close the
