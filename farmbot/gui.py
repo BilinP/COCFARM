@@ -3451,6 +3451,7 @@ class FarmbotWindow(MakingMixin, ControlsMixin, DashboardMixin, StatusMixin, His
 
     def _edit_army(self) -> None:
         from farmbot import strategies
+        from farmbot.config import clean_army
         from farmbot.guiparts.dialogs import ArmyBuilderDialog
 
         initial = strategies.army_in_use(self.config.attack)
