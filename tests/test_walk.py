@@ -838,6 +838,33 @@ def test_heroes_are_told_apart_by_their_card_pictures_lit_and_fallen(real_vision
             assert attack.hero_likeness(screen, card, pictures[hero]) - others >= attack.HERO_MARGIN, (name, hero)
 
 
+@pytest.mark.parametrize("name", ["queen_out.webp", "queen_out_ability.webp", "queen_out_other_battle.webp"])
+def test_the_queen_is_told_by_her_card_once_shes_out(real_vision, name):
+    # A ticket, 31 Dec: only the King and the Duke were told on the bar. A hero's card changes its picture once
+    # they're out (and hers turns pink, see-through, with her ability); hers was of the card before that.
+    screen = fixture(name)
+    named = attack.name_heroes(screen, armybar.find_cards(screen, _bar()), attack.hero_pictures(SimpleNamespace(vision=real_vision)))
+    assert "queen" in named and abs(named["queen"].left - 349) < 8
+
+
+def test_the_minion_prince_is_told_out_grey_and_fallen(real_vision):
+    # The same ticket: "no card picture of the Minion Prince". Ava, 1 Jan: lit, grey from his ability, and down.
+    lit, pictures = fixture("prince_out.webp"), attack.hero_pictures(SimpleNamespace(vision=real_vision))
+    named = attack.name_heroes(lit, armybar.find_cards(lit, _bar()), pictures)
+    assert set(named) == {"king", "prince", "champion"}
+    for name, down in (("prince_ability_grey.webp", {"champion"}), ("prince_fallen.webp", {"king", "prince", "champion"})):
+        screen = fixture(name)
+        assert {h for h, c in named.items() if armybar.hero_down(screen, c, _bar())} == down, name
+        for hero, card in named.items():
+            others = max(attack.hero_likeness(screen, card, p) for h, p in pictures.items() if h != hero)
+            assert attack.hero_likeness(screen, card, pictures[hero]) - others >= attack.HERO_MARGIN, (name, hero)
+
+
+@pytest.mark.parametrize("hero", attack.HEROES)
+def test_every_hero_a_revive_can_be_for_has_a_card_picture(real_vision, hero):
+    assert real_vision.library.has(f"{attack.roles.HERO_DIR}/{hero}")
+
+
 def test_heroes_out_are_known_again_by_their_cards_hurt_or_fallen_and_no_one_else():
     # The bar scrolled on, and the heroes out from its first screenful still show: lit, greyed or fallen.
     lit = fixture("revive_heroes_lit_bob.webp")
