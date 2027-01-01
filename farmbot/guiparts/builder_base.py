@@ -9,7 +9,7 @@ from qfluentwidgets import BodyLabel, CaptionLabel, FluentIcon as FIF, SimpleCar
 from farmbot import icons
 from farmbot.glyphs import Glyph
 from farmbot.guiparts.cards import _add_expanding, MoreCard
-from farmbot.guiparts.home_village import ORDER_HELP, UPGRADE_HELP
+from farmbot.guiparts.home_village import ONLY_HELP, ORDER_HELP, RESEARCH_HELP, UPGRADE_HELP
 from farmbot.guiparts.looks import _heading, _muted, _short, tabular, tint, to_pixmap
 from farmbot.guiparts.pages import _all, Group, Page, Pieces, TabbedPage
 from farmbot.look import GOOD, MUTED, SUBTLE
@@ -274,13 +274,22 @@ class BuilderBaseMixin:
             ups, "builder.upgrade_builders", "Builder base builders upgrades may keep busy; the rest stay free. "
                                              "Default: all but one.")
         yield
-        more = MoreCard(FIF.DEVELOPER_TOOLS, "More upgrade options", "Which buildings go first, and unlocking B.O.B")
+        more = MoreCard(FIF.DEVELOPER_TOOLS, "More upgrade options", "Which buildings and research go first, and unlocking B.O.B")
         _add_expanding(ups, more)
         yield
         self.segments(more, "builder.upgrade_first", FIF.PIN, "Buildings: this kind first",
                       "Then the rest. Army: camps, barracks, the laboratory and the like. Any: the most expensive "
-                      "of any kind.",
+                      "of any kind. Off while buildings are picked below.",
                       {"none": "Any", "defense": "Defenses", "resource": "Resources", "army": "Army"}, width=90)
+        yield
+        from farmbot.tasks.row_names import BUILDER_BUILDINGS, BUILDER_RESEARCH
+
+        self.pickers = getattr(self, "pickers", {})
+        self.pickers["builder.upgrade_only"] = yield from self._picker(
+            more, "builder.upgrade_only", BUILDER_BUILDINGS, "Only these buildings", ONLY_HELP, "buildings")
+        yield
+        self.pickers["builder.upgrade_research_only"] = yield from self._picker(
+            more, "builder.upgrade_research_only", BUILDER_RESEARCH, "Only this research", RESEARCH_HELP, "troops")
         yield
         self.switch(more, "builder.toward_bob", FIF.PEOPLE, "Work toward B.O.B",
                     "Upgrades what B.O.B, the home village's 6th builder, still needs before anything else.")
@@ -288,6 +297,9 @@ class BuilderBaseMixin:
         self._explain("builder.toward_bob", "Upgrades what B.O.B, the home village's 6th builder, still needs first: "
                       "B.O.B Control, a defense to level 9, a troop to 18, heroes to 45 levels together (heroes even "
                       "if they're off above). Gear Ups are yours to do. Nothing changes once B.O.B is unlocked.")
+        self.depends("builder.upgrade_only", "builder.upgrade_first", when=[])  # (picked buildings: no kind goes first)
+        self.depends("builder.upgrade_buildings", "builder.upgrade_only")
+        self.depends("builder.upgrade_lab", "builder.upgrade_research_only")
         self.shown_when("builder.upgrade", "builder.upgrade_order", more, "builder.upgrade_builders")
 
     def _builder_walls_tab(self, page: Page) -> Pieces:

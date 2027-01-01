@@ -61,6 +61,25 @@ HOME_RESEARCH: dict[str, tuple[str, ...]] = {
                        "Flame Flinger", "Battle Drill", "Troop Launcher", "Sky Wagon"),
 }
 RESEARCHABLE = tuple(name for names in HOME_RESEARCH.values() for name in names)
+# The home village's heroes, in the order they're unlocked.
+HOME_HEROES: dict[str, tuple[str, ...]] = {
+    "Heroes": ("Barbarian King", "Archer Queen", "Minion Prince", "Grand Warden", "Royal Champion", "Dragon Duke"),
+}
+# The builder base's buildings that can be picked (walls and heroes have
+# their own switches; the Master Builder's Hut has one level).
+BUILDER_BUILDINGS: dict[str, tuple[str, ...]] = {
+    "Defenses": ("Cannon", "Double Cannon", "Archer Tower", "Hidden Tesla", "Firecrackers", "Crusher", "Guard Post",
+                 "Air Bombs", "Multi Mortar", "Roaster", "Giant Cannon", "Mega Tesla", "Lava Launcher", "X-Bow"),
+    "Traps": ("Push Trap", "Spring Trap", "Mine", "Mega Mine"),
+    "Resources": ("Gold Mine", "Elixir Collector", "Gold Storage", "Elixir Storage", "Gem Mine", "Clock Tower"),
+    "Army": ("Army Camp", "Reinforcement Camp", "Builder Barracks", "Star Laboratory", "Healing Hut"),
+    "Other": ("Builder Hall", "B.O.B Control", "O.T.T.O's Outpost"),
+}
+# The Star Laboratory's research, in the order the Builder Barracks unlocks it.
+BUILDER_RESEARCH: dict[str, tuple[str, ...]] = {
+    "Troops": ("Raged Barbarian", "Sneaky Archer", "Boxer Giant", "Beta Minion", "Bomber", "Baby Dragon",
+               "Cannon Cart", "Night Witch", "Drop Ship", "Power P.E.K.K.A", "Hog Glider", "Electrofire Wizard"),
+}
 # Every other name the game has for a building, trap or hero (and a few
 # newer ones): known too, so a look-alike is never taken for a picked building.
 OTHERS: tuple[str, ...] = ()  # (the Dragon Duke: among the heroes now)
@@ -117,7 +136,10 @@ _UNGROUPED = tuple(n for n in EQUIPMENT if n not in _GROUPED)
 HOME_EQUIPMENT: dict[str, tuple[str, ...]] = {**_BY_HERO, **({"Other": _UNGROUPED} if _UNGROUPED else {})}
 _PLAIN_FOR = {"buildings": _PLAIN, "research": {name: _plain(name) for name in RESEARCH_KNOWN},
               "equipment": {name: _plain(name) for name in EQUIPMENT}}
-PICKS = {"buildings": PICKABLE, "research": RESEARCHABLE, "equipment": EQUIPMENT}
+PICKS = {"buildings": PICKABLE, "research": RESEARCHABLE, "equipment": EQUIPMENT,
+         "home_heroes": tuple(n for names in HOME_HEROES.values() for n in names),
+         "builder_buildings": tuple(n for names in BUILDER_BUILDINGS.values() for n in names),
+         "builder_research": tuple(n for names in BUILDER_RESEARCH.values() for n in names)}
 
 
 def building(text: str, which: str = "buildings") -> str | None:

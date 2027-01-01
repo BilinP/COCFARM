@@ -234,15 +234,17 @@ class UpgradesMixin:
         path = upgradable.path_for(self._village_path(self._account))
         now = self._now().timestamp()
         builders: tuple[str, ...] | None = None  # (anything in the list, walls aside)
+        heroes = tuple(u.heroes_only) or tuple(gamedata.HEROES.values())
         if u.only:  # the buildings picked, and what builders go to besides
             builders = (*u.only, *(("Town Hall",) if u.town_hall else ()),
-                        *(gamedata.HEROES.values() if u.heroes and "heroes" not in self.locked() else ()))
+                        *(heroes if u.heroes and "heroes" not in self.locked() else ()))
         out = {}
         for slot, which, picks in (("builders", "buildings", builders),
                                    ("lab", "research", tuple(u.research_only) or None)):
             left = upgradable.left_to_start(path, self.village, which, picks, now) if wanted[slot] else set()
             if left is not None and picks is None:
                 left.discard("Wall")  # (walls have settings of their own)
+                left -= set(gamedata.HEROES.values()) - set(heroes)  # (heroes not picked)
             out[slot] = left is not None and not left
         return out
 
