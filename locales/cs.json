@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "Emulátor není v angličtině, takže hra nejspíš taky ne, a COCFARM čte její anglická tlačítka. Ve hře klepni na ozubené kolo (Nastavení), vyber Jazyk, pak English a zkontroluj znovu.",
       "the_game_s_screen_is": "Obrazovka hry má jinou velikost, než COCFARM potřebuje. Nastav emulátor na 860 x 672 při 240 DPI, restartuj ho a pak zkontroluj znovu.",
       "open_clash_of_clans_in": "Otevři Clash of Clans v emulátoru a přihlas se. Na novém účtu dohraj tutoriál až do konce. Pokud je vesnice vidět, zavři okno, které ji zakrývá, a pak zkontroluj znovu.",
-      "reward_links": "Odkazy na odměny"
+      "reward_links": "Odkazy na odměny",
+      "pick_heroes_and_put_them": "Vyber hrdiny a seřaď je: první dostane stavitele jako první. Nikdo nevybrán: kterýkoli hrdina.",
+      "your_picks_go_first_then": "Nejdřív tvůj výběr, pak cokoli dalšího, na co stačí kořist. Vypnuto: vylepšuje se jen tvůj výběr."
     },
     "farmbot_window": {
       "ranked": "Ranked",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Vylepšit Town Hall",
       "first_among_the_buildings_once": "První mezi budovami, jakmile je zlato plné. Dokud to nejde (hra chce nejdřív postavit jiné budovy), začne se další vylepšení.",
       "pick_exact_upgrades": "Vybrat přesná vylepšení",
-      "only_the_buildings_research_and": "Jen budovy, výzkum a vybavení podle tvého výběru a plány podle úrovně Town Hall",
       "buildings_this_kind_first": "Budovy: nejdřív tento druh",
       "more_upgrade_options": "Další možnosti vylepšení",
       "when_to_start_new_buildings": "Kdy začít, nové budovy, pomocníci a odpočinek",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Vybráno pro bota",
       "all": "Vše",
       "none": "Nic",
-      "len_picked_first_to_last": "{len} vybráno, od prvního k poslednímu: {listed}{more}{gone}",
       "builders_to_use": "Použít stavitelů",
       "donate_to_requests": "Darovat na žádosti",
       "fills_every_open_request_in": "Vyplní každou otevřenou žádost v klanovém chatu. Jednotky stojí elixír nebo temný elixír, nikdy gemy.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Používat zdarma boost Clock Tower",
       "whenever_its_clock_shows_once": "Kdykoli se ukáže jeho hodiny (jednou denně). Nikdy Boost, který používá magický předmět.",
       "builder_base_builders_upgrades_may": "Stavitelé Builder Base, které smí vylepšení zaměstnat; ostatní zůstanou volní. Výchozí: všichni kromě jednoho.",
-      "which_buildings_go_first_and": "Které budovy jdou první a odemknutí B.O.B",
-      "then_the_rest_army_camps": "Pak zbytek. Armáda: tábory, kasárna, laboratoř a podobně. Cokoli: nejdražší z čehokoli.",
       "work_toward_b_o_b": "Pracovat na B.O.B",
       "upgrades_what_b_o_b_2": "Přede vším ostatním vylepší to, co ještě potřebuje B.O.B, 6. stavitel domovské vesnice.",
       "upgrades_what_b_o_b": "Nejdřív vylepšuje, co B.O.B, 6. stavitel domovské vesnice, ještě potřebuje: B.O.B Control, obranu na úroveň 9, jednotku na 18, hrdiny dohromady na 45 úrovní (hrdiny i když jsou výše vypnutí). Gear Upy jsou na vás. Po odemčení B.O.B se nic nemění.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Town Hall {th}: {locked}. {then}",
       "saved": "✓ Uloženo",
       "when_every_builder_is_busy": "Když jsou všichni stavitelé zaneprázdnění",
-      "farm_on_or_close_until": "Farmit dál, nebo zavřít do dokončení prvního vylepšení. Potřebuje data vesnice.",
       "resume": "Pokračovat",
       "carry_on_farming_f5": "Pokračovat ve farmení (F5)",
       "pause_once_the_current_action": "Pauza po dokončení aktuální akce (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Nepodařilo se ověřit tag hráče",
       "cocfarm_is_playing_with_name": "COCFARM hraje s nastavením profilu {name} a řídí se jen jménem. Pokud máš účty s podobnými jmény, zkontroluj, že je to ten správný. Pokud se to opakuje, pošli hlášení chyby přes Nastavení → Nápověda.",
       "this_account_has_several_profiles": "Tento účet má více profilů",
-      "the_farms_page_can_merge": "Stránka Farmy je může sloučit do {name}, jakmile budou všechny farmy zastavené."
+      "the_farms_page_can_merge": "Stránka Farmy je může sloučit do {name}, jakmile budou všechny farmy zastavené.",
+      "setup_assistant": "Průvodce nastavením",
+      "army_changed": "Armáda změněna"
     },
     "farms_page": {
       "farms": "Farmy",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Po jednom",
       "how_many_lightning_spells_each": "Kolik Lightning Spells dostane každý vrt, všechny najednou. Lightning nízké úrovně jich potřebuje víc.",
       "all_the_way_left_they": "Úplně vlevo padají po jednom a přestanou, když už vrt nic nedává: pomalejší, ale prázdný vrt další nedostane. Co zbude, zůstane na další bitvu.",
-      "ends_the_battle_once_the_2": "Ukončí bitvu, jakmile kořist naplní sklady. Když jsou všechny sklady plné, přestane útočit, dokud se neuvolní místo, kromě útoků pro Star Bonus, Clan Games a farmení ligového bonusu."
+      "ends_the_battle_once_the_2": "Ukončí bitvu, jakmile kořist naplní sklady. Když jsou všechny sklady plné, přestane útočit, dokud se neuvolní místo, kromě útoků pro Star Bonus, Clan Games a farmení ligového bonusu.",
+      "only_the_buildings_heroes_research": "Jen budovy, hrdinové, výzkum a vybavení podle tvého výběru a plány podle úrovně Town Hall",
+      "only_these_heroes": "Jen tito hrdinové",
+      "len_picked_first_to_last": "Vybráno {len}, od prvního po poslední: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Potom vylepšovat zbytek",
+      "then_the_rest": ", potom zbytek",
+      "len_picked_with_nothing_left": "Vybráno {len}, ale zatím u nich není co vylepšit: vylepšuje se zbytek",
+      "1_to_168_hours_24": "1 až 168 hodin. 24: jednou denně.",
+      "check_every": "Kontrolovat každých"
     },
     "label_of": {
       "none_leave_the_army_as": "Žádná: nechat armádu, jak je",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Kopírovat kód armády",
       "paste_army_code": "Vložit kód armády",
       "share_an_army": "Sdílet armádu",
-      "the_army_picked_above_as": "Výše vybraná armáda jako jeden řádek textu. Vložená se přidá do seznamu."
+      "the_army_picked_above_as": "Výše vybraná armáda jako jeden řádek textu. Vložená se přidá do seznamu.",
+      "build_army": "Sestavit armádu…",
+      "click_together_an_army_of": "Naklikej si armádu z jednotek, kouzel a obléhacích strojů"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: jen základny, ze kterých ještě nikdo nevzal hvězdu. 1 nebo 2: na základny s tolika hvězdami nebo méně lze zaútočit znovu. 3: jakákoli základna. V posledních 3 hodinách, které bot před koncem války hraje, zaútočí na kteroukoli základnu s méně než 3 hvězdami, pokud jiná není."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Dál farmit: farmí dál. Zavřít hru: dokud neskončí první vylepšení. Zavřít COCFARM: hra, emulátor i COCFARM se zavřou a Windows je znovu otevře, až skončí první vylepšení (úloha \"{TASK}\"); farmí jen do chvíle, kdy zaplatí další. Potřebuje data vesnice. Se zapnutými válečnými útoky se obojí vrátí i na začátek dne bitvy a na poslední hodiny války, pokud ti zbývají útoky."
+      "farm_on_or_close_until": "Farmit dál, nebo zavřít do dokončení prvního vylepšení, hned nebo s plnými sklady. Potřebuje data vesnice.",
+      "keep_farming_it_farms_on_2": "Dál farmit: farmí dál. Naplnit, pak zavřít: farmí, dokud nejsou sklady domovské vesnice plné, a pak zavře hru, dokud neskončí první vylepšení. Zavřít hru: dokud neskončí první vylepšení. Zavřít COCFARM: hra, emulátor i COCFARM se zavřou a Windows je znovu otevře, až skončí první vylepšení (úloha \"{TASK}\"); farmí jen do chvíle, kdy zaplatí další. Potřebuje data vesnice. Se zapnutými válečnými útoky se obojí vrátí i na začátek dne bitvy a na poslední hodiny války, pokud ti zbývají útoky.",
+      "fill_then_close": "Naplnit, pak zavřít"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM nemohl uložit nastavení. Zavři programy, které mají otevřené jeho soubory, a ověř, že disk není plný, pak zkontroluj znovu.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "K vyzvednutí v Supercell Store",
       "no_reward_links_right_now": "Teď nejsou žádné odkazy na odměny.",
       "checked_at_checked_some_may": "Zkontrolováno v {checked}. Některé už mohou být vyčerpané: to ví jen hra.",
-      "couldn_t_get_the_reward": "Odkazy na odměny se nepodařilo získat."
+      "couldn_t_get_the_reward": "Odkazy na odměny se nepodařilo získat.",
+      "claim_them_automatically": "Vyzvedávat je automaticky",
+      "while_farming_this_account_claims": "Při farmení si tento účet ve hře vyzvedne každý nový odkaz.",
+      "claimed": "✓ Vyzvednuto",
+      "couldn_t_be_claimed": "Nešlo vyzvednout",
+      "not_claimed_yet": "Zatím nevyzvednuto",
+      "claimed_on_join": "Vyzvednuto na {join}",
+      "claimed_on_len_of_len2": "Vyzvednuto na {len} z {len2} účtů",
+      "each_account_has_its_own_2": "Každý účet má vlastní přepínač. Odkazy, které vypršely nebo nefungují, se zkusí jednou a označí. Dárky z webového obchodu se vyzvedávají na webu, ty tedy zůstávají na tobě.",
+      "no_longer_working": "Už nefunguje",
+      "expired": "Vypršel",
+      "doesn_t_work": "Nefunguje",
+      "claim_the_shop_s_free": "Vyzvednout dárek zdarma v Obchodě",
+      "while_farming_when_the_game": "Při farmení, když je na tlačítku Obchodu ve hře „Zdarma!“. Na nic s cenou se neklepe."
     },
-    "picture": {
-      "dark_elixir": "temný elixír"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Které budovy a výzkum jdou první a odemknutí B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} (místa: {cost})\nLevé tlačítko: +1 · Pravé tlačítko: -1 · Shift: ±5",
+      "name_this_account_doesn_t": "{name}: tento účet to nemá",
+      "cost_space": "Místa: {cost}"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Přizpůsobit místu",
+      "more_or_fewer_of_each": "Od každého víc nebo míň, aby armáda zaplnila místo nahoře",
+      "fill_now": "Naplnit teď",
+      "adds_as_many_as_still": "Přidá tolik, kolik se ještě vejde",
+      "save_army": "Uložit armádu",
+      "no_units_selected_yet": "Zatím nejsou vybrány žádné jednotky.",
+      "current_army_text": "Současná armáda: {text}",
+      "army_builder": "Sestavení armády",
+      "fill_free_space_with": "Zaplnit volné místo:",
+      "adds_add_name_free_free": "→ přidá +{add} {name} (volná místa: {free}, {kind})",
+      "no_free_kind_space_left": "Pro {name} už není volné místo ({kind})",
+      "left_click_adds_one_right": "Levé tlačítko jednu přidá, pravé jednu ubere, se Shiftem po pěti. Vybledlé: tento účet to nemá.",
+      "name_cost_space": "{name} (místa: {cost})"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Farmit i Builder Base",
+      "paste_lines_of_the_log": "Sem vlož řádky z protokolu",
+      "what_changes": "Co se změní",
+      "settings_that_don_t_go": "Nastavení, která teď k sobě nejdou",
+      "goal": "Cíl",
+      "none": "Žádná.",
+      "nothing_it_s_set_like": "Nic: už je to tak nastaveno.",
+      "pick_your_town_hall_and": "Vyber svůj Town Hall a co chceš nejvíc. Nic se nezmění, dokud nestiskneš Použít, a v Historii to jde vrátit.",
+      "no_problem_cocfarm_knows_in": "V těchto řádcích není žádný problém, který COCFARM zná."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Otevřít průvodce",
+      "suggests_settings_for_your_town": "Navrhne nastavení pro tvůj Town Hall a cíl a najde nastavení a řádky protokolu, které vysvětlují problém."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "Odloženo: tvé bitvy při farmení plánuje velitel útoků."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Vyvážené farmení",
+      "focus_on_gold": "Důraz na zlato",
+      "focus_on_elixir": "Důraz na elixír",
+      "focus_on_dark_elixir": "Důraz na temný elixír",
+      "upgrade_walls_fast": "Rychle vylepšovat hradby",
+      "human_like_casual": "Jako člověk / v klidu"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "O tom, na které základny se útočí, rozhoduje jen zlato",
+      "only_elixir_decides_which_bases": "O tom, na které základny se útočí, rozhoduje jen elixír",
+      "a_base_needs_every_amount": "Základna musí mít každé nastavené množství",
+      "only_dark_elixir_decides_which": "O tom, na které základny se útočí, rozhoduje jen temný elixír",
+      "suggested_for_town_hall_th": "Doporučeno pro Town Hall {th}",
+      "the_amounts_follow_your_town": "Množství se řídí tvým Town Hall",
+      "keeps_these_amounts_instead_of": "Ponechá tato množství místo těch pro tvůj Town Hall",
+      "goes_to_the_builder_base": "Přejde do Builder Base, jakmile jsou sklady doma plné",
+      "keeps_the_builder_base_s": "Zaměstnává stavitele v Builder Base",
+      "stays_in_the_home_village": "Zůstává v domovské vesnici",
+      "tells_it_when_the_upgrades": "Díky tomu ví, kdy jsou vylepšení hotová",
+      "quick_attacks_on_the_dark": "Rychlé útoky na vrty temného elixíru",
+      "dark_elixir_comes_with_town": "Temný elixír přichází s Town Hall 7",
+      "spends_the_loot_on_walls": "Utrácí kořist za hradby",
+      "walls_as_soon_as_there": "Hradby, jakmile je kořist na jednu",
+      "what_makes_it_go_to": "Co ho přiměje přejít do druhé vesnice",
+      "without_upgrades_there_s_nothing": "Bez vylepšení není kvůli čemu zavírat",
+      "keeps_your_builders_busy": "Zaměstnává tvé stavitele",
+      "walls_only_get_what_the": "Hradby dostanou jen to, co zbude po vylepšeních",
+      "plays_with_pauses_like_a": "Hraje s přestávkami, jako člověk"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Zavírání, když jsou všichni stavitelé zaneprázdnění, potřebuje data vesnice",
+      "turn_on_read_the_village": "Zapni „Číst data vesnice jednou denně“, aby COCFARM věděl, kdy jsou vylepšení hotová.",
+      "it_never_closes_upgrades_are": "Nikdy nezavře: vylepšování je vypnuté",
+      "turn_on_upgrades_or_pick": "Zapni vylepšování, nebo pro dobu, kdy jsou všichni stavitelé zaneprázdnění, vyber „Dál farmit“.",
+      "walls_spend_the_loot_that": "Hradby utrácejí kořist, na kterou čeká „Naplnit, pak zavřít“",
+      "set_walls_to_wait_for": "Nastav hradby tak, aby čekaly na plné sklady.",
+      "every_loot_minimum_is_0": "Všechna minima kořisti jsou 0",
+      "it_attacks_the_first_base": "Útočí na první základnu, kterou uvidí, bohatou i chudou.",
+      "your_town_hall_has_no": "Tvůj Town Hall ještě nemá temný elixír",
+      "turn_off_dark_elixir_runs": "Vypni výpravy za temným elixírem a do Town Hall 7 nastav jeho minimum na 0.",
+      "walls_and_upgrades_spend_the": "Hradby a vylepšení utrácejí stejnou kořist",
+      "set_walls_to_wait_for_2": "Nastav hradby tak, aby čekaly na plné sklady, pokud mají mít vylepšení přednost."
     }
   }
 }

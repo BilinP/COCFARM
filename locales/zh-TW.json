@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "模擬器不是英文，遊戲很可能也不是，而 COCFARM 是靠英文按鈕辨識的。在遊戲中點齒輪（設定），選擇語言，再選 English，然後再檢查一次。",
       "the_game_s_screen_is": "遊戲畫面尺寸與 COCFARM 需要的不同。把模擬器設為 860 x 672、240 DPI，重新啟動模擬器，然後再檢查一次。",
       "open_clash_of_clans_in": "在模擬器中開啟 Clash of Clans 並登入。若是新帳號，請把教學玩到結束。若村莊已經顯示，請關閉遮住它的視窗，然後再檢查一次。",
-      "reward_links": "獎勵連結"
+      "reward_links": "獎勵連結",
+      "pick_heroes_and_put_them": "選擇英雄並排好順序：排在最前的先得到建築工人。未選擇：任意英雄。",
+      "your_picks_go_first_then": "先升級你選擇的，再升級資源夠用的其他項目。關閉：只升級你選擇的。"
     },
     "farmbot_window": {
       "ranked": "排位賽",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "升級大本營",
       "first_among_the_buildings_once": "金幣滿時，在建築中最優先。若還不能升級（遊戲要求先蓋其他建築），就改為開始下一項升級。",
       "pick_exact_upgrades": "指定特定升級",
-      "only_the_buildings_research_and": "只升級你選擇的建築、研究和裝備，以及依大本營等級制定的計畫",
       "buildings_this_kind_first": "建築：優先此類",
       "more_upgrade_options": "更多升級選項",
       "when_to_start_new_buildings": "何時開始、新建築、助手和休息",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "已替機器人選擇",
       "all": "全部",
       "none": "無",
-      "len_picked_first_to_last": "已選 {len} 項，依序：{listed}{more}{gone}",
       "builders_to_use": "可用的建築工人",
       "donate_to_requests": "捐兵給請求",
       "fills_every_open_request_in": "填滿部落聊天中所有未完成的請求。單位花費聖水或暗黑重油，絕不花寶石。",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "使用鐘樓的免費加速",
       "whenever_its_clock_shows_once": "時鐘出現時就使用（每天一次）。絕不使用需要魔法物品的加速。",
       "builder_base_builders_upgrades_may": "升級可佔用的建築大師基地工人數；其餘保持空閒。預設：保留一個。",
-      "which_buildings_go_first_and": "先升級哪些建築，以及解鎖 B.O.B",
-      "then_the_rest_army_camps": "接著是其餘項目。軍隊：兵營、訓練營、實驗室等。任意：任何類型中最貴的。",
       "work_toward_b_o_b": "為 B.O.B 努力",
       "upgrades_what_b_o_b_2": "優先升級主村莊第 6 名建築工人 B.O.B 還需要的東西。",
       "upgrades_what_b_o_b": "優先升級 B.O.B（主村莊的第 6 位建築工人）仍需要的：B.O.B Control、一座防禦到 9 級、一種部隊到 18 級、英雄合計 45 級（即使上方關閉了英雄也會升級）。裝備升級（Gear Up）需要你自己完成。B.O.B 解鎖後一切照舊。",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "大本營 {th}：{locked}。{then}",
       "saved": "✓ 已儲存",
       "when_every_builder_is_busy": "所有建築工人都在忙時",
-      "farm_on_or_close_until": "繼續掛機，或關閉直到第一個升級完成。需要村莊資料。",
       "resume": "繼續",
       "carry_on_farming_f5": "繼續掛機 (F5)",
       "pause_once_the_current_action": "目前動作完成後暫停 (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "無法檢查玩家標籤",
       "cocfarm_is_playing_with_name": "COCFARM 正在使用 {name} 的設定，僅憑名字判斷。如果你有名字相似的帳號，請確認是否正確。如果一直這樣，請從「設定 → 說明」傳送錯誤回報。",
       "this_account_has_several_profiles": "這個帳號有多個設定檔",
-      "the_farms_page_can_merge": "所有農場停止後，可以在「農場」頁面把它們合併到 {name}。"
+      "the_farms_page_can_merge": "所有農場停止後，可以在「農場」頁面把它們合併到 {name}。",
+      "setup_assistant": "設定助手",
+      "army_changed": "軍隊已變更"
     },
     "farms_page": {
       "farms": "農場",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "一次一個",
       "how_many_lightning_spells_each": "每個鑽井使用多少個雷電法術，一次全部放下。等級低的雷電需要更多。",
       "all_the_way_left_they": "拉到最左邊時，雷電一個一個放，鑽井不再產出就停止：較慢，但不會再轟空的鑽井。剩下的留給下一場戰鬥。",
-      "ends_the_battle_once_the_2": "戰利品裝滿倉庫時結束戰鬥。所有倉庫都滿時停止進攻，直到有空間為止，星星獎勵、部落競賽和聯賽獎勵掛機除外。"
+      "ends_the_battle_once_the_2": "戰利品裝滿倉庫時結束戰鬥。所有倉庫都滿時停止進攻，直到有空間為止，星星獎勵、部落競賽和聯賽獎勵掛機除外。",
+      "only_the_buildings_heroes_research": "只升級你選擇的建築、英雄、研究和裝備，以及依大本營等級制定的計畫",
+      "only_these_heroes": "只升這些英雄",
+      "len_picked_first_to_last": "已選 {len} 個，從先到後：{listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "然後升級其餘的",
+      "then_the_rest": "，然後是其餘的",
+      "len_picked_with_nothing_left": "已選 {len} 個，但目前沒有可升級的：改為升級其餘的",
+      "1_to_168_hours_24": "1 到 168 小時。24：每天一次。",
+      "check_every": "檢查間隔"
     },
     "label_of": {
       "none_leave_the_army_as": "無：軍隊維持不變",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "複製軍隊代碼",
       "paste_army_code": "貼上軍隊代碼",
       "share_an_army": "分享軍隊",
-      "the_army_picked_above_as": "上面選取的軍隊會變成一行文字。貼上的軍隊會加入清單。"
+      "the_army_picked_above_as": "上面選取的軍隊會變成一行文字。貼上的軍隊會加入清單。",
+      "build_army": "組建軍隊…",
+      "click_together_an_army_of": "點擊組建一支由部隊、法術和攻城機器組成的軍隊"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0：只打還沒被拿過星的基地。1 或 2：星數不超過此值的基地可再次攻擊。3：任何基地。在部落戰結束前機器人遊玩的最後 3 小時內，如果沒有其他目標，任何少於 3 星的基地都會攻擊。"
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "繼續農資源：照常繼續。關閉遊戲：直到第一個升級完成。關閉 COCFARM：遊戲、模擬器與 COCFARM 會關閉，第一個升級完成時 Windows 會再開啟它們（工作「{TASK}」）；只農到付得起下一個升級為止。需要村莊資料。開啟部落戰攻擊時，戰鬥日開始時兩者也會重新開啟；若你還有攻擊次數，部落戰最後幾小時也會開啟。"
+      "farm_on_or_close_until": "繼續掛機，或關閉直到第一個升級完成，可立即關閉或等倉庫裝滿。需要村莊資料。",
+      "keep_farming_it_farms_on_2": "繼續農資源：照常繼續。裝滿後關閉：繼續農資源直到主村莊倉庫裝滿，然後關閉遊戲，直到第一個升級完成。關閉遊戲：直到第一個升級完成。關閉 COCFARM：遊戲、模擬器與 COCFARM 會關閉，第一個升級完成時 Windows 會再開啟它們（工作「{TASK}」）；只農到付得起下一個升級為止。需要村莊資料。開啟部落戰攻擊時，戰鬥日開始時兩者也會重新開啟；若你還有攻擊次數，部落戰最後幾小時也會開啟。",
+      "fill_then_close": "裝滿後關閉"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM 無法儲存你的設定。請關閉開著其檔案的程式，確認磁碟沒滿，然後再檢查一次。",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "在 Supercell Store 領取",
       "no_reward_links_right_now": "目前沒有獎勵連結。",
       "checked_at_checked_some_may": "檢查時間：{checked}。有些可能已被領完：只有遊戲才知道。",
-      "couldn_t_get_the_reward": "無法取得獎勵連結。"
+      "couldn_t_get_the_reward": "無法取得獎勵連結。",
+      "claim_them_automatically": "自動領取",
+      "while_farming_this_account_claims": "農資源時，此帳號會在遊戲中領取每個新連結。",
+      "claimed": "✓ 已領取",
+      "couldn_t_be_claimed": "無法領取",
+      "not_claimed_yet": "尚未領取",
+      "claimed_on_join": "已在 {join} 領取",
+      "claimed_on_len_of_len2": "已在 {len}/{len2} 個帳號領取",
+      "each_account_has_its_own_2": "每個帳號都有自己的開關。已過期或無效的連結只會嘗試一次並加上標記。網路商店的禮物需在網站上領取，所以留給你自己領。",
+      "no_longer_working": "已失效",
+      "expired": "已過期",
+      "doesn_t_work": "無效",
+      "claim_the_shop_s_free": "領取商店的免費禮物",
+      "while_farming_when_the_game": "農資源時，當遊戲的商店按鈕顯示「免費！」時領取。絕不會點任何有價格的東西。"
     },
-    "picture": {
-      "dark_elixir": "暗黑重油"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "先升級哪些建築和研究，以及解鎖 B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name}（佔 {cost} 空間）\n左鍵：+1 · 右鍵：-1 · Shift：±5",
+      "name_this_account_doesn_t": "{name}：此帳號沒有",
+      "cost_space": "{cost} 空間"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "依空間調整",
+      "more_or_fewer_of_each": "依比例增減各兵種，讓軍隊剛好填滿上面的空間",
+      "fill_now": "立即填滿",
+      "adds_as_many_as_still": "能放多少就加多少",
+      "save_army": "儲存軍隊",
+      "no_units_selected_yet": "還沒有選擇任何單位。",
+      "current_army_text": "目前軍隊：{text}",
+      "army_builder": "軍隊編輯器",
+      "fill_free_space_with": "用以下單位填滿剩餘空間：",
+      "adds_add_name_free_free": "→ 增加 +{add} {name}（剩餘 {free} 空間，{kind}）",
+      "no_free_kind_space_left": "沒有剩餘空間放 {name}（{kind}）",
+      "left_click_adds_one_right": "左鍵加一個，右鍵減一個，按住 Shift 每次五個。變淡的：此帳號沒有。",
+      "name_cost_space": "{name}（佔 {cost} 空間）"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "也農建築大師基地",
+      "paste_lines_of_the_log": "在此貼上記錄檔內容",
+      "what_changes": "變更內容",
+      "settings_that_don_t_go": "目前互相衝突的設定",
+      "goal": "目標",
+      "none": "無。",
+      "nothing_it_s_set_like": "無：已經是這樣設定的。",
+      "pick_your_town_hall_and": "選擇你的大本營和最想要的目標。按下「套用」之前不會有任何變更，而且可以在紀錄中復原。",
+      "no_problem_cocfarm_knows_in": "這些內容中沒有 COCFARM 已知的問題。"
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "開啟助手",
+      "suggests_settings_for_your_town": "依你的大本營和目標建議設定，並找出能解釋問題的設定和記錄檔內容。"
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "暫緩：掛機戰鬥由進攻指揮官規劃。"
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "均衡農資源",
+      "focus_on_gold": "著重金幣",
+      "focus_on_elixir": "著重聖水",
+      "focus_on_dark_elixir": "著重暗黑重油",
+      "upgrade_walls_fast": "快速升級城牆",
+      "human_like_casual": "像真人 / 休閒"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "只依金幣決定進攻哪些村莊",
+      "only_elixir_decides_which_bases": "只依聖水決定進攻哪些村莊",
+      "a_base_needs_every_amount": "村莊必須達到設定的每項數量",
+      "only_dark_elixir_decides_which": "只依暗黑重油決定進攻哪些村莊",
+      "suggested_for_town_hall_th": "{th} 級大本營建議",
+      "the_amounts_follow_your_town": "數量跟隨你的大本營",
+      "keeps_these_amounts_instead_of": "保留這些數量，而不用你大本營對應的數量",
+      "goes_to_the_builder_base": "主村莊倉庫裝滿後前往建築大師基地",
+      "keeps_the_builder_base_s": "讓建築大師基地的建築工人保持忙碌",
+      "stays_in_the_home_village": "留在主村莊",
+      "tells_it_when_the_upgrades": "讓它知道升級何時完成",
+      "quick_attacks_on_the_dark": "快速進攻暗黑重油鑽井",
+      "dark_elixir_comes_with_town": "7 級大本營才有暗黑重油",
+      "spends_the_loot_on_walls": "把資源花在城牆上",
+      "walls_as_soon_as_there": "資源一夠升級一段就升級城牆",
+      "what_makes_it_go_to": "什麼情況下前往另一個村莊",
+      "without_upgrades_there_s_nothing": "沒有升級就沒有必要關閉",
+      "keeps_your_builders_busy": "讓你的建築工人保持忙碌",
+      "walls_only_get_what_the": "城牆只用升級剩下的資源",
+      "plays_with_pauses_like_a": "像真人一樣邊玩邊休息"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "在所有建築工人都忙時關閉，需要村莊資料",
+      "turn_on_read_the_village": "開啟「每天讀取一次村莊資料」，讓 COCFARM 知道升級何時完成。",
+      "it_never_closes_upgrades_are": "它永遠不會關閉：升級已關閉",
+      "turn_on_upgrades_or_pick": "開啟升級，或在所有建築工人都忙時選擇「繼續農資源」。",
+      "walls_spend_the_loot_that": "城牆會花掉「裝滿後關閉」所等待的資源",
+      "set_walls_to_wait_for": "將城牆設為等倉庫裝滿再升級。",
+      "every_loot_minimum_is_0": "所有最低資源都是 0",
+      "it_attacks_the_first_base": "它會進攻看到的第一個村莊，不論資源多寡。",
+      "your_town_hall_has_no": "你的大本營還沒有暗黑重油",
+      "turn_off_dark_elixir_runs": "在 7 級大本營之前，關閉暗黑重油行動，並將暗黑重油最低值設為 0。",
+      "walls_and_upgrades_spend_the": "城牆和升級使用相同的資源",
+      "set_walls_to_wait_for_2": "如果要優先升級，請將城牆設為等倉庫裝滿再升級。"
     }
   }
 }

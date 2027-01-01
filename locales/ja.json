@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "エミュレーターが英語ではないため、ゲームもおそらく英語ではありません。COCFARM はゲームの英語のボタンを読み取ります。ゲームで歯車（設定）をタップし、言語、English の順に選んでから、もう一度確認してください。",
       "the_game_s_screen_is": "ゲームの画面サイズが COCFARM の必要なサイズと違います。エミュレーターを 860 x 672、240 DPI に設定して再起動してから、もう一度確認してください。",
       "open_clash_of_clans_in": "エミュレーターで Clash of Clans を開いてログインしてください。新しいアカウントはチュートリアルを最後まで進めてください。村が表示されていれば、覆っているウィンドウを閉じてから、もう一度確認してください。",
-      "reward_links": "報酬リンク"
+      "reward_links": "報酬リンク",
+      "pick_heroes_and_put_them": "ヒーローを選んで順番に並べます。先頭から順に職人が付きます。未選択：どのヒーローでも。",
+      "your_picks_go_first_then": "選んだものを先に、その後は資源が足りるものを上げます。オフ：選んだものだけを上げます。"
     },
     "farmbot_window": {
       "ranked": "ランク戦",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "タウンホールをアップグレード",
       "first_among_the_buildings_once": "ゴールドが満杯になったら施設の中で最優先。まだできないとき（ゲームが先に他の施設を求める場合）は、代わりに次のアップグレードを始めます。",
       "pick_exact_upgrades": "アップグレードを個別に選ぶ",
-      "only_the_buildings_research_and": "選んだ施設、研究、装備だけ。タウンホールレベル別のプランも",
       "buildings_this_kind_first": "施設：この種類を先に",
       "more_upgrade_options": "その他のアップグレード設定",
       "when_to_start_new_buildings": "始めるタイミング、新しい施設、ヘルパー、休み",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "ボット用に選択済み",
       "all": "すべて",
       "none": "なし",
-      "len_picked_first_to_last": "{len} 件選択、最初から最後：{listed}{more}{gone}",
       "builders_to_use": "使う職人",
       "donate_to_requests": "リクエストに援軍を送る",
       "fills_every_open_request_in": "クランチャットの未対応のリクエストをすべて満たします。ユニットはエリクサーかダークエリクサーを消費し、ジェムは使いません。",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "時計塔の無料ブーストを使う",
       "whenever_its_clock_shows_once": "時計が出るたび（1日1回）。魔法のアイテムを使うブーストは使いません。",
       "builder_base_builders_upgrades_may": "ナイトモードでアップグレードに使える職人の数。残りは空けます。初期値：1人を除く全員。",
-      "which_buildings_go_first_and": "先に上げる施設と、B.O.Bの解放",
-      "then_the_rest_army_camps": "その後は残り。軍隊：キャンプ、兵舎、研究所など。どれでも：どの種類でも一番高いもの。",
       "work_toward_b_o_b": "B.O.Bを目指す",
       "upgrades_what_b_o_b_2": "ホーム村の6人目の職人 B.O.B にまだ必要なものを、何より先にアップグレードします。",
       "upgrades_what_b_o_b": "ホーム村の6人目の職人B.O.Bに必要なものを先に強化します：B.O.B Control、防衛施設1つをレベル9、ユニット1つを18、ヒーローの合計を45レベル（上でオフでもヒーローを強化）。ギアアップはご自身で。B.O.B解放後は何も変わりません。",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "タウンホール {th}：{locked}。{then}",
       "saved": "✓ 保存しました",
       "when_every_builder_is_busy": "全員の職人が作業中のとき",
-      "farm_on_or_close_until": "ファームを続けるか、最初のアップグレードが終わるまで閉じます。村データが必要です。",
       "resume": "再開",
       "carry_on_farming_f5": "ファームを続ける（F5）",
       "pause_once_the_current_action": "今の動作が終わったら一時停止（Esc）",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "プレイヤータグを確認できませんでした",
       "cocfarm_is_playing_with_name": "COCFARM は名前だけを頼りに、{name} の設定でプレイしています。似た名前のアカウントがある場合は、正しいアカウントか確認してください。何度も起きる場合は、設定 → ヘルプ からバグ報告を送ってください。",
       "this_account_has_several_profiles": "このアカウントには複数のプロファイルがあります",
-      "the_farms_page_can_merge": "すべてのファームを止めると、ファームのページで {name} に統合できます。"
+      "the_farms_page_can_merge": "すべてのファームを止めると、ファームのページで {name} に統合できます。",
+      "setup_assistant": "設定アシスタント",
+      "army_changed": "編成を変更"
     },
     "farms_page": {
       "farms": "ファーム",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "1つずつ",
       "how_many_lightning_spells_each": "ドリル1つに使うライトニングの呪文の数です。まとめて落とします。レベルの低いライトニングほど多く必要です。",
       "all_the_way_left_they": "左端にすると1つずつ落とし、ドリルから何も取れなくなったら止めます。時間はかかりますが、空のドリルにはそれ以上使いません。残りは次のバトルに回します。",
-      "ends_the_battle_once_the_2": "戦利品で貯蔵庫が満杯になったらバトルを終了します。すべての貯蔵庫が満杯のときは、空きができるまで攻撃を止めます（スターボーナス、クランイベント、リーグボーナス・ファームは除く）。"
+      "ends_the_battle_once_the_2": "戦利品で貯蔵庫が満杯になったらバトルを終了します。すべての貯蔵庫が満杯のときは、空きができるまで攻撃を止めます（スターボーナス、クランイベント、リーグボーナス・ファームは除く）。",
+      "only_the_buildings_heroes_research": "選んだ施設、ヒーロー、研究、装備だけ。タウンホールレベル別のプランも",
+      "only_these_heroes": "このヒーローのみ",
+      "len_picked_first_to_last": "{len}件を選択、先頭から順に：{listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "その後、残りも上げる",
+      "then_the_rest": "、その後は残り",
+      "len_picked_with_nothing_left": "{len}件を選択中ですが、今は上げられるものがないため、残りを上げます",
+      "1_to_168_hours_24": "1～168時間。24：1日1回。",
+      "check_every": "確認の間隔"
     },
     "label_of": {
       "none_leave_the_army_as": "なし：軍隊はそのまま",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "軍隊コードをコピー",
       "paste_army_code": "軍隊コードを貼り付け",
       "share_an_army": "軍隊を共有",
-      "the_army_picked_above_as": "上で選んだ軍隊を1行のテキストにします。貼り付けたものは一覧に追加されます。"
+      "the_army_picked_above_as": "上で選んだ軍隊を1行のテキストにします。貼り付けたものは一覧に追加されます。",
+      "build_army": "編成を作る…",
+      "click_together_an_army_of": "ユニット、呪文、攻城兵器をクリックして編成を作ります"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0：まだ誰も星を取っていない村のみ。1 または 2：その星数以下の村を再攻撃できます。3：どの村でも。対戦終了前にボットがプレイする最後の3時間は、他に相手がなければ、星が3未満の村をすべて攻撃対象にします。"
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "ファームを続ける：そのまま続けます。ゲームを閉じる：最初のアップグレードが終わるまで。COCFARMを閉じる：ゲーム、エミュレーター、COCFARMを閉じ、最初のアップグレードが終わるとWindowsが再び開きます（タスク「{TASK}」）。次の分を払えるまでだけファームします。村のデータが必要です。対戦の攻撃がオンなら、対戦日の開始時と、攻撃回数が残っている場合は対戦の終盤にも両方が開きます。"
+      "farm_on_or_close_until": "ファームを続けるか、最初のアップグレードが終わるまで閉じます。すぐに、または貯蔵庫が満タンになってから。村データが必要です。",
+      "keep_farming_it_farms_on_2": "ファームを続ける：そのまま続けます。満タンにして閉じる：ホームビレッジの貯蔵庫が満タンになるまで続け、その後、最初のアップグレードが終わるまでゲームを閉じます。ゲームを閉じる：最初のアップグレードが終わるまで。COCFARMを閉じる：ゲーム、エミュレーター、COCFARMを閉じ、最初のアップグレードが終わるとWindowsが再び開きます（タスク「{TASK}」）。次の分を払えるまでだけファームします。村のデータが必要です。対戦の攻撃がオンなら、対戦日の開始時と、攻撃回数が残っている場合は対戦の終盤にも両方が開きます。",
+      "fill_then_close": "満タンにして閉じる"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM は設定を保存できませんでした。そのファイルを開いているプログラムを閉じ、ディスクに空きがあることを確認してから、もう一度確認してください。",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Supercell Store で受け取り",
       "no_reward_links_right_now": "今は報酬リンクがありません。",
       "checked_at_checked_some_may": "{checked} に確認しました。すでに使い切られたものもあるかもしれません。それが分かるのはゲームだけです。",
-      "couldn_t_get_the_reward": "報酬リンクを取得できませんでした。"
+      "couldn_t_get_the_reward": "報酬リンクを取得できませんでした。",
+      "claim_them_automatically": "自動で受け取る",
+      "while_farming_this_account_claims": "ファーム中、このアカウントは新しいリンクをゲーム内で受け取ります。",
+      "claimed": "✓ 受け取り済み",
+      "couldn_t_be_claimed": "受け取れませんでした",
+      "not_claimed_yet": "まだ受け取っていません",
+      "claimed_on_join": "{join} で受け取り済み",
+      "claimed_on_len_of_len2": "{len2}アカウント中{len}アカウントで受け取り済み",
+      "each_account_has_its_own_2": "アカウントごとにスイッチがあります。期限切れや使えないリンクは一度だけ試して印を付けます。ストアのギフトはウェブサイトで受け取るため、ご自身でどうぞ。",
+      "no_longer_working": "もう使えません",
+      "expired": "期限切れ",
+      "doesn_t_work": "使えません",
+      "claim_the_shop_s_free": "ショップの無料ギフトを受け取る",
+      "while_farming_when_the_game": "ファーム中、ゲームのショップボタンに「無料！」と出ているとき。価格のあるものには触れません。"
     },
-    "picture": {
-      "dark_elixir": "ダークエリクサー"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "先に上げる施設と研究、B.O.Bの解放"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name}（枠 {cost}）\n左クリック：+1 · 右クリック：-1 · Shift：±5",
+      "name_this_account_doesn_t": "{name}：このアカウントにはありません",
+      "cost_space": "枠 {cost}"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "枠に合わせる",
+      "more_or_fewer_of_each": "編成が上の枠ちょうどになるよう、それぞれを増減します",
+      "fill_now": "今すぐ埋める",
+      "adds_as_many_as_still": "入るだけ追加します",
+      "save_army": "編成を保存",
+      "no_units_selected_yet": "まだユニットが選ばれていません。",
+      "current_army_text": "現在の編成：{text}",
+      "army_builder": "編成エディター",
+      "fill_free_space_with": "空き枠を埋めるユニット：",
+      "adds_add_name_free_free": "→ {name} を +{add}（空き枠 {free}、{kind}）",
+      "no_free_kind_space_left": "{name} の空き枠がありません（{kind}）",
+      "left_click_adds_one_right": "左クリックで1つ追加、右クリックで1つ減らし、Shiftで5つずつ。薄い表示：このアカウントにはありません。",
+      "name_cost_space": "{name}（枠 {cost}）"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "ナイトモードもファームする",
+      "paste_lines_of_the_log": "ログの行をここに貼り付け",
+      "what_changes": "変わる内容",
+      "settings_that_don_t_go": "現在かみ合っていない設定",
+      "goal": "目標",
+      "none": "なし。",
+      "nothing_it_s_set_like": "なし：すでにその設定です。",
+      "pick_your_town_hall_and": "タウンホールと一番ほしいものを選びます。「適用」を押すまで何も変わらず、履歴から元に戻せます。",
+      "no_problem_cocfarm_knows_in": "これらの行にCOCFARMが知っている問題はありません。"
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "アシスタントを開く",
+      "suggests_settings_for_your_town": "タウンホールと目標に合う設定を提案し、問題の原因になる設定やログの行を見つけます。"
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "保留中：ファームの戦闘は攻撃コマンダーが計画します。"
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "バランスよくファーム",
+      "focus_on_gold": "ゴールド重視",
+      "focus_on_elixir": "エリクサー重視",
+      "focus_on_dark_elixir": "ダークエリクサー重視",
+      "upgrade_walls_fast": "壁を早く上げる",
+      "human_like_casual": "人間らしく / のんびり"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "ゴールドだけで攻撃する村を決めます",
+      "only_elixir_decides_which_bases": "エリクサーだけで攻撃する村を決めます",
+      "a_base_needs_every_amount": "設定したすべての量が必要です",
+      "only_dark_elixir_decides_which": "ダークエリクサーだけで攻撃する村を決めます",
+      "suggested_for_town_hall_th": "タウンホール{th}におすすめ",
+      "the_amounts_follow_your_town": "量はタウンホールに合わせます",
+      "keeps_these_amounts_instead_of": "タウンホール別の量ではなく、この量を使います",
+      "goes_to_the_builder_base": "ホームビレッジの貯蔵庫が満タンになったらナイトモードへ行きます",
+      "keeps_the_builder_base_s": "ナイトモードの職人を働かせ続けます",
+      "stays_in_the_home_village": "ホームビレッジにとどまります",
+      "tells_it_when_the_upgrades": "アップグレードの終わる時刻がわかります",
+      "quick_attacks_on_the_dark": "ダークエリクサードリルへの素早い攻撃",
+      "dark_elixir_comes_with_town": "ダークエリクサーはタウンホール7から",
+      "spends_the_loot_on_walls": "資源を壁に使います",
+      "walls_as_soon_as_there": "1つ分の資源がたまり次第、壁を上げます",
+      "what_makes_it_go_to": "もう一方の村へ移る条件",
+      "without_upgrades_there_s_nothing": "アップグレードがなければ閉じる理由がありません",
+      "keeps_your_builders_busy": "職人を働かせ続けます",
+      "walls_only_get_what_the": "壁に使うのはアップグレードの残りだけです",
+      "plays_with_pauses_like_a": "人のように休憩しながら遊びます"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "全員の職人が作業中に閉じるには村データが必要です",
+      "turn_on_read_the_village": "「村データを1日1回読み取る」をオンにすると、アップグレードの終わる時刻がCOCFARMにわかります。",
+      "it_never_closes_upgrades_are": "閉じることはありません：アップグレードがオフです",
+      "turn_on_upgrades_or_pick": "アップグレードをオンにするか、全員の職人が作業中のときは「ファームを続ける」を選んでください。",
+      "walls_spend_the_loot_that": "「満タンにして閉じる」が待つ資源を壁が使ってしまいます",
+      "set_walls_to_wait_for": "壁は貯蔵庫が満タンになるまで待つ設定にしてください。",
+      "every_loot_minimum_is_0": "資源の最低量がすべて0です",
+      "it_attacks_the_first_base": "資源の多い少ないにかかわらず、最初に見つけた村を攻撃します。",
+      "your_town_hall_has_no": "そのタウンホールにはまだダークエリクサーがありません",
+      "turn_off_dark_elixir_runs": "タウンホール7まではダークエリクサー周回をオフにし、ダークエリクサーの最低量を0にしてください。",
+      "walls_and_upgrades_spend_the": "壁とアップグレードが同じ資源を使います",
+      "set_walls_to_wait_for_2": "アップグレードを優先するなら、壁は貯蔵庫が満タンになるまで待つ設定にしてください。"
     }
   }
 }

@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "Emulator nie jest po angielsku, więc gra pewnie też nie, a COCFARM czyta jej angielskie przyciski. W grze stuknij koło zębate (Ustawienia), wybierz Język, potem English i sprawdź ponownie.",
       "the_game_s_screen_is": "Ekran gry ma inny rozmiar, niż potrzebuje COCFARM. Ustaw w emulatorze 860 x 672 przy 240 DPI, uruchom go ponownie, potem sprawdź ponownie.",
       "open_clash_of_clans_in": "Otwórz Clash of Clans w emulatorze i zaloguj się. Na nowym koncie przejdź samouczek do końca. Jeśli wioska jest widoczna, zamknij okna, które ją zasłaniają, potem sprawdź ponownie.",
-      "reward_links": "Linki z nagrodami"
+      "reward_links": "Linki z nagrodami",
+      "pick_heroes_and_put_them": "Wybierz bohaterów i ustaw ich kolejność: pierwszy jako pierwszy dostaje budowniczego. Nikt niewybrany: dowolny bohater.",
+      "your_picks_go_first_then": "Najpierw to, co wybierzesz, potem wszystko inne, na co starczy łupów. Wyłączone: ulepszane jest tylko to, co wybierzesz."
     },
     "farmbot_window": {
       "ranked": "Rankingowe",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Ulepszaj Ratusz",
       "first_among_the_buildings_once": "Pierwszy wśród budynków, gdy złoto jest pełne. Gdy się nie da (gra chce najpierw innych budynków), zamiast tego zaczyna się następne ulepszenie.",
       "pick_exact_upgrades": "Wybierz konkretne ulepszenia",
-      "only_the_buildings_research_and": "Tylko wybrane budynki, badania i ekwipunek oraz plany według poziomu Ratusza",
       "buildings_this_kind_first": "Budynki: najpierw ten rodzaj",
       "more_upgrade_options": "Więcej opcji ulepszeń",
       "when_to_start_new_buildings": "Kiedy zaczynać, nowe budynki, pomocnicy i odpoczynek",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Wybrane dla bota",
       "all": "Wszystkie",
       "none": "Żadne",
-      "len_picked_first_to_last": "Wybrano {len}, od pierwszego do ostatniego: {listed}{more}{gone}",
       "builders_to_use": "Budowniczowie do użycia",
       "donate_to_requests": "Oddawaj na prośby",
       "fills_every_open_request_in": "Spełnia każdą otwartą prośbę na czacie klanu. Jednostki kosztują eliksir lub czarny eliksir, nigdy klejnoty.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Używaj darmowego przyspieszenia Wieży Zegarowej",
       "whenever_its_clock_shows_once": "Gdy tylko pokaże się jej zegar (raz dziennie). Nigdy przyspieszenia z magicznego przedmiotu.",
       "builder_base_builders_upgrades_may": "Budowniczowie Bazy Budowniczego, których mogą zająć ulepszenia; reszta zostaje wolna. Domyślnie: wszyscy oprócz jednego.",
-      "which_buildings_go_first_and": "Które budynki idą pierwsze i odblokowanie B.O.B",
-      "then_the_rest_army_camps": "Potem reszta. Armia: obozy, koszary, laboratorium i podobne. Dowolne: najdroższe z każdego rodzaju.",
       "work_toward_b_o_b": "Praca na rzecz B.O.B",
       "upgrades_what_b_o_b_2": "Najpierw ulepsza to, czego jeszcze potrzebuje B.O.B, 6. budowniczy wioski głównej.",
       "upgrades_what_b_o_b": "Najpierw ulepsza to, czego B.O.B, 6. budowniczy wioski głównej, jeszcze potrzebuje: B.O.B Control, obronę do poziomu 9, jednostkę do 18, bohaterów łącznie do 45 poziomów (bohaterów nawet gdy są wyłączeni wyżej). Gear Upy robisz sam. Po odblokowaniu B.O.B nic się nie zmienia.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Ratusz {th}: {locked}. {then}",
       "saved": "✓ Zapisano",
       "when_every_builder_is_busy": "Gdy wszyscy budowniczy są zajęci",
-      "farm_on_or_close_until": "Farmić dalej albo zamknąć do końca pierwszego ulepszenia. Potrzebuje danych wioski.",
       "resume": "Wznów",
       "carry_on_farming_f5": "Farm dalej (F5)",
       "pause_once_the_current_action": "Wstrzymaj po zakończeniu bieżącej czynności (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Nie udało się sprawdzić tagu gracza",
       "cocfarm_is_playing_with_name": "COCFARM gra z ustawieniami profilu {name}, kierując się samą nazwą. Jeśli masz konta o podobnych nazwach, sprawdź, czy to właściwe. Jeśli to się powtarza, wyślij zgłoszenie błędu w Ustawienia → Pomoc.",
       "this_account_has_several_profiles": "To konto ma kilka profili",
-      "the_farms_page_can_merge": "Strona Farmy może je połączyć w {name}, gdy wszystkie farmy będą zatrzymane."
+      "the_farms_page_can_merge": "Strona Farmy może je połączyć w {name}, gdy wszystkie farmy będą zatrzymane.",
+      "setup_assistant": "Asystent ustawień",
+      "army_changed": "Zmieniono armię"
     },
     "farms_page": {
       "farms": "Farmy",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Pojedynczo",
       "how_many_lightning_spells_each": "Ile Czarów Błyskawic dostaje każde wiertło, wszystkie naraz. Błyskawic niskiego poziomu potrzeba więcej.",
       "all_the_way_left_they": "Do końca w lewo: spadają pojedynczo i kończą, gdy wiertło nic już nie daje. Wolniej, ale puste wiertło nie dostaje kolejnych. Reszta zostaje na następną bitwę.",
-      "ends_the_battle_once_the_2": "Kończy bitwę, gdy łup wypełni magazyny. Gdy wszystkie magazyny są pełne, przestaje atakować, aż zrobi się miejsce, z wyjątkiem Bonusu Gwiazdek, Igrzysk Klanowych i farmienia bonusu ligowego."
+      "ends_the_battle_once_the_2": "Kończy bitwę, gdy łup wypełni magazyny. Gdy wszystkie magazyny są pełne, przestaje atakować, aż zrobi się miejsce, z wyjątkiem Bonusu Gwiazdek, Igrzysk Klanowych i farmienia bonusu ligowego.",
+      "only_the_buildings_heroes_research": "Tylko wybrane budynki, bohaterowie, badania i ekwipunek oraz plany według poziomu Ratusza",
+      "only_these_heroes": "Tylko ci bohaterowie",
+      "len_picked_first_to_last": "Wybrano {len}, od pierwszego do ostatniego: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Potem ulepszaj resztę",
+      "then_the_rest": ", potem reszta",
+      "len_picked_with_nothing_left": "Wybrano {len}, ale na razie nie ma w nich nic do ulepszenia: ulepszana jest reszta",
+      "1_to_168_hours_24": "Od 1 do 168 godzin. 24: raz dziennie.",
+      "check_every": "Sprawdzaj co"
     },
     "label_of": {
       "none_leave_the_army_as": "Brak: zostaw armię bez zmian",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Kopiuj kod armii",
       "paste_army_code": "Wklej kod armii",
       "share_an_army": "Udostępnij armię",
-      "the_army_picked_above_as": "Armia wybrana powyżej jako jedna linia tekstu. Wklejona jest dodawana do listy."
+      "the_army_picked_above_as": "Armia wybrana powyżej jako jedna linia tekstu. Wklejona jest dodawana do listy.",
+      "build_army": "Zbuduj armię…",
+      "click_together_an_army_of": "Wyklikaj armię z jednostek, zaklęć i machin oblężniczych"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: tylko bazy, z których nikt jeszcze nie wziął gwiazdki. 1 lub 2: bazy z tyloma gwiazdkami lub mniej mogą być atakowane ponownie. 3: dowolna baza. W ostatnich 3 godzinach gry bota przed końcem wojny atakowana jest każda baza z mniej niż 3 gwiazdkami, jeśli nie ma innej."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Farm dalej: farmi dalej. Zamknij grę: aż skończy się pierwsze ulepszenie. Zamknij COCFARM: gra, emulator i COCFARM zamykają się, a Windows otwiera je znowu, gdy skończy się pierwsze ulepszenie (zadanie \"{TASK}\"); farmi tylko, dopóki nie stać go na następne. Potrzebuje danych wioski. Gdy ataki wojenne są włączone, w obu przypadkach wszystko otwiera się znowu także na początek dnia bitwy i na ostatnie godziny wojny, jeśli zostały ci ataki."
+      "farm_on_or_close_until": "Farmić dalej albo zamknąć do końca pierwszego ulepszenia, od razu lub przy pełnych magazynach. Potrzebuje danych wioski.",
+      "keep_farming_it_farms_on_2": "Farm dalej: farmi dalej. Zapełnij, potem zamknij: farmi, aż magazyny w wiosce głównej będą pełne, a potem zamyka grę do końca pierwszego ulepszenia. Zamknij grę: aż skończy się pierwsze ulepszenie. Zamknij COCFARM: gra, emulator i COCFARM zamykają się, a Windows otwiera je znowu, gdy skończy się pierwsze ulepszenie (zadanie \"{TASK}\"); farmi tylko, dopóki nie stać go na następne. Potrzebuje danych wioski. Gdy ataki wojenne są włączone, w obu przypadkach wszystko otwiera się znowu także na początek dnia bitwy i na ostatnie godziny wojny, jeśli zostały ci ataki.",
+      "fill_then_close": "Zapełnij, potem zamknij"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM nie mógł zapisać ustawień. Zamknij programy, które mają otwarte jego pliki, i upewnij się, że dysk nie jest pełny, potem sprawdź ponownie.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Do odebrania w Supercell Store",
       "no_reward_links_right_now": "W tej chwili nie ma linków z nagrodami.",
       "checked_at_checked_some_may": "Sprawdzono o {checked}. Niektóre mogą być już wyczerpane: wie to tylko gra.",
-      "couldn_t_get_the_reward": "Nie udało się pobrać linków z nagrodami."
+      "couldn_t_get_the_reward": "Nie udało się pobrać linków z nagrodami.",
+      "claim_them_automatically": "Odbieraj je automatycznie",
+      "while_farming_this_account_claims": "Podczas farmienia to konto odbiera w grze każdy nowy link.",
+      "claimed": "✓ Odebrano",
+      "couldn_t_be_claimed": "Nie udało się odebrać",
+      "not_claimed_yet": "Jeszcze nie odebrano",
+      "claimed_on_join": "Odebrano na {join}",
+      "claimed_on_len_of_len2": "Odebrano na {len} z {len2} kont",
+      "each_account_has_its_own_2": "Każde konto ma własny przełącznik. Linki wygasłe lub niedziałające są sprawdzane raz i oznaczane. Prezenty ze sklepu internetowego odbiera się na stronie, więc te zostają dla ciebie.",
+      "no_longer_working": "Już nie działa",
+      "expired": "Wygasł",
+      "doesn_t_work": "Nie działa",
+      "claim_the_shop_s_free": "Odbieraj darmowy prezent ze Sklepu",
+      "while_farming_when_the_game": "Podczas farmienia, gdy przycisk Sklepu w grze pokazuje „Za darmo!”. Nic, co ma cenę, nie jest klikane."
     },
-    "picture": {
-      "dark_elixir": "czarny eliksir"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Które budynki i badania idą pierwsze i odblokowanie B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} (miejsca: {cost})\nLewy przycisk: +1 · Prawy przycisk: -1 · Shift: ±5",
+      "name_this_account_doesn_t": "{name}: to konto tego nie ma",
+      "cost_space": "Miejsca: {cost}"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Dopasuj do miejsc",
+      "more_or_fewer_of_each": "Więcej lub mniej każdego, aby armia wypełniła miejsca powyżej",
+      "fill_now": "Wypełnij teraz",
+      "adds_as_many_as_still": "Dodaje tyle, ile się jeszcze zmieści",
+      "save_army": "Zapisz armię",
+      "no_units_selected_yet": "Nie wybrano jeszcze jednostek.",
+      "current_army_text": "Obecna armia: {text}",
+      "army_builder": "Kreator armii",
+      "fill_free_space_with": "Wypełnij wolne miejsca:",
+      "adds_add_name_free_free": "→ dodaje +{add} {name} (wolne miejsca: {free}, {kind})",
+      "no_free_kind_space_left": "Brak wolnych miejsc dla {name} ({kind})",
+      "left_click_adds_one_right": "Lewy przycisk dodaje jedną, prawy odejmuje jedną, z Shiftem po pięć. Wyblakłe: to konto tego nie ma.",
+      "name_cost_space": "{name} (miejsca: {cost})"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Farm też Bazę Budowniczego",
+      "paste_lines_of_the_log": "Wklej tu wiersze dziennika",
+      "what_changes": "Co się zmieni",
+      "settings_that_don_t_go": "Ustawienia, które teraz do siebie nie pasują",
+      "goal": "Cel",
+      "none": "Brak.",
+      "nothing_it_s_set_like": "Nic: już tak jest ustawione.",
+      "pick_your_town_hall_and": "Wybierz swój Ratusz i to, na czym zależy ci najbardziej. Nic się nie zmieni, dopóki nie naciśniesz Zastosuj, a w Historii można to cofnąć.",
+      "no_problem_cocfarm_knows_in": "W tych wierszach nie ma problemu, który COCFARM zna."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Otwórz asystenta",
+      "suggests_settings_for_your_town": "Proponuje ustawienia do twojego Ratusza i celu oraz znajduje ustawienia i wiersze dziennika, które wyjaśniają problem."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "Wstrzymane: twoje bitwy farmienia planuje dowódca ataków."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Zrównoważone farmienie",
+      "focus_on_gold": "Nacisk na złoto",
+      "focus_on_elixir": "Nacisk na eliksir",
+      "focus_on_dark_elixir": "Nacisk na czarny eliksir",
+      "upgrade_walls_fast": "Szybko ulepszaj mury",
+      "human_like_casual": "Jak człowiek / na luzie"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Tylko złoto decyduje, które bazy są atakowane",
+      "only_elixir_decides_which_bases": "Tylko eliksir decyduje, które bazy są atakowane",
+      "a_base_needs_every_amount": "Baza musi mieć każdą ustawioną ilość",
+      "only_dark_elixir_decides_which": "Tylko czarny eliksir decyduje, które bazy są atakowane",
+      "suggested_for_town_hall_th": "Zalecane dla Ratusza {th}",
+      "the_amounts_follow_your_town": "Ilości zależą od twojego Ratusza",
+      "keeps_these_amounts_instead_of": "Zachowuje te ilości zamiast tych dla twojego Ratusza",
+      "goes_to_the_builder_base": "Przechodzi do Bazy Budowniczego, gdy magazyny w wiosce głównej są pełne",
+      "keeps_the_builder_base_s": "Daje zajęcie budowniczym w Bazie Budowniczego",
+      "stays_in_the_home_village": "Zostaje w wiosce głównej",
+      "tells_it_when_the_upgrades": "Dzięki temu wie, kiedy ulepszenia są gotowe",
+      "quick_attacks_on_the_dark": "Szybkie ataki na wiertła czarnego eliksiru",
+      "dark_elixir_comes_with_town": "Czarny eliksir pojawia się z Ratuszem 7",
+      "spends_the_loot_on_walls": "Wydaje łupy na mury",
+      "walls_as_soon_as_there": "Mury, gdy tylko starczy łupów na jeden",
+      "what_makes_it_go_to": "Co sprawia, że przechodzi do drugiej wioski",
+      "without_upgrades_there_s_nothing": "Bez ulepszeń nie ma po co zamykać",
+      "keeps_your_builders_busy": "Daje zajęcie twoim budowniczym",
+      "walls_only_get_what_the": "Mury dostają tylko to, co zostawią ulepszenia",
+      "plays_with_pauses_like_a": "Gra z przerwami, jak człowiek"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Zamykanie, gdy wszyscy budowniczy są zajęci, wymaga danych wioski",
+      "turn_on_read_the_village": "Włącz „Odczytuj dane wioski raz dziennie”, aby COCFARM wiedział, kiedy ulepszenia są gotowe.",
+      "it_never_closes_upgrades_are": "Nigdy się nie zamyka: ulepszenia są wyłączone",
+      "turn_on_upgrades_or_pick": "Włącz ulepszenia albo wybierz „Farm dalej” na czas, gdy wszyscy budowniczy są zajęci.",
+      "walls_spend_the_loot_that": "Mury wydają łupy, na które czeka „Zapełnij, potem zamknij”",
+      "set_walls_to_wait_for": "Ustaw mury tak, by czekały na pełne magazyny.",
+      "every_loot_minimum_is_0": "Każde minimum łupów to 0",
+      "it_attacks_the_first_base": "Atakuje pierwszą napotkaną bazę, bogatą czy biedną.",
+      "your_town_hall_has_no": "Twój Ratusz nie ma jeszcze czarnego eliksiru",
+      "turn_off_dark_elixir_runs": "Wyłącz rundy po czarny eliksir i ustaw minimum czarnego eliksiru na 0 aż do Ratusza 7.",
+      "walls_and_upgrades_spend_the": "Mury i ulepszenia wydają te same łupy",
+      "set_walls_to_wait_for_2": "Ustaw mury tak, by czekały na pełne magazyny, jeśli ulepszenia mają iść pierwsze."
     }
   }
 }

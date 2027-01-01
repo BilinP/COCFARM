@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "Emulatorul nu e în engleză, deci probabil nici jocul, iar COCFARM îi citește butoanele în engleză. În joc, atinge rotița (Setări), alege Limba, apoi English, și verifică din nou.",
       "the_game_s_screen_is": "Ecranul jocului nu are dimensiunea de care are nevoie COCFARM. Setează emulatorul la 860 x 672 la 240 DPI, repornește-l, apoi verifică din nou.",
       "open_clash_of_clans_in": "Deschide Clash of Clans în emulator și conectează-te. Pe un cont nou, joacă tutorialul până la capăt. Dacă satul se vede, închide orice fereastră care îl acoperă, apoi verifică din nou.",
-      "reward_links": "Linkuri cu recompense"
+      "reward_links": "Linkuri cu recompense",
+      "pick_heroes_and_put_them": "Alege eroi și pune-i în ordine: primul primește primul un constructor. Niciunul ales: orice erou.",
+      "your_picks_go_first_then": "Mai întâi alegerile tale, apoi orice altceva pentru care există pradă. Oprit: se îmbunătățesc doar alegerile tale."
     },
     "farmbot_window": {
       "ranked": "Ranked",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Îmbunătățește Town Hall-ul",
       "first_among_the_buildings_once": "Primul dintre clădiri, când aurul e plin. Cât nu se poate (jocul vrea alte clădiri construite întâi), se începe următoarea îmbunătățire.",
       "pick_exact_upgrades": "Alege îmbunătățiri exacte",
-      "only_the_buildings_research_and": "Doar clădirile, cercetările și echipamentul alese de tine și planuri după nivelul Town Hall",
       "buildings_this_kind_first": "Clădiri: întâi acest tip",
       "more_upgrade_options": "Mai multe opțiuni de îmbunătățire",
       "when_to_start_new_buildings": "Când să înceapă, clădiri noi, ajutoarele și odihna",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Alese pentru bot",
       "all": "Toate",
       "none": "Niciunul",
-      "len_picked_first_to_last": "{len} alese, de la primul la ultimul: {listed}{more}{gone}",
       "builders_to_use": "Constructori de folosit",
       "donate_to_requests": "Donează la cereri",
       "fills_every_open_request_in": "Umple fiecare cerere deschisă din chatul clanului. Unitățile costă elixir sau elixir negru, niciodată gems.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Folosește boost-ul gratuit al Clock Tower",
       "whenever_its_clock_shows_once": "Oricând arată ceasul (o dată pe zi). Niciodată Boost-ul care folosește un obiect magic.",
       "builder_base_builders_upgrades_may": "Constructori din Builder Base pe care îi pot ține ocupați îmbunătățirile; restul rămân liberi. Implicit: toți minus unul.",
-      "which_buildings_go_first_and": "Ce clădiri sunt primele și deblocarea lui B.O.B",
-      "then_the_rest_army_camps": "Apoi restul. Armată: tabere, cazărmi, laboratorul și altele. Oricare: cel mai scump de orice fel.",
       "work_toward_b_o_b": "Spre B.O.B",
       "upgrades_what_b_o_b_2": "Îmbunătățește înainte de orice ce îi mai trebuie lui B.O.B, al 6-lea constructor al satului principal.",
       "upgrades_what_b_o_b": "Îmbunătățește mai întâi ce îi mai trebuie lui B.O.B, al 6-lea constructor al satului principal: B.O.B Control, o apărare la nivelul 9, o trupă la 18, eroii la 45 de niveluri în total (eroii chiar dacă sunt opriți mai sus). Gear Up-urile le faci tu. Nimic nu se schimbă după ce B.O.B e deblocat.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Town Hall {th}: {locked}. {then}",
       "saved": "✓ Salvat",
       "when_every_builder_is_busy": "Când toți constructorii sunt ocupați",
-      "farm_on_or_close_until": "Farmează mai departe sau închide până se termină prima îmbunătățire. Are nevoie de datele satului.",
       "resume": "Continuă",
       "carry_on_farming_f5": "Continuă farmarea (F5)",
       "pause_once_the_current_action": "Pauză după ce acțiunea curentă e gata (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Nu s-a putut verifica eticheta jucătorului",
       "cocfarm_is_playing_with_name": "COCFARM joacă cu setările lui {name}, ghidându-se doar după nume. Dacă ai conturi cu nume asemănătoare, verifică dacă e cel corect. Dacă se tot întâmplă, trimite un raport de eroare din Setări → Ajutor.",
       "this_account_has_several_profiles": "Acest cont are mai multe profiluri",
-      "the_farms_page_can_merge": "Pagina Ferme le poate îmbina în {name}, după ce toate fermele sunt oprite."
+      "the_farms_page_can_merge": "Pagina Ferme le poate îmbina în {name}, după ce toate fermele sunt oprite.",
+      "setup_assistant": "Asistent de configurare",
+      "army_changed": "Armată schimbată"
     },
     "farms_page": {
       "farms": "Ferme",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Pe rând",
       "how_many_lightning_spells_each": "Câte vrăji Lightning primește fiecare foreză, toate odată. La nivel mic e nevoie de mai multe.",
       "all_the_way_left_they": "Complet la stânga, cad pe rând și se opresc când o foreză nu mai dă nimic: mai lent, dar o foreză goală nu mai primește altele. Ce rămâne e pentru lupta următoare.",
-      "ends_the_battle_once_the_2": "Încheie lupta când prada umple depozitele. Cu toate depozitele pline, nu mai atacă până nu e loc, cu excepția Star Bonus, Clan Games și a farmării pentru bonusul de ligă."
+      "ends_the_battle_once_the_2": "Încheie lupta când prada umple depozitele. Cu toate depozitele pline, nu mai atacă până nu e loc, cu excepția Star Bonus, Clan Games și a farmării pentru bonusul de ligă.",
+      "only_the_buildings_heroes_research": "Doar clădirile, eroii, cercetările și echipamentul alese de tine și planuri după nivelul Town Hall",
+      "only_these_heroes": "Doar acești eroi",
+      "len_picked_first_to_last": "{len} alese, de la primul la ultimul: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Apoi îmbunătățește restul",
+      "then_the_rest": ", apoi restul",
+      "len_picked_with_nothing_left": "{len} alese, fără nimic de îmbunătățit la ele deocamdată: se îmbunătățește restul",
+      "1_to_168_hours_24": "De la 1 la 168 de ore. 24: o dată pe zi.",
+      "check_every": "Verifică la fiecare"
     },
     "label_of": {
       "none_leave_the_army_as": "Niciuna: lasă armata cum este",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Copiază codul armatei",
       "paste_army_code": "Lipește codul armatei",
       "share_an_army": "Distribuie o armată",
-      "the_army_picked_above_as": "Armata aleasă mai sus ca un singur rând de text. Una lipită se adaugă în listă."
+      "the_army_picked_above_as": "Armata aleasă mai sus ca un singur rând de text. Una lipită se adaugă în listă.",
+      "build_army": "Construiește armata…",
+      "click_together_an_army_of": "Alcătuiește din clicuri o armată de trupe, vrăji și mașini de asediu"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: doar bazele de la care nimeni nu a luat încă o stea. 1 sau 2: bazele cu atâtea stele sau mai puține pot fi atacate din nou. 3: orice bază. În ultimele 3 ore în care botul joacă înainte de sfârșitul războiului, orice bază cu mai puțin de 3 stele e atacată dacă nu există alta."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Continuă să farmezi: continuă. Închide jocul: până se termină prima îmbunătățire. Închide COCFARM: jocul, emulatorul și COCFARM se închid, iar Windows le redeschide când se termină prima îmbunătățire (sarcina \"{TASK}\"); farmează doar până poate plăti următoarea. Are nevoie de datele satului. Cu atacurile de război pornite, ambele revin și când începe ziua luptei, și în ultimele ore ale războiului dacă mai ai atacuri."
+      "farm_on_or_close_until": "Farmează mai departe sau închide până se termină prima îmbunătățire, imediat sau cu depozitele pline. Are nevoie de datele satului.",
+      "keep_farming_it_farms_on_2": "Continuă să farmezi: continuă. Umple, apoi închide: farmează până se umplu depozitele satului principal, apoi închide jocul până se termină prima îmbunătățire. Închide jocul: până se termină prima îmbunătățire. Închide COCFARM: jocul, emulatorul și COCFARM se închid, iar Windows le redeschide când se termină prima îmbunătățire (sarcina \"{TASK}\"); farmează doar până poate plăti următoarea. Are nevoie de datele satului. Cu atacurile de război pornite, ambele revin și când începe ziua luptei, și în ultimele ore ale războiului dacă mai ai atacuri.",
+      "fill_then_close": "Umple, apoi închide"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM nu ți-a putut salva setările. Închide orice program care are fișierele lui deschise, asigură-te că discul nu e plin, apoi verifică din nou.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "De revendicat în Supercell Store",
       "no_reward_links_right_now": "Momentan nu sunt linkuri cu recompense.",
       "checked_at_checked_some_may": "Verificat la {checked}. Unele pot fi deja epuizate: doar jocul știe.",
-      "couldn_t_get_the_reward": "Nu s-au putut obține linkurile cu recompense."
+      "couldn_t_get_the_reward": "Nu s-au putut obține linkurile cu recompense.",
+      "claim_them_automatically": "Revendică-le automat",
+      "while_farming_this_account_claims": "În timp ce farmează, acest cont revendică în joc fiecare link nou.",
+      "claimed": "✓ Revendicat",
+      "couldn_t_be_claimed": "Nu a putut fi revendicat",
+      "not_claimed_yet": "Încă nerevendicat",
+      "claimed_on_join": "Revendicat pe {join}",
+      "claimed_on_len_of_len2": "Revendicat pe {len} din {len2} conturi",
+      "each_account_has_its_own_2": "Fiecare cont are propriul comutator. Linkurile expirate sau care nu merg sunt încercate o dată și marcate. Cadourile din magazinul online se revendică pe site, așa că rămân în seama ta.",
+      "no_longer_working": "Nu mai merge",
+      "expired": "Expirat",
+      "doesn_t_work": "Nu merge",
+      "claim_the_shop_s_free": "Revendică darul gratuit din Magazin",
+      "while_farming_when_the_game": "În timp ce farmează, când butonul Magazin din joc arată „Gratuit!”. Nu se apasă nimic care are preț."
     },
-    "picture": {
-      "dark_elixir": "elixir negru"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Ce clădiri și cercetări sunt primele și deblocarea lui B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} spațiu)\nClic stânga: +1 · Clic dreapta: -1 · Shift: ±5",
+      "name_this_account_doesn_t": "{name}: acest cont nu o are",
+      "cost_space": "{cost} spațiu"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Ajustează la spațiu",
+      "more_or_fewer_of_each": "Mai multe sau mai puține din fiecare, ca armata să umple spațiul de mai sus",
+      "fill_now": "Umple acum",
+      "adds_as_many_as_still": "Adaugă câte mai încap",
+      "save_army": "Salvează armata",
+      "no_units_selected_yet": "Nicio unitate aleasă încă.",
+      "current_army_text": "Armata actuală: {text}",
+      "army_builder": "Constructor de armată",
+      "fill_free_space_with": "Umple spațiul liber cu:",
+      "adds_add_name_free_free": "→ adaugă +{add} {name} ({free} spațiu liber, {kind})",
+      "no_free_kind_space_left": "Nu mai e spațiu liber pentru {name} ({kind})",
+      "left_click_adds_one_right": "Clic stânga adaugă una, clic dreapta scoate una, cu Shift câte cinci. Estompat: acest cont nu o are.",
+      "name_cost_space": "{name} ({cost} spațiu)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Farmează și în Builder Base",
+      "paste_lines_of_the_log": "Lipește aici rânduri din jurnal",
+      "what_changes": "Ce se schimbă",
+      "settings_that_don_t_go": "Setări care nu se potrivesc acum",
+      "goal": "Scop",
+      "none": "Niciuna.",
+      "nothing_it_s_set_like": "Nimic: e deja setat așa.",
+      "pick_your_town_hall_and": "Alege-ți Town Hall și ce vrei cel mai mult. Nu se schimbă nimic până nu apeși Aplică, iar din Istoric poți anula.",
+      "no_problem_cocfarm_knows_in": "Nicio problemă cunoscută de COCFARM în aceste rânduri."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Deschide asistentul",
+      "suggests_settings_for_your_town": "Sugerează setări pentru Town Hall și scopul tău și găsește setări și rânduri din jurnal care explică o problemă."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "În așteptare: comandantul atacurilor îți planifică bătăliile de farmare."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Farming echilibrat",
+      "focus_on_gold": "Accent pe aur",
+      "focus_on_elixir": "Accent pe elixir",
+      "focus_on_dark_elixir": "Accent pe elixir negru",
+      "upgrade_walls_fast": "Îmbunătățește repede zidurile",
+      "human_like_casual": "Ca un om / relaxat"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Doar aurul decide ce baze sunt atacate",
+      "only_elixir_decides_which_bases": "Doar elixirul decide ce baze sunt atacate",
+      "a_base_needs_every_amount": "O bază trebuie să aibă fiecare cantitate setată",
+      "only_dark_elixir_decides_which": "Doar elixirul negru decide ce baze sunt atacate",
+      "suggested_for_town_hall_th": "Sugerat pentru Town Hall {th}",
+      "the_amounts_follow_your_town": "Cantitățile urmează nivelul tău de Town Hall",
+      "keeps_these_amounts_instead_of": "Păstrează aceste cantități în locul celor pentru Town Hall-ul tău",
+      "goes_to_the_builder_base": "Merge în Builder Base când depozitele satului principal sunt pline",
+      "keeps_the_builder_base_s": "Ține ocupați constructorii din Builder Base",
+      "stays_in_the_home_village": "Rămâne în satul principal",
+      "tells_it_when_the_upgrades": "Îi spune când sunt gata îmbunătățirile",
+      "quick_attacks_on_the_dark": "Atacuri rapide asupra forezelor de elixir negru",
+      "dark_elixir_comes_with_town": "Elixirul negru vine cu Town Hall 7",
+      "spends_the_loot_on_walls": "Cheltuie prada pe ziduri",
+      "walls_as_soon_as_there": "Ziduri imediat ce există pradă pentru unul",
+      "what_makes_it_go_to": "Ce îl face să meargă în celălalt sat",
+      "without_upgrades_there_s_nothing": "Fără îmbunătățiri nu are de ce să închidă",
+      "keeps_your_builders_busy": "Îți ține constructorii ocupați",
+      "walls_only_get_what_the": "Zidurile primesc doar ce lasă îmbunătățirile",
+      "plays_with_pauses_like_a": "Joacă cu pauze, ca un om"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Închiderea cât timp toți constructorii sunt ocupați are nevoie de datele satului",
+      "turn_on_read_the_village": "Pornește „Citește datele satului o dată pe zi”, ca COCFARM să știe când sunt gata îmbunătățirile.",
+      "it_never_closes_upgrades_are": "Nu închide niciodată: îmbunătățirile sunt oprite",
+      "turn_on_upgrades_or_pick": "Pornește îmbunătățirile sau alege „Continuă să farmezi” pentru când toți constructorii sunt ocupați.",
+      "walls_spend_the_loot_that": "Zidurile cheltuie prada pe care o așteaptă „Umple, apoi închide”",
+      "set_walls_to_wait_for": "Setează zidurile să aștepte depozitele pline.",
+      "every_loot_minimum_is_0": "Toate minimele de pradă sunt 0",
+      "it_attacks_the_first_base": "Atacă prima bază pe care o vede, bogată sau săracă.",
+      "your_town_hall_has_no": "Town Hall-ul tău nu are încă elixir negru",
+      "turn_off_dark_elixir_runs": "Oprește rundele de elixir negru și pune minimul de elixir negru pe 0 până la Town Hall 7.",
+      "walls_and_upgrades_spend_the": "Zidurile și îmbunătățirile cheltuie aceeași pradă",
+      "set_walls_to_wait_for_2": "Setează zidurile să aștepte depozitele pline dacă îmbunătățirile trebuie să fie primele."
     }
   }
 }

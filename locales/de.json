@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "Der Emulator ist nicht auf Englisch, also wahrscheinlich auch das Spiel nicht, und COCFARM liest die englischen Knöpfe. Tippe im Spiel auf das Zahnrad (Settings), wähle Language, dann English, und prüfe erneut.",
       "the_game_s_screen_is": "Der Spielbildschirm hat eine andere Größe, als COCFARM braucht. Stelle den Emulator auf 860 x 672 bei 240 DPI, starte ihn neu und prüfe dann erneut.",
       "open_clash_of_clans_in": "Öffne Clash of Clans im Emulator und logge dich ein. Spiele bei einem neuen Konto das Tutorial bis zum Ende. Ist das Dorf da, schließe alle Fenster, die es verdecken, und prüfe dann erneut.",
-      "reward_links": "Belohnungslinks"
+      "reward_links": "Belohnungslinks",
+      "pick_heroes_and_put_them": "Wähle Helden und bring sie in eine Reihenfolge: Der erste bekommt zuerst einen Bauarbeiter. Keiner gewählt: jeder Held.",
+      "your_picks_go_first_then": "Erst kommt deine Auswahl dran, dann alles andere, wofür die Beute reicht. Aus: Nur deine Auswahl wird verbessert."
     },
     "farmbot_window": {
       "ranked": "Rangliste",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Das Rathaus verbessern",
       "first_among_the_buildings_once": "Zuerst unter den Gebäuden, sobald das Gold voll ist. Solange es nicht geht (das Spiel will erst andere Gebäude), wird stattdessen die nächste Verbesserung gestartet.",
       "pick_exact_upgrades": "Genaue Verbesserungen wählen",
-      "only_the_buildings_research_and": "Nur die Gebäude, Forschungen und Ausrüstung deiner Wahl, und Pläne nach Rathausstufe",
       "buildings_this_kind_first": "Gebäude: diese Art zuerst",
       "more_upgrade_options": "Weitere Verbesserungsoptionen",
       "when_to_start_new_buildings": "Wann es beginnt, neue Gebäude, die Helfer und Ruhezeiten",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Für den Bot gewählt",
       "all": "Alle",
       "none": "Keine",
-      "len_picked_first_to_last": "{len} gewählt, vom ersten bis zum letzten: {listed}{more}{gone}",
       "builders_to_use": "Einzusetzende Bauarbeiter",
       "donate_to_requests": "Auf Anfragen spenden",
       "fills_every_open_request_in": "Erfüllt jede offene Anfrage im Clanchat. Einheiten kosten Elixier oder Dunkles Elixier, nie Juwelen.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Den kostenlosen Boost des Uhrturms nutzen",
       "whenever_its_clock_shows_once": "Immer wenn seine Uhr erscheint (einmal am Tag). Nie den Boost, der einen magischen Gegenstand verbraucht.",
       "builder_base_builders_upgrades_may": "Bauarbeiter der Bauarbeiterbasis, die Verbesserungen belegen dürfen; der Rest bleibt frei. Standard: alle bis auf einen.",
-      "which_buildings_go_first_and": "Welche Gebäude zuerst drankommen und B.O.B freischalten",
-      "then_the_rest_army_camps": "Dann der Rest. Armee: Lager, Kasernen, das Labor und Ähnliches. Beliebig: das Teuerste jeder Art.",
       "work_toward_b_o_b": "Auf B.O.B hinarbeiten",
       "upgrades_what_b_o_b_2": "Verbessert vor allem anderen, was B.O.B, der 6. Bauarbeiter des Heimatdorfs, noch braucht.",
       "upgrades_what_b_o_b": "Verbessert zuerst, was B.O.B, der 6. Bauarbeiter des Heimatdorfs, noch braucht: B.O.B Control, eine Verteidigung auf Level 9, eine Truppe auf 18, die Helden zusammen auf 45 Level (Helden auch, wenn sie oben aus sind). Gear-Ups machst du selbst. Sobald B.O.B freigeschaltet ist, ändert sich nichts.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Rathaus {th}: {locked}. {then}",
       "saved": "✓ Gespeichert",
       "when_every_builder_is_busy": "Wenn alle Bauarbeiter beschäftigt sind",
-      "farm_on_or_close_until": "Weiterfarmen oder schließen, bis die erste Verbesserung fertig ist. Braucht die Dorfdaten.",
       "resume": "Fortsetzen",
       "carry_on_farming_f5": "Weiterfarmen (F5)",
       "pause_once_the_current_action": "Pausieren, sobald die aktuelle Aktion fertig ist (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Der Spieler-Tag konnte nicht geprüft werden",
       "cocfarm_is_playing_with_name": "COCFARM spielt mit den Einstellungen von {name} und richtet sich dabei nur nach dem Namen. Wenn du Konten mit ähnlichen Namen hast, prüfe, ob es das richtige ist. Passiert das öfter, sende einen Fehlerbericht unter Einstellungen → Hilfe.",
       "this_account_has_several_profiles": "Dieses Konto hat mehrere Profile",
-      "the_farms_page_can_merge": "Die Seite Farmen kann sie zu {name} zusammenführen, sobald alle Farmen gestoppt sind."
+      "the_farms_page_can_merge": "Die Seite Farmen kann sie zu {name} zusammenführen, sobald alle Farmen gestoppt sind.",
+      "setup_assistant": "Einrichtungsassistent",
+      "army_changed": "Armee geändert"
     },
     "farms_page": {
       "farms": "Farmen",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Einzeln",
       "how_many_lightning_spells_each": "Wie viele Blitzzauber jeder Bohrer bekommt, alle auf einmal. Blitze mit niedrigem Level brauchen mehr.",
       "all_the_way_left_they": "Ganz links fallen sie einzeln und hören auf, sobald ein Bohrer nichts mehr hergibt: langsamer, aber ein leerer Bohrer bekommt keine mehr. Was übrig ist, bleibt für den nächsten Kampf.",
-      "ends_the_battle_once_the_2": "Beendet den Kampf, sobald die Beute deine Lager füllt. Sind alle Lager voll, greift es nicht mehr an, bis wieder Platz ist, außer für den Sternebonus, Clanspiele und Ligabonus-Farmen."
+      "ends_the_battle_once_the_2": "Beendet den Kampf, sobald die Beute deine Lager füllt. Sind alle Lager voll, greift es nicht mehr an, bis wieder Platz ist, außer für den Sternebonus, Clanspiele und Ligabonus-Farmen.",
+      "only_the_buildings_heroes_research": "Nur die Gebäude, Helden, Forschungen und Ausrüstung deiner Wahl, und Pläne nach Rathausstufe",
+      "only_these_heroes": "Nur diese Helden",
+      "len_picked_first_to_last": "{len} gewählt, der Reihe nach: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Danach den Rest verbessern",
+      "then_the_rest": ", dann der Rest",
+      "len_picked_with_nothing_left": "{len} gewählt, davon gibt es gerade nichts zu verbessern: Der Rest wird verbessert",
+      "1_to_168_hours_24": "1 bis 168 Stunden. 24: einmal am Tag.",
+      "check_every": "Prüfen alle"
     },
     "label_of": {
       "none_leave_the_army_as": "Keine: Armee lassen, wie sie ist",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Armeecode kopieren",
       "paste_army_code": "Armeecode einfügen",
       "share_an_army": "Eine Armee teilen",
-      "the_army_picked_above_as": "Die oben gewählte Armee als eine Textzeile. Eine eingefügte wird zur Liste hinzugefügt."
+      "the_army_picked_above_as": "Die oben gewählte Armee als eine Textzeile. Eine eingefügte wird zur Liste hinzugefügt.",
+      "build_army": "Armee bauen…",
+      "click_together_an_army_of": "Stell dir eine Armee aus Truppen, Zaubern und Belagerungsmaschinen per Klick zusammen"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: nur Basen, denen noch niemand einen Stern abgenommen hat. 1 oder 2: Basen mit so vielen Sternen oder weniger dürfen erneut angegriffen werden. 3: jede Basis. In den letzten 3 Stunden, die der Bot vor Kriegsende spielt, wird jede Basis mit weniger als 3 Sternen angegriffen, wenn es keine andere gibt."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Weiter farmen: Es farmt weiter. Spiel schließen: bis das erste Upgrade fertig ist. COCFARM schließen: Spiel, Emulator und COCFARM schließen sich, und Windows öffnet sie wieder, wenn das erste Upgrade fertig ist (Aufgabe \"{TASK}\"); es farmt nur, bis es das nächste bezahlen kann. Braucht die Dorfdaten. Sind Kriegsangriffe an, öffnen sich beide auch, wenn der Kampftag beginnt, und in den letzten Stunden des Kriegs, falls du noch Angriffe hast."
+      "farm_on_or_close_until": "Weiterfarmen oder schließen, bis die erste Verbesserung fertig ist, sofort oder mit vollen Lagern. Braucht die Dorfdaten.",
+      "keep_farming_it_farms_on_2": "Weiter farmen: Es farmt weiter. Füllen, dann schließen: Es farmt, bis die Lager im Heimatdorf voll sind, und schließt dann das Spiel, bis das erste Upgrade fertig ist. Spiel schließen: bis das erste Upgrade fertig ist. COCFARM schließen: Spiel, Emulator und COCFARM schließen sich, und Windows öffnet sie wieder, wenn das erste Upgrade fertig ist (Aufgabe \"{TASK}\"); es farmt nur, bis es das nächste bezahlen kann. Braucht die Dorfdaten. Sind Kriegsangriffe an, öffnen sich beide auch, wenn der Kampftag beginnt, und in den letzten Stunden des Kriegs, falls du noch Angriffe hast.",
+      "fill_then_close": "Füllen, dann schließen"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM konnte deine Einstellungen nicht speichern. Schließe alle Programme, die seine Dateien geöffnet haben, stelle sicher, dass der Datenträger nicht voll ist, und prüfe dann erneut.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Im Supercell Store einzulösen",
       "no_reward_links_right_now": "Gerade gibt es keine Belohnungslinks.",
       "checked_at_checked_some_may": "Geprüft um {checked}. Manche sind vielleicht schon aufgebraucht: das weiß nur das Spiel.",
-      "couldn_t_get_the_reward": "Die Belohnungslinks konnten nicht geladen werden."
+      "couldn_t_get_the_reward": "Die Belohnungslinks konnten nicht geladen werden.",
+      "claim_them_automatically": "Automatisch abholen",
+      "while_farming_this_account_claims": "Beim Farmen holt dieser Account jeden neuen Link im Spiel ab.",
+      "claimed": "✓ Abgeholt",
+      "couldn_t_be_claimed": "Konnte nicht abgeholt werden",
+      "not_claimed_yet": "Noch nicht abgeholt",
+      "claimed_on_join": "Abgeholt auf {join}",
+      "claimed_on_len_of_len2": "Auf {len} von {len2} Accounts abgeholt",
+      "each_account_has_its_own_2": "Jeder Account hat seinen eigenen Schalter. Abgelaufene oder defekte Links werden einmal versucht und markiert. Geschenke aus dem Store holt man auf der Website ab, die bleiben dir überlassen.",
+      "no_longer_working": "Funktioniert nicht mehr",
+      "expired": "Abgelaufen",
+      "doesn_t_work": "Funktioniert nicht",
+      "claim_the_shop_s_free": "Gratisgeschenk im Shop abholen",
+      "while_farming_when_the_game": "Beim Farmen, wenn auf dem Shop-Knopf im Spiel „Gratis!“ steht. Nichts mit einem Preis wird angetippt."
     },
-    "picture": {
-      "dark_elixir": "Dunkles Elixier"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Welche Gebäude und Forschungen zuerst drankommen und B.O.B freischalten"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} Platz)\nLinksklick: +1 · Rechtsklick: -1 · Umschalt: ±5",
+      "name_this_account_doesn_t": "{name}: Dieser Account hat das nicht",
+      "cost_space": "{cost} Platz"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "An Platz anpassen",
+      "more_or_fewer_of_each": "Mehr oder weniger von allem, damit die Armee den Platz oben füllt",
+      "fill_now": "Jetzt füllen",
+      "adds_as_many_as_still": "Fügt so viele hinzu, wie noch passen",
+      "save_army": "Armee speichern",
+      "no_units_selected_yet": "Noch keine Einheiten gewählt.",
+      "current_army_text": "Aktuelle Armee: {text}",
+      "army_builder": "Armee-Baukasten",
+      "fill_free_space_with": "Freien Platz füllen mit:",
+      "adds_add_name_free_free": "→ fügt +{add} {name} hinzu ({free} Platz frei, {kind})",
+      "no_free_kind_space_left": "Kein Platz mehr für {name} ({kind})",
+      "left_click_adds_one_right": "Linksklick fügt eins hinzu, Rechtsklick nimmt eins weg, mit Umschalt je fünf. Blass: Dieser Account hat das nicht.",
+      "name_cost_space": "{name} ({cost} Platz)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Auch die Bauarbeiterbasis farmen",
+      "paste_lines_of_the_log": "Zeilen aus dem Protokoll hier einfügen",
+      "what_changes": "Was sich ändert",
+      "settings_that_don_t_go": "Einstellungen, die gerade nicht zusammenpassen",
+      "goal": "Ziel",
+      "none": "Keine.",
+      "nothing_it_s_set_like": "Nichts: Es ist schon so eingestellt.",
+      "pick_your_town_hall_and": "Wähle dein Rathaus und was dir am wichtigsten ist. Bis du Anwenden drückst, ändert sich nichts, und im Verlauf kannst du es rückgängig machen.",
+      "no_problem_cocfarm_knows_in": "In diesen Zeilen ist kein Problem, das COCFARM kennt."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Assistent öffnen",
+      "suggests_settings_for_your_town": "Schlägt Einstellungen für dein Rathaus und dein Ziel vor und findet Einstellungen und Protokollzeilen, die ein Problem erklären."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "Angehalten: Der Angriffskommandant plant deine Farmkämpfe."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Ausgewogen farmen",
+      "focus_on_gold": "Schwerpunkt Gold",
+      "focus_on_elixir": "Schwerpunkt Elixier",
+      "focus_on_dark_elixir": "Schwerpunkt Dunkles Elixier",
+      "upgrade_walls_fast": "Mauern schnell verbessern",
+      "human_like_casual": "Menschlich / entspannt"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Nur Gold entscheidet, welche Basen angegriffen werden",
+      "only_elixir_decides_which_bases": "Nur Elixier entscheidet, welche Basen angegriffen werden",
+      "a_base_needs_every_amount": "Eine Basis braucht jede eingestellte Menge",
+      "only_dark_elixir_decides_which": "Nur Dunkles Elixier entscheidet, welche Basen angegriffen werden",
+      "suggested_for_town_hall_th": "Empfohlen für Rathaus {th}",
+      "the_amounts_follow_your_town": "Die Mengen richten sich nach deinem Rathaus",
+      "keeps_these_amounts_instead_of": "Behält diese Mengen statt der für dein Rathaus",
+      "goes_to_the_builder_base": "Geht zur Bauarbeiterbasis, sobald die Lager im Heimatdorf voll sind",
+      "keeps_the_builder_base_s": "Hält die Bauarbeiter der Bauarbeiterbasis beschäftigt",
+      "stays_in_the_home_village": "Bleibt im Heimatdorf",
+      "tells_it_when_the_upgrades": "Daran erkennt es, wann die Verbesserungen fertig sind",
+      "quick_attacks_on_the_dark": "Schnelle Angriffe auf die Bohrer für Dunkles Elixier",
+      "dark_elixir_comes_with_town": "Dunkles Elixier gibt es ab Rathaus 7",
+      "spends_the_loot_on_walls": "Gibt die Beute für Mauern aus",
+      "walls_as_soon_as_there": "Mauern, sobald die Beute für eine reicht",
+      "what_makes_it_go_to": "Wann es ins andere Dorf wechselt",
+      "without_upgrades_there_s_nothing": "Ohne Verbesserungen gibt es nichts, wofür es schließen müsste",
+      "keeps_your_builders_busy": "Hält deine Bauarbeiter beschäftigt",
+      "walls_only_get_what_the": "Mauern bekommen nur, was die Verbesserungen übrig lassen",
+      "plays_with_pauses_like_a": "Spielt mit Pausen, wie ein Mensch"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Schließen, während alle Bauarbeiter beschäftigt sind, braucht die Dorfdaten",
+      "turn_on_read_the_village": "Schalte „Die Dorfdaten einmal am Tag lesen“ ein, damit COCFARM weiß, wann die Verbesserungen fertig sind.",
+      "it_never_closes_upgrades_are": "Es schließt nie: Verbesserungen sind aus",
+      "turn_on_upgrades_or_pick": "Schalte Verbesserungen ein oder wähle „Weiter farmen“ für den Fall, dass alle Bauarbeiter beschäftigt sind.",
+      "walls_spend_the_loot_that": "Mauern verbrauchen die Beute, auf die „Füllen, dann schließen“ wartet",
+      "set_walls_to_wait_for": "Stell Mauern so ein, dass sie auf volle Lager warten.",
+      "every_loot_minimum_is_0": "Jede Mindestbeute ist 0",
+      "it_attacks_the_first_base": "Es greift die erste Basis an, die es sieht, ob reich oder arm.",
+      "your_town_hall_has_no": "Dein Rathaus hat noch kein Dunkles Elixier",
+      "turn_off_dark_elixir_runs": "Schalte die Läufe für Dunkles Elixier aus und setze das Minimum für Dunkles Elixier bis Rathaus 7 auf 0.",
+      "walls_and_upgrades_spend_the": "Mauern und Verbesserungen verbrauchen dieselbe Beute",
+      "set_walls_to_wait_for_2": "Stell Mauern so ein, dass sie auf volle Lager warten, wenn Verbesserungen Vorrang haben sollen."
     }
   }
 }

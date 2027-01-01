@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "El emulador no está en inglés, así que probablemente el juego tampoco, y COCFARM lee sus botones en inglés. En el juego, toca el engranaje (Ajustes), elige Idioma, luego English, y vuelve a comprobar.",
       "the_game_s_screen_is": "La pantalla del juego no tiene el tamaño que necesita COCFARM. Pon el emulador en 860 x 672 a 240 DPI, reinícialo y vuelve a comprobar.",
       "open_clash_of_clans_in": "Abre Clash of Clans en el emulador e inicia sesión. En una cuenta nueva, juega el tutorial hasta el final. Si la aldea está a la vista, cierra cualquier ventana que la tape y vuelve a comprobar.",
-      "reward_links": "Enlaces de recompensas"
+      "reward_links": "Enlaces de recompensas",
+      "pick_heroes_and_put_them": "Elige héroes y ponlos en orden: el primero es el primero en recibir un constructor. Ninguno elegido: cualquier héroe.",
+      "your_picks_go_first_then": "Primero va lo que elijas y luego todo lo demás para lo que haya botín. Desactivado: solo se mejora lo que elijas."
     },
     "farmbot_window": {
       "ranked": "Clasificatorias",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Mejorar el Ayuntamiento",
       "first_among_the_buildings_once": "Primero entre los edificios, en cuanto el oro esté lleno. Mientras no se pueda (el juego pide construir otros edificios antes), se empieza la siguiente mejora.",
       "pick_exact_upgrades": "Elegir mejoras concretas",
-      "only_the_buildings_research_and": "Solo los edificios, investigaciones y equipamiento que elijas, y planes por nivel de Ayuntamiento",
       "buildings_this_kind_first": "Edificios: este tipo primero",
       "more_upgrade_options": "Más opciones de mejoras",
       "when_to_start_new_buildings": "Cuándo empezar, edificios nuevos, los ayudantes y el descanso",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Elegido para el bot",
       "all": "Todo",
       "none": "Nada",
-      "len_picked_first_to_last": "{len} elegidos, del primero al último: {listed}{more}{gone}",
       "builders_to_use": "Constructores a usar",
       "donate_to_requests": "Donar a las peticiones",
       "fills_every_open_request_in": "Llena cada petición abierta en el chat del clan. Las unidades cuestan elixir o elixir oscuro, nunca gemas.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Usar el impulso gratis de la Torre del reloj",
       "whenever_its_clock_shows_once": "Siempre que aparece su reloj (una vez al día). Nunca el impulso que usa un objeto mágico.",
       "builder_base_builders_upgrades_may": "Constructores de la base del constructor que pueden ocupar las mejoras; el resto queda libre. Por defecto: todos menos uno.",
-      "which_buildings_go_first_and": "Qué edificios van primero y desbloquear a B.O.B",
-      "then_the_rest_army_camps": "Después, el resto. Ejército: campamentos, cuarteles, el laboratorio y similares. Cualquiera: lo más caro de cualquier tipo.",
       "work_toward_b_o_b": "Avanzar hacia B.O.B",
       "upgrades_what_b_o_b_2": "Mejora antes que nada lo que aún necesita B.O.B, el 6.º constructor de la aldea principal.",
       "upgrades_what_b_o_b": "Mejora primero lo que B.O.B, el 6.º constructor de la aldea principal, aún necesita: B.O.B Control, una defensa a nivel 9, una tropa a 18, los héroes a 45 niveles en total (los héroes aunque estén desactivados arriba). Las Gear Up son cosa tuya. Nada cambia una vez desbloqueado B.O.B.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Ayuntamiento {th}: {locked}. {then}",
       "saved": "✓ Guardado",
       "when_every_builder_is_busy": "Cuando todos los constructores están ocupados",
-      "farm_on_or_close_until": "Seguir farmeando, o cerrar hasta que acabe la primera mejora. Necesita los datos de la aldea.",
       "resume": "Reanudar",
       "carry_on_farming_f5": "Seguir farmeando (F5)",
       "pause_once_the_current_action": "Pausar cuando termine la acción actual (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "No se pudo comprobar la etiqueta de jugador",
       "cocfarm_is_playing_with_name": "COCFARM está jugando con los ajustes de {name}, guiándose solo por el nombre. Si tienes cuentas con nombres parecidos, comprueba que sea la correcta. Si sigue pasando, envía un informe de error desde Ajustes → Ayuda.",
       "this_account_has_several_profiles": "Esta cuenta tiene varios perfiles",
-      "the_farms_page_can_merge": "La página Granjas puede combinarlos en {name}, cuando todas las granjas estén detenidas."
+      "the_farms_page_can_merge": "La página Granjas puede combinarlos en {name}, cuando todas las granjas estén detenidas.",
+      "setup_assistant": "Asistente de configuración",
+      "army_changed": "Ejército cambiado"
     },
     "farms_page": {
       "farms": "Granjas",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "De uno en uno",
       "how_many_lightning_spells_each": "Cuántos hechizos de rayo recibe cada taladro, todos de una vez. Los rayos de nivel bajo necesitan más.",
       "all_the_way_left_they": "Todo a la izquierda, caen de uno en uno y paran cuando un taladro ya no da más: más lento, pero un taladro vacío no recibe más. Lo que sobra queda para la próxima batalla.",
-      "ends_the_battle_once_the_2": "Termina la batalla cuando el botín llena tus almacenes. Con todos los almacenes llenos deja de atacar hasta que haya sitio, salvo para el Bonus de estrellas, los Juegos del clan y el farmeo del bonus de liga."
+      "ends_the_battle_once_the_2": "Termina la batalla cuando el botín llena tus almacenes. Con todos los almacenes llenos deja de atacar hasta que haya sitio, salvo para el Bonus de estrellas, los Juegos del clan y el farmeo del bonus de liga.",
+      "only_the_buildings_heroes_research": "Solo los edificios, héroes, investigaciones y equipamiento que elijas, y planes por nivel de Ayuntamiento",
+      "only_these_heroes": "Solo estos héroes",
+      "len_picked_first_to_last": "{len} elegidos, del primero al último: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Después, mejorar el resto",
+      "then_the_rest": ", y luego el resto",
+      "len_picked_with_nothing_left": "{len} elegidos, sin nada que mejorar de ellos por ahora: se mejora el resto",
+      "1_to_168_hours_24": "De 1 a 168 horas. 24: una vez al día.",
+      "check_every": "Comprobar cada"
     },
     "label_of": {
       "none_leave_the_army_as": "Ninguno: dejar el ejército como está",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Copiar código de ejército",
       "paste_army_code": "Pegar código de ejército",
       "share_an_army": "Compartir un ejército",
-      "the_army_picked_above_as": "El ejército elegido arriba como una línea de texto. El que se pegue se añade a la lista."
+      "the_army_picked_above_as": "El ejército elegido arriba como una línea de texto. El que se pegue se añade a la lista.",
+      "build_army": "Crear ejército…",
+      "click_together_an_army_of": "Arma con clics un ejército de tropas, hechizos y máquinas de asedio"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: solo bases a las que nadie ha quitado aún una estrella. 1 o 2: las bases con esas estrellas o menos pueden atacarse de nuevo. 3: cualquier base. En las últimas 3 horas en que el bot juega antes de que termine la guerra, se ataca cualquier base con menos de 3 estrellas si no hay otra."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Seguir farmeando: sigue farmeando. Cerrar el juego: hasta que termina la primera mejora. Cerrar COCFARM: el juego, el emulador y COCFARM se cierran, y Windows los abre de nuevo cuando termina la primera mejora (tarea \"{TASK}\"); farmea solo hasta poder pagar la siguiente. Necesita los datos de la aldea. Con los ataques de guerra activados, ambos también vuelven cuando empieza el día de batalla, y en las últimas horas de la guerra si te quedan ataques."
+      "farm_on_or_close_until": "Seguir farmeando, o cerrar hasta que acabe la primera mejora, enseguida o con los almacenes llenos. Necesita los datos de la aldea.",
+      "keep_farming_it_farms_on_2": "Seguir farmeando: sigue farmeando. Llenar y luego cerrar: sigue farmeando hasta que los almacenes de la aldea principal estén llenos y luego cierra el juego hasta que termina la primera mejora. Cerrar el juego: hasta que termina la primera mejora. Cerrar COCFARM: el juego, el emulador y COCFARM se cierran, y Windows los abre de nuevo cuando termina la primera mejora (tarea \"{TASK}\"); farmea solo hasta poder pagar la siguiente. Necesita los datos de la aldea. Con los ataques de guerra activados, ambos también vuelven cuando empieza el día de batalla, y en las últimas horas de la guerra si te quedan ataques.",
+      "fill_then_close": "Llenar y luego cerrar"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM no pudo guardar tus ajustes. Cierra cualquier programa que tenga sus archivos abiertos, asegúrate de que el disco no esté lleno y vuelve a comprobar.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Se reclaman en la Supercell Store",
       "no_reward_links_right_now": "Ahora mismo no hay enlaces de recompensas.",
       "checked_at_checked_some_may": "Comprobado a las {checked}. Puede que algunos ya estén agotados: solo el juego lo sabe.",
-      "couldn_t_get_the_reward": "No se pudieron obtener los enlaces de recompensas."
+      "couldn_t_get_the_reward": "No se pudieron obtener los enlaces de recompensas.",
+      "claim_them_automatically": "Reclamarlos automáticamente",
+      "while_farming_this_account_claims": "Mientras farmea, esta cuenta reclama cada enlace nuevo en el juego.",
+      "claimed": "✓ Reclamado",
+      "couldn_t_be_claimed": "No se pudo reclamar",
+      "not_claimed_yet": "Aún sin reclamar",
+      "claimed_on_join": "Reclamado en {join}",
+      "claimed_on_len_of_len2": "Reclamado en {len} de {len2} cuentas",
+      "each_account_has_its_own_2": "Cada cuenta tiene su propio interruptor. Los enlaces caducados o que no funcionan se prueban una vez y se marcan. Los regalos de la tienda web se reclaman en el sitio web, así que quedan en tus manos.",
+      "no_longer_working": "Ya no funciona",
+      "expired": "Caducado",
+      "doesn_t_work": "No funciona",
+      "claim_the_shop_s_free": "Reclamar el regalo gratis de la Tienda",
+      "while_farming_when_the_game": "Mientras farmea, cuando el botón de la Tienda del juego dice «¡Gratis!». No se toca nada que tenga precio."
     },
-    "picture": {
-      "dark_elixir": "elixir oscuro"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Qué edificios e investigaciones van primero y desbloquear a B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} de espacio)\nClic izquierdo: +1 · Clic derecho: -1 · Mayús: ±5",
+      "name_this_account_doesn_t": "{name}: esta cuenta no lo tiene",
+      "cost_space": "{cost} de espacio"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Ajustar al espacio",
+      "more_or_fewer_of_each": "Más o menos de cada uno, para que el ejército llene el espacio de arriba",
+      "fill_now": "Llenar ahora",
+      "adds_as_many_as_still": "Añade tantos como quepan",
+      "save_army": "Guardar ejército",
+      "no_units_selected_yet": "Aún no hay unidades elegidas.",
+      "current_army_text": "Ejército actual: {text}",
+      "army_builder": "Creador de ejércitos",
+      "fill_free_space_with": "Llenar el espacio libre con:",
+      "adds_add_name_free_free": "→ añade +{add} {name} ({free} de espacio libre, {kind})",
+      "no_free_kind_space_left": "No queda espacio para {name} ({kind})",
+      "left_click_adds_one_right": "El clic izquierdo añade uno, el derecho quita uno, y con Mayús de cinco en cinco. Atenuado: esta cuenta no lo tiene.",
+      "name_cost_space": "{name} ({cost} de espacio)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Farmear también la Base del constructor",
+      "paste_lines_of_the_log": "Pega aquí líneas del registro",
+      "what_changes": "Qué cambia",
+      "settings_that_don_t_go": "Ajustes que ahora no encajan entre sí",
+      "goal": "Objetivo",
+      "none": "Ninguno.",
+      "nothing_it_s_set_like": "Nada: ya está configurado así.",
+      "pick_your_town_hall_and": "Elige tu Ayuntamiento y lo que más quieres. Nada cambia hasta que pulses Aplicar, y puedes deshacerlo en Historial.",
+      "no_problem_cocfarm_knows_in": "En estas líneas no hay ningún problema que COCFARM conozca."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Abrir el asistente",
+      "suggests_settings_for_your_town": "Sugiere ajustes para tu Ayuntamiento y tu objetivo, y encuentra ajustes y líneas del registro que explican un problema."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "En espera: el comandante de ataques planifica tus batallas de farmeo."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Farmeo equilibrado",
+      "focus_on_gold": "Prioridad al oro",
+      "focus_on_elixir": "Prioridad al elixir",
+      "focus_on_dark_elixir": "Prioridad al elixir oscuro",
+      "upgrade_walls_fast": "Mejorar muros rápido",
+      "human_like_casual": "Como una persona / tranquilo"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Solo el oro decide qué bases se atacan",
+      "only_elixir_decides_which_bases": "Solo el elixir decide qué bases se atacan",
+      "a_base_needs_every_amount": "Una base necesita todas las cantidades fijadas",
+      "only_dark_elixir_decides_which": "Solo el elixir oscuro decide qué bases se atacan",
+      "suggested_for_town_hall_th": "Sugerido para el Ayuntamiento {th}",
+      "the_amounts_follow_your_town": "Las cantidades siguen a tu Ayuntamiento",
+      "keeps_these_amounts_instead_of": "Mantiene estas cantidades en lugar de las de tu Ayuntamiento",
+      "goes_to_the_builder_base": "Va a la Base del constructor cuando los almacenes principales están llenos",
+      "keeps_the_builder_base_s": "Mantiene ocupados a los constructores de la Base del constructor",
+      "stays_in_the_home_village": "Se queda en la aldea principal",
+      "tells_it_when_the_upgrades": "Le dice cuándo terminan las mejoras",
+      "quick_attacks_on_the_dark": "Ataques rápidos a los perforadores de elixir oscuro",
+      "dark_elixir_comes_with_town": "El elixir oscuro llega con el Ayuntamiento 7",
+      "spends_the_loot_on_walls": "Gasta el botín en muros",
+      "walls_as_soon_as_there": "Muros en cuanto haya botín para uno",
+      "what_makes_it_go_to": "Lo que hace que pase a la otra aldea",
+      "without_upgrades_there_s_nothing": "Sin mejoras no hay motivo para cerrar",
+      "keeps_your_builders_busy": "Mantiene ocupados a tus constructores",
+      "walls_only_get_what_the": "Los muros solo reciben lo que dejan las mejoras",
+      "plays_with_pauses_like_a": "Juega con pausas, como una persona"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Cerrar mientras todos los constructores están ocupados necesita los datos de la aldea",
+      "turn_on_read_the_village": "Activa «Leer los datos de la aldea una vez al día» para que COCFARM sepa cuándo terminan las mejoras.",
+      "it_never_closes_upgrades_are": "Nunca se cierra: las mejoras están desactivadas",
+      "turn_on_upgrades_or_pick": "Activa las mejoras o elige «Seguir farmeando» para cuando todos los constructores están ocupados.",
+      "walls_spend_the_loot_that": "Los muros gastan el botín que espera «Llenar y luego cerrar»",
+      "set_walls_to_wait_for": "Haz que los muros esperen a tener los almacenes llenos.",
+      "every_loot_minimum_is_0": "Todos los mínimos de botín son 0",
+      "it_attacks_the_first_base": "Ataca la primera base que ve, rica o pobre.",
+      "your_town_hall_has_no": "Tu Ayuntamiento aún no tiene elixir oscuro",
+      "turn_off_dark_elixir_runs": "Desactiva las rondas de elixir oscuro y pon el mínimo de elixir oscuro en 0 hasta el Ayuntamiento 7.",
+      "walls_and_upgrades_spend_the": "Los muros y las mejoras gastan el mismo botín",
+      "set_walls_to_wait_for_2": "Haz que los muros esperen a tener los almacenes llenos si las mejoras deben ir primero."
     }
   }
 }

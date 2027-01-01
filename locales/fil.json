@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "Hindi English ang emulator, kaya malamang hindi rin ang laro, at mga English na button ang binabasa ng COCFARM. Sa laro, i-tap ang gear (Settings), piliin ang Language, saka English, at suriin ulit.",
       "the_game_s_screen_is": "Iba ang laki ng screen ng laro sa kailangan ng COCFARM. Itakda ang emulator sa 860 x 672 sa 240 DPI, i-restart ito, saka suriin ulit.",
       "open_clash_of_clans_in": "Buksan ang Clash of Clans sa emulator at mag-sign in. Sa bagong account, tapusin ang tutorial. Kung nandoon na ang village, isara ang anumang window na tumatakip dito, saka suriin ulit.",
-      "reward_links": "Mga reward link"
+      "reward_links": "Mga reward link",
+      "pick_heroes_and_put_them": "Pumili ng mga hero at ayusin ang pagkakasunod: ang una ang unang bibigyan ng builder. Walang napili: kahit sinong hero.",
+      "your_picks_go_first_then": "Mauuna ang mga pinili mo, saka ang iba pang kaya ng loot. Naka-off: ang mga pinili mo lang ang ia-upgrade."
     },
     "farmbot_window": {
       "ranked": "Ranked",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "I-upgrade ang Town Hall",
       "first_among_the_buildings_once": "Una sa mga building, kapag puno ang gold. Habang hindi pa puwede (gusto ng game na itayo muna ang ibang buildings), ang susunod na upgrade ang sisimulan.",
       "pick_exact_upgrades": "Pumili ng eksaktong upgrades",
-      "only_the_buildings_research_and": "Ang buildings, research at equipment lang na pinili mo, at mga plano ayon sa Town Hall level",
       "buildings_this_kind_first": "Buildings: unahin ang uring ito",
       "more_upgrade_options": "Iba pang upgrade options",
       "when_to_start_new_buildings": "Kailan magsisimula, bagong buildings, ang helpers at pagpapahinga",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Pinili para sa bot",
       "all": "Lahat",
       "none": "Wala",
-      "len_picked_first_to_last": "{len} ang napili, una hanggang huli: {listed}{more}{gone}",
       "builders_to_use": "Builders na gagamitin",
       "donate_to_requests": "Mag-donate sa requests",
       "fills_every_open_request_in": "Pinupunan ang bawat bukas na request sa clan chat. Elixir o dark elixir ang bayad sa units, hindi kailanman gems.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Gamitin ang libreng boost ng Clock Tower",
       "whenever_its_clock_shows_once": "Tuwing lumalabas ang orasan nito (isang beses kada araw). Hindi kailanman ang Boost na gumagamit ng magic item.",
       "builder_base_builders_upgrades_may": "Mga builder ng Builder base na puwedeng gamitin ng upgrades; bakante ang iba. Default: lahat maliban sa isa.",
-      "which_buildings_go_first_and": "Aling buildings muna, at pag-unlock kay B.O.B",
-      "then_the_rest_army_camps": "Saka ang iba. Army: camps, barracks, laboratory at mga katulad. Any: ang pinakamahal sa kahit anong uri.",
       "work_toward_b_o_b": "Magtrabaho para kay B.O.B",
       "upgrades_what_b_o_b_2": "Ina-upgrade muna ang kailangan pa ni B.O.B, ang ika-6 na builder ng home village.",
       "upgrades_what_b_o_b": "Ina-upgrade muna ang kailangan pa ni B.O.B, ang ika-6 na builder ng home village: B.O.B Control, isang depensa sa level 9, isang troop sa 18, ang mga hero hanggang 45 level lahat-lahat (mga hero kahit naka-off sa itaas). Ikaw ang bahala sa Gear Up. Walang nagbabago kapag na-unlock na si B.O.B.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Town Hall {th}: {locked}. {then}",
       "saved": "✓ Na-save",
       "when_every_builder_is_busy": "Kapag busy ang lahat ng builder",
-      "farm_on_or_close_until": "Ituloy ang farm, o isara hanggang matapos ang unang upgrade. Kailangan ang village data.",
       "resume": "Ituloy",
       "carry_on_farming_f5": "Ituloy ang farming (F5)",
       "pause_once_the_current_action": "Mag-pause kapag tapos na ang kasalukuyang gawain (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Hindi masuri ang player tag",
       "cocfarm_is_playing_with_name": "Naglalaro ang COCFARM gamit ang settings ng {name}, batay sa pangalan lang. Kung may mga account kang magkakahawig ang pangalan, tingnan kung ito ang tama. Kung paulit-ulit itong nangyayari, magpadala ng bug report mula sa Settings → Tulong.",
       "this_account_has_several_profiles": "Maraming profile ang account na ito",
-      "the_farms_page_can_merge": "Kayang pagsamahin ng Farms page ang mga ito sa {name}, kapag nakahinto na ang lahat ng farm."
+      "the_farms_page_can_merge": "Kayang pagsamahin ng Farms page ang mga ito sa {name}, kapag nakahinto na ang lahat ng farm.",
+      "setup_assistant": "Katulong sa setup",
+      "army_changed": "Binago ang army"
     },
     "farms_page": {
       "farms": "Farms",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Isa-isa",
       "how_many_lightning_spells_each": "Ilang Lightning Spell ang para sa bawat drill, sabay-sabay. Mas marami ang kailangan kapag mababa ang level ng Lightning.",
       "all_the_way_left_they": "Kapag nasa dulong kaliwa, isa-isa silang ibinabagsak at humihinto kapag wala nang maibigay ang drill: mas mabagal, pero hindi na tatamaan ang ubos na drill. Ang matitira ay para sa susunod na laban.",
-      "ends_the_battle_once_the_2": "Tinatapos ang laban kapag napuno ng loot ang storages mo. Kapag puno ang lahat ng storage, hihinto ito sa pag-atake hanggang may espasyo, maliban sa Star Bonus, Clan Games at league bonus farming."
+      "ends_the_battle_once_the_2": "Tinatapos ang laban kapag napuno ng loot ang storages mo. Kapag puno ang lahat ng storage, hihinto ito sa pag-atake hanggang may espasyo, maliban sa Star Bonus, Clan Games at league bonus farming.",
+      "only_the_buildings_heroes_research": "Ang buildings, heroes, research at equipment lang na pinili mo, at mga plano ayon sa Town Hall level",
+      "only_these_heroes": "Ang mga hero na ito lang",
+      "len_picked_first_to_last": "{len} ang napili, mula una hanggang huli: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Pagkatapos, i-upgrade ang iba",
+      "then_the_rest": ", saka ang iba",
+      "len_picked_with_nothing_left": "{len} ang napili, pero wala pang maa-upgrade sa mga ito: ang iba ang ina-upgrade",
+      "1_to_168_hours_24": "1 hanggang 168 oras. 24: isang beses kada araw.",
+      "check_every": "Tingnan kada"
     },
     "label_of": {
       "none_leave_the_army_as": "Wala: hayaan ang army",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Kopyahin ang army code",
       "paste_army_code": "I-paste ang army code",
       "share_an_army": "Mag-share ng army",
-      "the_army_picked_above_as": "Ang napiling army sa itaas bilang isang linya ng text. Idinadagdag sa listahan ang na-paste."
+      "the_army_picked_above_as": "Ang napiling army sa itaas bilang isang linya ng text. Idinadagdag sa listahan ang na-paste.",
+      "build_army": "Bumuo ng army…",
+      "click_together_an_army_of": "Bumuo sa pag-click ng army ng mga troop, spell at siege machine"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: bases lang na wala pang nakakakuha ng star. 1 o 2: puwedeng atakihin ulit ang bases na may ganoong dami ng stars o mas kaunti. 3: kahit anong base. Sa huling 3 oras na naglalaro ang bot bago matapos ang war, aatakihin ang kahit anong base na wala pang 3 stars kung wala nang iba."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Ituloy ang farming: patuloy na nagfa-farm. Isara ang laro: hanggang matapos ang unang upgrade. Isara ang COCFARM: nagsasara ang laro, emulator at COCFARM, at binubuksan ulit ng Windows kapag tapos na ang unang upgrade (task \"{TASK}\"); nagfa-farm lang hanggang kaya nang bayaran ang susunod. Kailangan ang village data. Kapag naka-on ang war attacks, bumabalik din ang dalawa pagsimula ng battle day, at sa mga huling oras ng war kung may natitira ka pang attack."
+      "farm_on_or_close_until": "Ituloy ang farm, o isara hanggang matapos ang unang upgrade, agad o kapag puno na ang mga storage. Kailangan ang village data.",
+      "keep_farming_it_farms_on_2": "Ituloy ang farming: patuloy na nagfa-farm. Punuin, saka isara: patuloy na nagfa-farm hanggang mapuno ang mga storage sa home village, saka isinasara ang laro hanggang matapos ang unang upgrade. Isara ang laro: hanggang matapos ang unang upgrade. Isara ang COCFARM: nagsasara ang laro, emulator at COCFARM, at binubuksan ulit ng Windows kapag tapos na ang unang upgrade (task \"{TASK}\"); nagfa-farm lang hanggang kaya nang bayaran ang susunod. Kailangan ang village data. Kapag naka-on ang war attacks, bumabalik din ang dalawa pagsimula ng battle day, at sa mga huling oras ng war kung may natitira ka pang attack.",
+      "fill_then_close": "Punuin, saka isara"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "Hindi ma-save ng COCFARM ang settings mo. Isara ang anumang program na nakabukas sa mga file nito, tiyaking hindi puno ang disk, saka suriin ulit.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Kine-claim sa Supercell Store",
       "no_reward_links_right_now": "Walang reward link sa ngayon.",
       "checked_at_checked_some_may": "Sinuri noong {checked}. Baka ubos na ang ilan: ang game lang ang makakapagsabi.",
-      "couldn_t_get_the_reward": "Hindi makuha ang mga reward link."
+      "couldn_t_get_the_reward": "Hindi makuha ang mga reward link.",
+      "claim_them_automatically": "Awtomatikong i-claim",
+      "while_farming_this_account_claims": "Habang nagfa-farm, kine-claim ng account na ito sa laro ang bawat bagong link.",
+      "claimed": "✓ Na-claim na",
+      "couldn_t_be_claimed": "Hindi ma-claim",
+      "not_claimed_yet": "Hindi pa nake-claim",
+      "claimed_on_join": "Na-claim sa {join}",
+      "claimed_on_len_of_len2": "Na-claim sa {len} sa {len2} account",
+      "each_account_has_its_own_2": "May sariling switch ang bawat account. Ang mga link na expired o hindi gumagana ay sinusubukan nang isang beses at minamarkahan. Sa website kine-claim ang mga regalo ng store, kaya ikaw na ang bahala roon.",
+      "no_longer_working": "Hindi na gumagana",
+      "expired": "Expired",
+      "doesn_t_work": "Hindi gumagana",
+      "claim_the_shop_s_free": "I-claim ang libreng regalo sa Shop",
+      "while_farming_when_the_game": "Habang nagfa-farm, kapag \"Free!\" ang nakasulat sa Shop button ng laro. Walang tina-tap na may presyo."
     },
-    "picture": {
-      "dark_elixir": "dark elixir"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Aling buildings at research muna, at pag-unlock kay B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} espasyo)\nLeft click: +1 · Right click: -1 · Shift: ±5",
+      "name_this_account_doesn_t": "{name}: wala nito ang account na ito",
+      "cost_space": "{cost} espasyo"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Iakma sa espasyo",
+      "more_or_fewer_of_each": "Dagdag o bawas sa bawat isa, para mapuno ng army ang espasyo sa itaas",
+      "fill_now": "Punuin ngayon",
+      "adds_as_many_as_still": "Idinaragdag ang lahat ng kakasya pa",
+      "save_army": "I-save ang army",
+      "no_units_selected_yet": "Wala pang napiling unit.",
+      "current_army_text": "Kasalukuyang army: {text}",
+      "army_builder": "Tagabuo ng army",
+      "fill_free_space_with": "Punuin ang bakanteng espasyo ng:",
+      "adds_add_name_free_free": "→ magdaragdag ng +{add} {name} ({free} bakanteng espasyo, {kind})",
+      "no_free_kind_space_left": "Wala nang espasyo para sa {name} ({kind})",
+      "left_click_adds_one_right": "Nagdaragdag ng isa ang left click, nagbabawas ng isa ang right click, tiglilima kapag may Shift. Kupas: wala nito ang account na ito.",
+      "name_cost_space": "{name} ({cost} espasyo)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "I-farm din ang builder base",
+      "paste_lines_of_the_log": "I-paste dito ang mga linya ng log",
+      "what_changes": "Ano ang magbabago",
+      "settings_that_don_t_go": "Mga setting na hindi magkatugma ngayon",
+      "goal": "Layunin",
+      "none": "Wala.",
+      "nothing_it_s_set_like": "Wala: ganoon na ang setting.",
+      "pick_your_town_hall_and": "Piliin ang Town Hall mo at ang pinakagusto mo. Walang magbabago hangga't hindi mo pinipindot ang Ilapat, at maibabalik ito sa History.",
+      "no_problem_cocfarm_knows_in": "Walang problemang alam ng COCFARM sa mga linyang ito."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Buksan ang katulong",
+      "suggests_settings_for_your_town": "Nagmumungkahi ng settings para sa Town Hall at layunin mo, at hinahanap ang mga setting at linya ng log na nagpapaliwanag ng problema."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "Naka-hold: ang kumander ng atake ang nagpaplano ng farming battles mo."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Balanseng farming",
+      "focus_on_gold": "Tutok sa gold",
+      "focus_on_elixir": "Tutok sa elixir",
+      "focus_on_dark_elixir": "Tutok sa dark elixir",
+      "upgrade_walls_fast": "Mabilis na i-upgrade ang mga wall",
+      "human_like_casual": "Parang tao / relaks"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Gold lang ang nagpapasya kung aling base ang aatakihin",
+      "only_elixir_decides_which_bases": "Elixir lang ang nagpapasya kung aling base ang aatakihin",
+      "a_base_needs_every_amount": "Dapat nasa base ang bawat itinakdang halaga",
+      "only_dark_elixir_decides_which": "Dark elixir lang ang nagpapasya kung aling base ang aatakihin",
+      "suggested_for_town_hall_th": "Mungkahi para sa Town Hall {th}",
+      "the_amounts_follow_your_town": "Sumusunod ang mga halaga sa Town Hall mo",
+      "keeps_these_amounts_instead_of": "Pinananatili ang mga halagang ito sa halip na ang para sa Town Hall mo",
+      "goes_to_the_builder_base": "Pumupunta sa builder base kapag puno na ang mga storage sa home village",
+      "keeps_the_builder_base_s": "Pinananatiling busy ang mga builder ng builder base",
+      "stays_in_the_home_village": "Nananatili sa home village",
+      "tells_it_when_the_upgrades": "Sinasabi nito kung kailan tapos ang mga upgrade",
+      "quick_attacks_on_the_dark": "Mabibilis na atake sa mga dark elixir drill",
+      "dark_elixir_comes_with_town": "Dumarating ang dark elixir sa Town Hall 7",
+      "spends_the_loot_on_walls": "Ginagastos ang loot sa mga wall",
+      "walls_as_soon_as_there": "Mga wall sa sandaling may loot para sa isa",
+      "what_makes_it_go_to": "Ang dahilan para lumipat ito sa kabilang village",
+      "without_upgrades_there_s_nothing": "Kung walang upgrade, walang dahilan para magsara",
+      "keeps_your_builders_busy": "Pinananatiling busy ang mga builder mo",
+      "walls_only_get_what_the": "Ang matitira lang ng mga upgrade ang napupunta sa mga wall",
+      "plays_with_pauses_like_a": "Naglalaro nang may pahinga, parang tao"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Kailangan ng village data ang pagsasara habang busy ang lahat ng builder",
+      "turn_on_read_the_village": "I-on ang \"Basahin ang village data isang beses kada araw\" para malaman ng COCFARM kung kailan tapos ang mga upgrade.",
+      "it_never_closes_upgrades_are": "Hindi ito nagsasara kailanman: naka-off ang mga upgrade",
+      "turn_on_upgrades_or_pick": "I-on ang mga upgrade, o piliin ang \"Ituloy ang farming\" para sa oras na busy ang lahat ng builder.",
+      "walls_spend_the_loot_that": "Ginagastos ng mga wall ang loot na hinihintay ng \"Punuin, saka isara\"",
+      "set_walls_to_wait_for": "Itakda ang mga wall na maghintay ng punong storage.",
+      "every_loot_minimum_is_0": "0 ang lahat ng minimum na loot",
+      "it_attacks_the_first_base": "Inaatake nito ang unang base na makita, mayaman man o mahirap.",
+      "your_town_hall_has_no": "Wala pang dark elixir ang Town Hall mo",
+      "turn_off_dark_elixir_runs": "I-off ang mga dark elixir run at gawing 0 ang minimum na dark elixir hanggang Town Hall 7.",
+      "walls_and_upgrades_spend_the": "Iisang loot ang ginagastos ng mga wall at upgrade",
+      "set_walls_to_wait_for_2": "Itakda ang mga wall na maghintay ng punong storage kung dapat mauna ang mga upgrade."
     }
   }
 }

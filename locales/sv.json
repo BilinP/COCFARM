@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "Emulatorn är inte på engelska, så spelet är troligen inte det heller, och COCFARM läser dess engelska knappar. Tryck på kugghjulet (Settings) i spelet, välj Language, sedan English, och kontrollera igen.",
       "the_game_s_screen_is": "Spelets skärm har en annan storlek än COCFARM behöver. Ställ in emulatorn på 860 x 672 vid 240 DPI, starta om den och kontrollera sedan igen.",
       "open_clash_of_clans_in": "Öppna Clash of Clans i emulatorn och logga in. Spela klart introduktionen på ett nytt konto. Om byn syns, stäng alla fönster som täcker den och kontrollera sedan igen.",
-      "reward_links": "Belöningslänkar"
+      "reward_links": "Belöningslänkar",
+      "pick_heroes_and_put_them": "Välj hjältar och sätt dem i ordning: den första får en byggare först. Ingen vald: vilken hjälte som helst.",
+      "your_picks_go_first_then": "Dina val går först, sedan allt annat det finns byte till. Av: bara dina val uppgraderas."
     },
     "farmbot_window": {
       "ranked": "Rankat",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Uppgradera Rådhuset",
       "first_among_the_buildings_once": "Först bland byggnaderna, när guldet är fullt. Medan det inte går (spelet vill att andra byggnader byggs först) startas nästa uppgradering i stället.",
       "pick_exact_upgrades": "Välj exakta uppgraderingar",
-      "only_the_buildings_research_and": "Bara byggnaderna, forskningen och utrustningen du väljer, och planer efter Rådhusnivå",
       "buildings_this_kind_first": "Byggnader: denna sort först",
       "more_upgrade_options": "Fler uppgraderingsalternativ",
       "when_to_start_new_buildings": "När den börjar, nya byggnader, hjälparna och vila",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Valda åt boten",
       "all": "Alla",
       "none": "Inga",
-      "len_picked_first_to_last": "{len} valda, först till sist: {listed}{more}{gone}",
       "builders_to_use": "Byggare att använda",
       "donate_to_requests": "Donera till förfrågningar",
       "fills_every_open_request_in": "Fyller varje öppen förfrågan i klanchatten. Enheter kostar elixir eller mörkt elixir, aldrig ädelstenar.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Använd Klocktornets gratis boost",
       "whenever_its_clock_shows_once": "När dess klocka syns (en gång om dagen). Aldrig den Boost som använder ett magiskt föremål.",
       "builder_base_builders_upgrades_may": "Byggarbasens byggare som uppgraderingar får hålla upptagna; resten hålls lediga. Standard: alla utom en.",
-      "which_buildings_go_first_and": "Vilka byggnader som går först, och att låsa upp B.O.B",
-      "then_the_rest_army_camps": "Sedan resten. Armé: läger, kaserner, laboratoriet och liknande. Vad som helst: det dyraste av alla slag.",
       "work_toward_b_o_b": "Arbeta mot B.O.B",
       "upgrades_what_b_o_b_2": "Uppgraderar det som B.O.B, hembyns sjätte byggare, fortfarande behöver före allt annat.",
       "upgrades_what_b_o_b": "Uppgraderar först det som B.O.B, hembyns 6:e byggare, fortfarande behöver: B.O.B Control, ett försvar till nivå 9, en trupp till 18, hjältarna till 45 nivåer sammanlagt (hjältarna även om de är avstängda ovan). Gear Ups gör du själv. Inget ändras när B.O.B är upplåst.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Rådhus {th}: {locked}. {then}",
       "saved": "✓ Sparat",
       "when_every_builder_is_busy": "När alla byggare är upptagna",
-      "farm_on_or_close_until": "Farma vidare, eller stäng tills den första uppgraderingen är klar. Behöver byns data.",
       "resume": "Fortsätt",
       "carry_on_farming_f5": "Fortsätt farma (F5)",
       "pause_once_the_current_action": "Pausa när den aktuella åtgärden är klar (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Det gick inte att kontrollera spelartaggen",
       "cocfarm_is_playing_with_name": "COCFARM spelar med inställningarna för {name} och går bara efter namnet. Har du konton med liknande namn, kontrollera att det är rätt. Om det fortsätter hända, skicka en felrapport från Inställningar → Hjälp.",
       "this_account_has_several_profiles": "Det här kontot har flera profiler",
-      "the_farms_page_can_merge": "Sidan Farmer kan slå ihop dem till {name}, när alla farmer är stoppade."
+      "the_farms_page_can_merge": "Sidan Farmer kan slå ihop dem till {name}, när alla farmer är stoppade.",
+      "setup_assistant": "Inställningsguide",
+      "army_changed": "Armé ändrad"
     },
     "farms_page": {
       "farms": "Farmer",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "En i taget",
       "how_many_lightning_spells_each": "Hur många Blixtformler varje borr får, alla på en gång. Blixtar på låg nivå behöver fler.",
       "all_the_way_left_they": "Längst till vänster faller de en i taget och slutar när en borr inte ger mer: långsammare, men en tom borr får inga fler. Det som blir över sparas till nästa strid.",
-      "ends_the_battle_once_the_2": "Avslutar striden när bytet fyller dina förråd. När alla förråd är fulla slutar den attackera tills det finns plats, utom för Stjärnbonusen, Klanspelen och ligabonus-farmning."
+      "ends_the_battle_once_the_2": "Avslutar striden när bytet fyller dina förråd. När alla förråd är fulla slutar den attackera tills det finns plats, utom för Stjärnbonusen, Klanspelen och ligabonus-farmning.",
+      "only_the_buildings_heroes_research": "Bara byggnaderna, hjältarna, forskningen och utrustningen du väljer, och planer efter Rådhusnivå",
+      "only_these_heroes": "Bara dessa hjältar",
+      "len_picked_first_to_last": "{len} valda, från första till sista: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Uppgradera sedan resten",
+      "then_the_rest": ", sedan resten",
+      "len_picked_with_nothing_left": "{len} valda, men inget av dem kan uppgraderas just nu: resten uppgraderas",
+      "1_to_168_hours_24": "1 till 168 timmar. 24: en gång om dagen.",
+      "check_every": "Kontrollera var"
     },
     "label_of": {
       "none_leave_the_army_as": "Ingen: lämna armén som den är",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Kopiera armékod",
       "paste_army_code": "Klistra in armékod",
       "share_an_army": "Dela en armé",
-      "the_army_picked_above_as": "Armén som valts ovan som en textrad. En inklistrad läggs till i listan."
+      "the_army_picked_above_as": "Armén som valts ovan som en textrad. En inklistrad läggs till i listan.",
+      "build_army": "Bygg armé…",
+      "click_together_an_army_of": "Klicka ihop en armé av trupper, trollformler och belägringsmaskiner"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: bara baser som ingen tagit någon stjärna från än. 1 eller 2: baser med så många stjärnor eller färre får attackeras igen. 3: vilken bas som helst. Under de sista 3 timmarna som boten spelar före krigets slut attackeras vilken bas som helst med färre än 3 stjärnor om det inte finns någon annan."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Fortsätt farma: den farmar vidare. Stäng spelet: tills den första uppgraderingen är klar. Stäng COCFARM: spelet, emulatorn och COCFARM stängs, och Windows öppnar dem igen när den första uppgraderingen är klar (uppgiften \"{TASK}\"); den farmar bara tills den kan betala för nästa. Behöver byns data. Med krigsattacker på kommer båda också tillbaka när stridsdagen börjar, och under krigets sista timmar om du har attacker kvar."
+      "farm_on_or_close_until": "Farma vidare, eller stäng tills den första uppgraderingen är klar, direkt eller med fulla förråd. Behöver byns data.",
+      "keep_farming_it_farms_on_2": "Fortsätt farma: den farmar vidare. Fyll, stäng sedan: farmar vidare tills hembyns förråd är fulla och stänger sedan spelet tills den första uppgraderingen är klar. Stäng spelet: tills den första uppgraderingen är klar. Stäng COCFARM: spelet, emulatorn och COCFARM stängs, och Windows öppnar dem igen när den första uppgraderingen är klar (uppgiften \"{TASK}\"); den farmar bara tills den kan betala för nästa. Behöver byns data. Med krigsattacker på kommer båda också tillbaka när stridsdagen börjar, och under krigets sista timmar om du har attacker kvar.",
+      "fill_then_close": "Fyll, stäng sedan"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM kunde inte spara dina inställningar. Stäng alla program som har dess filer öppna, se till att disken inte är full och kontrollera sedan igen.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Hämtas i Supercell Store",
       "no_reward_links_right_now": "Inga belöningslänkar just nu.",
       "checked_at_checked_some_may": "Kontrollerat {checked}. En del kan redan vara slut: bara spelet vet.",
-      "couldn_t_get_the_reward": "Det gick inte att hämta belöningslänkarna."
+      "couldn_t_get_the_reward": "Det gick inte att hämta belöningslänkarna.",
+      "claim_them_automatically": "Hämta dem automatiskt",
+      "while_farming_this_account_claims": "Medan det farmas hämtar det här kontot varje ny länk i spelet.",
+      "claimed": "✓ Hämtad",
+      "couldn_t_be_claimed": "Kunde inte hämtas",
+      "not_claimed_yet": "Inte hämtad än",
+      "claimed_on_join": "Hämtad på {join}",
+      "claimed_on_len_of_len2": "Hämtad på {len} av {len2} konton",
+      "each_account_has_its_own_2": "Varje konto har sin egen brytare. Länkar som gått ut eller inte fungerar provas en gång och markeras. Gåvor från webbutiken hämtas på webbplatsen, så dem får du ta själv.",
+      "no_longer_working": "Fungerar inte längre",
+      "expired": "Utgången",
+      "doesn_t_work": "Fungerar inte",
+      "claim_the_shop_s_free": "Hämta butikens gratisgåva",
+      "while_farming_when_the_game": "Medan det farmas, när spelets butiksknapp säger \"Gratis!\". Inget med ett pris trycks på."
     },
-    "picture": {
-      "dark_elixir": "mörkt elixir"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Vilka byggnader och vilken forskning som går först, och att låsa upp B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} platser)\nVänsterklick: +1 · Högerklick: -1 · Skift: ±5",
+      "name_this_account_doesn_t": "{name}: det här kontot har den inte",
+      "cost_space": "{cost} platser"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Anpassa till platserna",
+      "more_or_fewer_of_each": "Fler eller färre av varje, så att armén fyller platserna ovan",
+      "fill_now": "Fyll nu",
+      "adds_as_many_as_still": "Lägger till så många som ryms",
+      "save_army": "Spara armé",
+      "no_units_selected_yet": "Inga enheter valda än.",
+      "current_army_text": "Nuvarande armé: {text}",
+      "army_builder": "Armébyggare",
+      "fill_free_space_with": "Fyll lediga platser med:",
+      "adds_add_name_free_free": "→ lägger till +{add} {name} ({free} lediga platser, {kind})",
+      "no_free_kind_space_left": "Inga lediga platser kvar för {name} ({kind})",
+      "left_click_adds_one_right": "Vänsterklick lägger till en, högerklick tar bort en, med Skift fem åt gången. Blek: det här kontot har den inte.",
+      "name_cost_space": "{name} ({cost} platser)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Farma byggarbasen också",
+      "paste_lines_of_the_log": "Klistra in rader från loggen här",
+      "what_changes": "Vad som ändras",
+      "settings_that_don_t_go": "Inställningar som inte går ihop just nu",
+      "goal": "Mål",
+      "none": "Inga.",
+      "nothing_it_s_set_like": "Inget: det är redan inställt så.",
+      "pick_your_town_hall_and": "Välj ditt Rådhus och vad du helst vill ha. Inget ändras förrän du trycker på Verkställ, och det kan ångras i Historik.",
+      "no_problem_cocfarm_knows_in": "Inget problem som COCFARM känner till på de här raderna."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Öppna guiden",
+      "suggests_settings_for_your_town": "Föreslår inställningar för ditt Rådhus och mål, och hittar inställningar och loggrader som förklarar ett problem."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "Väntar: anfallsbefälhavaren planerar dina farmstrider."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Balanserad farmning",
+      "focus_on_gold": "Fokus på guld",
+      "focus_on_elixir": "Fokus på elixir",
+      "focus_on_dark_elixir": "Fokus på mörkt elixir",
+      "upgrade_walls_fast": "Uppgradera murar snabbt",
+      "human_like_casual": "Mänskligt / lugnt"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Bara guld avgör vilka baser som anfalls",
+      "only_elixir_decides_which_bases": "Bara elixir avgör vilka baser som anfalls",
+      "a_base_needs_every_amount": "En bas måste ha varje inställd mängd",
+      "only_dark_elixir_decides_which": "Bara mörkt elixir avgör vilka baser som anfalls",
+      "suggested_for_town_hall_th": "Föreslaget för Rådhus {th}",
+      "the_amounts_follow_your_town": "Mängderna följer ditt Rådhus",
+      "keeps_these_amounts_instead_of": "Behåller de här mängderna i stället för dem för ditt Rådhus",
+      "goes_to_the_builder_base": "Går till byggarbasen när hembyns förråd är fulla",
+      "keeps_the_builder_base_s": "Håller byggarbasens byggare sysselsatta",
+      "stays_in_the_home_village": "Stannar i hembyn",
+      "tells_it_when_the_upgrades": "Talar om när uppgraderingarna är klara",
+      "quick_attacks_on_the_dark": "Snabba anfall mot borrarna för mörkt elixir",
+      "dark_elixir_comes_with_town": "Mörkt elixir kommer med Rådhus 7",
+      "spends_the_loot_on_walls": "Lägger bytet på murar",
+      "walls_as_soon_as_there": "Murar så snart det finns byte till en",
+      "what_makes_it_go_to": "Vad som får den att gå till den andra byn",
+      "without_upgrades_there_s_nothing": "Utan uppgraderingar finns inget att stänga för",
+      "keeps_your_builders_busy": "Håller dina byggare sysselsatta",
+      "walls_only_get_what_the": "Murar får bara det uppgraderingarna lämnar",
+      "plays_with_pauses_like_a": "Spelar med pauser, som en människa"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Att stänga när alla byggare är upptagna kräver byns data",
+      "turn_on_read_the_village": "Slå på \"Läs byns data en gång om dagen\" så att COCFARM vet när uppgraderingarna är klara.",
+      "it_never_closes_upgrades_are": "Den stänger aldrig: uppgraderingar är av",
+      "turn_on_upgrades_or_pick": "Slå på uppgraderingar, eller välj \"Fortsätt farma\" för när alla byggare är upptagna.",
+      "walls_spend_the_loot_that": "Murar använder bytet som \"Fyll, stäng sedan\" väntar på",
+      "set_walls_to_wait_for": "Låt murar vänta på fulla förråd.",
+      "every_loot_minimum_is_0": "Alla bytesminimum är 0",
+      "it_attacks_the_first_base": "Den anfaller första basen den ser, rik eller fattig.",
+      "your_town_hall_has_no": "Ditt Rådhus har inget mörkt elixir än",
+      "turn_off_dark_elixir_runs": "Slå av rundorna för mörkt elixir och sätt minimum för mörkt elixir till 0 fram till Rådhus 7.",
+      "walls_and_upgrades_spend_the": "Murar och uppgraderingar använder samma byte",
+      "set_walls_to_wait_for_2": "Låt murar vänta på fulla förråd om uppgraderingar ska gå först."
     }
   }
 }

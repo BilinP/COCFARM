@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "Trình giả lập không dùng tiếng Anh nên game có lẽ cũng vậy, mà COCFARM đọc các nút tiếng Anh. Trong game, bấm bánh răng (Cài đặt), chọn Ngôn ngữ, rồi English, sau đó kiểm tra lại.",
       "the_game_s_screen_is": "Màn hình game có kích thước khác với COCFARM cần. Đặt trình giả lập thành 860 x 672 ở 240 DPI, khởi động lại nó, rồi kiểm tra lại.",
       "open_clash_of_clans_in": "Mở Clash of Clans trong trình giả lập và đăng nhập. Với tài khoản mới, chơi hết phần hướng dẫn. Nếu làng đã hiện, đóng mọi cửa sổ che nó, rồi kiểm tra lại.",
-      "reward_links": "Liên kết phần thưởng"
+      "reward_links": "Liên kết phần thưởng",
+      "pick_heroes_and_put_them": "Chọn anh hùng và xếp thứ tự: người đầu tiên được nhận thợ xây trước. Không chọn ai: anh hùng bất kỳ.",
+      "your_picks_go_first_then": "Lựa chọn của bạn trước, rồi đến mọi thứ khác đủ chiến lợi phẩm. Tắt: chỉ nâng cấp những gì bạn chọn."
     },
     "farmbot_window": {
       "ranked": "Xếp hạng",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Nâng cấp Tòa Thị Chính",
       "first_among_the_buildings_once": "Đứng đầu các công trình, khi vàng đầy. Khi chưa nâng được (game muốn xây công trình khác trước), nâng cấp kế tiếp được bắt đầu thay thế.",
       "pick_exact_upgrades": "Chọn nâng cấp cụ thể",
-      "only_the_buildings_research_and": "Chỉ các công trình, nghiên cứu và trang bị bạn chọn, và kế hoạch theo cấp Tòa Thị Chính",
       "buildings_this_kind_first": "Công trình: loại này trước",
       "more_upgrade_options": "Thêm tùy chọn nâng cấp",
       "when_to_start_new_buildings": "Khi nào bắt đầu, công trình mới, người trợ giúp và nghỉ ngơi",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Đã chọn cho bot",
       "all": "Tất cả",
       "none": "Không",
-      "len_picked_first_to_last": "Đã chọn {len}, từ đầu đến cuối: {listed}{more}{gone}",
       "builders_to_use": "Thợ xây được dùng",
       "donate_to_requests": "Tặng quân theo yêu cầu",
       "fills_every_open_request_in": "Đáp ứng mọi yêu cầu đang mở trong trò chuyện clan. Đơn vị tốn dầu hoặc dầu đen, không bao giờ tốn đá quý.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Dùng tăng tốc miễn phí của Tháp Đồng Hồ",
       "whenever_its_clock_shows_once": "Mỗi khi đồng hồ của nó hiện (mỗi ngày một lần). Không bao giờ dùng tăng tốc tốn vật phẩm phép.",
       "builder_base_builders_upgrades_may": "Số thợ xây Căn cứ Thợ xây nâng cấp được dùng; số còn lại rảnh. Mặc định: tất cả trừ một.",
-      "which_buildings_go_first_and": "Công trình nào trước, và mở khóa B.O.B",
-      "then_the_rest_army_camps": "Rồi phần còn lại. Quân đội: trại, doanh trại, phòng thí nghiệm và tương tự. Bất kỳ: thứ đắt nhất thuộc mọi loại.",
       "work_toward_b_o_b": "Hướng tới B.O.B",
       "upgrades_what_b_o_b_2": "Nâng cấp trước tiên những gì B.O.B, thợ xây thứ 6 của làng chính, còn cần.",
       "upgrades_what_b_o_b": "Nâng cấp trước những gì B.O.B, thợ xây thứ 6 của làng chính, còn cần: B.O.B Control, một công trình phòng thủ lên cấp 9, một quân lên 18, các anh hùng tổng cộng 45 cấp (anh hùng kể cả khi tắt ở trên). Gear Up bạn tự làm. Không có gì thay đổi khi B.O.B đã mở khóa.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Tòa Thị Chính {th}: {locked}. {then}",
       "saved": "✓ Đã lưu",
       "when_every_builder_is_busy": "Khi mọi thợ xây đều bận",
-      "farm_on_or_close_until": "Farm tiếp, hoặc đóng đến khi nâng cấp đầu tiên xong. Cần dữ liệu làng.",
       "resume": "Tiếp tục",
       "carry_on_farming_f5": "Tiếp tục farm (F5)",
       "pause_once_the_current_action": "Tạm dừng khi xong việc hiện tại (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Không kiểm tra được thẻ người chơi",
       "cocfarm_is_playing_with_name": "COCFARM đang chơi với cài đặt của {name}, chỉ dựa vào tên. Nếu bạn có các tài khoản tên gần giống nhau, hãy kiểm tra xem có đúng không. Nếu việc này cứ lặp lại, hãy gửi báo cáo lỗi từ Cài đặt → Trợ giúp.",
       "this_account_has_several_profiles": "Tài khoản này có nhiều hồ sơ",
-      "the_farms_page_can_merge": "Trang Farm có thể gộp chúng vào {name}, khi mọi farm đã dừng."
+      "the_farms_page_can_merge": "Trang Farm có thể gộp chúng vào {name}, khi mọi farm đã dừng.",
+      "setup_assistant": "Trợ lý thiết lập",
+      "army_changed": "Đã đổi quân đội"
     },
     "farms_page": {
       "farms": "Farm",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Từng cái một",
       "how_many_lightning_spells_each": "Mỗi máy khoan nhận bao nhiêu phép Sét, thả cùng một lượt. Sét cấp thấp cần nhiều hơn.",
       "all_the_way_left_they": "Kéo hết sang trái, chúng được thả từng cái một và dừng khi máy khoan không cho thêm gì: chậm hơn, nhưng máy khoan đã cạn không bị đánh nữa. Phần còn lại để dành cho trận sau.",
-      "ends_the_battle_once_the_2": "Kết thúc trận khi chiến lợi phẩm làm đầy kho. Khi mọi kho đều đầy, bot ngừng tấn công cho đến khi có chỗ, trừ Thưởng Sao, Trò chơi Clan và farm thưởng giải đấu."
+      "ends_the_battle_once_the_2": "Kết thúc trận khi chiến lợi phẩm làm đầy kho. Khi mọi kho đều đầy, bot ngừng tấn công cho đến khi có chỗ, trừ Thưởng Sao, Trò chơi Clan và farm thưởng giải đấu.",
+      "only_the_buildings_heroes_research": "Chỉ các công trình, anh hùng, nghiên cứu và trang bị bạn chọn, và kế hoạch theo cấp Tòa Thị Chính",
+      "only_these_heroes": "Chỉ các anh hùng này",
+      "len_picked_first_to_last": "Đã chọn {len}, từ đầu đến cuối: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Sau đó nâng cấp phần còn lại",
+      "then_the_rest": ", rồi phần còn lại",
+      "len_picked_with_nothing_left": "Đã chọn {len}, nhưng hiện chưa có gì để nâng cấp: nâng cấp phần còn lại",
+      "1_to_168_hours_24": "1 đến 168 giờ. 24: mỗi ngày một lần.",
+      "check_every": "Kiểm tra mỗi"
     },
     "label_of": {
       "none_leave_the_army_as": "Không: giữ nguyên đội quân",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Sao chép mã quân",
       "paste_army_code": "Dán mã quân",
       "share_an_army": "Chia sẻ đội quân",
-      "the_army_picked_above_as": "Đội quân chọn ở trên thành một dòng chữ. Đội quân dán vào được thêm vào danh sách."
+      "the_army_picked_above_as": "Đội quân chọn ở trên thành một dòng chữ. Đội quân dán vào được thêm vào danh sách.",
+      "build_army": "Lập quân đội…",
+      "click_together_an_army_of": "Nhấp để ghép một đội quân gồm lính, bùa phép và cỗ máy công thành"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: chỉ căn cứ chưa ai lấy sao. 1 hoặc 2: căn cứ có chừng đó sao hoặc ít hơn có thể bị tấn công lại. 3: căn cứ bất kỳ. Trong 3 giờ cuối bot chơi trước khi chiến tranh kết thúc, nếu không còn căn cứ nào khác thì căn cứ nào dưới 3 sao cũng bị tấn công."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Tiếp tục farm: vẫn farm tiếp. Đóng game: đến khi nâng cấp đầu tiên xong. Đóng COCFARM: game, giả lập và COCFARM đóng lại, Windows mở lại khi nâng cấp đầu tiên xong (tác vụ \"{TASK}\"); chỉ farm đến khi đủ trả cho lần tiếp theo. Cần dữ liệu làng. Nếu bật đánh chiến tranh, cả hai cũng mở lại khi ngày chiến đấu bắt đầu, và trong những giờ cuối chiến tranh nếu bạn còn lượt đánh."
+      "farm_on_or_close_until": "Farm tiếp, hoặc đóng đến khi nâng cấp đầu tiên xong, ngay lập tức hoặc khi kho đầy. Cần dữ liệu làng.",
+      "keep_farming_it_farms_on_2": "Tiếp tục farm: vẫn farm tiếp. Làm đầy rồi đóng: farm tiếp đến khi kho ở làng chính đầy, rồi đóng game đến khi nâng cấp đầu tiên xong. Đóng game: đến khi nâng cấp đầu tiên xong. Đóng COCFARM: game, giả lập và COCFARM đóng lại, Windows mở lại khi nâng cấp đầu tiên xong (tác vụ \"{TASK}\"); chỉ farm đến khi đủ trả cho lần tiếp theo. Cần dữ liệu làng. Nếu bật đánh chiến tranh, cả hai cũng mở lại khi ngày chiến đấu bắt đầu, và trong những giờ cuối chiến tranh nếu bạn còn lượt đánh.",
+      "fill_then_close": "Làm đầy rồi đóng"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM không lưu được cài đặt. Đóng chương trình đang mở các tệp của nó, kiểm tra ổ đĩa chưa đầy, rồi kiểm tra lại.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Nhận trên Supercell Store",
       "no_reward_links_right_now": "Hiện không có liên kết phần thưởng nào.",
       "checked_at_checked_some_may": "Đã kiểm tra lúc {checked}. Một số có thể đã hết lượt: chỉ game mới biết.",
-      "couldn_t_get_the_reward": "Không lấy được liên kết phần thưởng."
+      "couldn_t_get_the_reward": "Không lấy được liên kết phần thưởng.",
+      "claim_them_automatically": "Tự động nhận",
+      "while_farming_this_account_claims": "Trong lúc farm, tài khoản này nhận mọi liên kết mới trong game.",
+      "claimed": "✓ Đã nhận",
+      "couldn_t_be_claimed": "Không nhận được",
+      "not_claimed_yet": "Chưa nhận",
+      "claimed_on_join": "Đã nhận trên {join}",
+      "claimed_on_len_of_len2": "Đã nhận trên {len}/{len2} tài khoản",
+      "each_account_has_its_own_2": "Mỗi tài khoản có công tắc riêng. Liên kết hết hạn hoặc không hoạt động được thử một lần rồi đánh dấu. Quà của cửa hàng web phải nhận trên trang web, nên phần đó dành cho bạn.",
+      "no_longer_working": "Không còn hoạt động",
+      "expired": "Hết hạn",
+      "doesn_t_work": "Không hoạt động",
+      "claim_the_shop_s_free": "Nhận quà miễn phí trong Cửa hàng",
+      "while_farming_when_the_game": "Trong lúc farm, khi nút Cửa hàng của game ghi \"Miễn phí!\". Không chạm vào thứ gì có giá."
     },
-    "picture": {
-      "dark_elixir": "dầu đen"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Công trình và nghiên cứu nào trước, và mở khóa B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} chỗ)\nNhấp trái: +1 · Nhấp phải: -1 · Shift: ±5",
+      "name_this_account_doesn_t": "{name}: tài khoản này không có",
+      "cost_space": "{cost} chỗ"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Chỉnh vừa số chỗ",
+      "more_or_fewer_of_each": "Tăng hoặc giảm từng loại để quân đội lấp đầy số chỗ ở trên",
+      "fill_now": "Lấp đầy ngay",
+      "adds_as_many_as_still": "Thêm nhiều nhất có thể",
+      "save_army": "Lưu quân đội",
+      "no_units_selected_yet": "Chưa chọn đơn vị nào.",
+      "current_army_text": "Quân đội hiện tại: {text}",
+      "army_builder": "Trình lập quân đội",
+      "fill_free_space_with": "Lấp chỗ trống bằng:",
+      "adds_add_name_free_free": "→ thêm +{add} {name} (còn trống {free} chỗ, {kind})",
+      "no_free_kind_space_left": "Không còn chỗ cho {name} ({kind})",
+      "left_click_adds_one_right": "Nhấp trái thêm một, nhấp phải bớt một, giữ Shift thì năm mỗi lần. Mờ: tài khoản này không có.",
+      "name_cost_space": "{name} ({cost} chỗ)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Farm cả Căn cứ Thợ xây",
+      "paste_lines_of_the_log": "Dán các dòng nhật ký vào đây",
+      "what_changes": "Những gì thay đổi",
+      "settings_that_don_t_go": "Các cài đặt hiện không hợp nhau",
+      "goal": "Mục tiêu",
+      "none": "Không có.",
+      "nothing_it_s_set_like": "Không có gì: đã được đặt như vậy.",
+      "pick_your_town_hall_and": "Chọn Tòa Thị Chính của bạn và điều bạn muốn nhất. Không có gì thay đổi cho đến khi bạn nhấn Áp dụng, và có thể hoàn tác trong Lịch sử.",
+      "no_problem_cocfarm_knows_in": "Không có sự cố nào COCFARM biết trong các dòng này."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Mở trợ lý",
+      "suggests_settings_for_your_town": "Gợi ý cài đặt theo Tòa Thị Chính và mục tiêu của bạn, và tìm các cài đặt, dòng nhật ký giải thích sự cố."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "Đang hoãn: chỉ huy tấn công lên kế hoạch cho các trận farm của bạn."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Farm cân bằng",
+      "focus_on_gold": "Tập trung vàng",
+      "focus_on_elixir": "Tập trung dầu",
+      "focus_on_dark_elixir": "Tập trung dầu đen",
+      "upgrade_walls_fast": "Nâng cấp tường nhanh",
+      "human_like_casual": "Giống người / thong thả"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Chỉ vàng quyết định nhà nào bị tấn công",
+      "only_elixir_decides_which_bases": "Chỉ dầu quyết định nhà nào bị tấn công",
+      "a_base_needs_every_amount": "Một nhà phải có đủ mọi mức đã đặt",
+      "only_dark_elixir_decides_which": "Chỉ dầu đen quyết định nhà nào bị tấn công",
+      "suggested_for_town_hall_th": "Đề xuất cho Tòa Thị Chính {th}",
+      "the_amounts_follow_your_town": "Các mức theo Tòa Thị Chính của bạn",
+      "keeps_these_amounts_instead_of": "Giữ các mức này thay cho mức của Tòa Thị Chính của bạn",
+      "goes_to_the_builder_base": "Sang Căn cứ Thợ xây khi kho ở làng chính đã đầy",
+      "keeps_the_builder_base_s": "Giữ cho thợ ở Căn cứ Thợ xây luôn bận",
+      "stays_in_the_home_village": "Ở lại làng chính",
+      "tells_it_when_the_upgrades": "Cho biết khi nào nâng cấp xong",
+      "quick_attacks_on_the_dark": "Tấn công nhanh vào máy khoan dầu đen",
+      "dark_elixir_comes_with_town": "Dầu đen có từ Tòa Thị Chính 7",
+      "spends_the_loot_on_walls": "Dùng chiến lợi phẩm cho tường",
+      "walls_as_soon_as_there": "Nâng tường ngay khi đủ cho một đoạn",
+      "what_makes_it_go_to": "Điều khiến nó sang làng kia",
+      "without_upgrades_there_s_nothing": "Không có nâng cấp thì không có lý do để đóng",
+      "keeps_your_builders_busy": "Giữ cho thợ xây của bạn luôn bận",
+      "walls_only_get_what_the": "Tường chỉ nhận phần nâng cấp để lại",
+      "plays_with_pauses_like_a": "Chơi có nghỉ, như người thật"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Đóng khi mọi thợ xây đều bận cần dữ liệu làng",
+      "turn_on_read_the_village": "Bật \"Đọc dữ liệu làng mỗi ngày một lần\" để COCFARM biết khi nào nâng cấp xong.",
+      "it_never_closes_upgrades_are": "Nó không bao giờ đóng: nâng cấp đang tắt",
+      "turn_on_upgrades_or_pick": "Bật nâng cấp, hoặc chọn \"Tiếp tục farm\" cho lúc mọi thợ xây đều bận.",
+      "walls_spend_the_loot_that": "Tường tiêu chiến lợi phẩm mà \"Làm đầy rồi đóng\" đang chờ",
+      "set_walls_to_wait_for": "Đặt tường chờ đến khi kho đầy.",
+      "every_loot_minimum_is_0": "Mọi mức chiến lợi phẩm tối thiểu đều là 0",
+      "it_attacks_the_first_base": "Nó tấn công nhà đầu tiên nhìn thấy, giàu hay nghèo.",
+      "your_town_hall_has_no": "Tòa Thị Chính của bạn chưa có dầu đen",
+      "turn_off_dark_elixir_runs": "Tắt các lượt dầu đen và đặt mức dầu đen tối thiểu là 0 cho đến Tòa Thị Chính 7.",
+      "walls_and_upgrades_spend_the": "Tường và nâng cấp dùng chung chiến lợi phẩm",
+      "set_walls_to_wait_for_2": "Đặt tường chờ đến khi kho đầy nếu nâng cấp cần đi trước."
     }
   }
 }

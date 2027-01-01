@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "O emulador não está em inglês, então o jogo provavelmente também não, e o COCFARM lê os botões em inglês. No jogo, toque na engrenagem (Configurações), escolha Idioma, depois English, e verifique de novo.",
       "the_game_s_screen_is": "A tela do jogo não está no tamanho que o COCFARM precisa. Ajuste o emulador para 860 x 672 a 240 DPI, reinicie-o e verifique de novo.",
       "open_clash_of_clans_in": "Abra o Clash of Clans no emulador e entre na conta. Em uma conta nova, jogue o tutorial até o fim. Se a vila estiver aparecendo, feche qualquer janela que a cubra e verifique de novo.",
-      "reward_links": "Links de recompensas"
+      "reward_links": "Links de recompensas",
+      "pick_heroes_and_put_them": "Escolha heróis e coloque-os em ordem: o primeiro recebe um construtor primeiro. Nenhum escolhido: qualquer herói.",
+      "your_picks_go_first_then": "Suas escolhas vão primeiro, depois tudo o mais para o que houver saque. Desligado: só suas escolhas são melhoradas."
     },
     "farmbot_window": {
       "ranked": "Ranqueadas",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Melhorar o Centro de Vila",
       "first_among_the_buildings_once": "Primeiro entre as construções, assim que o ouro estiver cheio. Enquanto não puder (o jogo quer outras construções antes), a próxima melhoria é iniciada no lugar.",
       "pick_exact_upgrades": "Escolher melhorias exatas",
-      "only_the_buildings_research_and": "Só as construções, pesquisas e equipamentos que você escolher, e planos por nível do Centro de Vila",
       "buildings_this_kind_first": "Construções: este tipo primeiro",
       "more_upgrade_options": "Mais opções de melhorias",
       "when_to_start_new_buildings": "Quando começar, novas construções, os ajudantes e o descanso",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Escolhido para o bot",
       "all": "Todos",
       "none": "Nenhum",
-      "len_picked_first_to_last": "{len} escolhidos, do primeiro ao último: {listed}{more}{gone}",
       "builders_to_use": "Construtores a usar",
       "donate_to_requests": "Doar aos pedidos",
       "fills_every_open_request_in": "Atende cada pedido aberto no chat do clã. As unidades custam elixir ou elixir negro, nunca gemas.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Usar o impulso grátis da Torre do Relógio",
       "whenever_its_clock_shows_once": "Sempre que o relógio dela aparece (uma vez por dia). Nunca o impulso que usa um item mágico.",
       "builder_base_builders_upgrades_may": "Construtores da Base do Construtor que as melhorias podem ocupar; o resto fica livre. Padrão: todos menos um.",
-      "which_buildings_go_first_and": "Quais construções vêm primeiro, e desbloquear o B.O.B",
-      "then_the_rest_army_camps": "Depois, o resto. Exército: acampamentos, quartéis, o laboratório e afins. Qualquer: o mais caro de qualquer tipo.",
       "work_toward_b_o_b": "Trabalhar rumo ao B.O.B",
       "upgrades_what_b_o_b_2": "Melhora antes de tudo o que o B.O.B, o 6º construtor da vila principal, ainda precisa.",
       "upgrades_what_b_o_b": "Melhora primeiro o que o B.O.B, o 6º construtor da vila principal, ainda precisa: B.O.B Control, uma defesa ao nível 9, uma tropa ao 18, os heróis a 45 níveis no total (os heróis mesmo se estiverem desligados acima). As Gear Up ficam com você. Nada muda depois que o B.O.B é desbloqueado.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Centro de Vila {th}: {locked}. {then}",
       "saved": "✓ Salvo",
       "when_every_builder_is_busy": "Quando todos os construtores estão ocupados",
-      "farm_on_or_close_until": "Continuar farmando, ou fechar até a primeira melhoria terminar. Precisa dos dados da vila.",
       "resume": "Retomar",
       "carry_on_farming_f5": "Continuar farmando (F5)",
       "pause_once_the_current_action": "Pausar quando a ação atual terminar (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Não foi possível verificar a tag do jogador",
       "cocfarm_is_playing_with_name": "O COCFARM está jogando com as configurações de {name}, guiando-se só pelo nome. Se você tem contas com nomes parecidos, confira se é a certa. Se isso continuar acontecendo, envie um relatório de erro em Configurações → Ajuda.",
       "this_account_has_several_profiles": "Esta conta tem vários perfis",
-      "the_farms_page_can_merge": "A página Fazendas pode juntá-los em {name}, quando todas as fazendas estiverem paradas."
+      "the_farms_page_can_merge": "A página Fazendas pode juntá-los em {name}, quando todas as fazendas estiverem paradas.",
+      "setup_assistant": "Assistente de configuração",
+      "army_changed": "Exército alterado"
     },
     "farms_page": {
       "farms": "Fazendas",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Um de cada vez",
       "how_many_lightning_spells_each": "Quantos Feitiços de Relâmpago cada perfuratriz recebe, todos de uma vez. Relâmpagos de nível baixo precisam de mais.",
       "all_the_way_left_they": "Todo para a esquerda, eles caem um de cada vez e param quando uma perfuratriz não dá mais nada: mais lento, mas uma perfuratriz vazia não recebe mais. O que sobrar fica para a próxima batalha.",
-      "ends_the_battle_once_the_2": "Termina a batalha quando o saque enche seus depósitos. Com todos os depósitos cheios, para de atacar até haver espaço, exceto pelo Bônus de Estrelas, pelos Jogos do Clã e pelo farm de bônus de liga."
+      "ends_the_battle_once_the_2": "Termina a batalha quando o saque enche seus depósitos. Com todos os depósitos cheios, para de atacar até haver espaço, exceto pelo Bônus de Estrelas, pelos Jogos do Clã e pelo farm de bônus de liga.",
+      "only_the_buildings_heroes_research": "Só as construções, heróis, pesquisas e equipamentos que você escolher, e planos por nível do Centro de Vila",
+      "only_these_heroes": "Só estes heróis",
+      "len_picked_first_to_last": "{len} escolhidos, do primeiro ao último: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Depois, melhorar o resto",
+      "then_the_rest": ", depois o resto",
+      "len_picked_with_nothing_left": "{len} escolhidos, sem nada a melhorar neles por enquanto: o resto é melhorado",
+      "1_to_168_hours_24": "De 1 a 168 horas. 24: uma vez por dia.",
+      "check_every": "Verificar a cada"
     },
     "label_of": {
       "none_leave_the_army_as": "Nenhum: deixar o exército como está",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Copiar código do exército",
       "paste_army_code": "Colar código do exército",
       "share_an_army": "Compartilhar um exército",
-      "the_army_picked_above_as": "O exército escolhido acima como uma linha de texto. Um colado é adicionado à lista."
+      "the_army_picked_above_as": "O exército escolhido acima como uma linha de texto. Um colado é adicionado à lista.",
+      "build_army": "Montar exército…",
+      "click_together_an_army_of": "Monte com cliques um exército de tropas, feitiços e máquinas de cerco"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: só bases das quais ninguém tirou estrela ainda. 1 ou 2: bases com essa quantidade de estrelas ou menos podem ser atacadas de novo. 3: qualquer base. Nas últimas 3 horas em que o bot joga antes de a guerra acabar, qualquer base com menos de 3 estrelas é atacada se não houver outra."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Continuar farmando: continua. Fechar o jogo: até a primeira melhoria terminar. Fechar o COCFARM: o jogo, o emulador e o COCFARM fecham, e o Windows os abre de novo quando a primeira melhoria termina (tarefa \"{TASK}\"); farma só até poder pagar a próxima. Precisa dos dados da vila. Com os ataques de guerra ligados, os dois também voltam quando o dia de batalha começa, e nas últimas horas da guerra se você ainda tiver ataques."
+      "farm_on_or_close_until": "Continuar farmando, ou fechar até a primeira melhoria terminar, na hora ou com os armazéns cheios. Precisa dos dados da vila.",
+      "keep_farming_it_farms_on_2": "Continuar farmando: continua. Encher, depois fechar: continua farmando até os armazéns da vila principal encherem, depois fecha o jogo até a primeira melhoria terminar. Fechar o jogo: até a primeira melhoria terminar. Fechar o COCFARM: o jogo, o emulador e o COCFARM fecham, e o Windows os abre de novo quando a primeira melhoria termina (tarefa \"{TASK}\"); farma só até poder pagar a próxima. Precisa dos dados da vila. Com os ataques de guerra ligados, os dois também voltam quando o dia de batalha começa, e nas últimas horas da guerra se você ainda tiver ataques.",
+      "fill_then_close": "Encher, depois fechar"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "O COCFARM não conseguiu salvar suas configurações. Feche qualquer programa que esteja com os arquivos dele abertos, verifique se o disco não está cheio e verifique de novo.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Resgatados na Supercell Store",
       "no_reward_links_right_now": "Nenhum link de recompensa no momento.",
       "checked_at_checked_some_may": "Verificado às {checked}. Alguns podem já ter se esgotado: só o jogo sabe dizer.",
-      "couldn_t_get_the_reward": "Não foi possível obter os links de recompensas."
+      "couldn_t_get_the_reward": "Não foi possível obter os links de recompensas.",
+      "claim_them_automatically": "Resgatar automaticamente",
+      "while_farming_this_account_claims": "Enquanto farma, esta conta resgata cada link novo no jogo.",
+      "claimed": "✓ Resgatado",
+      "couldn_t_be_claimed": "Não foi possível resgatar",
+      "not_claimed_yet": "Ainda não resgatado",
+      "claimed_on_join": "Resgatado em {join}",
+      "claimed_on_len_of_len2": "Resgatado em {len} de {len2} contas",
+      "each_account_has_its_own_2": "Cada conta tem seu próprio botão. Links expirados ou que não funcionam são tentados uma vez e marcados. Presentes da loja on-line são resgatados no site, então ficam por sua conta.",
+      "no_longer_working": "Não funciona mais",
+      "expired": "Expirado",
+      "doesn_t_work": "Não funciona",
+      "claim_the_shop_s_free": "Resgatar o presente grátis da Loja",
+      "while_farming_when_the_game": "Enquanto farma, quando o botão da Loja do jogo diz \"Grátis!\". Nada que tenha preço é tocado."
     },
-    "picture": {
-      "dark_elixir": "elixir negro"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Quais construções e pesquisas vêm primeiro, e desbloquear o B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} de espaço)\nClique esquerdo: +1 · Clique direito: -1 · Shift: ±5",
+      "name_this_account_doesn_t": "{name}: esta conta não tem",
+      "cost_space": "{cost} de espaço"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Ajustar ao espaço",
+      "more_or_fewer_of_each": "Mais ou menos de cada, para o exército preencher o espaço acima",
+      "fill_now": "Encher agora",
+      "adds_as_many_as_still": "Adiciona quantos ainda couberem",
+      "save_army": "Salvar exército",
+      "no_units_selected_yet": "Nenhuma unidade escolhida ainda.",
+      "current_army_text": "Exército atual: {text}",
+      "army_builder": "Montador de exército",
+      "fill_free_space_with": "Encher o espaço livre com:",
+      "adds_add_name_free_free": "→ adiciona +{add} {name} ({free} de espaço livre, {kind})",
+      "no_free_kind_space_left": "Sem espaço livre para {name} ({kind})",
+      "left_click_adds_one_right": "O clique esquerdo adiciona um, o direito tira um, com Shift cinco de cada vez. Apagado: esta conta não tem.",
+      "name_cost_space": "{name} ({cost} de espaço)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Farmar também a Base do Construtor",
+      "paste_lines_of_the_log": "Cole linhas do registro aqui",
+      "what_changes": "O que muda",
+      "settings_that_don_t_go": "Configurações que não combinam agora",
+      "goal": "Objetivo",
+      "none": "Nenhuma.",
+      "nothing_it_s_set_like": "Nada: já está configurado assim.",
+      "pick_your_town_hall_and": "Escolha seu Centro de Vila e o que você mais quer. Nada muda até você clicar em Aplicar, e o Histórico pode desfazer.",
+      "no_problem_cocfarm_knows_in": "Nenhum problema que o COCFARM conheça nestas linhas."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Abrir o assistente",
+      "suggests_settings_for_your_town": "Sugere configurações para seu Centro de Vila e objetivo, e encontra configurações e linhas do registro que explicam um problema."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "Em espera: o comandante de ataques planeja suas batalhas de farm."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Farm equilibrado",
+      "focus_on_gold": "Foco em ouro",
+      "focus_on_elixir": "Foco em elixir",
+      "focus_on_dark_elixir": "Foco em Elixir Negro",
+      "upgrade_walls_fast": "Melhorar muros rápido",
+      "human_like_casual": "Como uma pessoa / tranquilo"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Só o ouro decide quais bases são atacadas",
+      "only_elixir_decides_which_bases": "Só o elixir decide quais bases são atacadas",
+      "a_base_needs_every_amount": "Uma base precisa de todas as quantidades definidas",
+      "only_dark_elixir_decides_which": "Só o Elixir Negro decide quais bases são atacadas",
+      "suggested_for_town_hall_th": "Sugerido para o Centro de Vila {th}",
+      "the_amounts_follow_your_town": "As quantidades seguem seu Centro de Vila",
+      "keeps_these_amounts_instead_of": "Mantém estas quantidades em vez das do seu Centro de Vila",
+      "goes_to_the_builder_base": "Vai para a Base do Construtor quando os armazéns da vila principal estão cheios",
+      "keeps_the_builder_base_s": "Mantém ocupados os construtores da Base do Construtor",
+      "stays_in_the_home_village": "Fica na vila principal",
+      "tells_it_when_the_upgrades": "Informa quando as melhorias terminam",
+      "quick_attacks_on_the_dark": "Ataques rápidos às brocas de Elixir Negro",
+      "dark_elixir_comes_with_town": "O Elixir Negro chega com o Centro de Vila 7",
+      "spends_the_loot_on_walls": "Gasta o saque em muros",
+      "walls_as_soon_as_there": "Muros assim que houver saque para um",
+      "what_makes_it_go_to": "O que o faz ir para a outra vila",
+      "without_upgrades_there_s_nothing": "Sem melhorias, não há por que fechar",
+      "keeps_your_builders_busy": "Mantém seus construtores ocupados",
+      "walls_only_get_what_the": "Os muros só recebem o que as melhorias deixam",
+      "plays_with_pauses_like_a": "Joga com pausas, como uma pessoa"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Fechar enquanto todos os construtores estão ocupados precisa dos dados da vila",
+      "turn_on_read_the_village": "Ligue \"Ler os dados da vila uma vez por dia\" para o COCFARM saber quando as melhorias terminam.",
+      "it_never_closes_upgrades_are": "Nunca fecha: as melhorias estão desligadas",
+      "turn_on_upgrades_or_pick": "Ligue as melhorias, ou escolha \"Continuar farmando\" para quando todos os construtores estão ocupados.",
+      "walls_spend_the_loot_that": "Os muros gastam o saque que \"Encher, depois fechar\" espera",
+      "set_walls_to_wait_for": "Configure os muros para esperar os armazéns cheios.",
+      "every_loot_minimum_is_0": "Todos os mínimos de saque são 0",
+      "it_attacks_the_first_base": "Ataca a primeira base que vê, rica ou pobre.",
+      "your_town_hall_has_no": "Seu Centro de Vila ainda não tem Elixir Negro",
+      "turn_off_dark_elixir_runs": "Desligue as rodadas de Elixir Negro e deixe o mínimo de Elixir Negro em 0 até o Centro de Vila 7.",
+      "walls_and_upgrades_spend_the": "Muros e melhorias gastam o mesmo saque",
+      "set_walls_to_wait_for_2": "Configure os muros para esperar os armazéns cheios se as melhorias devem vir primeiro."
     }
   }
 }

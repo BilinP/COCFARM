@@ -21,7 +21,7 @@ STORAGE_MAX_TRIES = 3  # readings a day of what a village's storages hold, until
 # village's are removed once a day (kept beside the village data, so a
 # restart doesn't bring the run forward).
 OBSTACLES_EVERY = timedelta(days=1)
-SHOP_GIFTS = 5  # free gifts taken in one visit at most (two waited at once on Bix)
+SHOP_GIFTS = 5  # free gifts taken in one visit at most (two can wait at once)
 SHOP_AGAIN = timedelta(hours=6)  # after a free gift in the Shop that couldn't be taken
 REWARDS_EVERY = timedelta(minutes=30)  # between looks for new reward links (the list changes at most hourly)
 TREASURY_EVERY = timedelta(hours=6)  # between looks at the Clan Castle's treasury (it fills from wars and Star Bonuses)

@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "De emulator staat niet in het Engels, dus het spel waarschijnlijk ook niet, en COCFARM leest de Engelse knoppen. Tik in het spel op het tandwiel (Instellingen), kies Taal, dan English, en controleer opnieuw.",
       "the_game_s_screen_is": "Het spelscherm heeft een ander formaat dan COCFARM nodig heeft. Zet de emulator op 860 x 672 bij 240 DPI, herstart hem en controleer dan opnieuw.",
       "open_clash_of_clans_in": "Open Clash of Clans in de emulator en meld je aan. Speel op een nieuw account de tutorial helemaal uit. Is het dorp er, sluit dan elk venster dat eroverheen staat en controleer opnieuw.",
-      "reward_links": "Beloningslinks"
+      "reward_links": "Beloningslinks",
+      "pick_heroes_and_put_them": "Kies helden en zet ze op volgorde: de eerste krijgt als eerste een bouwvakker. Geen gekozen: elke held.",
+      "your_picks_go_first_then": "Eerst je keuzes, dan al het andere waar buit voor is. Uit: alleen je keuzes worden geüpgraded."
     },
     "farmbot_window": {
       "ranked": "Ranked",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Het Stadhuis upgraden",
       "first_among_the_buildings_once": "Als eerste van de gebouwen, zodra het goud vol is. Zolang het niet kan (het spel wil eerst andere gebouwen), wordt de volgende upgrade gestart.",
       "pick_exact_upgrades": "Precieze upgrades kiezen",
-      "only_the_buildings_research_and": "Alleen de gebouwen, onderzoeken en uitrusting die je kiest, en plannen per Stadhuisniveau",
       "buildings_this_kind_first": "Gebouwen: deze soort eerst",
       "more_upgrade_options": "Meer upgrade-opties",
       "when_to_start_new_buildings": "Wanneer te beginnen, nieuwe gebouwen, de helpers en rust",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Gekozen voor de bot",
       "all": "Alles",
       "none": "Geen",
-      "len_picked_first_to_last": "{len} gekozen, eerste tot laatste: {listed}{more}{gone}",
       "builders_to_use": "Bouwmeesters om te gebruiken",
       "donate_to_requests": "Verzoeken doneren",
       "fills_every_open_request_in": "Vult elk open verzoek in de clanchat. Eenheden kosten elixer of donker elixer, nooit edelstenen.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "De gratis boost van de Klokkentoren gebruiken",
       "whenever_its_clock_shows_once": "Zodra de klok verschijnt (één keer per dag). Nooit de Boost die een magisch item kost.",
       "builder_base_builders_upgrades_may": "Bouwmeesters van de bouwmeesterbasis die upgrades bezig mogen houden; de rest blijft vrij. Standaard: alle op één na.",
-      "which_buildings_go_first_and": "Welke gebouwen eerst gaan, en B.O.B vrijspelen",
-      "then_the_rest_army_camps": "Daarna de rest. Leger: kampen, kazernes, het laboratorium en dergelijke. Alles: het duurste van elke soort.",
       "work_toward_b_o_b": "Werken naar B.O.B",
       "upgrades_what_b_o_b_2": "Upgradet eerst wat B.O.B, de 6e bouwmeester van het thuisdorp, nog nodig heeft.",
       "upgrades_what_b_o_b": "Verbetert eerst wat B.O.B, de 6e bouwer van het thuisdorp, nog nodig heeft: B.O.B Control, een verdediging naar level 9, een troep naar 18, de helden samen naar 45 levels (helden ook als ze hierboven uit staan). Gear Ups doe je zelf. Niets verandert zodra B.O.B is vrijgespeeld.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Stadhuis {th}: {locked}. {then}",
       "saved": "✓ Opgeslagen",
       "when_every_builder_is_busy": "Als alle bouwvakkers bezig zijn",
-      "farm_on_or_close_until": "Doorfarmen, of sluiten tot de eerste upgrade klaar is. Heeft de dorpsgegevens nodig.",
       "resume": "Hervatten",
       "carry_on_farming_f5": "Verder farmen (F5)",
       "pause_once_the_current_action": "Pauzeer zodra de huidige actie klaar is (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Kon de spelertag niet controleren",
       "cocfarm_is_playing_with_name": "COCFARM speelt met de instellingen van {name} en gaat daarbij alleen op de naam af. Heb je accounts met gelijkende namen, controleer dan of het de juiste is. Blijft dit gebeuren, stuur dan een foutmelding via Instellingen → Hulp.",
       "this_account_has_several_profiles": "Dit account heeft meerdere profielen",
-      "the_farms_page_can_merge": "De pagina Farms kan ze samenvoegen in {name}, zodra elke farm gestopt is."
+      "the_farms_page_can_merge": "De pagina Farms kan ze samenvoegen in {name}, zodra elke farm gestopt is.",
+      "setup_assistant": "Instelhulp",
+      "army_changed": "Leger gewijzigd"
     },
     "farms_page": {
       "farms": "Farms",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Eén tegelijk",
       "how_many_lightning_spells_each": "Hoeveel Bliksemspreuken elke boor krijgt, allemaal in één keer. Bliksem van een laag niveau heeft er meer nodig.",
       "all_the_way_left_they": "Helemaal links vallen ze één voor één en stoppen ze zodra een boor niets meer geeft: langzamer, maar een lege boor krijgt er geen meer. Wat overblijft is voor het volgende gevecht.",
-      "ends_the_battle_once_the_2": "Beëindigt het gevecht zodra de buit je opslagen vult. Als elke opslag vol is, valt het niet meer aan tot er ruimte is, behalve voor de Sterrenbonus, Clanspellen en het farmen van de competitiebonus."
+      "ends_the_battle_once_the_2": "Beëindigt het gevecht zodra de buit je opslagen vult. Als elke opslag vol is, valt het niet meer aan tot er ruimte is, behalve voor de Sterrenbonus, Clanspellen en het farmen van de competitiebonus.",
+      "only_the_buildings_heroes_research": "Alleen de gebouwen, helden, onderzoeken en uitrusting die je kiest, en plannen per Stadhuisniveau",
+      "only_these_heroes": "Alleen deze helden",
+      "len_picked_first_to_last": "{len} gekozen, van eerste tot laatste: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Daarna de rest upgraden",
+      "then_the_rest": ", daarna de rest",
+      "len_picked_with_nothing_left": "{len} gekozen, waar nu niets aan te upgraden is: de rest wordt geüpgraded",
+      "1_to_168_hours_24": "1 tot 168 uur. 24: één keer per dag.",
+      "check_every": "Controleer elke"
     },
     "label_of": {
       "none_leave_the_army_as": "Geen: laat het leger zoals het is",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Legercode kopiëren",
       "paste_army_code": "Legercode plakken",
       "share_an_army": "Een leger delen",
-      "the_army_picked_above_as": "Het hierboven gekozen leger als één regel tekst. Een geplakt leger wordt aan de lijst toegevoegd."
+      "the_army_picked_above_as": "Het hierboven gekozen leger als één regel tekst. Een geplakt leger wordt aan de lijst toegevoegd.",
+      "build_army": "Leger samenstellen…",
+      "click_together_an_army_of": "Klik een leger van troepen, spreuken en belegeringsmachines bij elkaar"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: alleen bases waar nog niemand een ster heeft gehaald. 1 of 2: bases met zoveel sterren of minder mogen opnieuw aangevallen worden. 3: elke basis. In de laatste 3 uur die de bot speelt voordat de oorlog eindigt, wordt elke basis met minder dan 3 sterren aangevallen als er geen andere is."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Blijven farmen: hij farmt door. Spel sluiten: tot de eerste upgrade klaar is. COCFARM sluiten: het spel, de emulator en COCFARM sluiten, en Windows opent ze weer als de eerste upgrade klaar is (taak \"{TASK}\"); hij farmt alleen tot hij de volgende kan betalen. Heeft de dorpsgegevens nodig. Met oorlogsaanvallen aan komen beide ook terug als de gevechtsdag begint, en voor de laatste uren van de oorlog als je nog aanvallen hebt."
+      "farm_on_or_close_until": "Doorfarmen, of sluiten tot de eerste upgrade klaar is, meteen of met volle opslagen. Heeft de dorpsgegevens nodig.",
+      "keep_farming_it_farms_on_2": "Blijven farmen: hij farmt door. Vullen, dan sluiten: hij farmt door tot de opslagen van je thuisdorp vol zijn en sluit dan het spel tot de eerste upgrade klaar is. Spel sluiten: tot de eerste upgrade klaar is. COCFARM sluiten: het spel, de emulator en COCFARM sluiten, en Windows opent ze weer als de eerste upgrade klaar is (taak \"{TASK}\"); hij farmt alleen tot hij de volgende kan betalen. Heeft de dorpsgegevens nodig. Met oorlogsaanvallen aan komen beide ook terug als de gevechtsdag begint, en voor de laatste uren van de oorlog als je nog aanvallen hebt.",
+      "fill_then_close": "Vullen, dan sluiten"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM kon je instellingen niet opslaan. Sluit elk programma dat de bestanden open heeft, zorg dat de schijf niet vol is en controleer dan opnieuw.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "In de Supercell Store op te halen",
       "no_reward_links_right_now": "Er zijn nu geen beloningslinks.",
       "checked_at_checked_some_may": "Gecontroleerd om {checked}. Sommige zijn misschien al op: dat weet alleen het spel.",
-      "couldn_t_get_the_reward": "Kon de beloningslinks niet ophalen."
+      "couldn_t_get_the_reward": "Kon de beloningslinks niet ophalen.",
+      "claim_them_automatically": "Automatisch ophalen",
+      "while_farming_this_account_claims": "Tijdens het farmen haalt dit account elke nieuwe link op in het spel.",
+      "claimed": "✓ Opgehaald",
+      "couldn_t_be_claimed": "Kon niet worden opgehaald",
+      "not_claimed_yet": "Nog niet opgehaald",
+      "claimed_on_join": "Opgehaald op {join}",
+      "claimed_on_len_of_len2": "Opgehaald op {len} van {len2} accounts",
+      "each_account_has_its_own_2": "Elk account heeft een eigen schakelaar. Links die verlopen zijn of niet werken, worden één keer geprobeerd en gemarkeerd. Cadeaus uit de webwinkel haal je op de website op, dus die zijn aan jou.",
+      "no_longer_working": "Werkt niet meer",
+      "expired": "Verlopen",
+      "doesn_t_work": "Werkt niet",
+      "claim_the_shop_s_free": "Het gratis cadeau in de Winkel ophalen",
+      "while_farming_when_the_game": "Tijdens het farmen, als op de Winkel-knop van het spel \"Gratis!\" staat. Er wordt niets met een prijs aangetikt."
     },
-    "picture": {
-      "dark_elixir": "donker elixer"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Welke gebouwen en onderzoeken eerst gaan, en B.O.B vrijspelen"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} ruimte)\nLinkerklik: +1 · Rechterklik: -1 · Shift: ±5",
+      "name_this_account_doesn_t": "{name}: dit account heeft het niet",
+      "cost_space": "{cost} ruimte"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Aanpassen aan ruimte",
+      "more_or_fewer_of_each": "Meer of minder van elk, zodat het leger de ruimte hierboven vult",
+      "fill_now": "Nu vullen",
+      "adds_as_many_as_still": "Voegt er zoveel toe als nog passen",
+      "save_army": "Leger opslaan",
+      "no_units_selected_yet": "Nog geen eenheden gekozen.",
+      "current_army_text": "Huidig leger: {text}",
+      "army_builder": "Legerbouwer",
+      "fill_free_space_with": "Vrije ruimte vullen met:",
+      "adds_add_name_free_free": "→ voegt +{add} {name} toe ({free} ruimte vrij, {kind})",
+      "no_free_kind_space_left": "Geen ruimte meer voor {name} ({kind})",
+      "left_click_adds_one_right": "Linkerklik voegt er één toe, rechterklik haalt er één weg, met Shift vijf tegelijk. Vaag: dit account heeft het niet.",
+      "name_cost_space": "{name} ({cost} ruimte)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Ook de bouwmeesterbasis farmen",
+      "paste_lines_of_the_log": "Plak hier regels uit het logboek",
+      "what_changes": "Wat er verandert",
+      "settings_that_don_t_go": "Instellingen die nu niet samengaan",
+      "goal": "Doel",
+      "none": "Geen.",
+      "nothing_it_s_set_like": "Niets: het staat al zo ingesteld.",
+      "pick_your_town_hall_and": "Kies je Stadhuis en wat je het liefst wilt. Er verandert niets tot je op Toepassen drukt, en via Geschiedenis kun je het ongedaan maken.",
+      "no_problem_cocfarm_knows_in": "Geen probleem in deze regels dat COCFARM kent."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "De hulp openen",
+      "suggests_settings_for_your_town": "Stelt instellingen voor bij je Stadhuis en doel, en vindt instellingen en logregels die een probleem verklaren."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "In de wacht: de aanvalscommandant plant je farmgevechten."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Gebalanceerd farmen",
+      "focus_on_gold": "Nadruk op goud",
+      "focus_on_elixir": "Nadruk op elixer",
+      "focus_on_dark_elixir": "Nadruk op donker elixer",
+      "upgrade_walls_fast": "Muren snel upgraden",
+      "human_like_casual": "Menselijk / rustig"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Alleen goud bepaalt welke bases worden aangevallen",
+      "only_elixir_decides_which_bases": "Alleen elixer bepaalt welke bases worden aangevallen",
+      "a_base_needs_every_amount": "Een basis moet elke ingestelde hoeveelheid hebben",
+      "only_dark_elixir_decides_which": "Alleen donker elixer bepaalt welke bases worden aangevallen",
+      "suggested_for_town_hall_th": "Aanbevolen voor Stadhuis {th}",
+      "the_amounts_follow_your_town": "De hoeveelheden volgen je Stadhuis",
+      "keeps_these_amounts_instead_of": "Houdt deze hoeveelheden aan in plaats van die voor je Stadhuis",
+      "goes_to_the_builder_base": "Gaat naar de bouwmeesterbasis zodra de opslagen thuis vol zijn",
+      "keeps_the_builder_base_s": "Houdt de bouwvakkers van de bouwmeesterbasis bezig",
+      "stays_in_the_home_village": "Blijft in het thuisdorp",
+      "tells_it_when_the_upgrades": "Zo weet hij wanneer de upgrades klaar zijn",
+      "quick_attacks_on_the_dark": "Snelle aanvallen op de boren voor donker elixer",
+      "dark_elixir_comes_with_town": "Donker elixer komt met Stadhuis 7",
+      "spends_the_loot_on_walls": "Geeft de buit uit aan muren",
+      "walls_as_soon_as_there": "Muren zodra er buit voor één is",
+      "what_makes_it_go_to": "Waardoor hij naar het andere dorp gaat",
+      "without_upgrades_there_s_nothing": "Zonder upgrades is er niets om voor te sluiten",
+      "keeps_your_builders_busy": "Houdt je bouwvakkers bezig",
+      "walls_only_get_what_the": "Muren krijgen alleen wat de upgrades overlaten",
+      "plays_with_pauses_like_a": "Speelt met pauzes, als een mens"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Sluiten terwijl alle bouwvakkers bezig zijn heeft de dorpsgegevens nodig",
+      "turn_on_read_the_village": "Zet \"Lees de dorpsgegevens één keer per dag\" aan, zodat COCFARM weet wanneer de upgrades klaar zijn.",
+      "it_never_closes_upgrades_are": "Hij sluit nooit: upgrades staan uit",
+      "turn_on_upgrades_or_pick": "Zet upgrades aan, of kies \"Blijven farmen\" voor als alle bouwvakkers bezig zijn.",
+      "walls_spend_the_loot_that": "Muren geven de buit uit waar \"Vullen, dan sluiten\" op wacht",
+      "set_walls_to_wait_for": "Laat muren op volle opslagen wachten.",
+      "every_loot_minimum_is_0": "Elke minimale buit is 0",
+      "it_attacks_the_first_base": "Hij valt de eerste basis aan die hij ziet, rijk of arm.",
+      "your_town_hall_has_no": "Je Stadhuis heeft nog geen donker elixer",
+      "turn_off_dark_elixir_runs": "Zet de rondes voor donker elixer uit en zet het minimum voor donker elixer op 0 tot Stadhuis 7.",
+      "walls_and_upgrades_spend_the": "Muren en upgrades geven dezelfde buit uit",
+      "set_walls_to_wait_for_2": "Laat muren op volle opslagen wachten als upgrades voorgaan."
     }
   }
 }

@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "Az emulátor nem angol nyelvű, így valószínűleg a játék sem, a COCFARM pedig az angol gombjait olvassa. A játékban érintsd meg a fogaskereket (Settings), válaszd a Language, majd az English lehetőséget, és ellenőrizd újra.",
       "the_game_s_screen_is": "A játék képernyője más méretű, mint amire a COCFARM-nak szüksége van. Állítsd az emulátort 860 x 672 méretre, 240 DPI-n, indítsd újra, majd ellenőrizd újra.",
       "open_clash_of_clans_in": "Nyisd meg a Clash of Clanst az emulátorban, és jelentkezz be. Új fióknál játszd végig az oktatót. Ha látszik a falu, zárd be az azt takaró ablakokat, majd ellenőrizd újra.",
-      "reward_links": "Jutalomlinkek"
+      "reward_links": "Jutalomlinkek",
+      "pick_heroes_and_put_them": "Válassz hősöket, és tedd őket sorba: az első kap elsőként építőt. Nincs kiválasztva: bármelyik hős.",
+      "your_picks_go_first_then": "Először a választottaid, aztán bármi más, amire van zsákmány. Ki: csak a választottaid fejlődnek."
     },
     "farmbot_window": {
       "ranked": "Rangsorolt",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Városháza fejlesztése",
       "first_among_the_buildings_once": "Az épületek közül elsőként, ha az arany tele van. Amíg nem lehet (a játék előbb más épületeket kér), a következő fejlesztést kezdi el.",
       "pick_exact_upgrades": "Pontos fejlesztések kiválasztása",
-      "only_the_buildings_research_and": "Csak a választott épületek, kutatások és felszerelések, és tervek Városháza-szint szerint",
       "buildings_this_kind_first": "Épületek: ez a fajta először",
       "more_upgrade_options": "További fejlesztési beállítások",
       "when_to_start_new_buildings": "Mikor kezdje, új épületek, a segítők és a pihenés",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Kiválasztva a botnak",
       "all": "Mind",
       "none": "Egyik sem",
-      "len_picked_first_to_last": "{len} kiválasztva, elsőtől utolsóig: {listed}{more}{gone}",
       "builders_to_use": "Használt építők",
       "donate_to_requests": "Adományozás a kérésekre",
       "fills_every_open_request_in": "Minden nyitott kérést teljesít a klánchatben. Az egységek elixírbe vagy sötét elixírbe kerülnek, soha nem gyémántba.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Az Óratorony ingyenes gyorsításának használata",
       "whenever_its_clock_shows_once": "Amikor megjelenik az órája (naponta egyszer). Soha nem a mágikus tárgyat használó gyorsítás.",
       "builder_base_builders_upgrades_may": "Ennyi építőbázis-építőt foglalhatnak le a fejlesztések; a többi szabad marad. Alapból: egy kivételével mind.",
-      "which_buildings_go_first_and": "Mely épületek az elsők, és B.O.B feloldása",
-      "then_the_rest_army_camps": "Utána a többi. Sereg: táborok, kaszárnyák, labor és hasonlók. Bármi: bármelyik fajta legdrágábbja.",
       "work_toward_b_o_b": "B.O.B felé dolgozni",
       "upgrades_what_b_o_b_2": "Mindenek előtt azt fejleszti, ami B.O.B-hoz, a főfalu 6. építőjéhez még kell.",
       "upgrades_what_b_o_b": "Először azt fejleszti, amire B.O.B-nak, a főfalu 6. építőjének még szüksége van: B.O.B Control, egy védelem 9-es szintre, egy egység 18-ra, a hősök összesen 45 szintre (a hősöket akkor is, ha fent ki vannak kapcsolva). A Gear Upokat neked kell megcsinálnod. B.O.B feloldása után semmi sem változik.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Városháza {th}: {locked}. {then}",
       "saved": "✓ Mentve",
       "when_every_builder_is_busy": "Ha minden építő foglalt",
-      "farm_on_or_close_until": "Farmoljon tovább, vagy zárja be, amíg az első fejlesztés el nem készül. Kellenek hozzá a faluadatok.",
       "resume": "Folytatás",
       "carry_on_farming_f5": "Farmolás folytatása (F5)",
       "pause_once_the_current_action": "Szünet, ha a jelenlegi művelet kész (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Nem sikerült ellenőrizni a játékoscímkét",
       "cocfarm_is_playing_with_name": "A COCFARM {name} beállításaival játszik, csak a név alapján. Ha vannak hasonló nevű fiókjaid, ellenőrizd, hogy ez a megfelelő-e. Ha ez ismétlődik, küldj hibajelentést innen: Beállítások → Súgó.",
       "this_account_has_several_profiles": "Ennek a fióknak több profilja van",
-      "the_farms_page_can_merge": "A Farmok oldalon egyesíthetők ebbe: {name}, ha minden farm leállt."
+      "the_farms_page_can_merge": "A Farmok oldalon egyesíthetők ebbe: {name}, ha minden farm leállt.",
+      "setup_assistant": "Beállítási segéd",
+      "army_changed": "Sereg megváltozott"
     },
     "farms_page": {
       "farms": "Farmok",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Egyesével",
       "how_many_lightning_spells_each": "Hány Villám-varázslatot kap minden fúró, egyszerre. Alacsony szintű villámból több kell.",
       "all_the_way_left_they": "Teljesen balra húzva egyesével csapnak le, és megállnak, ha egy fúró már nem ad többet: lassabb, de az üres fúró nem kap többet. A maradék a következő csatára marad.",
-      "ends_the_battle_once_the_2": "Befejezi a csatát, amint a zsákmány megtölti a raktáraidat. Ha minden raktár tele van, nem támad, amíg nincs hely, kivéve a Csillagbónuszért, a Klánjátékokért és ligabónusz-farmoláskor."
+      "ends_the_battle_once_the_2": "Befejezi a csatát, amint a zsákmány megtölti a raktáraidat. Ha minden raktár tele van, nem támad, amíg nincs hely, kivéve a Csillagbónuszért, a Klánjátékokért és ligabónusz-farmoláskor.",
+      "only_the_buildings_heroes_research": "Csak a választott épületek, hősök, kutatások és felszerelések, és tervek Városháza-szint szerint",
+      "only_these_heroes": "Csak ezek a hősök",
+      "len_picked_first_to_last": "{len} kiválasztva, az elsőtől az utolsóig: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Aztán a többi fejlesztése",
+      "then_the_rest": ", aztán a többi",
+      "len_picked_with_nothing_left": "{len} kiválasztva, de most nincs rajtuk mit fejleszteni: a többi fejlődik",
+      "1_to_168_hours_24": "1–168 óra. 24: naponta egyszer.",
+      "check_every": "Ellenőrzés ennyi időnként:"
     },
     "label_of": {
       "none_leave_the_army_as": "Egyik sem: a sereg maradjon",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Seregkód másolása",
       "paste_army_code": "Seregkód beillesztése",
       "share_an_army": "Sereg megosztása",
-      "the_army_picked_above_as": "A fent kiválasztott sereg egyetlen sornyi szövegként. A beillesztett a listához adódik."
+      "the_army_picked_above_as": "A fent kiválasztott sereg egyetlen sornyi szövegként. A beillesztett a listához adódik.",
+      "build_army": "Sereg összeállítása…",
+      "click_together_an_army_of": "Kattintsd össze a sereget csapatokból, varázslatokból és ostromgépekből"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: csak olyan bázisok, amelyekről még senki nem szerzett csillagot. 1 vagy 2: az ennyi vagy kevesebb csillagos bázisok újra támadhatók. 3: bármelyik bázis. A háború vége előtti utolsó 3 órában, amikor a bot játszik, bármely 3 csillagnál kevesebbel rendelkező bázist megtámad, ha nincs más."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Farmolás tovább: tovább farmol. Játék bezárása: amíg az első fejlesztés el nem készül. COCFARM bezárása: a játék, az emulátor és a COCFARM bezárul, és a Windows újra megnyitja őket, amikor az első fejlesztés elkészül (\"{TASK}\" feladat); csak addig farmol, amíg ki tudja fizetni a következőt. Kellenek hozzá a faluadatok. Ha a háborús támadások be vannak kapcsolva, mindkettő visszatér a csatanap kezdetén is, és a háború utolsó óráira, ha maradt támadásod."
+      "farm_on_or_close_until": "Farmoljon tovább, vagy zárja be, amíg az első fejlesztés el nem készül, azonnal vagy teli raktárakkal. Kellenek hozzá a faluadatok.",
+      "keep_farming_it_farms_on_2": "Farmolás tovább: tovább farmol. Feltöltés, majd bezárás: addig farmol, amíg a főfalu raktárai meg nem telnek, majd bezárja a játékot, amíg az első fejlesztés el nem készül. Játék bezárása: amíg az első fejlesztés el nem készül. COCFARM bezárása: a játék, az emulátor és a COCFARM bezárul, és a Windows újra megnyitja őket, amikor az első fejlesztés elkészül (\"{TASK}\" feladat); csak addig farmol, amíg ki tudja fizetni a következőt. Kellenek hozzá a faluadatok. Ha a háborús támadások be vannak kapcsolva, mindkettő visszatér a csatanap kezdetén is, és a háború utolsó óráira, ha maradt támadásod.",
+      "fill_then_close": "Feltöltés, majd bezárás"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "A COCFARM nem tudta menteni a beállításaidat. Zárj be minden programot, amely megnyitva tartja a fájljait, ellenőrizd, hogy nincs-e tele a lemez, majd ellenőrizd újra.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "A Supercell Store-ban váltható be",
       "no_reward_links_right_now": "Most nincsenek jutalomlinkek.",
       "checked_at_checked_some_may": "Ellenőrizve: {checked}. Néhány már elfogyhatott: ezt csak a játék tudja.",
-      "couldn_t_get_the_reward": "Nem sikerült lekérni a jutalomlinkeket."
+      "couldn_t_get_the_reward": "Nem sikerült lekérni a jutalomlinkeket.",
+      "claim_them_automatically": "Automatikus átvétel",
+      "while_farming_this_account_claims": "Farmolás közben ez a fiók minden új linket átvesz a játékban.",
+      "claimed": "✓ Átvéve",
+      "couldn_t_be_claimed": "Nem sikerült átvenni",
+      "not_claimed_yet": "Még nincs átvéve",
+      "claimed_on_join": "Átvéve itt: {join}",
+      "claimed_on_len_of_len2": "{len2} fiókból {len} átvette",
+      "each_account_has_its_own_2": "Minden fióknak saját kapcsolója van. A lejárt vagy nem működő linkeket egyszer próbálja meg, és megjelöli. A webáruház ajándékait a weboldalon lehet átvenni, így azok rád maradnak.",
+      "no_longer_working": "Már nem működik",
+      "expired": "Lejárt",
+      "doesn_t_work": "Nem működik",
+      "claim_the_shop_s_free": "A Bolt ingyenes ajándékának átvétele",
+      "while_farming_when_the_game": "Farmolás közben, amikor a játék Bolt gombján „Ingyenes!” áll. Semmire nem koppint, aminek ára van."
     },
-    "picture": {
-      "dark_elixir": "sötét elixír"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Mely épületek és kutatások az elsők, és B.O.B feloldása"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} hely)\nBal kattintás: +1 · Jobb kattintás: -1 · Shift: ±5",
+      "name_this_account_doesn_t": "{name}: ennél a fióknál nincs meg",
+      "cost_space": "{cost} hely"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Igazítás a helyhez",
+      "more_or_fewer_of_each": "Mindegyikből több vagy kevesebb, hogy a sereg kitöltse a fenti helyet",
+      "fill_now": "Feltöltés most",
+      "adds_as_many_as_still": "Annyit ad hozzá, amennyi még elfér",
+      "save_army": "Sereg mentése",
+      "no_units_selected_yet": "Még nincs egység kiválasztva.",
+      "current_army_text": "Jelenlegi sereg: {text}",
+      "army_builder": "Seregépítő",
+      "fill_free_space_with": "Szabad hely feltöltése ezzel:",
+      "adds_add_name_free_free": "→ hozzáad: +{add} {name} ({free} szabad hely, {kind})",
+      "no_free_kind_space_left": "Nincs több szabad hely: {name} ({kind})",
+      "left_click_adds_one_right": "A bal kattintás hozzáad egyet, a jobb elvesz egyet, Shifttel ötösével. Halvány: ennél a fióknál nincs meg.",
+      "name_cost_space": "{name} ({cost} hely)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Az építőbázis farmolása is",
+      "paste_lines_of_the_log": "Ide illeszd be a napló sorait",
+      "what_changes": "Mi változik",
+      "settings_that_don_t_go": "Beállítások, amelyek most nem illenek össze",
+      "goal": "Cél",
+      "none": "Nincs.",
+      "nothing_it_s_set_like": "Semmi: már így van beállítva.",
+      "pick_your_town_hall_and": "Válaszd ki a Városházádat és azt, amit a legjobban szeretnél. Semmi sem változik, amíg meg nem nyomod az Alkalmaz gombot, és az Előzményekben visszavonható.",
+      "no_problem_cocfarm_knows_in": "Ezekben a sorokban nincs olyan hiba, amit a COCFARM ismer."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "A segéd megnyitása",
+      "suggests_settings_for_your_town": "Beállításokat javasol a Városházádhoz és a célodhoz, és megtalálja a hibát magyarázó beállításokat és naplósorokat."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "Várakozik: a farmoló csatáidat a támadásparancsnok tervezi."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Kiegyensúlyozott farmolás",
+      "focus_on_gold": "Hangsúly az aranyon",
+      "focus_on_elixir": "Hangsúly az elixíren",
+      "focus_on_dark_elixir": "Hangsúly a sötét elixíren",
+      "upgrade_walls_fast": "Falak gyors fejlesztése",
+      "human_like_casual": "Emberszerű / laza"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Csak az arany dönti el, mely bázisokat támadja",
+      "only_elixir_decides_which_bases": "Csak az elixír dönti el, mely bázisokat támadja",
+      "a_base_needs_every_amount": "Egy bázisnak minden beállított mennyiség kell",
+      "only_dark_elixir_decides_which": "Csak a sötét elixír dönti el, mely bázisokat támadja",
+      "suggested_for_town_hall_th": "Javasolt a(z) {th}. szintű Városházához",
+      "the_amounts_follow_your_town": "A mennyiségek a Városházádat követik",
+      "keeps_these_amounts_instead_of": "Ezeket a mennyiségeket tartja meg a Városházádhoz tartozók helyett",
+      "goes_to_the_builder_base": "Átmegy az építőbázisra, ha a főfalu raktárai megteltek",
+      "keeps_the_builder_base_s": "Munkát ad az építőbázis építőinek",
+      "stays_in_the_home_village": "A főfaluban marad",
+      "tells_it_when_the_upgrades": "Ebből tudja, mikor készültek el a fejlesztések",
+      "quick_attacks_on_the_dark": "Gyors támadások a sötételixír-fúrók ellen",
+      "dark_elixir_comes_with_town": "Sötét elixír a 7. szintű Városházától van",
+      "spends_the_loot_on_walls": "Falakra költi a zsákmányt",
+      "walls_as_soon_as_there": "Falak, amint egyre van zsákmány",
+      "what_makes_it_go_to": "Mitől megy át a másik faluba",
+      "without_upgrades_there_s_nothing": "Fejlesztések nélkül nincs miért bezárni",
+      "keeps_your_builders_busy": "Munkát ad az építőidnek",
+      "walls_only_get_what_the": "A falakra csak az jut, ami a fejlesztésekből marad",
+      "plays_with_pauses_like_a": "Szünetekkel játszik, mint egy ember"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "A bezáráshoz, amíg minden építő foglalt, kellenek a faluadatok",
+      "turn_on_read_the_village": "Kapcsold be a „Faluadatok kiolvasása naponta egyszer” beállítást, hogy a COCFARM tudja, mikor készülnek el a fejlesztések.",
+      "it_never_closes_upgrades_are": "Sosem zár be: a fejlesztések ki vannak kapcsolva",
+      "turn_on_upgrades_or_pick": "Kapcsold be a fejlesztéseket, vagy válaszd a „Farmolás tovább” lehetőséget arra, amikor minden építő foglalt.",
+      "walls_spend_the_loot_that": "A falak elköltik a zsákmányt, amire a „Feltöltés, majd bezárás” vár",
+      "set_walls_to_wait_for": "Állítsd be, hogy a falak teli raktárakra várjanak.",
+      "every_loot_minimum_is_0": "Minden zsákmányminimum 0",
+      "it_attacks_the_first_base": "Az első bázist támadja, amit lát, akár gazdag, akár szegény.",
+      "your_town_hall_has_no": "A Városházádnak még nincs sötét elixírje",
+      "turn_off_dark_elixir_runs": "Kapcsold ki a sötételixír-köröket, és állítsd 0-ra a sötét elixír minimumát a 7. szintű Városházáig.",
+      "walls_and_upgrades_spend_the": "A falak és a fejlesztések ugyanazt a zsákmányt költik",
+      "set_walls_to_wait_for_2": "Állítsd be, hogy a falak teli raktárakra várjanak, ha a fejlesztéseknek kell elsőbbség."
     }
   }
 }

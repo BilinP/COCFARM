@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "Emulator tidak berbahasa Inggris, jadi game mungkin juga tidak, padahal COCFARM membaca tombol bahasa Inggris. Di game, ketuk roda gigi (Pengaturan), pilih Bahasa, lalu English, dan cek lagi.",
       "the_game_s_screen_is": "Ukuran layar game berbeda dari yang dibutuhkan COCFARM. Atur emulator ke 860 x 672 pada 240 DPI, mulai ulang, lalu cek lagi.",
       "open_clash_of_clans_in": "Buka Clash of Clans di emulator dan masuk. Di akun baru, mainkan tutorial sampai selesai. Jika desa sudah tampil, tutup jendela yang menutupinya, lalu cek lagi.",
-      "reward_links": "Tautan hadiah"
+      "reward_links": "Tautan hadiah",
+      "pick_heroes_and_put_them": "Pilih hero dan urutkan: yang pertama mendapat tukang lebih dulu. Tidak ada yang dipilih: hero mana saja.",
+      "your_picks_go_first_then": "Pilihanmu lebih dulu, lalu apa pun yang cukup jarahannya. Mati: hanya pilihanmu yang di-upgrade."
     },
     "farmbot_window": {
       "ranked": "Peringkat",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Upgrade Balai Kota",
       "first_among_the_buildings_once": "Pertama di antara bangunan, begitu emas penuh. Selama belum bisa (game ingin bangunan lain dibangun dulu), upgrade berikutnya dimulai sebagai gantinya.",
       "pick_exact_upgrades": "Pilih upgrade tertentu",
-      "only_the_buildings_research_and": "Hanya bangunan, riset, dan perlengkapan pilihanmu, serta rencana menurut level Balai Kota",
       "buildings_this_kind_first": "Bangunan: jenis ini dulu",
       "more_upgrade_options": "Opsi upgrade lainnya",
       "when_to_start_new_buildings": "Kapan mulai, bangunan baru, para pembantu, dan istirahat",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Dipilih untuk bot",
       "all": "Semua",
       "none": "Tidak ada",
-      "len_picked_first_to_last": "{len} dipilih, dari pertama sampai terakhir: {listed}{more}{gone}",
       "builders_to_use": "Tukang yang dipakai",
       "donate_to_requests": "Sumbang ke permintaan",
       "fills_every_open_request_in": "Memenuhi setiap permintaan terbuka di obrolan klan. Unit memakan elixir atau elixir gelap, tak pernah permata.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Pakai boost gratis Clock Tower",
       "whenever_its_clock_shows_once": "Setiap kali jamnya muncul (sekali sehari). Tak pernah Boost yang memakai item ajaib.",
       "builder_base_builders_upgrades_may": "Tukang Markas Tukang yang boleh dipakai upgrade; sisanya bebas. Bawaan: semua kecuali satu.",
-      "which_buildings_go_first_and": "Bangunan mana yang dulu, dan membuka B.O.B",
-      "then_the_rest_army_camps": "Lalu sisanya. Pasukan: kamp, barak, laboratorium dan sejenisnya. Apa saja: yang termahal dari jenis apa pun.",
       "work_toward_b_o_b": "Menuju B.O.B",
       "upgrades_what_b_o_b_2": "Meng-upgrade lebih dulu apa yang masih dibutuhkan B.O.B, tukang ke-6 desa utama.",
       "upgrades_what_b_o_b": "Lebih dulu meng-upgrade yang masih dibutuhkan B.O.B, builder ke-6 desa utama: B.O.B Control, satu pertahanan ke level 9, satu pasukan ke 18, para hero hingga total 45 level (hero meski dimatikan di atas). Gear Up kamu lakukan sendiri. Tidak ada yang berubah setelah B.O.B terbuka.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Balai Kota {th}: {locked}. {then}",
       "saved": "✓ Tersimpan",
       "when_every_builder_is_busy": "Saat semua tukang sibuk",
-      "farm_on_or_close_until": "Terus farming, atau tutup sampai upgrade pertama selesai. Perlu data desa.",
       "resume": "Lanjutkan",
       "carry_on_farming_f5": "Lanjutkan farming (F5)",
       "pause_once_the_current_action": "Jeda setelah tindakan saat ini selesai (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Tidak bisa memeriksa tag pemain",
       "cocfarm_is_playing_with_name": "COCFARM bermain dengan pengaturan {name}, hanya berpatokan pada nama. Kalau kamu punya akun dengan nama mirip, periksa apakah ini yang benar. Kalau terus terjadi, kirim laporan bug dari Pengaturan → Bantuan.",
       "this_account_has_several_profiles": "Akun ini punya beberapa profil",
-      "the_farms_page_can_merge": "Halaman Farm bisa menggabungkannya ke {name}, setelah semua farm dihentikan."
+      "the_farms_page_can_merge": "Halaman Farm bisa menggabungkannya ke {name}, setelah semua farm dihentikan.",
+      "setup_assistant": "Asisten pengaturan",
+      "army_changed": "Pasukan diubah"
     },
     "farms_page": {
       "farms": "Farm",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Satu per satu",
       "how_many_lightning_spells_each": "Berapa Mantra Petir untuk tiap bor, semuanya sekaligus. Petir level rendah butuh lebih banyak.",
       "all_the_way_left_they": "Paling kiri, dijatuhkan satu per satu dan berhenti begitu bor tidak memberi apa-apa lagi: lebih lambat, tapi bor kosong tidak kena lagi. Sisanya disimpan untuk pertempuran berikutnya.",
-      "ends_the_battle_once_the_2": "Mengakhiri pertempuran begitu jarahan memenuhi gudangmu. Kalau semua gudang penuh, berhenti menyerang sampai ada ruang, kecuali untuk Bonus Bintang, Permainan Klan, dan farming bonus liga."
+      "ends_the_battle_once_the_2": "Mengakhiri pertempuran begitu jarahan memenuhi gudangmu. Kalau semua gudang penuh, berhenti menyerang sampai ada ruang, kecuali untuk Bonus Bintang, Permainan Klan, dan farming bonus liga.",
+      "only_the_buildings_heroes_research": "Hanya bangunan, hero, riset, dan perlengkapan pilihanmu, serta rencana menurut level Balai Kota",
+      "only_these_heroes": "Hanya hero ini",
+      "len_picked_first_to_last": "{len} dipilih, dari pertama sampai terakhir: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Lalu upgrade sisanya",
+      "then_the_rest": ", lalu sisanya",
+      "len_picked_with_nothing_left": "{len} dipilih, tetapi belum ada yang bisa di-upgrade: sisanya yang di-upgrade",
+      "1_to_168_hours_24": "1 sampai 168 jam. 24: sekali sehari.",
+      "check_every": "Periksa setiap"
     },
     "label_of": {
       "none_leave_the_army_as": "Tidak ada: biarkan pasukan apa adanya",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Salin kode pasukan",
       "paste_army_code": "Tempel kode pasukan",
       "share_an_army": "Bagikan pasukan",
-      "the_army_picked_above_as": "Pasukan yang dipilih di atas, dalam satu baris teks. Yang ditempel ditambahkan ke daftar."
+      "the_army_picked_above_as": "Pasukan yang dipilih di atas, dalam satu baris teks. Yang ditempel ditambahkan ke daftar.",
+      "build_army": "Susun pasukan…",
+      "click_together_an_army_of": "Susun pasukan dari prajurit, mantra, dan mesin pengepung dengan klik"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: hanya markas yang belum diambil bintangnya oleh siapa pun. 1 atau 2: markas dengan bintang sebanyak itu atau kurang boleh diserang lagi. 3: markas apa pun. Dalam 3 jam terakhir bot bermain sebelum perang berakhir, markas apa pun dengan kurang dari 3 bintang diserang jika tidak ada yang lain."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Terus farming: tetap farming. Tutup game: sampai upgrade pertama selesai. Tutup COCFARM: game, emulator, dan COCFARM ditutup, lalu Windows membukanya lagi saat upgrade pertama selesai (tugas \"{TASK}\"); farming hanya sampai bisa membayar yang berikutnya. Butuh data desa. Jika serangan perang aktif, keduanya juga kembali saat hari pertempuran dimulai, dan di jam-jam terakhir perang jika seranganmu masih tersisa."
+      "farm_on_or_close_until": "Terus farming, atau tutup sampai upgrade pertama selesai, langsung atau dengan penyimpanan penuh. Perlu data desa.",
+      "keep_farming_it_farms_on_2": "Terus farming: tetap farming. Isi, lalu tutup: terus farming sampai penyimpanan desa utama penuh, lalu menutup game sampai upgrade pertama selesai. Tutup game: sampai upgrade pertama selesai. Tutup COCFARM: game, emulator, dan COCFARM ditutup, lalu Windows membukanya lagi saat upgrade pertama selesai (tugas \"{TASK}\"); farming hanya sampai bisa membayar yang berikutnya. Butuh data desa. Jika serangan perang aktif, keduanya juga kembali saat hari pertempuran dimulai, dan di jam-jam terakhir perang jika seranganmu masih tersisa.",
+      "fill_then_close": "Isi, lalu tutup"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM tidak bisa menyimpan pengaturanmu. Tutup program yang membuka filenya, pastikan disk tidak penuh, lalu cek lagi.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Diklaim di Supercell Store",
       "no_reward_links_right_now": "Belum ada tautan hadiah saat ini.",
       "checked_at_checked_some_may": "Diperiksa pukul {checked}. Sebagian mungkin sudah habis: hanya game yang tahu.",
-      "couldn_t_get_the_reward": "Tidak bisa mengambil tautan hadiah."
+      "couldn_t_get_the_reward": "Tidak bisa mengambil tautan hadiah.",
+      "claim_them_automatically": "Klaim otomatis",
+      "while_farming_this_account_claims": "Saat farming, akun ini mengklaim setiap tautan baru di dalam game.",
+      "claimed": "✓ Diklaim",
+      "couldn_t_be_claimed": "Tidak bisa diklaim",
+      "not_claimed_yet": "Belum diklaim",
+      "claimed_on_join": "Diklaim di {join}",
+      "claimed_on_len_of_len2": "Diklaim di {len} dari {len2} akun",
+      "each_account_has_its_own_2": "Setiap akun punya sakelar sendiri. Tautan yang kedaluwarsa atau tidak berfungsi dicoba sekali lalu ditandai. Hadiah toko web diklaim di situsnya, jadi itu bagianmu.",
+      "no_longer_working": "Tidak berfungsi lagi",
+      "expired": "Kedaluwarsa",
+      "doesn_t_work": "Tidak berfungsi",
+      "claim_the_shop_s_free": "Klaim hadiah gratis di Toko",
+      "while_farming_when_the_game": "Saat farming, ketika tombol Toko di game bertuliskan \"Gratis!\". Yang berharga tidak akan diketuk."
     },
-    "picture": {
-      "dark_elixir": "elixir gelap"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Bangunan dan riset mana yang dulu, dan membuka B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} tempat)\nKlik kiri: +1 · Klik kanan: -1 · Shift: ±5",
+      "name_this_account_doesn_t": "{name}: akun ini tidak memilikinya",
+      "cost_space": "{cost} tempat"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Sesuaikan dengan tempat",
+      "more_or_fewer_of_each": "Lebih banyak atau lebih sedikit dari masing-masing, agar pasukan mengisi tempat di atas",
+      "fill_now": "Isi sekarang",
+      "adds_as_many_as_still": "Menambah sebanyak yang masih muat",
+      "save_army": "Simpan pasukan",
+      "no_units_selected_yet": "Belum ada unit yang dipilih.",
+      "current_army_text": "Pasukan saat ini: {text}",
+      "army_builder": "Penyusun pasukan",
+      "fill_free_space_with": "Isi tempat kosong dengan:",
+      "adds_add_name_free_free": "→ menambah +{add} {name} ({free} tempat kosong, {kind})",
+      "no_free_kind_space_left": "Tidak ada tempat kosong untuk {name} ({kind})",
+      "left_click_adds_one_right": "Klik kiri menambah satu, klik kanan mengurangi satu, dengan Shift lima sekaligus. Pudar: akun ini tidak memilikinya.",
+      "name_cost_space": "{name} ({cost} tempat)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Farming Markas Tukang juga",
+      "paste_lines_of_the_log": "Tempel baris log di sini",
+      "what_changes": "Yang berubah",
+      "settings_that_don_t_go": "Pengaturan yang saat ini tidak cocok satu sama lain",
+      "goal": "Tujuan",
+      "none": "Tidak ada.",
+      "nothing_it_s_set_like": "Tidak ada: sudah diatur begitu.",
+      "pick_your_town_hall_and": "Pilih Balai Kotamu dan apa yang paling kamu inginkan. Tidak ada yang berubah sampai kamu menekan Terapkan, dan Riwayat bisa membatalkannya.",
+      "no_problem_cocfarm_knows_in": "Tidak ada masalah yang dikenal COCFARM di baris-baris ini."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Buka asisten",
+      "suggests_settings_for_your_town": "Menyarankan pengaturan untuk Balai Kota dan tujuanmu, serta menemukan pengaturan dan baris log yang menjelaskan masalah."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "Ditunda: komandan serangan merencanakan pertempuran farming-mu."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Farming seimbang",
+      "focus_on_gold": "Fokus emas",
+      "focus_on_elixir": "Fokus elixir",
+      "focus_on_dark_elixir": "Fokus elixir gelap",
+      "upgrade_walls_fast": "Upgrade tembok dengan cepat",
+      "human_like_casual": "Seperti manusia / santai"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Hanya emas yang menentukan markas mana yang diserang",
+      "only_elixir_decides_which_bases": "Hanya elixir yang menentukan markas mana yang diserang",
+      "a_base_needs_every_amount": "Markas harus memiliki setiap jumlah yang diatur",
+      "only_dark_elixir_decides_which": "Hanya elixir gelap yang menentukan markas mana yang diserang",
+      "suggested_for_town_hall_th": "Disarankan untuk Balai Kota {th}",
+      "the_amounts_follow_your_town": "Jumlahnya mengikuti Balai Kotamu",
+      "keeps_these_amounts_instead_of": "Mempertahankan jumlah ini, bukan yang untuk Balai Kotamu",
+      "goes_to_the_builder_base": "Pergi ke Markas Tukang setelah penyimpanan desa utama penuh",
+      "keeps_the_builder_base_s": "Membuat tukang di Markas Tukang tetap sibuk",
+      "stays_in_the_home_village": "Tetap di desa utama",
+      "tells_it_when_the_upgrades": "Memberi tahu kapan upgrade selesai",
+      "quick_attacks_on_the_dark": "Serangan cepat ke bor elixir gelap",
+      "dark_elixir_comes_with_town": "Elixir gelap hadir mulai Balai Kota 7",
+      "spends_the_loot_on_walls": "Menghabiskan jarahan untuk tembok",
+      "walls_as_soon_as_there": "Tembok begitu jarahan cukup untuk satu",
+      "what_makes_it_go_to": "Yang membuatnya pindah ke desa lain",
+      "without_upgrades_there_s_nothing": "Tanpa upgrade tidak ada alasan untuk menutup",
+      "keeps_your_builders_busy": "Membuat tukangmu tetap sibuk",
+      "walls_only_get_what_the": "Tembok hanya mendapat sisa dari upgrade",
+      "plays_with_pauses_like_a": "Bermain dengan jeda, seperti manusia"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Menutup saat semua tukang sibuk memerlukan data desa",
+      "turn_on_read_the_village": "Nyalakan \"Baca data desa sekali sehari\" agar COCFARM tahu kapan upgrade selesai.",
+      "it_never_closes_upgrades_are": "Tidak pernah menutup: upgrade mati",
+      "turn_on_upgrades_or_pick": "Nyalakan upgrade, atau pilih \"Terus farming\" untuk saat semua tukang sibuk.",
+      "walls_spend_the_loot_that": "Tembok menghabiskan jarahan yang ditunggu \"Isi, lalu tutup\"",
+      "set_walls_to_wait_for": "Atur tembok agar menunggu penyimpanan penuh.",
+      "every_loot_minimum_is_0": "Semua minimum jarahan adalah 0",
+      "it_attacks_the_first_base": "Ia menyerang markas pertama yang dilihat, kaya atau miskin.",
+      "your_town_hall_has_no": "Balai Kotamu belum punya elixir gelap",
+      "turn_off_dark_elixir_runs": "Matikan putaran elixir gelap dan atur minimum elixir gelap ke 0 sampai Balai Kota 7.",
+      "walls_and_upgrades_spend_the": "Tembok dan upgrade menghabiskan jarahan yang sama",
+      "set_walls_to_wait_for_2": "Atur tembok agar menunggu penyimpanan penuh jika upgrade harus didahulukan."
     }
   }
 }

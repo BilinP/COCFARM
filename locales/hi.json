@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "एम्युलेटर अंग्रेज़ी में नहीं है, इसलिए शायद गेम भी नहीं है, और COCFARM उसके अंग्रेज़ी बटन पढ़ता है। गेम में गियर (Settings) दबाएँ, Language, फिर English चुनें, और दोबारा जाँचें।",
       "the_game_s_screen_is": "गेम की स्क्रीन का साइज़ COCFARM की ज़रूरत से अलग है। एम्युलेटर को 860 x 672 और 240 DPI पर सेट करें, उसे रीस्टार्ट करें, फिर दोबारा जाँचें।",
       "open_clash_of_clans_in": "एम्युलेटर में Clash of Clans खोलें और साइन इन करें। नए अकाउंट पर ट्यूटोरियल पूरा खेलें। अगर विलेज दिख रहा है, तो उसे ढकने वाली कोई भी विंडो बंद करें, फिर दोबारा जाँचें।",
-      "reward_links": "इनाम के लिंक"
+      "reward_links": "इनाम के लिंक",
+      "pick_heroes_and_put_them": "हीरो चुनें और उन्हें क्रम में रखें: पहले वाले को बिल्डर पहले मिलता है। कोई नहीं चुना: कोई भी हीरो।",
+      "your_picks_go_first_then": "पहले आपकी चुनी चीज़ें, फिर बाकी जिसके लिए लूट हो। बंद: सिर्फ़ आपकी चुनी चीज़ें अपग्रेड होती हैं।"
     },
     "farmbot_window": {
       "ranked": "रैंक्ड",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Town Hall अपग्रेड करें",
       "first_among_the_buildings_once": "गोल्ड भरते ही बिल्डिंग में सबसे पहले। जब तक नहीं हो सकता (गेम पहले दूसरी बिल्डिंग बनवाना चाहता है), अगला अपग्रेड शुरू होता है।",
       "pick_exact_upgrades": "खास अपग्रेड चुनें",
-      "only_the_buildings_research_and": "सिर्फ़ आपकी चुनी बिल्डिंग, रिसर्च और इक्विपमेंट, और Town Hall लेवल के हिसाब से प्लान",
       "buildings_this_kind_first": "बिल्डिंग: यह तरह पहले",
       "more_upgrade_options": "अपग्रेड के और विकल्प",
       "when_to_start_new_buildings": "कब शुरू करें, नई बिल्डिंग, हेल्पर और आराम",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "बॉट के लिए चुने गए",
       "all": "सब",
       "none": "कोई नहीं",
-      "len_picked_first_to_last": "{len} चुने, पहले से आख़िरी तक: {listed}{more}{gone}",
       "builders_to_use": "कितने बिल्डर लगें",
       "donate_to_requests": "रिक्वेस्ट पर डोनेट करें",
       "fills_every_open_request_in": "क्लैन चैट की हर खुली रिक्वेस्ट भरता है। यूनिट में एलिक्सिर या डार्क एलिक्सिर लगता है, जेम कभी नहीं।",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Clock Tower का मुफ़्त बूस्ट इस्तेमाल करें",
       "whenever_its_clock_shows_once": "जब भी उसकी घड़ी दिखे (दिन में एक बार)। मैजिक आइटम वाला Boost कभी नहीं।",
       "builder_base_builders_upgrades_may": "अपग्रेड Builder Base के कितने बिल्डर व्यस्त रख सकते हैं; बाकी खाली रहते हैं। शुरू में: एक छोड़कर सब।",
-      "which_buildings_go_first_and": "पहले कौन सी बिल्डिंग, और B.O.B अनलॉक करना",
-      "then_the_rest_army_camps": "फिर बाकी। आर्मी: कैंप, बैरक, लैबोरेटरी वगैरह। कोई भी: किसी भी तरह का सबसे महंगा।",
       "work_toward_b_o_b": "B.O.B की ओर काम",
       "upgrades_what_b_o_b_2": "होम विलेज के छठे बिल्डर B.O.B के लिए जो बाकी है, उसे सबसे पहले अपग्रेड करता है।",
       "upgrades_what_b_o_b": "पहले वह अपग्रेड करता है जो B.O.B, होम विलेज के छठे बिल्डर, को अभी चाहिए: B.O.B Control, एक डिफेंस लेवल 9 तक, एक ट्रूप 18 तक, हीरो कुल 45 लेवल तक (हीरो भले ही ऊपर बंद हों)। Gear Up आपको खुद करने हैं। B.O.B अनलॉक होने के बाद कुछ नहीं बदलता।",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Town Hall {th}: {locked}। {then}",
       "saved": "✓ सेव हुआ",
       "when_every_builder_is_busy": "जब हर बिल्डर व्यस्त हो",
-      "farm_on_or_close_until": "फ़ार्म जारी रखें, या पहला अपग्रेड पूरा होने तक बंद रखें। विलेज डेटा चाहिए।",
       "resume": "जारी रखें",
       "carry_on_farming_f5": "फ़ार्मिंग जारी रखें (F5)",
       "pause_once_the_current_action": "मौजूदा काम पूरा होते ही रोकें (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "प्लेयर टैग जाँचा नहीं जा सका",
       "cocfarm_is_playing_with_name": "COCFARM सिर्फ़ नाम के आधार पर {name} की सेटिंग्स से खेल रहा है। अगर आपके मिलते-जुलते नाम वाले अकाउंट हैं, तो देख लें कि यह सही वाला है। अगर ऐसा बार-बार हो, तो सेटिंग्स → मदद से बग रिपोर्ट भेजें।",
       "this_account_has_several_profiles": "इस अकाउंट की कई प्रोफ़ाइल हैं",
-      "the_farms_page_can_merge": "हर फ़ार्म रुकने के बाद फ़ार्म पेज इन्हें {name} में मिला सकता है।"
+      "the_farms_page_can_merge": "हर फ़ार्म रुकने के बाद फ़ार्म पेज इन्हें {name} में मिला सकता है।",
+      "setup_assistant": "सेटअप सहायक",
+      "army_changed": "सेना बदली गई"
     },
     "farms_page": {
       "farms": "फ़ार्म",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "एक-एक करके",
       "how_many_lightning_spells_each": "हर ड्रिल पर कितने Lightning Spell गिरें, सब एक साथ। कम लेवल के Lightning ज़्यादा लगते हैं।",
       "all_the_way_left_they": "सबसे बाईं ओर रखने पर ये एक-एक करके गिरते हैं और ड्रिल से कुछ न मिलने पर रुक जाते हैं: धीमा है, लेकिन खाली ड्रिल पर और नहीं गिरते। जो बचे, वे अगली लड़ाई के लिए रहते हैं।",
-      "ends_the_battle_once_the_2": "लूट से स्टोरेज भरते ही लड़ाई खत्म करता है। हर स्टोरेज भरा होने पर जगह बनने तक अटैक रोक देता है, सिवाय Star Bonus, Clan Games और लीग बोनस फ़ार्मिंग के।"
+      "ends_the_battle_once_the_2": "लूट से स्टोरेज भरते ही लड़ाई खत्म करता है। हर स्टोरेज भरा होने पर जगह बनने तक अटैक रोक देता है, सिवाय Star Bonus, Clan Games और लीग बोनस फ़ार्मिंग के।",
+      "only_the_buildings_heroes_research": "सिर्फ़ आपकी चुनी बिल्डिंग, हीरो, रिसर्च और इक्विपमेंट, और Town Hall लेवल के हिसाब से प्लान",
+      "only_these_heroes": "सिर्फ़ ये हीरो",
+      "len_picked_first_to_last": "{len} चुने गए, पहले से आखिरी तक: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "फिर बाकी अपग्रेड करें",
+      "then_the_rest": ", फिर बाकी",
+      "len_picked_with_nothing_left": "{len} चुने गए, पर उनमें अभी अपग्रेड करने को कुछ नहीं: बाकी अपग्रेड हो रहे हैं",
+      "1_to_168_hours_24": "1 से 168 घंटे। 24: दिन में एक बार।",
+      "check_every": "जाँच का अंतराल"
     },
     "label_of": {
       "none_leave_the_army_as": "कोई नहीं: आर्मी जैसी है रहने दें",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "आर्मी कोड कॉपी करें",
       "paste_army_code": "आर्मी कोड पेस्ट करें",
       "share_an_army": "आर्मी शेयर करें",
-      "the_army_picked_above_as": "ऊपर चुनी आर्मी टेक्स्ट की एक लाइन के रूप में। पेस्ट की गई आर्मी सूची में जुड़ जाती है।"
+      "the_army_picked_above_as": "ऊपर चुनी आर्मी टेक्स्ट की एक लाइन के रूप में। पेस्ट की गई आर्मी सूची में जुड़ जाती है।",
+      "build_army": "सेना बनाएँ…",
+      "click_together_an_army_of": "क्लिक करके ट्रूप, स्पेल और घेराबंदी मशीनों की सेना बनाएँ"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: सिर्फ़ वे बेस जिनसे अभी किसी ने स्टार नहीं लिया। 1 या 2: इतने या कम स्टार वाले बेस पर फिर अटैक हो सकता है। 3: कोई भी बेस। वॉर ख़त्म होने से पहले बॉट जब आख़िरी 3 घंटों में खेलता है, तो दूसरा बेस न होने पर 3 से कम स्टार वाले किसी भी बेस पर अटैक होता है।"
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "फार्म करते रहें: फार्म करता रहता है। गेम बंद करें: पहला अपग्रेड पूरा होने तक। COCFARM बंद करें: गेम, एम्युलेटर और COCFARM बंद होते हैं, और पहला अपग्रेड पूरा होने पर Windows उन्हें फिर खोलता है (टास्क \"{TASK}\"); अगले का खर्च जुटने तक ही फार्म करता है। विलेज डेटा चाहिए। वॉर अटैक चालू हों तो, दोनों बैटल डे शुरू होने पर भी वापस आते हैं, और अगर आपके अटैक बचे हों तो वॉर के आख़िरी घंटों में भी।"
+      "farm_on_or_close_until": "फ़ार्म जारी रखें, या पहला अपग्रेड पूरा होने तक बंद रखें, तुरंत या स्टोरेज भरने पर। विलेज डेटा चाहिए।",
+      "keep_farming_it_farms_on_2": "फार्म करते रहें: फार्म करता रहता है। भरें, फिर बंद करें: होम विलेज के स्टोरेज भरने तक फार्म करता है, फिर पहला अपग्रेड पूरा होने तक गेम बंद रखता है। गेम बंद करें: पहला अपग्रेड पूरा होने तक। COCFARM बंद करें: गेम, एम्युलेटर और COCFARM बंद होते हैं, और पहला अपग्रेड पूरा होने पर Windows उन्हें फिर खोलता है (टास्क \"{TASK}\"); अगले का खर्च जुटने तक ही फार्म करता है। विलेज डेटा चाहिए। वॉर अटैक चालू हों तो, दोनों बैटल डे शुरू होने पर भी वापस आते हैं, और अगर आपके अटैक बचे हों तो वॉर के आख़िरी घंटों में भी।",
+      "fill_then_close": "भरें, फिर बंद करें"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM आपकी सेटिंग्स सेव नहीं कर सका। जिस प्रोग्राम ने इसकी फ़ाइलें खोली हैं उसे बंद करें, पक्का करें कि डिस्क भरी न हो, फिर दोबारा जाँचें।",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Supercell Store पर मिलने वाले",
       "no_reward_links_right_now": "अभी कोई इनाम का लिंक नहीं है।",
       "checked_at_checked_some_may": "{checked} पर जाँचा गया। कुछ पहले ही खत्म हो चुके हो सकते हैं: यह सिर्फ़ गेम बता सकता है।",
-      "couldn_t_get_the_reward": "इनाम के लिंक नहीं मिल सके।"
+      "couldn_t_get_the_reward": "इनाम के लिंक नहीं मिल सके।",
+      "claim_them_automatically": "अपने आप क्लेम करें",
+      "while_farming_this_account_claims": "फार्म करते समय यह अकाउंट हर नया लिंक गेम में क्लेम करता है।",
+      "claimed": "✓ क्लेम हो गया",
+      "couldn_t_be_claimed": "क्लेम नहीं हो सका",
+      "not_claimed_yet": "अभी क्लेम नहीं हुआ",
+      "claimed_on_join": "{join} पर क्लेम हुआ",
+      "claimed_on_len_of_len2": "{len2} में से {len} अकाउंट पर क्लेम हुआ",
+      "each_account_has_its_own_2": "हर अकाउंट का अपना स्विच है। एक्सपायर या काम न करने वाले लिंक एक बार आज़माकर चिह्नित किए जाते हैं। वेब स्टोर के गिफ़्ट वेबसाइट पर क्लेम होते हैं, इसलिए वे आपके ज़िम्मे हैं।",
+      "no_longer_working": "अब काम नहीं करता",
+      "expired": "एक्सपायर",
+      "doesn_t_work": "काम नहीं करता",
+      "claim_the_shop_s_free": "शॉप का मुफ़्त गिफ़्ट क्लेम करें",
+      "while_farming_when_the_game": "फार्म करते समय, जब गेम के शॉप बटन पर \"Free!\" लिखा हो। कीमत वाली किसी चीज़ पर टैप नहीं होता।"
     },
-    "picture": {
-      "dark_elixir": "डार्क एलिक्सिर"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "पहले कौन सी बिल्डिंग और रिसर्च, और B.O.B अनलॉक करना"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} जगह)\nबायाँ क्लिक: +1 · दायाँ क्लिक: -1 · Shift: ±5",
+      "name_this_account_doesn_t": "{name}: इस अकाउंट में नहीं है",
+      "cost_space": "{cost} जगह"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "जगह के हिसाब से करें",
+      "more_or_fewer_of_each": "हर एक को कम या ज़्यादा करता है, ताकि सेना ऊपर की जगह भर दे",
+      "fill_now": "अभी भरें",
+      "adds_as_many_as_still": "जितने आ सकें उतने जोड़ता है",
+      "save_army": "सेना सेव करें",
+      "no_units_selected_yet": "अभी कोई यूनिट नहीं चुनी गई।",
+      "current_army_text": "मौजूदा सेना: {text}",
+      "army_builder": "सेना बिल्डर",
+      "fill_free_space_with": "खाली जगह इससे भरें:",
+      "adds_add_name_free_free": "→ +{add} {name} जोड़ता है ({free} खाली जगह, {kind})",
+      "no_free_kind_space_left": "{name} के लिए खाली जगह नहीं बची ({kind})",
+      "left_click_adds_one_right": "बायाँ क्लिक एक जोड़ता है, दायाँ एक हटाता है, Shift के साथ पाँच-पाँच। फीका: इस अकाउंट में नहीं है।",
+      "name_cost_space": "{name} ({cost} जगह)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Builder Base भी फार्म करें",
+      "paste_lines_of_the_log": "लॉग की लाइनें यहाँ पेस्ट करें",
+      "what_changes": "क्या बदलेगा",
+      "settings_that_don_t_go": "सेटिंग जो अभी आपस में मेल नहीं खातीं",
+      "goal": "लक्ष्य",
+      "none": "कोई नहीं।",
+      "nothing_it_s_set_like": "कुछ नहीं: पहले से ऐसा ही सेट है।",
+      "pick_your_town_hall_and": "अपना Town Hall और जो सबसे ज़्यादा चाहिए वह चुनें। लागू करें दबाने तक कुछ नहीं बदलता, और इतिहास से इसे वापस लिया जा सकता है।",
+      "no_problem_cocfarm_knows_in": "इन लाइनों में COCFARM की जानी हुई कोई समस्या नहीं है।"
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "सहायक खोलें",
+      "suggests_settings_for_your_town": "आपके Town Hall और लक्ष्य के लिए सेटिंग सुझाता है, और समस्या समझाने वाली सेटिंग और लॉग लाइनें ढूँढता है।"
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "रुका हुआ: अटैक कमांडर आपकी फ़ार्मिंग बैटल की योजना बनाता है।"
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "संतुलित फार्मिंग",
+      "focus_on_gold": "गोल्ड पर ज़ोर",
+      "focus_on_elixir": "एलिक्सिर पर ज़ोर",
+      "focus_on_dark_elixir": "डार्क एलिक्सिर पर ज़ोर",
+      "upgrade_walls_fast": "दीवारें जल्दी अपग्रेड करें",
+      "human_like_casual": "इंसान जैसा / आराम से"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "किन बेस पर हमला हो, यह सिर्फ़ गोल्ड तय करता है",
+      "only_elixir_decides_which_bases": "किन बेस पर हमला हो, यह सिर्फ़ एलिक्सिर तय करता है",
+      "a_base_needs_every_amount": "बेस में तय की गई हर मात्रा होनी चाहिए",
+      "only_dark_elixir_decides_which": "किन बेस पर हमला हो, यह सिर्फ़ डार्क एलिक्सिर तय करता है",
+      "suggested_for_town_hall_th": "Town Hall {th} के लिए सुझाव",
+      "the_amounts_follow_your_town": "मात्राएँ आपके Town Hall के हिसाब से चलती हैं",
+      "keeps_these_amounts_instead_of": "आपके Town Hall वाली मात्राओं की जगह यही मात्राएँ रखता है",
+      "goes_to_the_builder_base": "होम विलेज के स्टोरेज भरते ही Builder Base जाता है",
+      "keeps_the_builder_base_s": "Builder Base के बिल्डरों को व्यस्त रखता है",
+      "stays_in_the_home_village": "होम विलेज में ही रहता है",
+      "tells_it_when_the_upgrades": "इससे पता चलता है कि अपग्रेड कब पूरे होंगे",
+      "quick_attacks_on_the_dark": "डार्क एलिक्सिर ड्रिल पर तेज़ हमले",
+      "dark_elixir_comes_with_town": "डार्क एलिक्सिर Town Hall 7 से मिलता है",
+      "spends_the_loot_on_walls": "लूट दीवारों पर खर्च करता है",
+      "walls_as_soon_as_there": "एक के लायक लूट होते ही दीवारें",
+      "what_makes_it_go_to": "किस वजह से दूसरे विलेज जाता है",
+      "without_upgrades_there_s_nothing": "अपग्रेड के बिना बंद करने की कोई वजह नहीं",
+      "keeps_your_builders_busy": "आपके बिल्डरों को व्यस्त रखता है",
+      "walls_only_get_what_the": "दीवारों को वही मिलता है जो अपग्रेड से बचे",
+      "plays_with_pauses_like_a": "इंसान की तरह रुक-रुककर खेलता है"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "हर बिल्डर व्यस्त होने पर बंद करने के लिए विलेज डेटा चाहिए",
+      "turn_on_read_the_village": "\"विलेज डेटा दिन में एक बार पढ़ें\" चालू करें, ताकि COCFARM जाने कि अपग्रेड कब पूरे होंगे।",
+      "it_never_closes_upgrades_are": "यह कभी बंद नहीं होता: अपग्रेड बंद हैं",
+      "turn_on_upgrades_or_pick": "अपग्रेड चालू करें, या हर बिल्डर व्यस्त होने के लिए \"फार्म करते रहें\" चुनें।",
+      "walls_spend_the_loot_that": "दीवारें वह लूट खर्च करती हैं जिसका \"भरें, फिर बंद करें\" इंतज़ार करता है",
+      "set_walls_to_wait_for": "दीवारों को स्टोरेज भरने तक रुकने पर सेट करें।",
+      "every_loot_minimum_is_0": "लूट की हर न्यूनतम सीमा 0 है",
+      "it_attacks_the_first_base": "यह जो पहला बेस दिखे उसी पर हमला करता है, अमीर हो या गरीब।",
+      "your_town_hall_has_no": "आपके Town Hall में अभी डार्क एलिक्सिर नहीं है",
+      "turn_off_dark_elixir_runs": "Town Hall 7 तक डार्क एलिक्सिर रन बंद करें और डार्क एलिक्सिर की न्यूनतम सीमा 0 रखें।",
+      "walls_and_upgrades_spend_the": "दीवारें और अपग्रेड एक ही लूट खर्च करते हैं",
+      "set_walls_to_wait_for_2": "अगर अपग्रेड पहले होने चाहिए, तो दीवारों को स्टोरेज भरने तक रुकने पर सेट करें।"
     }
   }
 }

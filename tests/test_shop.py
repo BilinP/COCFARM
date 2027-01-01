@@ -17,7 +17,7 @@ FREE = (561, 577)
 
 
 class Phone:
-    """BOB's Shop, 30 Dec 2026: four slow drags along the offers to the gift."""
+    """A real Shop, 30 Dec 2026: four slow drags along the offers to the gift."""
 
     def __init__(self, view="free", last=4, gives="done"):
         self.view, self.last, self.gives, self.at, self.taps, self.drags = view, last, gives, 0, [], []

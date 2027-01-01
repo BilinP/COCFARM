@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "L'emulatore non è in inglese, quindi probabilmente nemmeno il gioco, e COCFARM legge i suoi pulsanti in inglese. Nel gioco, tocca l'ingranaggio (Impostazioni), scegli Lingua, poi English, e controlla di nuovo.",
       "the_game_s_screen_is": "Lo schermo del gioco non ha le dimensioni che servono a COCFARM. Imposta l'emulatore a 860 x 672 a 240 DPI, riavvialo, poi controlla di nuovo.",
       "open_clash_of_clans_in": "Apri Clash of Clans nell'emulatore e accedi. Con un account nuovo, gioca il tutorial fino alla fine. Se il villaggio è visibile, chiudi le finestre che lo coprono, poi controlla di nuovo.",
-      "reward_links": "Link ricompensa"
+      "reward_links": "Link ricompensa",
+      "pick_heroes_and_put_them": "Scegli gli eroi e mettili in ordine: il primo riceve per primo un costruttore. Nessuno scelto: qualsiasi eroe.",
+      "your_picks_go_first_then": "Prima le tue scelte, poi tutto il resto per cui c'è bottino. Disattivato: si potenziano solo le tue scelte."
     },
     "farmbot_window": {
       "ranked": "Classificate",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Potenzia il Municipio",
       "first_among_the_buildings_once": "Per primo tra gli edifici, appena l'oro è pieno. Finché non si può (il gioco vuole prima altri edifici), si avvia invece il potenziamento successivo.",
       "pick_exact_upgrades": "Scegli potenziamenti precisi",
-      "only_the_buildings_research_and": "Solo gli edifici, le ricerche e gli equipaggiamenti che scegli, e piani per livello del Municipio",
       "buildings_this_kind_first": "Edifici: prima questo tipo",
       "more_upgrade_options": "Altre opzioni di potenziamento",
       "when_to_start_new_buildings": "Quando iniziare, nuovi edifici, gli aiutanti e il riposo",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Scelto per il bot",
       "all": "Tutti",
       "none": "Nessuno",
-      "len_picked_first_to_last": "{len} scelti, dal primo all'ultimo: {listed}{more}{gone}",
       "builders_to_use": "Costruttori da usare",
       "donate_to_requests": "Dona alle richieste",
       "fills_every_open_request_in": "Soddisfa ogni richiesta aperta nella chat del clan. Le unità costano elisir o elisir nero, mai gemme.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Usa il potenziamento gratuito della Torre dell'orologio",
       "whenever_its_clock_shows_once": "Ogni volta che compare il suo orologio (una volta al giorno). Mai il potenziamento che usa un oggetto magico.",
       "builder_base_builders_upgrades_may": "Costruttori della Base del Costruttore che i miglioramenti possono occupare; gli altri restano liberi. Default: tutti tranne uno.",
-      "which_buildings_go_first_and": "Quali edifici vengono prima, e sbloccare B.O.B",
-      "then_the_rest_army_camps": "Poi il resto. Esercito: campi, caserme, il laboratorio e simili. Qualsiasi: il più costoso di qualunque tipo.",
       "work_toward_b_o_b": "Lavorare verso B.O.B",
       "upgrades_what_b_o_b_2": "Potenzia prima di tutto ciò che serve ancora a B.O.B, il 6° costruttore del villaggio principale.",
       "upgrades_what_b_o_b": "Migliora prima ciò che serve ancora a B.O.B, il 6º costruttore del villaggio principale: B.O.B Control, una difesa al livello 9, una truppa al 18, gli eroi a 45 livelli in totale (gli eroi anche se sono disattivati sopra). I Gear Up sono a carico tuo. Nulla cambia una volta sbloccato B.O.B.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Municipio {th}: {locked}. {then}",
       "saved": "✓ Salvato",
       "when_every_builder_is_busy": "Quando tutti i costruttori sono occupati",
-      "farm_on_or_close_until": "Continuare a farmare, o chiudere finché il primo potenziamento è finito. Servono i dati del villaggio.",
       "resume": "Riprendi",
       "carry_on_farming_f5": "Continua a farmare (F5)",
       "pause_once_the_current_action": "Pausa quando l'azione in corso è finita (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Impossibile controllare il tag giocatore",
       "cocfarm_is_playing_with_name": "COCFARM sta giocando con le impostazioni di {name}, basandosi solo sul nome. Se hai account con nomi simili, controlla che sia quello giusto. Se continua a succedere, invia una segnalazione da Impostazioni → Aiuto.",
       "this_account_has_several_profiles": "Questo account ha più profili",
-      "the_farms_page_can_merge": "La pagina Farm può unirli in {name}, quando tutte le farm sono ferme."
+      "the_farms_page_can_merge": "La pagina Farm può unirli in {name}, quando tutte le farm sono ferme.",
+      "setup_assistant": "Assistente di configurazione",
+      "army_changed": "Esercito cambiato"
     },
     "farms_page": {
       "farms": "Farm",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Uno alla volta",
       "how_many_lightning_spells_each": "Quanti incantesimi Fulmine riceve ogni trivella, tutti in una volta. I fulmini di basso livello ne richiedono di più.",
       "all_the_way_left_they": "Tutto a sinistra, cadono uno alla volta e si fermano quando una trivella non dà più nulla: più lento, ma una trivella vuota non ne riceve altri. Quelli che restano servono per la prossima battaglia.",
-      "ends_the_battle_once_the_2": "Termina la battaglia quando il bottino riempie i depositi. Con tutti i depositi pieni smette di attaccare finché non c'è spazio, tranne che per il Bonus stelle, i Giochi del clan e il farming del bonus lega."
+      "ends_the_battle_once_the_2": "Termina la battaglia quando il bottino riempie i depositi. Con tutti i depositi pieni smette di attaccare finché non c'è spazio, tranne che per il Bonus stelle, i Giochi del clan e il farming del bonus lega.",
+      "only_the_buildings_heroes_research": "Solo gli edifici, gli eroi, le ricerche e gli equipaggiamenti che scegli, e piani per livello del Municipio",
+      "only_these_heroes": "Solo questi eroi",
+      "len_picked_first_to_last": "{len} scelti, dal primo all'ultimo: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Poi potenzia il resto",
+      "then_the_rest": ", poi il resto",
+      "len_picked_with_nothing_left": "{len} scelti, ma per ora non c'è nulla da potenziare: si potenzia il resto",
+      "1_to_168_hours_24": "Da 1 a 168 ore. 24: una volta al giorno.",
+      "check_every": "Controlla ogni"
     },
     "label_of": {
       "none_leave_the_army_as": "Nessuno: lascia l'esercito com'è",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Copia codice esercito",
       "paste_army_code": "Incolla codice esercito",
       "share_an_army": "Condividi un esercito",
-      "the_army_picked_above_as": "L'esercito scelto sopra come una riga di testo. Uno incollato viene aggiunto all'elenco."
+      "the_army_picked_above_as": "L'esercito scelto sopra come una riga di testo. Uno incollato viene aggiunto all'elenco.",
+      "build_army": "Crea esercito…",
+      "click_together_an_army_of": "Componi con un clic un esercito di truppe, incantesimi e macchine d'assedio"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: solo le basi a cui nessuno ha ancora preso una stella. 1 o 2: le basi con quel numero di stelle o meno possono essere riattaccate. 3: qualsiasi base. Nelle ultime 3 ore in cui il bot gioca prima della fine della guerra, se non ce ne sono altre si attacca qualsiasi base con meno di 3 stelle."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Continua a farmare: continua. Chiudi il gioco: finché non finisce il primo potenziamento. Chiudi COCFARM: gioco, emulatore e COCFARM si chiudono, e Windows li riapre quando il primo potenziamento è finito (attività \"{TASK}\"); farma solo finché può pagare il successivo. Servono i dati del villaggio. Con gli attacchi di guerra attivi, entrambi ritornano anche all'inizio del giorno di battaglia, e per le ultime ore della guerra se ti restano attacchi."
+      "farm_on_or_close_until": "Continuare a farmare, o chiudere finché il primo potenziamento è finito, subito o a depositi pieni. Servono i dati del villaggio.",
+      "keep_farming_it_farms_on_2": "Continua a farmare: continua. Riempi, poi chiudi: continua a farmare finché i depositi del villaggio principale sono pieni, poi chiude il gioco finché non finisce il primo potenziamento. Chiudi il gioco: finché non finisce il primo potenziamento. Chiudi COCFARM: gioco, emulatore e COCFARM si chiudono, e Windows li riapre quando il primo potenziamento è finito (attività \"{TASK}\"); farma solo finché può pagare il successivo. Servono i dati del villaggio. Con gli attacchi di guerra attivi, entrambi ritornano anche all'inizio del giorno di battaglia, e per le ultime ore della guerra se ti restano attacchi.",
+      "fill_then_close": "Riempi, poi chiudi"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM non è riuscito a salvare le impostazioni. Chiudi i programmi che hanno i suoi file aperti, assicurati che il disco non sia pieno, poi controlla di nuovo.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Da riscattare sul Supercell Store",
       "no_reward_links_right_now": "Nessun link ricompensa al momento.",
       "checked_at_checked_some_may": "Controllato alle {checked}. Alcuni potrebbero essere già esauriti: lo sa solo il gioco.",
-      "couldn_t_get_the_reward": "Impossibile ottenere i link ricompensa."
+      "couldn_t_get_the_reward": "Impossibile ottenere i link ricompensa.",
+      "claim_them_automatically": "Riscattali automaticamente",
+      "while_farming_this_account_claims": "Mentre farma, questo account riscatta ogni nuovo link nel gioco.",
+      "claimed": "✓ Riscattato",
+      "couldn_t_be_claimed": "Non è stato possibile riscattarlo",
+      "not_claimed_yet": "Non ancora riscattato",
+      "claimed_on_join": "Riscattato su {join}",
+      "claimed_on_len_of_len2": "Riscattato su {len} account su {len2}",
+      "each_account_has_its_own_2": "Ogni account ha il suo interruttore. I link scaduti o che non funzionano vengono provati una volta e segnati. I regali dello store si riscattano sul sito web, quindi restano a te.",
+      "no_longer_working": "Non funziona più",
+      "expired": "Scaduto",
+      "doesn_t_work": "Non funziona",
+      "claim_the_shop_s_free": "Riscatta il regalo gratuito del Negozio",
+      "while_farming_when_the_game": "Mentre farma, quando il pulsante Negozio del gioco dice \"Gratis!\". Non viene toccato nulla che abbia un prezzo."
     },
-    "picture": {
-      "dark_elixir": "elisir nero"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Quali edifici e ricerche vengono prima, e sbloccare B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} posti)\nClic sinistro: +1 · Clic destro: -1 · Maiusc: ±5",
+      "name_this_account_doesn_t": "{name}: questo account non ce l'ha",
+      "cost_space": "{cost} posti"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Adatta ai posti",
+      "more_or_fewer_of_each": "Di più o di meno di ciascuno, così l'esercito riempie i posti qui sopra",
+      "fill_now": "Riempi ora",
+      "adds_as_many_as_still": "Aggiunge quanti ne entrano ancora",
+      "save_army": "Salva esercito",
+      "no_units_selected_yet": "Ancora nessuna unità scelta.",
+      "current_army_text": "Esercito attuale: {text}",
+      "army_builder": "Composizione esercito",
+      "fill_free_space_with": "Riempi i posti liberi con:",
+      "adds_add_name_free_free": "→ aggiunge +{add} {name} ({free} posti liberi, {kind})",
+      "no_free_kind_space_left": "Nessun posto libero per {name} ({kind})",
+      "left_click_adds_one_right": "Il clic sinistro ne aggiunge uno, il destro ne toglie uno, con Maiusc cinque alla volta. Sbiadito: questo account non ce l'ha.",
+      "name_cost_space": "{name} ({cost} posti)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Farma anche la Base del Costruttore",
+      "paste_lines_of_the_log": "Incolla qui le righe del registro",
+      "what_changes": "Cosa cambia",
+      "settings_that_don_t_go": "Impostazioni che ora non vanno d'accordo",
+      "goal": "Obiettivo",
+      "none": "Nessuna.",
+      "nothing_it_s_set_like": "Niente: è già impostato così.",
+      "pick_your_town_hall_and": "Scegli il tuo Municipio e ciò che vuoi di più. Non cambia nulla finché non premi Applica, e puoi annullare dalla Cronologia.",
+      "no_problem_cocfarm_knows_in": "In queste righe non c'è nessun problema che COCFARM conosca."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Apri l'assistente",
+      "suggests_settings_for_your_town": "Suggerisce impostazioni per il tuo Municipio e obiettivo, e trova impostazioni e righe del registro che spiegano un problema."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "In attesa: il comandante degli attacchi pianifica le tue battaglie di farm."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Farming equilibrato",
+      "focus_on_gold": "Priorità all'oro",
+      "focus_on_elixir": "Priorità all'elisir",
+      "focus_on_dark_elixir": "Priorità all'elisir nero",
+      "upgrade_walls_fast": "Potenzia le mura in fretta",
+      "human_like_casual": "Come una persona / tranquillo"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Solo l'oro decide quali basi attaccare",
+      "only_elixir_decides_which_bases": "Solo l'elisir decide quali basi attaccare",
+      "a_base_needs_every_amount": "Una base deve avere tutte le quantità impostate",
+      "only_dark_elixir_decides_which": "Solo l'elisir nero decide quali basi attaccare",
+      "suggested_for_town_hall_th": "Consigliato per il Municipio {th}",
+      "the_amounts_follow_your_town": "Le quantità seguono il tuo Municipio",
+      "keeps_these_amounts_instead_of": "Mantiene queste quantità invece di quelle del tuo Municipio",
+      "goes_to_the_builder_base": "Va alla Base del Costruttore quando i depositi del villaggio principale sono pieni",
+      "keeps_the_builder_base_s": "Tiene occupati i costruttori della Base del Costruttore",
+      "stays_in_the_home_village": "Resta nel villaggio principale",
+      "tells_it_when_the_upgrades": "Gli dice quando i potenziamenti sono finiti",
+      "quick_attacks_on_the_dark": "Attacchi rapidi alle trivelle di elisir nero",
+      "dark_elixir_comes_with_town": "L'elisir nero arriva con il Municipio 7",
+      "spends_the_loot_on_walls": "Spende il bottino in mura",
+      "walls_as_soon_as_there": "Mura appena c'è bottino per una",
+      "what_makes_it_go_to": "Che cosa lo fa passare all'altro villaggio",
+      "without_upgrades_there_s_nothing": "Senza potenziamenti non c'è motivo di chiudere",
+      "keeps_your_builders_busy": "Tiene occupati i tuoi costruttori",
+      "walls_only_get_what_the": "Alle mura va solo ciò che lasciano i potenziamenti",
+      "plays_with_pauses_like_a": "Gioca con delle pause, come una persona"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Chiudere quando tutti i costruttori sono occupati richiede i dati del villaggio",
+      "turn_on_read_the_village": "Attiva \"Leggi i dati del villaggio una volta al giorno\", così COCFARM sa quando i potenziamenti sono finiti.",
+      "it_never_closes_upgrades_are": "Non chiude mai: i potenziamenti sono disattivati",
+      "turn_on_upgrades_or_pick": "Attiva i potenziamenti, o scegli \"Continua a farmare\" per quando tutti i costruttori sono occupati.",
+      "walls_spend_the_loot_that": "Le mura spendono il bottino che \"Riempi, poi chiudi\" aspetta",
+      "set_walls_to_wait_for": "Imposta le mura in modo che aspettino i depositi pieni.",
+      "every_loot_minimum_is_0": "Tutti i minimi di bottino sono 0",
+      "it_attacks_the_first_base": "Attacca la prima base che vede, ricca o povera.",
+      "your_town_hall_has_no": "Il tuo Municipio non ha ancora l'elisir nero",
+      "turn_off_dark_elixir_runs": "Disattiva i giri per l'elisir nero e imposta il minimo di elisir nero a 0 fino al Municipio 7.",
+      "walls_and_upgrades_spend_the": "Mura e potenziamenti spendono lo stesso bottino",
+      "set_walls_to_wait_for_2": "Imposta le mura in modo che aspettino i depositi pieni, se i potenziamenti devono venire prima."
     }
   }
 }

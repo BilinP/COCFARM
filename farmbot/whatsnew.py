@@ -18,6 +18,41 @@ from farmbot.update import STATE, _load, _save, parse_version
 KINDS = ["New", "Improved", "Fixed"]
 
 NOTES: dict[str, list[tuple[str, str, str]]] = {
+    "1.18.0": [
+        ("Fixed", "The new event's reward cards are opened",
+         "After some battles a red card with \"Tap!\" and three swords comes up, and COCFARM got stuck on it. It now taps "
+         "the card, takes the reward and farms on."),
+        ("New", "Pick what's upgraded, and in what order",
+         "Choose which heroes, Builder Base buildings and Builder Base research are upgraded and which go first. Turn on "
+         "Then upgrade the rest to go on with everything else after your picks."),
+        ("New", "Reward links claimed for you",
+         "Turn on Claim them automatically on the Reward links page and each new link is claimed in the game while you "
+         "farm. Every account has its own switch, and links that are expired or don't work are marked."),
+        ("New", "The Shop's free gift",
+         "When the game's Shop button says \"Free!\", the gift is claimed while farming. Nothing with a price is tapped."),
+        ("New", "Setup assistant",
+         "In Settings, under Help: pick your Town Hall and your goal and it suggests settings. It also finds settings "
+         "that don't go together and explains problems in the log. History can undo what it changes."),
+        ("New", "Fill, then close",
+         "A new choice for when every builder is busy: farm until your home storages are full, then close the game until "
+         "the first upgrade is done."),
+        ("New", "Free Builder Base walls are placed",
+         "With Builder Base building upgrades on, new walls that cost nothing are looked for once an hour and put down."),
+        ("Improved", "Upgrades start with the dearest",
+         "The upgrade list is always searched from its top, so the dearest upgrades are no longer passed over."),
+        ("Improved", "Obstacles as often as you like",
+         "Choose how often your home village is checked for obstacles, from every hour to once a week."),
+        ("Improved", "COCFARM opens on your last farm",
+         "With more than one farm it opens on the one that ran last, and a new farm starts with an emulator you have "
+         "installed."),
+        ("Improved", "Snacks and potions are used by default",
+         "Rather keep them? Turn off Use snacks and potions under Home village, Collecting."),
+        ("Fixed", "Revive Spells find every hero",
+         "The Minion Prince and the Archer Queen are now recognised once they fall, so a Revive Spell can bring them "
+         "back."),
+        ("Fixed", "Builder Base trips with the event bar open",
+         "An open event bar covered the boat, and the Builder Base didn't load. The bar is now folded away first."),
+    ],
     "1.17.0": [
         ("New", "Reward links in one place",
          "The new Reward links page, under History, lists the free gifts from Supercell you can claim now. Copy a link "

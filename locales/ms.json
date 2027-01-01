@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "Emulator bukan dalam bahasa Inggeris, jadi permainan mungkin juga bukan, sedangkan COCFARM membaca butang bahasa Inggeris. Dalam permainan, ketik gear (Tetapan), pilih Bahasa, kemudian English, dan semak semula.",
       "the_game_s_screen_is": "Saiz skrin permainan berbeza daripada yang COCFARM perlukan. Tetapkan emulator kepada 860 x 672 pada 240 DPI, mulakan semula, kemudian semak semula.",
       "open_clash_of_clans_in": "Buka Clash of Clans dalam emulator dan log masuk. Pada akaun baharu, mainkan tutorial hingga tamat. Jika kampung sudah ada, tutup sebarang tetingkap yang menutupinya, kemudian semak semula.",
-      "reward_links": "Pautan ganjaran"
+      "reward_links": "Pautan ganjaran",
+      "pick_heroes_and_put_them": "Pilih wira dan susun mengikut urutan: yang pertama mendapat pembina dahulu. Tiada dipilih: mana-mana wira.",
+      "your_picks_go_first_then": "Pilihan anda dahulu, kemudian apa-apa lain yang cukup rampasannya. Mati: hanya pilihan anda dinaik taraf."
     },
     "farmbot_window": {
       "ranked": "Berperingkat",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Naik taraf Dewan Bandar",
       "first_among_the_buildings_once": "Pertama antara bangunan, sebaik emas penuh. Selagi tidak boleh (permainan mahu bangunan lain dibina dahulu), naik taraf seterusnya dimulakan.",
       "pick_exact_upgrades": "Pilih naik taraf tertentu",
-      "only_the_buildings_research_and": "Hanya bangunan, penyelidikan dan kelengkapan pilihan anda, serta pelan ikut tahap Dewan Bandar",
       "buildings_this_kind_first": "Bangunan: jenis ini dahulu",
       "more_upgrade_options": "Lagi pilihan naik taraf",
       "when_to_start_new_buildings": "Bila bermula, bangunan baharu, para pembantu dan rehat",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Dipilih untuk bot",
       "all": "Semua",
       "none": "Tiada",
-      "len_picked_first_to_last": "{len} dipilih, pertama hingga terakhir: {listed}{more}{gone}",
       "builders_to_use": "Pembina untuk digunakan",
       "donate_to_requests": "Derma kepada permintaan",
       "fills_every_open_request_in": "Memenuhi setiap permintaan terbuka dalam sembang klan. Unit memakan eliksir atau eliksir gelap, tidak sekali-kali permata.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Guna galakan percuma Menara Jam",
       "whenever_its_clock_shows_once": "Setiap kali jamnya muncul (sekali sehari). Tidak sekali-kali Galakan yang menggunakan item ajaib.",
       "builder_base_builders_upgrades_may": "Pembina Pangkalan Pembina yang boleh disibukkan oleh naik taraf; selebihnya kekal lapang. Lalai: semua kecuali satu.",
-      "which_buildings_go_first_and": "Bangunan mana dahulu, dan membuka B.O.B",
-      "then_the_rest_army_camps": "Kemudian yang lain. Tentera: kem, berek, makmal dan seumpamanya. Apa-apa: yang termahal dari apa-apa jenis.",
       "work_toward_b_o_b": "Menuju B.O.B",
       "upgrades_what_b_o_b_2": "Menaik taraf dahulu apa yang masih diperlukan B.O.B, pembina ke-6 kampung utama.",
       "upgrades_what_b_o_b": "Naik taraf dahulu apa yang masih diperlukan B.O.B, pembina ke-6 kampung utama: B.O.B Control, satu pertahanan ke tahap 9, satu tentera ke 18, wira hingga jumlah 45 tahap (wira walaupun dimatikan di atas). Gear Up anda buat sendiri. Tiada apa berubah selepas B.O.B dibuka.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Dewan Bandar {th}: {locked}. {then}",
       "saved": "✓ Disimpan",
       "when_every_builder_is_busy": "Bila semua pembina sibuk",
-      "farm_on_or_close_until": "Terus bertani, atau tutup sehingga naik taraf pertama siap. Memerlukan data kampung.",
       "resume": "Sambung",
       "carry_on_farming_f5": "Teruskan bertani (F5)",
       "pause_once_the_current_action": "Jeda sebaik tindakan semasa selesai (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Tidak dapat menyemak tag pemain",
       "cocfarm_is_playing_with_name": "COCFARM sedang bermain dengan tetapan {name}, berdasarkan nama sahaja. Jika anda ada akaun dengan nama yang serupa, semak sama ada ini yang betul. Jika ini terus berlaku, hantar laporan pepijat dari Tetapan → Bantuan.",
       "this_account_has_several_profiles": "Akaun ini mempunyai beberapa profil",
-      "the_farms_page_can_merge": "Halaman Ladang boleh menggabungkannya ke dalam {name}, setelah semua ladang dihentikan."
+      "the_farms_page_can_merge": "Halaman Ladang boleh menggabungkannya ke dalam {name}, setelah semua ladang dihentikan.",
+      "setup_assistant": "Pembantu tetapan",
+      "army_changed": "Tentera diubah"
     },
     "farms_page": {
       "farms": "Ladang",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Satu demi satu",
       "how_many_lightning_spells_each": "Berapa banyak Jampi Kilat untuk setiap gerudi, semuanya sekali gus. Kilat tahap rendah memerlukan lebih banyak.",
       "all_the_way_left_they": "Paling kiri, ia dijatuhkan satu demi satu dan berhenti apabila gerudi tidak memberi apa-apa lagi: lebih perlahan, tetapi gerudi kosong tidak terkena lagi. Bakinya disimpan untuk pertempuran seterusnya.",
-      "ends_the_battle_once_the_2": "Menamatkan pertempuran sebaik rampasan memenuhi gudang anda. Apabila semua gudang penuh, ia berhenti menyerang sehingga ada ruang, kecuali untuk Bonus Bintang, Permainan Klan dan bertani bonus liga."
+      "ends_the_battle_once_the_2": "Menamatkan pertempuran sebaik rampasan memenuhi gudang anda. Apabila semua gudang penuh, ia berhenti menyerang sehingga ada ruang, kecuali untuk Bonus Bintang, Permainan Klan dan bertani bonus liga.",
+      "only_the_buildings_heroes_research": "Hanya bangunan, wira, penyelidikan dan kelengkapan pilihan anda, serta pelan ikut tahap Dewan Bandar",
+      "only_these_heroes": "Hanya wira ini",
+      "len_picked_first_to_last": "{len} dipilih, dari pertama hingga terakhir: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Kemudian naik taraf yang lain",
+      "then_the_rest": ", kemudian yang lain",
+      "len_picked_with_nothing_left": "{len} dipilih, tetapi belum ada yang boleh dinaik taraf: yang lain dinaik taraf",
+      "1_to_168_hours_24": "1 hingga 168 jam. 24: sekali sehari.",
+      "check_every": "Periksa setiap"
     },
     "label_of": {
       "none_leave_the_army_as": "Tiada: biarkan tentera seperti sedia ada",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Salin kod tentera",
       "paste_army_code": "Tampal kod tentera",
       "share_an_army": "Kongsi tentera",
-      "the_army_picked_above_as": "Tentera yang dipilih di atas sebagai sebaris teks. Yang ditampal ditambah ke senarai."
+      "the_army_picked_above_as": "Tentera yang dipilih di atas sebagai sebaris teks. Yang ditampal ditambah ke senarai.",
+      "build_army": "Bina tentera…",
+      "click_together_an_army_of": "Klik untuk menyusun tentera daripada askar, sihir dan mesin kepungan"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: hanya pangkalan yang belum diambil bintang oleh sesiapa. 1 atau 2: pangkalan dengan bintang sebanyak itu atau kurang boleh diserang semula. 3: apa-apa pangkalan. Dalam 3 jam terakhir bot bermain sebelum perang tamat, mana-mana pangkalan dengan kurang daripada 3 bintang diserang jika tiada yang lain."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Teruskan bertani: terus bertani. Tutup permainan: sehingga naik taraf pertama siap. Tutup COCFARM: permainan, emulator dan COCFARM ditutup, dan Windows membukanya semula bila naik taraf pertama siap (tugas \"{TASK}\"); ia bertani hanya sehingga mampu membayar yang seterusnya. Perlukan data kampung. Dengan serangan perang dihidupkan, kedua-duanya turut kembali bila hari pertempuran bermula, dan pada jam-jam terakhir perang jika anda masih ada serangan."
+      "farm_on_or_close_until": "Terus bertani, atau tutup sehingga naik taraf pertama siap, serta-merta atau dengan stor penuh. Memerlukan data kampung.",
+      "keep_farming_it_farms_on_2": "Teruskan bertani: terus bertani. Isi, kemudian tutup: terus bertani sehingga stor kampung utama penuh, kemudian menutup permainan sehingga naik taraf pertama siap. Tutup permainan: sehingga naik taraf pertama siap. Tutup COCFARM: permainan, emulator dan COCFARM ditutup, dan Windows membukanya semula bila naik taraf pertama siap (tugas \"{TASK}\"); ia bertani hanya sehingga mampu membayar yang seterusnya. Perlukan data kampung. Dengan serangan perang dihidupkan, kedua-duanya turut kembali bila hari pertempuran bermula, dan pada jam-jam terakhir perang jika anda masih ada serangan.",
+      "fill_then_close": "Isi, kemudian tutup"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM tidak dapat menyimpan tetapan anda. Tutup sebarang program yang membuka failnya, pastikan cakera tidak penuh, kemudian semak semula.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Dituntut di Supercell Store",
       "no_reward_links_right_now": "Tiada pautan ganjaran buat masa ini.",
       "checked_at_checked_some_may": "Disemak pada {checked}. Sesetengahnya mungkin sudah habis: hanya permainan yang tahu.",
-      "couldn_t_get_the_reward": "Tidak dapat mengambil pautan ganjaran."
+      "couldn_t_get_the_reward": "Tidak dapat mengambil pautan ganjaran.",
+      "claim_them_automatically": "Tuntut secara automatik",
+      "while_farming_this_account_claims": "Semasa bertani, akaun ini menuntut setiap pautan baharu dalam permainan.",
+      "claimed": "✓ Dituntut",
+      "couldn_t_be_claimed": "Tidak dapat dituntut",
+      "not_claimed_yet": "Belum dituntut",
+      "claimed_on_join": "Dituntut pada {join}",
+      "claimed_on_len_of_len2": "Dituntut pada {len} daripada {len2} akaun",
+      "each_account_has_its_own_2": "Setiap akaun ada suisnya sendiri. Pautan yang tamat tempoh atau tidak berfungsi dicuba sekali dan ditanda. Hadiah kedai web dituntut di laman web, jadi itu terpulang kepada anda.",
+      "no_longer_working": "Tidak berfungsi lagi",
+      "expired": "Tamat tempoh",
+      "doesn_t_work": "Tidak berfungsi",
+      "claim_the_shop_s_free": "Tuntut hadiah percuma Kedai",
+      "while_farming_when_the_game": "Semasa bertani, apabila butang Kedai dalam permainan tertulis \"Percuma!\". Apa-apa yang berharga tidak akan diketik."
     },
-    "picture": {
-      "dark_elixir": "eliksir gelap"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Bangunan dan penyelidikan mana dahulu, dan membuka B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} ruang)\nKlik kiri: +1 · Klik kanan: -1 · Shift: ±5",
+      "name_this_account_doesn_t": "{name}: akaun ini tidak memilikinya",
+      "cost_space": "{cost} ruang"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Sesuaikan dengan ruang",
+      "more_or_fewer_of_each": "Lebih atau kurang daripada setiap satu, supaya tentera memenuhi ruang di atas",
+      "fill_now": "Isi sekarang",
+      "adds_as_many_as_still": "Menambah sebanyak yang masih muat",
+      "save_army": "Simpan tentera",
+      "no_units_selected_yet": "Belum ada unit dipilih.",
+      "current_army_text": "Tentera semasa: {text}",
+      "army_builder": "Pembina tentera",
+      "fill_free_space_with": "Isi ruang kosong dengan:",
+      "adds_add_name_free_free": "→ menambah +{add} {name} ({free} ruang kosong, {kind})",
+      "no_free_kind_space_left": "Tiada ruang kosong lagi untuk {name} ({kind})",
+      "left_click_adds_one_right": "Klik kiri menambah satu, klik kanan membuang satu, dengan Shift lima sekali. Pudar: akaun ini tidak memilikinya.",
+      "name_cost_space": "{name} ({cost} ruang)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Bertani di Pangkalan Pembina juga",
+      "paste_lines_of_the_log": "Tampal baris log di sini",
+      "what_changes": "Apa yang berubah",
+      "settings_that_don_t_go": "Tetapan yang tidak serasi sekarang",
+      "goal": "Matlamat",
+      "none": "Tiada.",
+      "nothing_it_s_set_like": "Tiada: sudah ditetapkan begitu.",
+      "pick_your_town_hall_and": "Pilih Dewan Bandar anda dan apa yang paling anda mahu. Tiada yang berubah sehingga anda menekan Guna, dan Sejarah boleh membatalkannya.",
+      "no_problem_cocfarm_knows_in": "Tiada masalah yang COCFARM kenal dalam baris ini."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Buka pembantu",
+      "suggests_settings_for_your_town": "Mencadangkan tetapan untuk Dewan Bandar dan matlamat anda, serta mencari tetapan dan baris log yang menjelaskan masalah."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "Ditangguhkan: komander serangan merancang pertempuran bertani anda."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Bertani seimbang",
+      "focus_on_gold": "Tumpu pada emas",
+      "focus_on_elixir": "Tumpu pada eliksir",
+      "focus_on_dark_elixir": "Tumpu pada eliksir gelap",
+      "upgrade_walls_fast": "Naik taraf tembok dengan cepat",
+      "human_like_casual": "Seperti manusia / santai"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Hanya emas menentukan pangkalan mana yang diserang",
+      "only_elixir_decides_which_bases": "Hanya eliksir menentukan pangkalan mana yang diserang",
+      "a_base_needs_every_amount": "Pangkalan mesti ada setiap jumlah yang ditetapkan",
+      "only_dark_elixir_decides_which": "Hanya eliksir gelap menentukan pangkalan mana yang diserang",
+      "suggested_for_town_hall_th": "Dicadangkan untuk Dewan Bandar {th}",
+      "the_amounts_follow_your_town": "Jumlahnya mengikut Dewan Bandar anda",
+      "keeps_these_amounts_instead_of": "Mengekalkan jumlah ini dan bukan yang untuk Dewan Bandar anda",
+      "goes_to_the_builder_base": "Pergi ke Pangkalan Pembina apabila stor kampung utama penuh",
+      "keeps_the_builder_base_s": "Memastikan pembina di Pangkalan Pembina sentiasa sibuk",
+      "stays_in_the_home_village": "Kekal di kampung utama",
+      "tells_it_when_the_upgrades": "Memberitahunya bila naik taraf siap",
+      "quick_attacks_on_the_dark": "Serangan pantas pada gerudi eliksir gelap",
+      "dark_elixir_comes_with_town": "Eliksir gelap datang dengan Dewan Bandar 7",
+      "spends_the_loot_on_walls": "Membelanjakan rampasan untuk tembok",
+      "walls_as_soon_as_there": "Tembok sebaik sahaja rampasan cukup untuk satu",
+      "what_makes_it_go_to": "Apa yang membuatnya pergi ke kampung lain",
+      "without_upgrades_there_s_nothing": "Tanpa naik taraf, tiada sebab untuk menutup",
+      "keeps_your_builders_busy": "Memastikan pembina anda sentiasa sibuk",
+      "walls_only_get_what_the": "Tembok hanya mendapat baki daripada naik taraf",
+      "plays_with_pauses_like_a": "Bermain dengan rehat, seperti manusia"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Menutup semasa semua pembina sibuk memerlukan data kampung",
+      "turn_on_read_the_village": "Hidupkan \"Baca data kampung sekali sehari\" supaya COCFARM tahu bila naik taraf siap.",
+      "it_never_closes_upgrades_are": "Ia tidak pernah menutup: naik taraf dimatikan",
+      "turn_on_upgrades_or_pick": "Hidupkan naik taraf, atau pilih \"Teruskan bertani\" untuk ketika semua pembina sibuk.",
+      "walls_spend_the_loot_that": "Tembok membelanjakan rampasan yang ditunggu oleh \"Isi, kemudian tutup\"",
+      "set_walls_to_wait_for": "Tetapkan tembok supaya menunggu stor penuh.",
+      "every_loot_minimum_is_0": "Semua minimum rampasan ialah 0",
+      "it_attacks_the_first_base": "Ia menyerang pangkalan pertama yang dilihat, kaya atau miskin.",
+      "your_town_hall_has_no": "Dewan Bandar anda belum ada eliksir gelap",
+      "turn_off_dark_elixir_runs": "Matikan pusingan eliksir gelap dan tetapkan minimum eliksir gelap kepada 0 sehingga Dewan Bandar 7.",
+      "walls_and_upgrades_spend_the": "Tembok dan naik taraf membelanjakan rampasan yang sama",
+      "set_walls_to_wait_for_2": "Tetapkan tembok supaya menunggu stor penuh jika naik taraf perlu didahulukan."
     }
   }
 }

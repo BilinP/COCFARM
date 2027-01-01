@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "Emulaattori ei ole englanniksi, joten peli ei luultavasti ole myöskään, ja COCFARM lukee sen englanninkielisiä painikkeita. Napauta pelissä ratasta (Asetukset), valitse Kieli, sitten English, ja tarkista uudelleen.",
       "the_game_s_screen_is": "Pelin näyttö on eri kokoa kuin COCFARM tarvitsee. Aseta emulaattori kokoon 860 x 672, 240 DPI, käynnistä se uudelleen ja tarkista sitten uudelleen.",
       "open_clash_of_clans_in": "Avaa Clash of Clans emulaattorissa ja kirjaudu sisään. Pelaa uudella tilillä opastus loppuun. Jos kylä näkyy, sulje sitä peittävät ikkunat ja tarkista sitten uudelleen.",
-      "reward_links": "Palkintolinkit"
+      "reward_links": "Palkintolinkit",
+      "pick_heroes_and_put_them": "Valitse sankarit ja laita ne järjestykseen: ensimmäinen saa rakentajan ensin. Ei valittuja: mikä tahansa sankari.",
+      "your_picks_go_first_then": "Valintasi ensin, sitten kaikki muu, mihin saalis riittää. Pois: vain valintasi päivitetään."
     },
     "farmbot_window": {
       "ranked": "Sijoitustaistelut",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Päivitä Kaupungintalo",
       "first_among_the_buildings_once": "Ensimmäisenä rakennuksista, kun kulta on täynnä. Kun se ei onnistu (peli haluaa muita rakennuksia ensin), aloitetaan seuraava päivitys.",
       "pick_exact_upgrades": "Valitse tarkat päivitykset",
-      "only_the_buildings_research_and": "Vain valitsemasi rakennukset, tutkimukset ja varusteet sekä suunnitelmat Kaupungintalon tason mukaan",
       "buildings_this_kind_first": "Rakennukset: tämä laji ensin",
       "more_upgrade_options": "Lisää päivitysasetuksia",
       "when_to_start_new_buildings": "Milloin aloitetaan, uudet rakennukset, auttajat ja lepo",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Valittu botille",
       "all": "Kaikki",
       "none": "Ei mitään",
-      "len_picked_first_to_last": "{len} valittu, ensimmäisestä viimeiseen: {listed}{more}{gone}",
       "builders_to_use": "Käytettävät rakentajat",
       "donate_to_requests": "Lahjoita pyyntöihin",
       "fills_every_open_request_in": "Täyttää jokaisen avoimen pyynnön klaanichatissa. Yksiköt maksavat eliksiiriä tai tummaa eliksiiriä, ei koskaan jalokiviä.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Käytä Kellotornin ilmaista tehostusta",
       "whenever_its_clock_shows_once": "Aina kun sen kello näkyy (kerran päivässä). Ei koskaan tehostusta, joka kuluttaa taikaesineen.",
       "builder_base_builders_upgrades_may": "Rakentajan tukikohdan rakentajat, jotka päivitykset saavat pitää kiireisinä; loput jäävät vapaiksi. Oletus: kaikki paitsi yksi.",
-      "which_buildings_go_first_and": "Mitkä rakennukset ensin ja B.O.B:n avaaminen",
-      "then_the_rest_army_camps": "Sitten loput. Armeija: leirit, kasarmit, laboratorio ja vastaavat. Mikä tahansa: kallein lajista riippumatta.",
       "work_toward_b_o_b": "Kohti B.O.B:ia",
       "upgrades_what_b_o_b_2": "Päivittää ennen muuta sen, mitä B.O.B, kotikylän 6. rakentaja, vielä tarvitsee.",
       "upgrades_what_b_o_b": "Päivittää ensin sen, mitä B.O.B, kotikylän 6. rakentaja, vielä tarvitsee: B.O.B Control, puolustus tasolle 9, joukko tasolle 18, sankarit yhteensä 45 tasoon (sankarit vaikka ne olisivat yllä pois päältä). Gear Upit teet itse. Mikään ei muutu, kun B.O.B on avattu.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Kaupungintalo {th}: {locked}. {then}",
       "saved": "✓ Tallennettu",
       "when_every_builder_is_busy": "Kun kaikki rakentajat ovat kiireisiä",
-      "farm_on_or_close_until": "Jatka farmausta tai sulje, kunnes ensimmäinen päivitys on valmis. Tarvitsee kylän tiedot.",
       "resume": "Jatka",
       "carry_on_farming_f5": "Jatka farmausta (F5)",
       "pause_once_the_current_action": "Tauko, kun nykyinen toiminto on valmis (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Pelaajatunnusta ei voitu tarkistaa",
       "cocfarm_is_playing_with_name": "COCFARM pelaa profiilin {name} asetuksilla pelkän nimen perusteella. Jos sinulla on samannimisiä tilejä, tarkista, että se on oikea. Jos tämä toistuu, lähetä virheraportti kohdasta Asetukset → Ohje.",
       "this_account_has_several_profiles": "Tällä tilillä on useita profiileja",
-      "the_farms_page_can_merge": "Farmit-sivu voi yhdistää ne profiiliin {name}, kun kaikki farmit on pysäytetty."
+      "the_farms_page_can_merge": "Farmit-sivu voi yhdistää ne profiiliin {name}, kun kaikki farmit on pysäytetty.",
+      "setup_assistant": "Asetusapuri",
+      "army_changed": "Armeija muutettu"
     },
     "farms_page": {
       "farms": "Farmit",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Yksi kerrallaan",
       "how_many_lightning_spells_each": "Kuinka monta Salamaloitsua kukin pora saa, kaikki kerralla. Matalan tason salamoita tarvitaan enemmän.",
       "all_the_way_left_they": "Aivan vasemmalla ne putoavat yksi kerrallaan ja loppuvat, kun porasta ei enää tule mitään: hitaampaa, mutta tyhjä pora ei saa enempää. Loput säästyvät seuraavaan taisteluun.",
-      "ends_the_battle_once_the_2": "Lopettaa taistelun, kun saalis täyttää varastosi. Kun kaikki varastot ovat täynnä, se ei hyökkää ennen kuin tilaa on, paitsi Tähtibonuksen, Klaanipelien ja liigabonuksen farmauksen vuoksi."
+      "ends_the_battle_once_the_2": "Lopettaa taistelun, kun saalis täyttää varastosi. Kun kaikki varastot ovat täynnä, se ei hyökkää ennen kuin tilaa on, paitsi Tähtibonuksen, Klaanipelien ja liigabonuksen farmauksen vuoksi.",
+      "only_the_buildings_heroes_research": "Vain valitsemasi rakennukset, sankarit, tutkimukset ja varusteet sekä suunnitelmat Kaupungintalon tason mukaan",
+      "only_these_heroes": "Vain nämä sankarit",
+      "len_picked_first_to_last": "{len} valittu, ensimmäisestä viimeiseen: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Päivitä sitten loput",
+      "then_the_rest": ", sitten loput",
+      "len_picked_with_nothing_left": "{len} valittu, mutta niissä ei ole nyt päivitettävää: loput päivitetään",
+      "1_to_168_hours_24": "1–168 tuntia. 24: kerran päivässä.",
+      "check_every": "Tarkistusväli"
     },
     "label_of": {
       "none_leave_the_army_as": "Ei mitään: jätä armeija ennalleen",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Kopioi armeijakoodi",
       "paste_army_code": "Liitä armeijakoodi",
       "share_an_army": "Jaa armeija",
-      "the_army_picked_above_as": "Yllä valittu armeija yhtenä tekstirivinä. Liitetty lisätään luetteloon."
+      "the_army_picked_above_as": "Yllä valittu armeija yhtenä tekstirivinä. Liitetty lisätään luetteloon.",
+      "build_army": "Kokoa armeija…",
+      "click_together_an_army_of": "Kokoa klikkaamalla armeija joukoista, loitsuista ja piirityskoneista"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: vain tukikohdat, joista kukaan ei ole vielä saanut tähteä. 1 tai 2: tukikohtia, joissa on enintään näin monta tähteä, saa hyökätä uudelleen. 3: mikä tahansa tukikohta. Viimeisten 3 tunnin aikana, joina botti pelaa ennen sodan loppua, hyökätään mihin tahansa alle 3 tähden tukikohtaan, jos muita ei ole."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Jatka farmaamista: se farmaa edelleen. Sulje peli: kunnes ensimmäinen päivitys on valmis. Sulje COCFARM: peli, emulaattori ja COCFARM suljetaan, ja Windows avaa ne taas, kun ensimmäinen päivitys on valmis (tehtävä \"{TASK}\"); se farmaa vain, kunnes pystyy maksamaan seuraavan. Tarvitsee kylän tiedot. Kun sotahyökkäykset ovat päällä, molemmat palaavat myös taistelupäivän alkaessa ja sodan viimeisiksi tunneiksi, jos sinulla on hyökkäyksiä jäljellä."
+      "farm_on_or_close_until": "Jatka farmausta tai sulje, kunnes ensimmäinen päivitys on valmis, heti tai varastojen täytyttyä. Tarvitsee kylän tiedot.",
+      "keep_farming_it_farms_on_2": "Jatka farmaamista: se farmaa edelleen. Täytä, sitten sulje: farmaa, kunnes kotikylän varastot ovat täynnä, ja sulkee sitten pelin, kunnes ensimmäinen päivitys on valmis. Sulje peli: kunnes ensimmäinen päivitys on valmis. Sulje COCFARM: peli, emulaattori ja COCFARM suljetaan, ja Windows avaa ne taas, kun ensimmäinen päivitys on valmis (tehtävä \"{TASK}\"); se farmaa vain, kunnes pystyy maksamaan seuraavan. Tarvitsee kylän tiedot. Kun sotahyökkäykset ovat päällä, molemmat palaavat myös taistelupäivän alkaessa ja sodan viimeisiksi tunneiksi, jos sinulla on hyökkäyksiä jäljellä.",
+      "fill_then_close": "Täytä, sitten sulje"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM ei voinut tallentaa asetuksiasi. Sulje ohjelmat, joissa sen tiedostot ovat auki, varmista ettei levy ole täynnä, ja tarkista sitten uudelleen.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Lunastetaan Supercell Storessa",
       "no_reward_links_right_now": "Juuri nyt ei ole palkintolinkkejä.",
       "checked_at_checked_some_may": "Tarkistettu klo {checked}. Osa voi olla jo käytetty loppuun: vain peli tietää sen.",
-      "couldn_t_get_the_reward": "Palkintolinkkejä ei saatu haettua."
+      "couldn_t_get_the_reward": "Palkintolinkkejä ei saatu haettua.",
+      "claim_them_automatically": "Lunasta ne automaattisesti",
+      "while_farming_this_account_claims": "Farmatessaan tämä tili lunastaa jokaisen uuden linkin pelissä.",
+      "claimed": "✓ Lunastettu",
+      "couldn_t_be_claimed": "Ei voitu lunastaa",
+      "not_claimed_yet": "Ei vielä lunastettu",
+      "claimed_on_join": "Lunastettu: {join}",
+      "claimed_on_len_of_len2": "Lunastettu {len}/{len2} tilillä",
+      "each_account_has_its_own_2": "Joka tilillä on oma kytkin. Vanhentuneita tai toimimattomia linkkejä kokeillaan kerran ja ne merkitään. Verkkokaupan lahjat lunastetaan verkkosivulla, joten ne jäävät sinulle.",
+      "no_longer_working": "Ei toimi enää",
+      "expired": "Vanhentunut",
+      "doesn_t_work": "Ei toimi",
+      "claim_the_shop_s_free": "Lunasta Kaupan ilmaislahja",
+      "while_farming_when_the_game": "Farmatessa, kun pelin Kauppa-painikkeessa lukee \"Ilmainen!\". Mitään maksullista ei napauteta."
     },
-    "picture": {
-      "dark_elixir": "tumma eliksiiri"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Mitkä rakennukset ja tutkimukset ensin ja B.O.B:n avaaminen"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} paikkaa)\nVasen napsautus: +1 · Oikea napsautus: -1 · Vaihto: ±5",
+      "name_this_account_doesn_t": "{name}: tällä tilillä ei ole tätä",
+      "cost_space": "{cost} paikkaa"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Sovita paikkoihin",
+      "more_or_fewer_of_each": "Enemmän tai vähemmän kutakin, jotta armeija täyttää yllä olevat paikat",
+      "fill_now": "Täytä nyt",
+      "adds_as_many_as_still": "Lisää niin monta kuin mahtuu",
+      "save_army": "Tallenna armeija",
+      "no_units_selected_yet": "Yksiköitä ei ole vielä valittu.",
+      "current_army_text": "Nykyinen armeija: {text}",
+      "army_builder": "Armeijan kokoaminen",
+      "fill_free_space_with": "Täytä vapaat paikat:",
+      "adds_add_name_free_free": "→ lisää +{add} {name} ({free} paikkaa vapaana, {kind})",
+      "no_free_kind_space_left": "Ei vapaita paikkoja: {name} ({kind})",
+      "left_click_adds_one_right": "Vasen napsautus lisää yhden, oikea poistaa yhden, vaihtonäppäimellä viisi kerrallaan. Haalea: tällä tilillä ei ole sitä.",
+      "name_cost_space": "{name} ({cost} paikkaa)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Farmaa myös rakentajan tukikohtaa",
+      "paste_lines_of_the_log": "Liitä lokin rivejä tähän",
+      "what_changes": "Mikä muuttuu",
+      "settings_that_don_t_go": "Asetukset, jotka eivät nyt sovi yhteen",
+      "goal": "Tavoite",
+      "none": "Ei mitään.",
+      "nothing_it_s_set_like": "Ei mitään: se on jo asetettu näin.",
+      "pick_your_town_hall_and": "Valitse Kaupungintalosi ja mitä haluat eniten. Mikään ei muutu ennen kuin painat Käytä, ja Historiasta sen voi kumota.",
+      "no_problem_cocfarm_knows_in": "Näillä riveillä ei ole COCFARMin tuntemaa ongelmaa."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Avaa apuri",
+      "suggests_settings_for_your_town": "Ehdottaa asetuksia Kaupungintalosi ja tavoitteesi mukaan ja löytää asetukset ja lokirivit, jotka selittävät ongelman."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "Odottaa: hyökkäyskomentaja suunnittelee farmaustaistelusi."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Tasapainoinen farmaus",
+      "focus_on_gold": "Painota kultaa",
+      "focus_on_elixir": "Painota eliksiiriä",
+      "focus_on_dark_elixir": "Painota tummaa eliksiiriä",
+      "upgrade_walls_fast": "Päivitä muurit nopeasti",
+      "human_like_casual": "Ihmismäinen / rento"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Vain kulta ratkaisee, mihin tukikohtiin hyökätään",
+      "only_elixir_decides_which_bases": "Vain eliksiiri ratkaisee, mihin tukikohtiin hyökätään",
+      "a_base_needs_every_amount": "Tukikohdassa on oltava jokainen asetettu määrä",
+      "only_dark_elixir_decides_which": "Vain tumma eliksiiri ratkaisee, mihin tukikohtiin hyökätään",
+      "suggested_for_town_hall_th": "Ehdotus Kaupungintalolle {th}",
+      "the_amounts_follow_your_town": "Määrät seuraavat Kaupungintaloasi",
+      "keeps_these_amounts_instead_of": "Pitää nämä määrät Kaupungintalosi määrien sijaan",
+      "goes_to_the_builder_base": "Siirtyy rakentajan tukikohtaan, kun kotikylän varastot ovat täynnä",
+      "keeps_the_builder_base_s": "Pitää rakentajan tukikohdan rakentajat töissä",
+      "stays_in_the_home_village": "Pysyy kotikylässä",
+      "tells_it_when_the_upgrades": "Kertoo, milloin päivitykset ovat valmiit",
+      "quick_attacks_on_the_dark": "Nopeat hyökkäykset tumman eliksiirin poriin",
+      "dark_elixir_comes_with_town": "Tumma eliksiiri tulee Kaupungintalolla 7",
+      "spends_the_loot_on_walls": "Käyttää saaliin muureihin",
+      "walls_as_soon_as_there": "Muureja heti, kun saalis riittää yhteen",
+      "what_makes_it_go_to": "Mikä saa sen siirtymään toiseen kylään",
+      "without_upgrades_there_s_nothing": "Ilman päivityksiä ei ole syytä sulkea",
+      "keeps_your_builders_busy": "Pitää rakentajasi töissä",
+      "walls_only_get_what_the": "Muurit saavat vain sen, mitä päivityksiltä jää",
+      "plays_with_pauses_like_a": "Pelaa tauoilla kuin ihminen"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Sulkeminen kaikkien rakentajien ollessa kiireisiä vaatii kylän tiedot",
+      "turn_on_read_the_village": "Laita \"Lue kylän tiedot kerran päivässä\" päälle, jotta COCFARM tietää, milloin päivitykset ovat valmiit.",
+      "it_never_closes_upgrades_are": "Se ei sulje koskaan: päivitykset ovat pois päältä",
+      "turn_on_upgrades_or_pick": "Laita päivitykset päälle tai valitse \"Jatka farmaamista\" siihen, kun kaikki rakentajat ovat kiireisiä.",
+      "walls_spend_the_loot_that": "Muurit käyttävät saaliin, jota \"Täytä, sitten sulje\" odottaa",
+      "set_walls_to_wait_for": "Aseta muurit odottamaan täysiä varastoja.",
+      "every_loot_minimum_is_0": "Kaikki saaliin vähimmäismäärät ovat 0",
+      "it_attacks_the_first_base": "Se hyökkää ensimmäiseen näkemäänsä tukikohtaan, rikkaaseen tai köyhään.",
+      "your_town_hall_has_no": "Kaupungintalossasi ei ole vielä tummaa eliksiiriä",
+      "turn_off_dark_elixir_runs": "Ota tumman eliksiirin kierrokset pois päältä ja aseta sen vähimmäismäärä nollaan Kaupungintaloon 7 asti.",
+      "walls_and_upgrades_spend_the": "Muurit ja päivitykset käyttävät samaa saalista",
+      "set_walls_to_wait_for_2": "Aseta muurit odottamaan täysiä varastoja, jos päivitysten pitää mennä edelle."
     }
   }
 }

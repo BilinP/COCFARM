@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "L'émulateur n'est pas en anglais, donc le jeu ne l'est sans doute pas non plus, et COCFARM lit ses boutons en anglais. Dans le jeu, touchez l'engrenage (Paramètres), choisissez Langue, puis English, et vérifiez à nouveau.",
       "the_game_s_screen_is": "L'écran du jeu n'a pas la taille qu'il faut à COCFARM. Réglez l'émulateur sur 860 x 672 à 240 DPI, redémarrez-le, puis vérifiez à nouveau.",
       "open_clash_of_clans_in": "Ouvrez Clash of Clans dans l'émulateur et connectez-vous. Avec un nouveau compte, jouez le tutoriel jusqu'au bout. Si le village est affiché, fermez toute fenêtre qui le cache, puis vérifiez à nouveau.",
-      "reward_links": "Liens de récompenses"
+      "reward_links": "Liens de récompenses",
+      "pick_heroes_and_put_them": "Choisissez des héros et mettez-les dans l'ordre : le premier reçoit un ouvrier en premier. Aucun choisi : n'importe quel héros.",
+      "your_picks_go_first_then": "Vos choix passent d'abord, puis tout ce que le butin permet. Désactivé : seuls vos choix sont améliorés."
     },
     "farmbot_window": {
       "ranked": "Classé",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Améliorer l'hôtel de ville",
       "first_among_the_buildings_once": "En premier parmi les bâtiments, dès que l'or est plein. Tant que ce n'est pas possible (le jeu veut d'autres bâtiments d'abord), l'amélioration suivante est lancée à la place.",
       "pick_exact_upgrades": "Choisir des améliorations précises",
-      "only_the_buildings_research_and": "Seulement les bâtiments, recherches et équipements choisis, et des plans par niveau d'Hôtel de ville",
       "buildings_this_kind_first": "Bâtiments : ce type d'abord",
       "more_upgrade_options": "Plus d'options d'amélioration",
       "when_to_start_new_buildings": "Quand commencer, les nouveaux bâtiments, les assistants et le repos",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Choisi pour le bot",
       "all": "Tout",
       "none": "Aucun",
-      "len_picked_first_to_last": "{len} choisis, du premier au dernier : {listed}{more}{gone}",
       "builders_to_use": "Ouvriers à utiliser",
       "donate_to_requests": "Donner aux demandes",
       "fills_every_open_request_in": "Remplit chaque demande ouverte dans le chat du clan. Les unités coûtent de l'élixir ou de l'élixir noir, jamais de gemmes.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Utiliser le boost gratuit de la Tour de l'horloge",
       "whenever_its_clock_shows_once": "Chaque fois que son horloge s'affiche (une fois par jour). Jamais le boost qui utilise un objet magique.",
       "builder_base_builders_upgrades_may": "Ouvriers de la base des ouvriers que les améliorations peuvent occuper ; les autres restent libres. Par défaut : tous sauf un.",
-      "which_buildings_go_first_and": "Quels bâtiments passent d'abord, et débloquer B.O.B",
-      "then_the_rest_army_camps": "Puis le reste. Armée : camps, casernes, le laboratoire et autres. N'importe : le plus cher de tout type.",
       "work_toward_b_o_b": "Travailler pour B.O.B",
       "upgrades_what_b_o_b_2": "Améliore d'abord ce qu'il faut encore à B.O.B, le 6e ouvrier du village principal.",
       "upgrades_what_b_o_b": "Améliore d'abord ce dont B.O.B, le 6e ouvrier du village principal, a encore besoin : B.O.B Control, une défense au niveau 9, une troupe au 18, les héros à 45 niveaux au total (les héros même s'ils sont désactivés plus haut). Les Gear Up sont à faire vous-même. Rien ne change une fois B.O.B débloqué.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Hôtel de ville {th} : {locked}. {then}",
       "saved": "✓ Enregistré",
       "when_every_builder_is_busy": "Quand tous les ouvriers sont occupés",
-      "farm_on_or_close_until": "Continuer à farmer, ou fermer jusqu'à la fin de la première amélioration. Il faut les données du village.",
       "resume": "Reprendre",
       "carry_on_farming_f5": "Continuer le farm (F5)",
       "pause_once_the_current_action": "Pause une fois l'action en cours terminée (Échap)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Impossible de vérifier le tag du joueur",
       "cocfarm_is_playing_with_name": "COCFARM joue avec les réglages de {name}, en se fiant uniquement au nom. Si vous avez des comptes aux noms proches, vérifiez que c'est le bon. Si cela se reproduit souvent, envoyez un rapport de bug depuis Réglages → Aide.",
       "this_account_has_several_profiles": "Ce compte a plusieurs profils",
-      "the_farms_page_can_merge": "La page Fermes peut les fusionner dans {name}, une fois toutes les fermes arrêtées."
+      "the_farms_page_can_merge": "La page Fermes peut les fusionner dans {name}, une fois toutes les fermes arrêtées.",
+      "setup_assistant": "Assistant de configuration",
+      "army_changed": "Armée modifiée"
     },
     "farms_page": {
       "farms": "Fermes",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Une à la fois",
       "how_many_lightning_spells_each": "Combien de sorts de foudre reçoit chaque foreuse, d'un seul coup. Une foudre de bas niveau en demande plus.",
       "all_the_way_left_they": "Tout à gauche, ils tombent un par un et s'arrêtent dès qu'une foreuse ne donne plus rien : plus lent, mais une foreuse vide n'en reçoit plus. Ce qui reste sert au combat suivant.",
-      "ends_the_battle_once_the_2": "Termine le combat une fois que le butin remplit vos réservoirs. Quand tous les réservoirs sont pleins, il n'attaque plus jusqu'à ce qu'il y ait de la place, sauf pour le Bonus d'étoiles, les Jeux de clan et le farm du bonus de ligue."
+      "ends_the_battle_once_the_2": "Termine le combat une fois que le butin remplit vos réservoirs. Quand tous les réservoirs sont pleins, il n'attaque plus jusqu'à ce qu'il y ait de la place, sauf pour le Bonus d'étoiles, les Jeux de clan et le farm du bonus de ligue.",
+      "only_the_buildings_heroes_research": "Seulement les bâtiments, héros, recherches et équipements choisis, et des plans par niveau d'Hôtel de ville",
+      "only_these_heroes": "Seulement ces héros",
+      "len_picked_first_to_last": "{len} choisis, du premier au dernier : {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Améliorer ensuite le reste",
+      "then_the_rest": ", puis le reste",
+      "len_picked_with_nothing_left": "{len} choisis, sans rien à y améliorer pour l'instant : le reste est amélioré",
+      "1_to_168_hours_24": "De 1 à 168 heures. 24 : une fois par jour.",
+      "check_every": "Vérifier toutes les"
     },
     "label_of": {
       "none_leave_the_army_as": "Aucune : laisser l'armée telle quelle",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Copier le code d'armée",
       "paste_army_code": "Coller un code d'armée",
       "share_an_army": "Partager une armée",
-      "the_army_picked_above_as": "L'armée choisie ci-dessus en une ligne de texte. Une armée collée est ajoutée à la liste."
+      "the_army_picked_above_as": "L'armée choisie ci-dessus en une ligne de texte. Une armée collée est ajoutée à la liste.",
+      "build_army": "Composer une armée…",
+      "click_together_an_army_of": "Composez en quelques clics une armée de troupes, de sorts et d'engins de siège"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0 : seulement les bases sur lesquelles personne n'a encore pris d'étoile. 1 ou 2 : les bases avec ce nombre d'étoiles ou moins peuvent être réattaquées. 3 : n'importe quelle base. Dans les 3 dernières heures où le bot joue avant la fin de la guerre, toute base à moins de 3 étoiles est attaquée s'il n'y en a pas d'autre."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Continuer à farmer : il continue. Fermer le jeu : jusqu'à la fin de la première amélioration. Fermer COCFARM : le jeu, l'émulateur et COCFARM se ferment, et Windows les rouvre à la fin de la première amélioration (tâche \"{TASK}\") ; il farme juste assez pour payer la suivante. Nécessite les données du village. Avec les attaques de guerre activées, les deux reviennent aussi au début du jour de combat, et pour les dernières heures de la guerre s'il vous reste des attaques."
+      "farm_on_or_close_until": "Continuer à farmer, ou fermer jusqu'à la fin de la première amélioration, tout de suite ou une fois les réserves pleines. Il faut les données du village.",
+      "keep_farming_it_farms_on_2": "Continuer à farmer : il continue. Remplir, puis fermer : continue à farmer jusqu'à ce que les réserves du village principal soient pleines, puis ferme le jeu jusqu'à la fin de la première amélioration. Fermer le jeu : jusqu'à la fin de la première amélioration. Fermer COCFARM : le jeu, l'émulateur et COCFARM se ferment, et Windows les rouvre à la fin de la première amélioration (tâche \"{TASK}\") ; il farme juste assez pour payer la suivante. Nécessite les données du village. Avec les attaques de guerre activées, les deux reviennent aussi au début du jour de combat, et pour les dernières heures de la guerre s'il vous reste des attaques.",
+      "fill_then_close": "Remplir, puis fermer"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM n'a pas pu enregistrer vos réglages. Fermez tout programme qui a ses fichiers ouverts, vérifiez que le disque n'est pas plein, puis vérifiez à nouveau.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "À récupérer sur le Supercell Store",
       "no_reward_links_right_now": "Aucun lien de récompense pour le moment.",
       "checked_at_checked_some_may": "Vérifié à {checked}. Certains sont peut-être déjà épuisés : seul le jeu peut le dire.",
-      "couldn_t_get_the_reward": "Impossible d'obtenir les liens de récompenses."
+      "couldn_t_get_the_reward": "Impossible d'obtenir les liens de récompenses.",
+      "claim_them_automatically": "Les récupérer automatiquement",
+      "while_farming_this_account_claims": "Pendant le farm, ce compte récupère chaque nouveau lien dans le jeu.",
+      "claimed": "✓ Récupéré",
+      "couldn_t_be_claimed": "Impossible à récupérer",
+      "not_claimed_yet": "Pas encore récupéré",
+      "claimed_on_join": "Récupéré sur {join}",
+      "claimed_on_len_of_len2": "Récupéré sur {len} comptes sur {len2}",
+      "each_account_has_its_own_2": "Chaque compte a son propre interrupteur. Les liens expirés ou qui ne marchent pas sont essayés une fois, puis signalés. Les cadeaux de la boutique en ligne se récupèrent sur le site web : ils vous reviennent.",
+      "no_longer_working": "Ne marche plus",
+      "expired": "Expiré",
+      "doesn_t_work": "Ne marche pas",
+      "claim_the_shop_s_free": "Récupérer le cadeau gratuit du Magasin",
+      "while_farming_when_the_game": "Pendant le farm, quand le bouton Magasin du jeu affiche « Gratuit ! ». Rien de payant n'est touché."
     },
-    "picture": {
-      "dark_elixir": "élixir noir"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Quels bâtiments et recherches passent d'abord, et débloquer B.O.B"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} places)\nClic gauche : +1 · Clic droit : -1 · Maj : ±5",
+      "name_this_account_doesn_t": "{name} : ce compte ne l'a pas",
+      "cost_space": "{cost} places"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Ajuster aux places",
+      "more_or_fewer_of_each": "Plus ou moins de chacun, pour que l'armée remplisse les places ci-dessus",
+      "fill_now": "Remplir maintenant",
+      "adds_as_many_as_still": "Ajoute tout ce qui tient encore",
+      "save_army": "Enregistrer l'armée",
+      "no_units_selected_yet": "Aucune unité choisie pour l'instant.",
+      "current_army_text": "Armée actuelle : {text}",
+      "army_builder": "Composition d'armée",
+      "fill_free_space_with": "Remplir les places libres avec :",
+      "adds_add_name_free_free": "→ ajoute +{add} {name} ({free} places libres, {kind})",
+      "no_free_kind_space_left": "Plus de place pour {name} ({kind})",
+      "left_click_adds_one_right": "Le clic gauche en ajoute un, le clic droit en retire un, et cinq à la fois avec Maj. Estompé : ce compte ne l'a pas.",
+      "name_cost_space": "{name} ({cost} places)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "Farmer aussi la Base des ouvriers",
+      "paste_lines_of_the_log": "Collez ici des lignes du journal",
+      "what_changes": "Ce qui change",
+      "settings_that_don_t_go": "Réglages qui ne vont pas ensemble actuellement",
+      "goal": "Objectif",
+      "none": "Aucun.",
+      "nothing_it_s_set_like": "Rien : c'est déjà réglé ainsi.",
+      "pick_your_town_hall_and": "Choisissez votre Hôtel de ville et ce que vous voulez le plus. Rien ne change avant d'appuyer sur Appliquer, et l'Historique permet d'annuler.",
+      "no_problem_cocfarm_knows_in": "Aucun problème connu de COCFARM dans ces lignes."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Ouvrir l'assistant",
+      "suggests_settings_for_your_town": "Propose des réglages selon votre Hôtel de ville et votre objectif, et trouve les réglages et lignes du journal qui expliquent un problème."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "En attente : le commandant d'attaque planifie vos combats de farm."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Farm équilibré",
+      "focus_on_gold": "Priorité à l'or",
+      "focus_on_elixir": "Priorité à l'élixir",
+      "focus_on_dark_elixir": "Priorité à l'élixir noir",
+      "upgrade_walls_fast": "Améliorer vite les remparts",
+      "human_like_casual": "Comme un humain / tranquille"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Seul l'or décide des bases attaquées",
+      "only_elixir_decides_which_bases": "Seul l'élixir décide des bases attaquées",
+      "a_base_needs_every_amount": "Une base doit avoir toutes les quantités réglées",
+      "only_dark_elixir_decides_which": "Seul l'élixir noir décide des bases attaquées",
+      "suggested_for_town_hall_th": "Conseillé pour l'Hôtel de ville {th}",
+      "the_amounts_follow_your_town": "Les quantités suivent votre Hôtel de ville",
+      "keeps_these_amounts_instead_of": "Garde ces quantités au lieu de celles de votre Hôtel de ville",
+      "goes_to_the_builder_base": "Passe à la Base des ouvriers une fois les réserves du village principal pleines",
+      "keeps_the_builder_base_s": "Garde les ouvriers de la Base des ouvriers occupés",
+      "stays_in_the_home_village": "Reste dans le village principal",
+      "tells_it_when_the_upgrades": "Lui indique quand les améliorations sont finies",
+      "quick_attacks_on_the_dark": "Attaques rapides sur les foreuses d'élixir noir",
+      "dark_elixir_comes_with_town": "L'élixir noir arrive avec l'Hôtel de ville 7",
+      "spends_the_loot_on_walls": "Dépense le butin en remparts",
+      "walls_as_soon_as_there": "Des remparts dès qu'il y a de quoi en payer un",
+      "what_makes_it_go_to": "Ce qui le fait passer à l'autre village",
+      "without_upgrades_there_s_nothing": "Sans améliorations, aucune raison de fermer",
+      "keeps_your_builders_busy": "Garde vos ouvriers occupés",
+      "walls_only_get_what_the": "Les remparts n'ont que ce que laissent les améliorations",
+      "plays_with_pauses_like_a": "Joue avec des pauses, comme une personne"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Fermer quand tous les ouvriers sont occupés demande les données du village",
+      "turn_on_read_the_village": "Activez « Lire les données du village une fois par jour » pour que COCFARM sache quand les améliorations sont finies.",
+      "it_never_closes_upgrades_are": "Il ne ferme jamais : les améliorations sont désactivées",
+      "turn_on_upgrades_or_pick": "Activez les améliorations, ou choisissez « Continuer à farmer » quand tous les ouvriers sont occupés.",
+      "walls_spend_the_loot_that": "Les remparts dépensent le butin qu'attend « Remplir, puis fermer »",
+      "set_walls_to_wait_for": "Réglez les remparts pour qu'ils attendent des réserves pleines.",
+      "every_loot_minimum_is_0": "Tous les minimums de butin sont à 0",
+      "it_attacks_the_first_base": "Il attaque la première base venue, riche ou pauvre.",
+      "your_town_hall_has_no": "Votre Hôtel de ville n'a pas encore d'élixir noir",
+      "turn_off_dark_elixir_runs": "Désactivez les sorties d'élixir noir et mettez le minimum d'élixir noir à 0 jusqu'à l'Hôtel de ville 7.",
+      "walls_and_upgrades_spend_the": "Les remparts et les améliorations dépensent le même butin",
+      "set_walls_to_wait_for_2": "Réglez les remparts pour qu'ils attendent des réserves pleines si les améliorations doivent passer d'abord."
     }
   }
 }

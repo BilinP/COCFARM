@@ -69,7 +69,9 @@
       "the_emulator_isn_t_in": "Emülatör İngilizce değil, bu yüzden oyun da büyük ihtimalle değil; COCFARM ise İngilizce düğmeleri okur. Oyunda dişliye (Ayarlar) dokun, Dil'i, ardından İngilizce'yi seç ve yeniden kontrol et.",
       "the_game_s_screen_is": "Oyun ekranının boyutu COCFARM'ın ihtiyaç duyduğundan farklı. Emülatörü 240 DPI'da 860 x 672 yap, yeniden başlat, sonra yeniden kontrol et.",
       "open_clash_of_clans_in": "Emülatörde Clash of Clans'ı aç ve giriş yap. Yeni hesapta öğreticiyi sonuna kadar oyna. Köy görünüyorsa onu kapatan pencereleri kapat, sonra yeniden kontrol et.",
-      "reward_links": "Ödül bağlantıları"
+      "reward_links": "Ödül bağlantıları",
+      "pick_heroes_and_put_them": "Kahramanları seç ve sıraya koy: ilk sıradaki inşaatçıyı önce alır. Hiçbiri seçilmedi: herhangi bir kahraman.",
+      "your_picks_go_first_then": "Önce seçtiklerin, sonra ganimetin yettiği diğer her şey. Kapalı: yalnızca seçtiklerin geliştirilir."
     },
     "farmbot_window": {
       "ranked": "Dereceli",
@@ -336,7 +338,6 @@
       "upgrade_the_town_hall": "Belediye Binası'nı geliştir",
       "first_among_the_buildings_once": "Altın dolunca binalar arasında ilk. Geliştirilemezken (oyun önce başka binalar ister), onun yerine sonraki geliştirme başlatılır.",
       "pick_exact_upgrades": "Belirli geliştirmeleri seç",
-      "only_the_buildings_research_and": "Yalnızca seçtiğin binalar, araştırmalar ve ekipman, bir de Belediye Binası seviyesine göre planlar",
       "buildings_this_kind_first": "Binalar: önce bu tür",
       "more_upgrade_options": "Daha fazla geliştirme seçeneği",
       "when_to_start_new_buildings": "Ne zaman başlar, yeni binalar, yardımcılar ve dinlenme",
@@ -388,7 +389,6 @@
       "picked_for_the_bot": "Bot için seçildi",
       "all": "Tümü",
       "none": "Hiçbiri",
-      "len_picked_first_to_last": "{len} seçili, ilkten sona: {listed}{more}{gone}",
       "builders_to_use": "Kullanılacak inşaatçılar",
       "donate_to_requests": "İsteklere bağış yap",
       "fills_every_open_request_in": "Klan sohbetindeki her açık isteği doldurur. Birlikler iksir ya da kara iksire mal olur, asla elmasa.",
@@ -513,8 +513,6 @@
       "use_the_clock_tower_s": "Saat Kulesi'nin bedava güçlendirmesini kullan",
       "whenever_its_clock_shows_once": "Saati her göründüğünde (günde bir kez). Büyülü eşya kullanan güçlendirmeyi asla.",
       "builder_base_builders_upgrades_may": "İnşaatçı Üssü'nde geliştirmelerin meşgul edebileceği inşaatçılar; kalanlar boş kalır. Varsayılan: biri hariç hepsi.",
-      "which_buildings_go_first_and": "Önce hangi binalar ve B.O.B'nin kilidini açma",
-      "then_the_rest_army_camps": "Sonra geri kalanı. Ordu: kamplar, kışlalar, laboratuvar ve benzerleri. Herhangi: her türün en pahalısı.",
       "work_toward_b_o_b": "B.O.B için çalış",
       "upgrades_what_b_o_b_2": "Ana köyün 6. inşaatçısı B.O.B için hâlâ gerekenleri her şeyden önce geliştirir.",
       "upgrades_what_b_o_b": "Önce ana köyün 6. inşaatçısı B.O.B'un hâlâ ihtiyaç duyduklarını geliştirir: B.O.B Control, bir savunmayı seviye 9'a, bir birliği 18'e, kahramanları toplam 45 seviyeye (yukarıda kapalı olsalar bile kahramanlar). Gear Up'lar sizde. B.O.B açıldıktan sonra hiçbir şey değişmez.",
@@ -720,7 +718,6 @@
       "town_hall_th_locked_then": "Belediye Binası {th}: {locked}. {then}",
       "saved": "✓ Kaydedildi",
       "when_every_builder_is_busy": "Tüm inşaatçılar meşgulken",
-      "farm_on_or_close_until": "Farma devam et ya da ilk geliştirme bitene kadar kapat. Köy verileri gerekir.",
       "resume": "Sürdür",
       "carry_on_farming_f5": "Farmlamaya devam et (F5)",
       "pause_once_the_current_action": "Mevcut işlem bitince duraklat (Esc)",
@@ -1293,7 +1290,9 @@
       "couldn_t_check_the_player": "Oyuncu etiketi kontrol edilemedi",
       "cocfarm_is_playing_with_name": "COCFARM yalnızca ada bakarak {name} profilinin ayarlarıyla oynuyor. Benzer adlı hesapların varsa doğru hesap olduğunu kontrol et. Bu tekrarlanırsa Ayarlar → Yardım bölümünden hata raporu gönder.",
       "this_account_has_several_profiles": "Bu hesabın birden fazla profili var",
-      "the_farms_page_can_merge": "Tüm farmlar durunca Farmlar sayfası bunları {name} profilinde birleştirebilir."
+      "the_farms_page_can_merge": "Tüm farmlar durunca Farmlar sayfası bunları {name} profilinde birleştirebilir.",
+      "setup_assistant": "Kurulum yardımcısı",
+      "army_changed": "Ordu değişti"
     },
     "farms_page": {
       "farms": "Farmlar",
@@ -1636,7 +1635,15 @@
       "one_at_a_time": "Teker teker",
       "how_many_lightning_spells_each": "Her sondaja kaç Yıldırım Büyüsü atılacağı, hepsi bir seferde. Düşük seviyeli Yıldırımdan daha fazla gerekir.",
       "all_the_way_left_they": "En solda teker teker düşerler ve sondaj artık bir şey vermeyince dururlar: daha yavaş ama boş sondaja fazlası gitmez. Kalanlar sonraki savaşa kalır.",
-      "ends_the_battle_once_the_2": "Ganimet depolarını doldurunca savaşı bitirir. Tüm depolar doluyken yer açılana kadar saldırmaz; Yıldız Bonusu, Klan Oyunları ve lig bonusu farmı hariç."
+      "ends_the_battle_once_the_2": "Ganimet depolarını doldurunca savaşı bitirir. Tüm depolar doluyken yer açılana kadar saldırmaz; Yıldız Bonusu, Klan Oyunları ve lig bonusu farmı hariç.",
+      "only_the_buildings_heroes_research": "Yalnızca seçtiğin binalar, kahramanlar, araştırmalar ve ekipman, bir de Belediye Binası seviyesine göre planlar",
+      "only_these_heroes": "Yalnızca bu kahramanlar",
+      "len_picked_first_to_last": "{len} seçildi, ilkten sona: {listed}{more}{gone}{after}",
+      "then_upgrade_the_rest": "Sonra kalanları geliştir",
+      "then_the_rest": ", sonra kalanlar",
+      "len_picked_with_nothing_left": "{len} seçildi, şimdilik geliştirilecek bir şey yok: kalanlar geliştiriliyor",
+      "1_to_168_hours_24": "1 ile 168 saat arası. 24: günde bir kez.",
+      "check_every": "Kontrol aralığı"
     },
     "label_of": {
       "none_leave_the_army_as": "Yok: orduyu olduğu gibi bırak",
@@ -1664,13 +1671,17 @@
       "copy_army_code": "Ordu kodunu kopyala",
       "paste_army_code": "Ordu kodunu yapıştır",
       "share_an_army": "Ordu paylaş",
-      "the_army_picked_above_as": "Yukarıda seçilen ordu, tek satırlık metin olarak. Yapıştırılan ordu listeye eklenir."
+      "the_army_picked_above_as": "Yukarıda seçilen ordu, tek satırlık metin olarak. Yapıştırılan ordu listeye eklenir.",
+      "build_army": "Ordu kur…",
+      "click_together_an_army_of": "Birlikler, büyüler ve kuşatma makinelerinden tıklayarak bir ordu kur"
     },
     "wars_raids_mixin": {
       "0_only_bases_nobody_took": "0: yalnızca henüz kimsenin yıldız almadığı üsler. 1 ya da 2: o kadar ya da daha az yıldızlı üslere yeniden saldırılabilir. 3: herhangi bir üs. Botun savaş bitmeden önce oynadığı son 3 saatte, başka üs yoksa 3'ten az yıldızlı herhangi bir üsse saldırılır."
     },
     "status_mixin": {
-      "keep_farming_it_farms_on": "Çiftçiliğe devam: devam eder. Oyunu kapat: ilk geliştirme bitene kadar. COCFARM'ı kapat: oyun, emülatör ve COCFARM kapanır, ilk geliştirme bitince Windows onları yeniden açar (\"{TASK}\" görevi); yalnızca bir sonrakini ödeyebilene kadar çiftçilik yapar. Köy verileri gerekir. Savaş saldırıları açıkken her ikisi de savaş günü başladığında ve saldırın kaldıysa savaşın son saatlerinde de geri gelir."
+      "farm_on_or_close_until": "Farma devam et ya da ilk geliştirme bitene kadar kapat, hemen veya depolar dolunca. Köy verileri gerekir.",
+      "keep_farming_it_farms_on_2": "Çiftçiliğe devam: devam eder. Doldur, sonra kapat: ana köyün depoları dolana kadar devam eder, sonra ilk geliştirme bitene kadar oyunu kapatır. Oyunu kapat: ilk geliştirme bitene kadar. COCFARM'ı kapat: oyun, emülatör ve COCFARM kapanır, ilk geliştirme bitince Windows onları yeniden açar (\"{TASK}\" görevi); yalnızca bir sonrakini ödeyebilene kadar çiftçilik yapar. Köy verileri gerekir. Savaş saldırıları açıkken her ikisi de savaş günü başladığında ve saldırın kaldıysa savaşın son saatlerinde de geri gelir.",
+      "fill_then_close": "Doldur, sonra kapat"
     },
     "checks_mixin": {
       "cocfarm_couldn_t_save_your": "COCFARM ayarlarını kaydedemedi. Dosyalarını açık tutan programları kapat ve diskin dolu olmadığından emin ol, sonra yeniden kontrol et.",
@@ -1707,10 +1718,58 @@
       "claimed_on_the_supercell_store": "Supercell Store'da alınanlar",
       "no_reward_links_right_now": "Şu anda ödül bağlantısı yok.",
       "checked_at_checked_some_may": "Kontrol saati: {checked}. Bazıları çoktan tükenmiş olabilir: bunu yalnızca oyun bilir.",
-      "couldn_t_get_the_reward": "Ödül bağlantıları alınamadı."
+      "couldn_t_get_the_reward": "Ödül bağlantıları alınamadı.",
+      "claim_them_automatically": "Otomatik al",
+      "while_farming_this_account_claims": "Farm yaparken bu hesap her yeni bağlantıyı oyunda alır.",
+      "claimed": "✓ Alındı",
+      "couldn_t_be_claimed": "Alınamadı",
+      "not_claimed_yet": "Henüz alınmadı",
+      "claimed_on_join": "Alındığı hesaplar: {join}",
+      "claimed_on_len_of_len2": "{len2} hesabın {len} tanesinde alındı",
+      "each_account_has_its_own_2": "Her hesabın kendi anahtarı var. Süresi dolan veya çalışmayan bağlantılar bir kez denenip işaretlenir. İnternet mağazası hediyeleri sitede alınır, onlar sana kalır.",
+      "no_longer_working": "Artık çalışmıyor",
+      "expired": "Süresi doldu",
+      "doesn_t_work": "Çalışmıyor",
+      "claim_the_shop_s_free": "Mağazanın ücretsiz hediyesini al",
+      "while_farming_when_the_game": "Farm yaparken, oyunun Mağaza düğmesinde \"Ücretsiz!\" yazdığında. Fiyatı olan hiçbir şeye dokunulmaz."
     },
-    "picture": {
-      "dark_elixir": "kara iksir"
+    "builder_base_mixin": {
+      "which_buildings_and_research_go": "Önce hangi binalar ve araştırmalar ve B.O.B'nin kilidini açma"
+    },
+    "unit_tile": {
+      "name_cost_space_left_click": "{name} ({cost} yer)\nSol tık: +1 · Sağ tık: -1 · Shift: ±5",
+      "name_this_account_doesn_t": "{name}: bu hesapta yok",
+      "cost_space": "{cost} yer"
+    },
+    "army_builder_dialog": {
+      "scale_to_space": "Yere göre ayarla",
+      "more_or_fewer_of_each": "Ordu yukarıdaki yeri doldursun diye her birinden daha çok ya da daha az",
+      "fill_now": "Şimdi doldur",
+      "adds_as_many_as_still": "Sığdığı kadar ekler",
+      "save_army": "Orduyu kaydet",
+      "no_units_selected_yet": "Henüz birlik seçilmedi.",
+      "current_army_text": "Şu anki ordu: {text}",
+      "army_builder": "Ordu kurucu",
+      "fill_free_space_with": "Boş yeri bununla doldur:",
+      "adds_add_name_free_free": "→ +{add} {name} ekler ({free} boş yer, {kind})",
+      "no_free_kind_space_left": "{name} için boş yer kalmadı ({kind})",
+      "left_click_adds_one_right": "Sol tık bir ekler, sağ tık bir çıkarır, Shift ile beşer beşer. Soluk: bu hesapta yok.",
+      "name_cost_space": "{name} ({cost} yer)"
+    },
+    "setup_assistant_dialog": {
+      "farm_the_builder_base_too": "İnşaatçı Üssü'nde de farm yap",
+      "paste_lines_of_the_log": "Günlük satırlarını buraya yapıştır",
+      "what_changes": "Neler değişecek",
+      "settings_that_don_t_go": "Şu an birbirine uymayan ayarlar",
+      "goal": "Hedef",
+      "none": "Yok.",
+      "nothing_it_s_set_like": "Hiçbir şey: zaten böyle ayarlı.",
+      "pick_your_town_hall_and": "Belediye Binanı ve en çok istediğin şeyi seç. Uygula'ya basana kadar hiçbir şey değişmez, Geçmiş'ten geri alabilirsin.",
+      "no_problem_cocfarm_knows_in": "Bu satırlarda COCFARM'ın bildiği bir sorun yok."
+    },
+    "pictures_mixin": {
+      "open_the_assistant": "Yardımcıyı aç",
+      "suggests_settings_for_your_town": "Belediye Binan ve hedefin için ayarlar önerir, bir sorunu açıklayan ayarları ve günlük satırlarını bulur."
     }
   },
   "tour": {
@@ -2046,6 +2105,52 @@
     },
     "on_hold": {
       "on_hold_the_attack_commander": "Beklemede: farm savaşlarını saldırı komutanı planlıyor."
+    }
+  },
+  "assistant": {
+    "module": {
+      "balanced_farming": "Dengeli farm",
+      "focus_on_gold": "Altına odaklan",
+      "focus_on_elixir": "İksire odaklan",
+      "focus_on_dark_elixir": "Kara iksire odaklan",
+      "upgrade_walls_fast": "Duvarları hızlı geliştir",
+      "human_like_casual": "İnsan gibi / rahat"
+    },
+    "recommend": {
+      "only_gold_decides_which_bases": "Hangi üslere saldırılacağını yalnızca altın belirler",
+      "only_elixir_decides_which_bases": "Hangi üslere saldırılacağını yalnızca iksir belirler",
+      "a_base_needs_every_amount": "Bir üste ayarlanan her miktar olmalı",
+      "only_dark_elixir_decides_which": "Hangi üslere saldırılacağını yalnızca kara iksir belirler",
+      "suggested_for_town_hall_th": "Belediye Binası {th} için önerilir",
+      "the_amounts_follow_your_town": "Miktarlar Belediye Binanı izler",
+      "keeps_these_amounts_instead_of": "Belediye Binanınkiler yerine bu miktarları korur",
+      "goes_to_the_builder_base": "Ana köyün depoları dolunca İnşaatçı Üssü'ne geçer",
+      "keeps_the_builder_base_s": "İnşaatçı Üssü'nün inşaatçılarını meşgul tutar",
+      "stays_in_the_home_village": "Ana köyde kalır",
+      "tells_it_when_the_upgrades": "Geliştirmelerin ne zaman bittiğini ona bildirir",
+      "quick_attacks_on_the_dark": "Kara iksir matkaplarına hızlı saldırılar",
+      "dark_elixir_comes_with_town": "Kara iksir Belediye Binası 7 ile gelir",
+      "spends_the_loot_on_walls": "Ganimeti duvarlara harcar",
+      "walls_as_soon_as_there": "Bir tanesine yetecek ganimet olur olmaz duvar",
+      "what_makes_it_go_to": "Diğer köye geçmesine neden olan şey",
+      "without_upgrades_there_s_nothing": "Geliştirme yoksa kapatmak için bir neden de yok",
+      "keeps_your_builders_busy": "İnşaatçılarını meşgul tutar",
+      "walls_only_get_what_the": "Duvarlara yalnızca geliştirmelerden kalan gider",
+      "plays_with_pauses_like_a": "Bir insan gibi molalarla oynar"
+    },
+    "check_conflicts": {
+      "closing_while_every_builder_is": "Tüm inşaatçılar meşgulken kapatmak için köy verileri gerekir",
+      "turn_on_read_the_village": "COCFARM geliştirmelerin ne zaman bittiğini bilsin diye \"Köy verilerini günde bir kez oku\" ayarını aç.",
+      "it_never_closes_upgrades_are": "Hiç kapatmaz: geliştirmeler kapalı",
+      "turn_on_upgrades_or_pick": "Geliştirmeleri aç ya da tüm inşaatçılar meşgulken için \"Çiftçiliğe devam\" seç.",
+      "walls_spend_the_loot_that": "Duvarlar, \"Doldur, sonra kapat\" ayarının beklediği ganimeti harcıyor",
+      "set_walls_to_wait_for": "Duvarları dolu depoları bekleyecek şekilde ayarla.",
+      "every_loot_minimum_is_0": "Tüm ganimet alt sınırları 0",
+      "it_attacks_the_first_base": "Zengin ya da fakir, gördüğü ilk üsse saldırır.",
+      "your_town_hall_has_no": "Belediye Binanda henüz kara iksir yok",
+      "turn_off_dark_elixir_runs": "Belediye Binası 7'ye kadar kara iksir turlarını kapat ve kara iksir alt sınırını 0 yap.",
+      "walls_and_upgrades_spend_the": "Duvarlar ve geliştirmeler aynı ganimeti harcıyor",
+      "set_walls_to_wait_for_2": "Geliştirmeler önce gelecekse duvarları dolu depoları bekleyecek şekilde ayarla."
     }
   }
 }
